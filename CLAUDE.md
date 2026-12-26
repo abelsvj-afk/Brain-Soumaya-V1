@@ -218,6 +218,13 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
 
 ## Pending Validation
 
+- **Deep-dive fixes (2026-12-26, PR #189)**, checked in headless Chromium at 1440x900 and 412x915,
+  not yet on the owner's own screens: laptop panels (all 12 tabs in a grid, pop-ups beside the panel),
+  galaxy names that hide instead of overlapping (`graph/labelCrowding.ts`), keyboard control in worlds
+  (`graph/worldKeys.ts`). Rule changes and where to tune them: Eternity also needs a People-world
+  relic (`playerEternityGateOpen`, `shared/relics.ts`), the Witness and Harbor Nail are unlimited
+  (`COPIES_FOR_EVERYONE`), passive fuel stops at `FUEL_REGEN_CEILING`, warps refund at most half
+  (`warpArrivalBonus`, `shared/economy.ts`).
 - **Fix: Cinematic Intro Trigger** (Graph3D.tsx): Relaxed the intro trigger condition.
 - **Fix: Cinematic Startup Race Condition** (Graph3D.tsx): Added `cinematicStartedRef` to prevent redundant triggers.
 - **Fix: GalaxyViews Visibility** (App.tsx): Removed the `!!selected` constraint so Views remain accessible during node selection.
