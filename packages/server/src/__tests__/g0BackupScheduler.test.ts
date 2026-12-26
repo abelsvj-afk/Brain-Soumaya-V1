@@ -478,17 +478,17 @@ describe("runBackupPipeline — MUST enforcement defaults ON (inventory v5)", ()
       .run();
   }
 
-  it("a partial brain fails at the verify stage BY DEFAULT, naming an empty MUST table, recorded as a failed attempt", async () => {
+  it("a partial brain fails at the verify stage BY DEFAULT, naming the empty MUST table, recorded as a failed attempt", async () => {
     const partial = createDb(":memory:");
     try {
       seedPartialBrain(partial);
       // No enforceMustNonempty passed: since v5 the pipeline default
-      // enforces, and this brain (nearly every MUST table empty) must
+      // enforces, and a brain with an account but no memories must
       // NOT produce a backup.
       const result = await runBackupPipeline(partial, { dir, trigger: "manual", store: null });
       expect(result.offVolume).toBe("failed");
       expect(result.failureStage).toBe("verify");
-      expect(result.failureDetail).toContain("must-be-nonempty table is empty in snapshot: sources");
+      expect(result.failureDetail).toContain("must-be-nonempty table is empty in snapshot: nodes");
       expect(result.attempt.state).toBe("failed");
       expect(result.attempt.failureStage).toBe("verify");
       expect(listVerifiedBackups(partial)).toHaveLength(0);
@@ -496,6 +496,39 @@ describe("runBackupPipeline — MUST enforcement defaults ON (inventory v5)", ()
     } finally {
       partial.sqlite.close();
     }
+  });
+
+  it("a brain that never used Money, documents or profiles backs up (v11)", async () => {
+    const partial = createDb(":memory:");
+    try {
+      seedPartialBrain(partial);
+      partial.sqlite.prepare(`INSERT INTO nodes (space_id, label, type, content) VALUES ('space-partial', 'a', 'daily', 'a')`).run();
+      const result = await runBackupPipeline(partial, { dir, trigger: "manual", store: null });
+      expect(result.failureDetail).toBeNull();
+      expect(result.attempt.state).toBe("verified_local");
+      expect(result.attempt.manifest?.tableCounts["fin_paystub"]).toBe(0);
+    } finally {
+      partial.sqlite.close();
+    }
+  });
+
+  it("local snapshot files don't pile up: newest good copies and the newest golden stay, failures go", async () => {
+    const files = () => fs.readdirSync(dir).filter((f) => f.endsWith(".db"));
+    const run = async (trigger: "manual" | "golden") =>
+      (await runBackupPipeline(handle, { dir, trigger, store: null })).attempt.id;
+    const golden = await run("golden");
+    await run("manual");
+    const c = await run("manual");
+    const d = await run("manual");
+    const orphan = "brain-backup-not-in-the-table.db";
+    fs.writeFileSync(nodePath.join(dir, orphan), "x");
+
+    handle.sqlite.pragma("foreign_keys = OFF");
+    handle.sqlite.exec(`DELETE FROM spaces`);
+    const failed = await runBackupPipeline(handle, { dir, trigger: "manual", store: null });
+    expect(failed.failureStage).toBe("verify");
+
+    expect(files().sort()).toEqual([golden, c, d].map((id) => `brain-backup-${id}.db`).concat(orphan).sort());
   });
 
   it("the explicit opt-out remains available: the same partial brain verifies with enforceMustNonempty: false", async () => {

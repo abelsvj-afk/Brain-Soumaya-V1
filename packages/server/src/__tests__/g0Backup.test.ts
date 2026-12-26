@@ -137,7 +137,8 @@ describe("G0 B1 inventory", () => {
     expect(INCLUDED_TABLES.length).toBe(156);
     expect(INCLUDED_TABLES).not.toContain("tts_audio_cache");
     expect(BACKUP_TABLE_INVENTORY["tts_audio_cache"]).toBe("excluded");
-    expect(MUST_BE_NONEMPTY_TABLES.length).toBe(26);
+    // v11: only what every database with an account holds.
+    expect([...MUST_BE_NONEMPTY_TABLES].sort()).toEqual(["nodes", "spaces"]);
     // v5 reclassifications (owner-authorized 2026-10-30, causes in the
     // inventory header): fin_expense — real expense data lives in the
     // Money Tracker artifact store, never in this table; episodes_fts +
@@ -292,7 +293,7 @@ describe("G0 B1 snapshot + manifest + local verification", () => {
     // Manifest basics (spec §1).
     expect(res.manifest.backupId).toBe(res.attempt.id);
     expect(res.manifest.appCommit).toBe("test-commit");
-    expect(res.manifest.inventoryVersion).toBe(10);
+    expect(res.manifest.inventoryVersion).toBe(11);
     expect(typeof res.manifest.schemaVersion).toBe("number");
     // SHA-256 in the manifest is the hash of the actual snapshot file.
     const fileBytes = fs.readFileSync(res.attempt.snapshotPath!);
@@ -484,7 +485,7 @@ describe("G0 v5 — MUST enforcement on the resolved preflight", () => {
     expect(res.manifest.tableCounts["episodes_fts"]).toBe(0);
     expect(res.manifest.tableCounts["vec_episodes"]).toBe(0);
     expect(res.manifest.tableCounts["fin_expense"]).toBe(0);
-    // Every one of the 26 remaining MUST tables carries its seeded row.
+    // Every MUST table carries its seeded row.
     for (const t of MUST_BE_NONEMPTY_TABLES) {
       expect(res.manifest.tableCounts[t]).toBeGreaterThan(0);
     }
@@ -499,26 +500,26 @@ describe("G0 v5 — MUST enforcement on the resolved preflight", () => {
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     // Build a second snapshot artifact that is identical except that
-    // `settings` (a MUST table) has been emptied, with a manifest that
+    // `spaces` (a MUST table) has been emptied, with a manifest that
     // honestly describes the modified file — so count reconciliation,
     // hash, and integrity all pass and ONLY the wiped-DB guard can fail.
-    const emptiedPath = nodePath.join(dir, "emptied-settings.db");
+    const emptiedPath = nodePath.join(dir, "emptied-spaces.db");
     fs.copyFileSync(res.attempt.snapshotPath!, emptiedPath);
     const raw = new BetterSqlite3(emptiedPath);
-    raw.exec(`DELETE FROM settings`);
+    raw.exec(`DELETE FROM spaces`);
     raw.close();
     const bytes = fs.readFileSync(emptiedPath);
     const manifest = {
       ...res.manifest,
       snapshotSha256: createHash("sha256").update(bytes).digest("hex"),
       snapshotBytes: bytes.length,
-      tableCounts: { ...res.manifest.tableCounts, settings: 0 },
+      tableCounts: { ...res.manifest.tableCounts, spaces: 0 },
     };
-    // Enforcement ON (the verify-level default): fails, naming settings,
+    // Enforcement ON (the verify-level default): fails, naming spaces,
     // and the must-be-nonempty failure is the ONLY failure.
     const on = verifySnapshotFile(emptiedPath, manifest);
     expect(on.ok).toBe(false);
-    expect(on.failures).toEqual(["must-be-nonempty table is empty in snapshot: settings"]);
+    expect(on.failures).toEqual(["must-be-nonempty table is empty in snapshot: spaces"]);
     // Enforcement OFF (the legacy explicit opt-out): the same artifact
     // verifies — the switch, not the artifact, decides.
     const off = verifySnapshotFile(emptiedPath, manifest, { enforceMustNonempty: false });

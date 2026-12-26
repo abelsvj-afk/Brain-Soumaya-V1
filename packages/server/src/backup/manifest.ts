@@ -172,7 +172,7 @@ export interface VerifyOptions {
    * amendment-B production preflight that once gated enforcement
    * closed under inventory v5 (2026-10-30): the three legitimately
    * empty tables were reclassified MAY-BE-EMPTY with causes, the
-   * remaining 26 MUST tables confirmed nonempty in production, and
+   * MUST tables confirmed nonempty in production, and
    * every production path now enforces by default.
    */
   enforceMustNonempty?: boolean;

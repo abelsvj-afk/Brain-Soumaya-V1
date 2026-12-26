@@ -26,6 +26,7 @@
 import * as nodePath from "node:path";
 import type { DbHandle } from "../db/client.js";
 import {
+  pruneLocalSnapshots,
   recordOffVolumeOutcome,
   runBackupAttempt,
   type BackupAttemptRow,
@@ -67,7 +68,7 @@ export interface BackupPipelineOptions {
    * open item is RESOLVED — the three legitimately-empty MUST tables
    * (episodes_fts, vec_episodes, fin_expense) were reclassified
    * MAY-BE-EMPTY with their causes recorded in backup/inventory.ts,
-   * and the remaining 26 MUST tables are all confirmed nonempty in
+   * and the remaining MUST tables hold a row in every database with an account (v11) in
    * production. A snapshot with any MUST table empty now FAILS the
    * attempt at the verify stage, naming the table(s). Callers may
    * still pass false explicitly (partial-brain fixtures in tests do);
@@ -131,9 +132,22 @@ export async function runBackupPipeline(
   if (pipelineInFlight) throw new BackupRunBusyError();
   pipelineInFlight = true;
   try {
+    // Before, so a nearly full volume has room for the new snapshot; after,
+    // so a failed attempt's copy doesn't sit there until the next run.
+    pruneLocal(handle, opts.dir);
     return await runBackupPipelineUnlocked(handle, opts);
   } finally {
+    pruneLocal(handle, opts.dir);
     pipelineInFlight = false;
+  }
+}
+
+/** Clean-up never decides the outcome of a backup. */
+function pruneLocal(handle: DbHandle, dir: string): void {
+  try {
+    pruneLocalSnapshots(handle, dir);
+  } catch (err) {
+    console.error("[backup] local snapshot clean-up failed:", err);
   }
 }
 
