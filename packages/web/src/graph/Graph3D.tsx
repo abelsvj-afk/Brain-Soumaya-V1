@@ -59,6 +59,7 @@ import { makeMoneySky, MONEY_SKY_BASE } from "./moneySky.js";
 import { getMoneySky } from "../api/finance.js";
 import { makeJourneyHubs, JOURNEY_HUBS_BASE } from "./journeyHubs.js";
 import { getJourneys } from "../api/journeys.js";
+import { useWindowSize } from "../hooks/useWindowSize.js";
 import { addBloom } from "./bloom.js";
 import { resolveGraphics, getGraphics, detectTier, type ResolvedGraphics } from "./graphicsConfig.js";
 import {
@@ -254,6 +255,7 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
   }, [selectedId]);
 
   const fgRef = useRef<any>(null);
+  const viewport = useWindowSize();
   // Galaxy Performance Isolation Mode (TEMPORARY diagnostic — see perfDiag.ts). Reads
   // `?galaxyDiag=1&...` once (cached in that module), so `diag.enabled` is false and
   // every category defaults to true unless the URL explicitly turns diagnostic mode
@@ -4463,6 +4465,10 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
   return (
     <ForceGraph3D
       ref={fgRef}
+      // Without these the library keeps the size it read at import, so a maximized or
+      // full-screened window shows black around the old canvas.
+      width={viewport.width}
+      height={viewport.height}
       graphData={data as any}
       backgroundColor={BG}
       showNavInfo={false}
