@@ -120,6 +120,7 @@ import {
 } from "../graph/scaleScene.js";
 import HarborControllerPanel from "./HarborControllerPanel.js";
 import CaptainsPanel from "./CaptainsPanel.js";
+import { attachWorldKeys } from "../graph/worldKeys.js";
 import { relicAnchorNow, setRelicRestingPlaces } from "../graph/relicAssets.js";
 import { getCaptain } from "../api/captains.js";
 import { pushToast, type ToastAction } from "./Toasts.js";
@@ -2623,6 +2624,16 @@ export default function WorldsSurface({
     host.addEventListener("pointercancel", onLookUp);
     host.addEventListener("wheel", onWheel, { passive: false });
     host.addEventListener("dblclick", onDouble);
+    const canFly = mode === "world" && !!currentWorld && currentWorld !== "deep-past" && !!PLACE_RULES[currentWorld] && !inside; // same rule as a tap
+    const detachKeys = attachWorldKeys({
+      host,
+      allowed: () => lookAllowedRef.current,
+      getLook: () => lookRef.current,
+      setLook: (look) => { lookRef.current = look; markLooked(); },
+      fly: canFly
+        ? () => { const r = host.getBoundingClientRect(); tapFly(r.left + r.width / 2, r.top + r.height / 2); }
+        : undefined,
+    });
 
     // Deep Past: the frame loop owns the mode refs; React state mirrors
     // are synced only on transitions (never per frame).
@@ -3359,6 +3370,7 @@ export default function WorldsSurface({
       host.removeEventListener("pointercancel", onLookUp);
       host.removeEventListener("wheel", onWheel);
       host.removeEventListener("dblclick", onDouble);
+      detachKeys();
       lookAllowedRef.current = false;
       gardenSceneRef.current = null;
       deepPastSceneRef.current = null;
