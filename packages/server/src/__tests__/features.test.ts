@@ -8,7 +8,7 @@ import { findCandidates, runSynthesis } from "../synthesis/engine.js";
 import { buildDailyDigest } from "../synthesis/dailyDigest.js";
 import { findConstellations } from "../ml/cluster.js";
 import { chat } from "../chat/graphrag.js";
-import { EconomyRepo, FUEL_START, FUEL_JOB_COST, FUEL_CAP } from "../economy.js";
+import { EconomyRepo, FUEL_START, FUEL_REGEN_CEILING, FUEL_JOB_COST, FUEL_CAP } from "../economy.js";
 import { StreakRepo } from "../streak.js";
 import { setPreference } from "../agent/notify/policy.js";
 import { GraphService } from "../graph/service.js";
@@ -187,6 +187,16 @@ describe("celestial economy — fuel", () => {
     const after = econ.get();
     expect(after).toBeGreaterThan(FUEL_START + 5); // ≈ +10 at 2/hour
     expect(after).toBeLessThanOrEqual(FUEL_CAP);
+  });
+
+  it("regen stops at its ceiling, and never takes earned fuel away", () => {
+    const backdate = (id: string) => handle.sqlite.prepare(`UPDATE space_meta SET updated_at = datetime('now','-30 days') WHERE space_id = ?`).run(id);
+    const idle = new EconomyRepo(handle, "spaceIdle");
+    idle.get(); backdate("spaceIdle");
+    expect(idle.get()).toBe(FUEL_REGEN_CEILING);
+    const earned = new EconomyRepo(handle, "spaceEarned");
+    earned.add(120); backdate("spaceEarned");
+    expect(earned.get()).toBe(FUEL_START + 120);
   });
 });
 

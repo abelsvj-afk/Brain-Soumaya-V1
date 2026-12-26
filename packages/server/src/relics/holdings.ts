@@ -35,7 +35,7 @@
 import { randomUUID } from "node:crypto";
 import {
   RELICS, RELIC_BY_ID, RELIC_BLESSINGS, RELIC_COPY_LIMITS, MAX_HELD_RELICS,
-  RELIC_ANCHOR_POINTS, RELIC_THREADS, relicCodexKey, eternityGateOpen, eligibleExchangeThreads,
+  RELIC_ANCHOR_POINTS, RELIC_THREADS, relicCodexKey, eternityGateOpen, isPeopleRelic, playerEternityGateOpen, COPIES_FOR_EVERYONE, eligibleExchangeThreads,
   type EternityGateHoldings, type RelicCodexView, type RelicExchangeView, type RelicGateView, type RelicHoldingView,
   type RelicProvenanceEventView, type RelicReturnView, type RelicStirringView, type RelicsStateView,
 } from "@brain/shared";
@@ -162,6 +162,7 @@ const migratedHandles = new WeakSet<object>();
  * re-run of the claims migration can never extend eligibility to spaces
  * created after ship.
  */
+const PEOPLE_GATE_RULE_KEY = "relic_gate_people_rule_applied";
 export const LEGACY_ELIGIBILITY_MARKED_KEY = "relic_legacy_eligibility_marked";
 
 export class RelicHoldingsStore {
@@ -187,7 +188,7 @@ export class RelicHoldingsStore {
       // exists as a relic_holdings row already and converts through
       // convertSeedHoldings below; it never needs this path.
       if (RELIC_BY_ID.get(id)?.tierClass === "seed") continue;
-      const res = ins.run(r.space_id, id, nowIso, this.currentAnchorFor(id));
+      const res = ins.run(r.space_id, id, nowIso, this.currentAnchorFor(id, r.space_id));
       inserted += Number(res.changes ?? 0);
     }
     this.markLegacyEligibilityOnce();
@@ -247,6 +248,8 @@ export class RelicHoldingsStore {
       // I-3: the same lazy boot records gate permanence for spaces that
       // already crossed to Eternity (idempotent — see backfillGateOpened).
       this.backfillGateOpened();
+      this.keepGatesOpenFromBeforePeopleRule();
+      this.replaceStrandedPrivateCopies();
       // Tier implementation (2026-10-30): the same lazy boot converts
       // any pre-existing holdings of Seed-class relics — the Seed
       // lifecycle admits no owned state (idempotent, atomic per
@@ -271,6 +274,7 @@ export class RelicHoldingsStore {
     return {
       witnessWithoutName: found.includes("witness-without-a-name"),
       otherRelicCount: found.filter((id) => id !== "witness-without-a-name").length,
+      peopleRelic: found.some(isPeopleRelic),
     };
   }
   /** Fix (a): has this space's gate completion been recorded? (Reads fall back to the arrived-journey derivation when no record exists yet.) */
@@ -296,7 +300,7 @@ export class RelicHoldingsStore {
    * one implementation, every relic write path.
    */
   recordGateCompletionIfComplete(spaceId: string): void {
-    if (!eternityGateOpen(this.foundIds(spaceId))) return;
+    if (!playerEternityGateOpen(this.foundIds(spaceId))) return;
     try {
       this.h.sqlite.prepare(`INSERT OR IGNORE INTO relic_gate_opened (space_id) VALUES (?)`).run(spaceId);
     } catch { /* bare handle without the I-3 table: reads fall back to the arrived-journey derivation */ }
@@ -319,6 +323,44 @@ export class RelicHoldingsStore {
       return Number(res.changes ?? 0);
     } catch { return 0; }
   }
+  /**
+   * 2026-12-26: the player's gate now also asks for a relic from the People
+   * world. Any brain whose set already satisfied the old rule (Witness plus any
+   * two) keeps its open gate. Runs once per database: a set completed later
+   * answers to the new rule.
+   */
+  keepGatesOpenFromBeforePeopleRule(): void {
+    try {
+      this.h.sqlite.transaction(() => {
+        if (this.h.sqlite.prepare(`SELECT 1 FROM settings WHERE key = ?`).get(PEOPLE_GATE_RULE_KEY)) return;
+        const spaces = this.h.sqlite.prepare(`SELECT DISTINCT space_id FROM relic_holdings`).all() as { space_id: string }[];
+        const open = this.h.sqlite.prepare(`INSERT OR IGNORE INTO relic_gate_opened (space_id) VALUES (?)`);
+        for (const { space_id } of spaces) if (eternityGateOpen(this.foundIds(space_id))) open.run(space_id);
+        this.h.sqlite.prepare(`INSERT INTO settings (key, value) VALUES (?, '1')`).run(PEOPLE_GATE_RULE_KEY);
+      }).immediate();
+    } catch { /* bare handle without the full schema */ }
+  }
+
+  /** Private relics let go so often they ran out of places are waiting where no one can find them: put them back in the world (see chooseReturnAnchor). */
+  replaceStrandedPrivateCopies(): void {
+    try {
+      this.h.sqlite.transaction(() => {
+        const stranded = this.h.sqlite.prepare(
+          `SELECT copy_id, relic_id FROM relic_copies WHERE state = 'return-pool' AND scope_space_id IS NOT NULL`,
+        ).all() as { copy_id: string; relic_id: string }[];
+        for (const c of stranded) {
+          const anchorKey = this.chooseReturnAnchor(c.copy_id);
+          const world = RELIC_BY_ID.get(c.relic_id)?.world ?? null;
+          if (!anchorKey || !world) continue;
+          this.h.sqlite.prepare(
+            `UPDATE relic_copies SET state = 'placed', world = ?, anchor_key = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE copy_id = ?`,
+          ).run(world, anchorKey, c.copy_id);
+          this.recordEvent(c.copy_id, "placed", { world, anchorKey });
+        }
+      }).immediate();
+    } catch { /* bare handle without the I-2 tables */ }
+  }
+
   /**
    * Tier implementation (2026-10-30, decisions doc §6 — the flagged
    * riskiest point): the one-time conversion of pre-existing Seed
@@ -615,6 +657,17 @@ export class RelicHoldingsStore {
       `SELECT anchor_key FROM relic_copies WHERE relic_id = ? AND state = 'placed' AND scope_space_id IS ? AND copy_id != ? AND anchor_key IS NOT NULL`,
     ).all(copy.relic_id, copy.scope_space_id, copyId) as { anchor_key: string }[]).map((r) => r.anchor_key));
     for (const a of anchors) if (!history.has(a.anchorKey) && !occupied.has(a.anchorKey)) return a.anchorKey;
+    // A private relic is that brain's ONLY copy: waiting forever in the return pool
+    // means it can never be found again. Once it has rested everywhere, it takes the
+    // place it left longest ago. Shared copies keep the rule — others still circulate.
+    if (copy.scope_space_id !== null) {
+      const longestAgo = this.h.sqlite.prepare(
+        `SELECT anchor_key FROM relic_copy_events WHERE copy_id = ? AND kind IN ('genesis','placed') AND anchor_key IS NOT NULL
+         GROUP BY anchor_key ORDER BY MAX(id) ASC`,
+      ).all(copyId) as { anchor_key: string }[];
+      const known = new Set(anchors.map((a) => a.anchorKey));
+      return longestAgo.find((r) => known.has(r.anchor_key) && !occupied.has(r.anchor_key))?.anchor_key ?? null;
+    }
     return null;
   }
 
@@ -732,12 +785,14 @@ export class RelicHoldingsStore {
    * (placed) copy's anchor when one rests; else the most recent legacy
    * return's destination; else the definition's first real anchor.
    */
-  currentAnchorFor(relicId: string): string {
+  currentAnchorFor(relicId: string, spaceId: string): string {
+    // Scoped like the award core: another brain's private copy is not in this world.
+    const scope = scopeFor(relicId, spaceId);
     try {
-      const placed = this.h.sqlite.prepare(`SELECT anchor_key FROM relic_copies WHERE relic_id = ? AND state = 'placed' AND anchor_key IS NOT NULL ORDER BY updated_at DESC, copy_id ASC LIMIT 1`).get(relicId) as { anchor_key: string } | undefined;
+      const placed = this.h.sqlite.prepare(`SELECT anchor_key FROM relic_copies WHERE relic_id = ? AND scope_space_id IS ? AND state = 'placed' AND anchor_key IS NOT NULL ORDER BY updated_at DESC, copy_id ASC LIMIT 1`).get(relicId, scope) as { anchor_key: string } | undefined;
       if (placed?.anchor_key) return placed.anchor_key;
     } catch { /* bare handle without the I-2 tables: fall through to the legacy read */ }
-    const ret = this.h.sqlite.prepare(`SELECT to_anchor FROM relic_returns WHERE relic_id = ? AND to_anchor IS NOT NULL ORDER BY id DESC LIMIT 1`).get(relicId) as { to_anchor: string } | undefined;
+    const ret = this.h.sqlite.prepare(`SELECT to_anchor FROM relic_returns WHERE relic_id = ? AND (? IS NULL OR space_id = ?) AND to_anchor IS NOT NULL ORDER BY id DESC LIMIT 1`).get(relicId, scope, scope) as { to_anchor: string } | undefined;
     if (ret?.to_anchor) return ret.to_anchor;
     return firstAnchorKey(relicId);
   }
@@ -1109,7 +1164,7 @@ export class RelicHoldingsStore {
     const tx = this.h.sqlite.transaction(() => {
       for (const id of relicIds) {
         if (!RELIC_BY_ID.has(id)) continue;
-        const anchor = this.currentAnchorFor(id);
+        const anchor = this.currentAnchorFor(id, spaceId);
         const res = this.h.sqlite.prepare(
           `INSERT OR IGNORE INTO relic_holdings (space_id, relic_id, found_at, test_only, held, held_at, anchor_key) VALUES (?, ?, ?, 0, 0, NULL, ?)`,
         ).run(spaceId, id, nowIso, anchor);
@@ -1442,6 +1497,7 @@ export class RelicHoldingsStore {
     const lim = RELIC_COPY_LIMITS[relicId];
     if (!lim) return "A copy in the shared pool.";
     if (lim.scarcityClass === "private") return "A copy made for your brain alone.";
+    if (lim.limit === COPIES_FOR_EVERYONE) return "Every brain can find one.";
     if (lim.limit !== null) return `One of at most ${lim.limit} copies in the shared pool.`;
     return "A copy in the shared pool.";
   }
@@ -1609,13 +1665,16 @@ export class RelicHoldingsStore {
       } catch { openedBefore = false; }
     }
     const found = new Set(this.foundIds(spaceId));
-    const open = openedBefore || eternityGateOpen(found);
+    const open = openedBefore || playerEternityGateOpen(found);
     let missingPlain = "The way to Eternity's world is open to you.";
     if (!open) {
       const missing: string[] = [];
       if (!found.has("witness-without-a-name")) missing.push("the Witness Without a Name");
       const others = [...found].filter((id) => id !== "witness-without-a-name").length;
-      if (others < 2) missing.push(others === 0 ? "any two other relics" : "one more relic");
+      const people = [...found].some(isPeopleRelic);
+      if (others === 0) missing.push("two other relics, one of them found in the People world");
+      else if (others === 1) missing.push(people ? "one more relic" : "one more relic, found in the People world");
+      else if (!people) missing.push("a relic found in the People world");
       missingPlain = `The gate is still closed. Still needed: ${missing.join(" and ")}.`;
     }
     return { open, openedBefore, missingPlain };
@@ -1627,10 +1686,11 @@ export class RelicHoldingsStore {
     const held = this.heldIds(spaceId);
     const buffs = buffsForSpace(this.h, spaceId);
     const currentAnchorByRelic: Record<string, string> = {};
-    for (const def of RELICS) currentAnchorByRelic[def.id] = this.currentAnchorFor(def.id);
+    for (const def of RELICS) currentAnchorByRelic[def.id] = this.currentAnchorFor(def.id, spaceId);
     const placeIds = this.placeUnlockedIds(spaceId);
     return {
-      found: rows.map((r) => r.relic_id),
+      // A Seed is spent the moment it is found, so it never has a holding row — but it WAS found.
+      found: [...new Set([...rows.map((r) => r.relic_id), ...seedEffectIdsForSpace(this.h, spaceId)])],
       held,
       holdings: rows.map((r) => ({
         relicId: r.relic_id, name: RELIC_BY_ID.get(r.relic_id)?.name ?? r.relic_id,

@@ -738,7 +738,7 @@ describe("C9 — the People gate (P3-3, Q1, server-enforced)", () => {
 });
 
 describe("Eternity's gate (B-01): key + two relics, then a three-leg chain", () => {
-  const HOLDINGS = () => ({ witnessWithoutName: true, otherRelicCount: 2 });
+  const HOLDINGS = () => ({ witnessWithoutName: true, otherRelicCount: 2, peopleRelic: true });
   // The three-leg chain now costs by distance (8 + 14 + 16 = 38 fuel) — more than a brain starts with, so the tests top up.
   const travelWithHoldings = (space = "spaceA") => {
     new EconomyRepo(handle, space).add(150);
@@ -843,11 +843,12 @@ describe("Eternity's gate (B-01): key + two relics, then a three-leg chain", () 
   });
 
   it("the key alone, or two others without the key, does not open the gate", () => {
-    const keyOnly = new TravelRepo(handle, "spaceA", () => ({ witnessWithoutName: true, otherRelicCount: 0 }));
+    const keyOnly = new TravelRepo(handle, "spaceA", () => ({ witnessWithoutName: true, otherRelicCount: 0, peopleRelic: false }));
     expect(keyOnly.getState(T0).eternityReachable).toBe(false);
     const othersOnly = new TravelRepo(handle, "spaceA", () => ({
       witnessWithoutName: false,
       otherRelicCount: 5,
+      peopleRelic: true,
     }));
     expect(othersOnly.getState(T0).eternityReachable).toBe(false);
   });

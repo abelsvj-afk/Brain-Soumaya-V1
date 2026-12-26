@@ -21,6 +21,9 @@ import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
+import { useScarceRelics } from "./scarceRelics.js";
+
+useScarceRelics();
 
 /**
  * Relic Buffs v2 acceptance evidence (design note v2 §13). Criterion ids are
@@ -225,8 +228,8 @@ describe("owner scarcity switch (A10–A12)", () => {
 });
 
 describe("gate wiring with the REAL holdings callback (A13–A15, A25)", () => {
-  it("A13: Witness + any two admits at the far end of a valid chain; without the Witness, or with only one other, it refuses and charges nothing", () => {
-    give("s1", "witness-without-a-name"); give("s1", "harbor-nail"); give("s1", "dawn-leaf");
+  it("A13: Witness + two others, one from People, admits at the far end of a valid chain; without the Witness, or with only one other, it refuses and charges nothing", () => {
+    give("s1", "witness-without-a-name"); give("s1", "harbor-nail"); give("s1", "hearth-ember");
     const t = travelWith("s1");
     driftLeg(t, "a1", "great-station", T0);
     driftLeg(t, "a2", "growing-place", T0 + 60_000);
@@ -241,14 +244,20 @@ describe("gate wiring with the REAL holdings callback (A13–A15, A25)", () => {
     expect(() => t2.depart({ clientKey: "b3", kind: "warp", destination: "eternity" }, T0 + 120_000)).toThrowError(/Witness Without a Name/);
     expect(new EconomyRepo(handle, "s2").get()).toBeCloseTo(fuelBefore, 1);
 
-    give("s3", "witness-without-a-name"); give("s3", "harbor-nail"); // only one other
+    give("s4", "witness-without-a-name"); give("s4", "harbor-nail"); give("s4", "basin-stone"); // two others, none from People
+    const t4 = travelWith("s4");
+    driftLeg(t4, "g1", "great-station", T0);
+    driftLeg(t4, "g2", "growing-place", T0 + 60_000);
+    expect(() => t4.depart({ clientKey: "g3", kind: "drift", destination: "eternity" }, T0 + 120_000)).toThrowError(/People world/);
+
+    give("s3", "witness-without-a-name"); give("s3", "hearth-ember"); // only one other
     const t3 = travelWith("s3");
     driftLeg(t3, "c1", "great-station", T0);
     driftLeg(t3, "c2", "growing-place", T0 + 60_000);
     expect(() => t3.depart({ clientKey: "c3", kind: "drift", destination: "eternity" }, T0 + 120_000)).toThrowError(TravelError);
   });
   it("A14: after one arrived Eternity journey, the gate admits the same space with an empty found set", () => {
-    give("s1", "witness-without-a-name"); give("s1", "harbor-nail"); give("s1", "dawn-leaf");
+    give("s1", "witness-without-a-name"); give("s1", "harbor-nail"); give("s1", "hearth-ember");
     const t = travelWith("s1");
     driftLeg(t, "d1", "great-station", T0);
     driftLeg(t, "d2", "growing-place", T0 + 60_000);
@@ -267,7 +276,7 @@ describe("gate wiring with the REAL holdings callback (A13–A15, A25)", () => {
     expect(again.state).toBe("arming");
   });
   it("A15: one distinct intermediate, or a turn-back, is refused; both §9 worked examples are admitted", () => {
-    const setup = (space: string) => { give(space, "witness-without-a-name"); give(space, "harbor-nail"); give(space, "dawn-leaf"); return travelWith(space); };
+    const setup = (space: string) => { give(space, "witness-without-a-name"); give(space, "harbor-nail"); give(space, "hearth-ember"); return travelWith(space); };
     const t1 = setup("w1");
     driftLeg(t1, "e1", "great-station", T0);
     expect(() => t1.depart({ clientKey: "e2", kind: "drift", destination: "eternity" }, T0 + 60_000)).toThrowError(/step by step/);
@@ -468,10 +477,10 @@ describe("migration (A24–A25)", () => {
     expect(s.claimFind("newbie", "harbor-nail", "great-station").ok).toBe(false);
   });
   it("A25: migrated holdings satisfy the gate exactly like new finds", () => {
-    // The third migrated find is the Basin Stone (the Dawn Leaf
+    // The third migrated find is the Hearth Ember (the Dawn Leaf
     // played this role pre-tier; a Seed's codex row is a discovery
     // now, not a holding, so it cannot be one of the gate's two).
-    handle.sqlite.prepare(`INSERT INTO codex_claims (space_id, reward_key) VALUES ('s1', 'relic-harbor-nail'), ('s1', 'relic-witness-without-a-name'), ('s1', 'relic-basin-stone')`).run();
+    handle.sqlite.prepare(`INSERT INTO codex_claims (space_id, reward_key) VALUES ('s1', 'relic-harbor-nail'), ('s1', 'relic-witness-without-a-name'), ('s1', 'relic-hearth-ember')`).run();
     const s = store();
     s.ensureMigrated();
     const t = travelWith("s1");
@@ -498,7 +507,7 @@ describe("legacy-sync eligibility (P1 fix — the sync is scoped to genuine pre-
     expect(out).toEqual({ synced: false, added: [] });
     expect(holdingsCount("post-ship")).toBe(0);
     expect(s.poolCount("witness-without-a-name")).toBe(3);
-    expect(s.gateHoldings("post-ship")).toEqual({ witnessWithoutName: false, otherRelicCount: 0 });
+    expect(s.gateHoldings("post-ship")).toEqual({ witnessWithoutName: false, otherRelicCount: 0, peopleRelic: false });
     // A space with no space_meta row at all is refused the same way
     // (absence of the migration's marker = NOT eligible).
     expect(s.syncLegacy("no-row-space", ["harbor-nail"])).toEqual({ synced: false, added: [] });

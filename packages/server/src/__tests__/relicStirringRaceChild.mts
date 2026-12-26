@@ -11,8 +11,12 @@
  * Exactly one racer may win the pool's last copy, whichever kind it is.
  */
 import { existsSync, writeFileSync } from "node:fs";
+import { RELIC_COPY_LIMITS } from "@brain/shared";
 import { createDb } from "../db/client.js";
 import { RelicClaimService } from "../relics/claims.js";
+
+// These races are over the LAST copy, so the Nail needs its old limit here too (see scarceRelics.ts).
+RELIC_COPY_LIMITS["harbor-nail"]!.limit = 7;
 
 const [dbPath, mode, spaceId, goFile, readyFile, anchorJson] = process.argv.slice(2);
 const handle = createDb(dbPath!);

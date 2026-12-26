@@ -98,7 +98,7 @@ export const WORLD_CHART: readonly {
   {
     key: ETERNITY_WORLD_KEY,
     name: "Eternity's World",
-    blurb: "The furthest world — a white void where Eternity himself stands. The way there runs through two other worlds, and the gate opens only for those carrying the Witness and two other relics.",
+    blurb: "The furthest world — a white void where Eternity himself stands. The way there runs through two other worlds, and the gate opens only for those carrying the Witness and two other relics, one of them found among your People.",
     gated: true,
   },
 ];

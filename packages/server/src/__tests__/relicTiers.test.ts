@@ -16,6 +16,9 @@ import {
   RELICS, RELIC_BY_ID, RELIC_BLESSINGS, RELIC_ANCHOR_POINTS,
   RELIC_COPY_LIMITS, FUEL_REGEN_FLOOR_PER_HOUR,
 } from "@brain/shared";
+import { useScarceRelics } from "./scarceRelics.js";
+
+useScarceRelics();
 
 /**
  * Relics tier implementation (O-R5 ruled 2026-10-30; decisions doc
@@ -416,13 +419,13 @@ describe("the holdings migration — pre-existing Seed holdings convert once, at
   it("gate permanence is recorded BEFORE the conversion can drop the found set below completion", () => {
     giveOwnedCopy("mig", "witness-without-a-name", { held: false });
     giveOwnedCopy("mig", "mooring-ring", { held: true });
-    giveOwnedCopy("mig", "harbor-nail", { held: false });
+    giveOwnedCopy("mig", "hearth-ember", { held: false });
     store().ensureMigrated();
-    // The Ring is gone from the found set (witness + nail = one other
+    // The Ring is gone from the found set (witness + ember = one other
     // relic — below B-01 on its face), yet the gate stands open: its
     // completion was recorded inside the conversion, from the set as
     // it stood the moment before.
-    expect(store().foundIds("mig")).toEqual(["witness-without-a-name", "harbor-nail"]);
+    expect(store().foundIds("mig")).toEqual(["witness-without-a-name", "hearth-ember"]);
     expect(store().gateOpenedRecorded("mig")).toBe(true);
     expect(store().gateView("mig").open).toBe(true);
   });

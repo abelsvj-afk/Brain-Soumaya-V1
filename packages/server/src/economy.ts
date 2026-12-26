@@ -33,7 +33,7 @@ export function postedExchangeValue(_relicId: string): PostedExchangeValue {
  *
  * Meanings, for reference: FUEL_CAP is a roomy tank so earnings can be banked rather
  * than hitting the ceiling. EARN_MEMORY is the main income and should feel rewarding.
- * FUEL_REGEN_PER_HOUR is a slow passive trickle (≈2.5 days empty→full) so Soumaya keeps
+ * FUEL_REGEN_PER_HOUR is a slow passive trickle, up to FUEL_REGEN_CEILING, so Soumaya keeps
  * working even for an idle brain — at 6/hr regen alone overfilled the tank in under a
  * day and earning stopped meaning anything; the real USD budget is still the hard cap.
  */
@@ -52,6 +52,7 @@ export {
   EARN_JOURNEY_COMPLETE,
   EARN_JOURNEY_DRIFT,
   FUEL_REGEN_PER_HOUR,
+  FUEL_REGEN_CEILING,
   ACTION_DONE_MIN_AGE_MINUTES,
   LOW_FUEL_THRESHOLD,
   EARN_THOUGHT_DAILY_CAP,
@@ -62,6 +63,7 @@ import {
   FUEL_CAP,
   FUEL_JOB_COST,
   FUEL_REGEN_PER_HOUR,
+  FUEL_REGEN_CEILING,
   WARP_COST,
   ACTION_DONE_MIN_AGE_MINUTES,
 } from "@brain/shared";
@@ -92,7 +94,8 @@ export class EconomyRepo {
       .prepare(`SELECT fuel, updated_at FROM space_meta WHERE space_id = ?`)
       .get(this.spaceId) as { fuel: number; updated_at: string } | undefined;
     const buffs = buffsForSpace(this.h, this.spaceId); const cap = buffs.fuelCap;
-    if (!row || row.fuel >= cap) return; // already full — nothing to accrue
+    const ceiling = Math.min(FUEL_REGEN_CEILING, cap);
+    if (!row || row.fuel >= ceiling) return; // above here fuel is earned, not given
     const ts = row.updated_at;
     const ms = Date.parse(ts?.includes("T") ? ts : `${(ts ?? "").replace(" ", "T")}Z`);
     if (Number.isNaN(ms)) return;
@@ -100,7 +103,7 @@ export class EconomyRepo {
     if (hours <= 0) return;
     const regen = hours * buffs.fuelRegenPerHour;
     if (regen < 0.1) return; // wait for a meaningful chunk; updated_at stays so it keeps accruing
-    const next = clamp(row.fuel + regen, 0, cap);
+    const next = clamp(row.fuel + regen, 0, ceiling);
     this.h.sqlite
       .prepare(`UPDATE space_meta SET fuel = ?, updated_at = CURRENT_TIMESTAMP WHERE space_id = ?`)
       .run(next, this.spaceId);

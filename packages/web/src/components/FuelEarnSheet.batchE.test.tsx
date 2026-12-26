@@ -32,7 +32,7 @@ describe("REG-053 — earn sheet covers every earn/spend path", () => {
     expect(screen.getByText("Commission a warming")).toBeTruthy();
     expect(screen.getByText("−25")).toBeTruthy();
     expect(screen.getByText("Warp between worlds")).toBeTruthy();
-    expect(screen.getByText("−10")).toBeTruthy();
+    expect(screen.getByText("−3 to −19")).toBeTruthy();
     expect(screen.getByText("Fast-flight burn")).toBeTruthy();
     expect(screen.getByText("up to −5")).toBeTruthy();
     expect(screen.getByText("Deep jobs (her research)")).toBeTruthy();

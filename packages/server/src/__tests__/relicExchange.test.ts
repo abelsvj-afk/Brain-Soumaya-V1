@@ -16,6 +16,9 @@ import {
   RELIC_BY_ID, RELIC_ANCHOR_POINTS, RELIC_THREADS,
   type RelicThreadDef, type RelicTierClass,
 } from "@brain/shared";
+import { useScarceRelics } from "./scarceRelics.js";
+
+useScarceRelics();
 
 /**
  * Relics I-6 acceptance evidence, the Legacy exchange + Station-gated

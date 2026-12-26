@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import { TRAVEL_CANCEL_WINDOW_SECONDS, WORLDS_TRAVEL_ENABLED, RELIC_ANCHOR_POINTS, RELIC_DWELL_MS, relicCodexKey, relicsForWorld } from "@brain/shared";
+import { TRAVEL_CANCEL_WINDOW_SECONDS, WORLDS_TRAVEL_ENABLED, RELIC_DWELL_MS, relicCodexKey, relicsForWorld } from "@brain/shared";
 import { useTravel } from "../hooks/useTravel.js";
 import { recallHome } from "../api/travel.js";
 import { getJourneys, journeyLinks } from "../api/journeys.js";
@@ -120,6 +120,7 @@ import {
 } from "../graph/scaleScene.js";
 import HarborControllerPanel from "./HarborControllerPanel.js";
 import CaptainsPanel from "./CaptainsPanel.js";
+import { relicAnchorNow, setRelicRestingPlaces } from "../graph/relicAssets.js";
 import { getCaptain } from "../api/captains.js";
 import { pushToast, type ToastAction } from "./Toasts.js";
 import { useStoryNotice } from "../hooks/useStoryNotice.js";
@@ -791,6 +792,9 @@ export default function WorldsSurface({
   // Adopt the hook's view only as the FIRST load (review P2-3): a late
   // hook fetch must never overwrite a fresher claim answer's state.
   useEffect(() => { if (relicBuffs) setRelicState((prev) => prev ?? relicBuffs); }, [relicBuffs]);
+  // A relic released from the Codex panel arrives here through relicBuffs; a claim, through relicState.
+  useEffect(() => { if (relicBuffs) setRelicRestingPlaces(relicBuffs.currentAnchorByRelic ?? {}); }, [relicBuffs]);
+  useEffect(() => { if (relicState) setRelicRestingPlaces(relicState.currentAnchorByRelic ?? {}); }, [relicState]);
   const [claimNotices, setClaimNotices] = useState<Record<string, string>>({});
   const [dismissed, setDismissed] = useState(false);
   // The scene layer never takes over the screen just because the SERVER remembers where you
@@ -1995,7 +1999,7 @@ export default function WorldsSurface({
   // hunt surface (scan pulse readout, free movement) is I-7.
   const onFindRelic = async (relic: RelicDef) => {
     if (!spaceId || settlingRelic) return;
-    const anchor = RELIC_ANCHOR_POINTS[relic.id]?.[0];
+    const anchor = relicAnchorNow(relic.id);
     if (!anchor) {
       setFindError("That glimmer has no resting place yet — it cannot be claimed.");
       return;
@@ -3857,7 +3861,7 @@ export default function WorldsSurface({
                 glimmer={r.glimmer}
                 settling={settlingRelic === r.id}
                 onLookCloser={() => onGlimmerLookCloser(r)}
-                scanPosition={RELIC_ANCHOR_POINTS[r.id]?.[0] ? [...RELIC_ANCHOR_POINTS[r.id]![0]!.position] : [0, 0, 0]}
+                scanPosition={[...(relicAnchorNow(r.id)?.position ?? [0, 0, 0])]}
                 stirring={(() => { const list = (relicState?.stirrings ?? []).filter((s) => s.relicId === r.id); return list.find((s) => s.state === "open") ?? list[list.length - 1] ?? null; })()}
                 notice={claimNotices[r.id] ?? null}
               />

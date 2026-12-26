@@ -28,7 +28,7 @@ function makeState(over: Partial<RelicsStateView> = {}): RelicsStateView {
       { relicId: "dawn-leaf", name: "The Dawn Leaf", held: false, testOnly: false, anchorKey: "dawn-leaf:resting-place-one", blessing: { status: "cut", giftPlain: "It lends no blessing yet.", costPlain: "No trade-off.", cutReason: "It lends no blessing yet — the app has no way for partial milestones to feed progress, so there is nothing for it to change." } },
     ],
     buffs: { fuelCap: 200, fuelRegenPerHour: 3.5, reviewEarn: 3, linkEarn: 2, discoveryEarn: 4, driftBonus: 3, driftDailyCap: 2, riseWindowDays: 30, riseWindowSetBy: null, riseWindowOverruled: [], growthMultiplier: 1, emotionalSwingMultiplier: 1, risenHold: false },
-    gate: { open: false, openedBefore: false, missingPlain: "The gate is still closed. Still needed: the Witness Without a Name and any two other relics." },
+    gate: { open: false, openedBefore: false, missingPlain: "The gate is still closed. Still needed: the Witness Without a Name and two other relics, one of them found in the People world." },
     recentDepartures: [],
     isOwnerSpace: false,
     scarcityOff: false,
@@ -87,6 +87,7 @@ describe("RelicBlessings (v2 §11, A10/A23 web halves)", () => {
       found: ["witness-without-a-name", "harbor-nail", "dawn-leaf"],
       holdings: [
         { relicId: "witness-without-a-name", name: "The Witness Without a Name", held: false, testOnly: false, anchorKey: "a", blessing: { status: "gate-key", giftPlain: "It is the key to Eternity's gate.", costPlain: "No trade-off." } },
+        { relicId: "hearth-ember", name: "The Hearth Ember", held: false, testOnly: false, anchorKey: "b", blessing: { status: "live", giftPlain: "Warmth.", costPlain: "No trade-off." } },
         ...makeState().holdings,
       ],
       gate: { open: false, openedBefore: false, missingPlain: "The gate is still closed." },

@@ -2,7 +2,9 @@ import * as THREE from "three";
 import { disposeObject3D } from "./graph3dHelpers.js";
 import { gltfLoader, noteModelFallback } from "./gltf.js";
 import {
+  RELIC_ANCHOR_POINTS,
   relicsForWorld,
+  type RelicAnchorDef,
   type RelicDef,
   type RelicWorld,
 } from "@brain/shared";
@@ -203,6 +205,7 @@ export function placeWorldRelics(
   onVisible?: (slug: string) => void,
 ): () => void {
   let cancelled = false;
+  const mine: THREE.Object3D[] = [];
   const defs: RelicDef[] = relicsForWorld(world).filter((d) => d.discoverable);
   for (const def of defs) {
     const anchor = RELIC_ANCHORS[def.id];
@@ -227,16 +230,41 @@ export function placeWorldRelics(
       glow.scale.setScalar(44);
       glow.name = `relic-glow-${def.id}`;
       holder.add(glow);
-      holder.position.set(
-        anchor.position[0],
-        anchor.position[1],
-        anchor.position[2],
-      );
+      moveToRestingPlace(def.id, holder);
       parent.add(holder);
+      placed.set(holder, def.id);
+      mine.push(holder);
       onVisible?.(def.id);
     });
   }
   return () => {
     cancelled = true;
+    for (const holder of mine) placed.delete(holder);
   };
+}
+
+/** Relics standing in a live scene, so one that moves can be moved. */
+const placed = new Map<THREE.Object3D, string>();
+/** Relic id → the anchor its copy rests at now (the server's word). */
+let restingAt: Readonly<Record<string, string>> = {};
+
+/**
+ * Tell the scenes where each relic rests. A relic that was let go comes to rest
+ * somewhere new; the scene used to keep showing it at its first place, where the
+ * server (rightly) said nothing was in reach.
+ */
+export function setRelicRestingPlaces(places: Readonly<Record<string, string>>): void {
+  restingAt = places;
+  for (const [holder, id] of placed) moveToRestingPlace(id, holder);
+}
+
+/** Where a relic rests now: the server's anchor, else its first. */
+export function relicAnchorNow(relicId: string): RelicAnchorDef | undefined {
+  const anchors = RELIC_ANCHOR_POINTS[relicId] ?? [];
+  return anchors.find((a) => a.anchorKey === restingAt[relicId]) ?? anchors[0];
+}
+
+function moveToRestingPlace(relicId: string, holder: THREE.Object3D): void {
+  const at = relicAnchorNow(relicId)?.position ?? RELIC_ANCHORS[relicId]?.position;
+  if (at) holder.position.set(at[0], at[1], at[2]);
 }

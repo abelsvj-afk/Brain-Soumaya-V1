@@ -7,6 +7,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { useScarceRelics } from "./scarceRelics.js";
+
+useScarceRelics();
 
 /**
  * Relics I-2 acceptance evidence (implementation design §4.2/§4.3, §6
@@ -165,7 +168,7 @@ describe("claims bind copies (I-2)", () => {
 });
 
 describe("fix (c) — per-copy placement history", () => {
-  it("one copy cycles through its anchors without ever revisiting one, then waits honestly in return-pool", () => {
+  it("a private copy visits every anchor before repeating one, and never strands", () => {
     const set = anchorsOf("basin-stone");
     expect(set.length).toBeGreaterThanOrEqual(3);
     const seen: string[] = [];
@@ -185,15 +188,39 @@ describe("fix (c) — per-copy placement history", () => {
       if (cycle < set.length - 1) {
         expect(view!.toAnchor).toBe(set[cycle + 1]);
       } else {
-        // History exhausted: the copy waits in return-pool rather than
-        // being placed somewhere it has already been (ruling 2).
-        expect(view!.toAnchor).toBeNull();
-        expect(copies("basin-stone").find((c) => c.copy_id === copyId)!.state).toBe("return-pool");
+        // Rested everywhere: this brain's only copy goes back to the
+        // place it left longest ago, so it can still be found.
+        expect(view!.toAnchor).toBe(set[0]);
+        expect(copies("basin-stone").find((c) => c.copy_id === copyId)!.state).toBe("placed");
       }
     }
     expect(seen).toEqual(set); // registry order, each exactly once
     // relic_returns stops receiving new rows from this increment on.
     expect((handle.sqlite.prepare(`SELECT COUNT(*) AS n FROM relic_returns`).get() as { n: number }).n).toBe(0);
+  });
+
+  it("a private copy already stranded in the return pool is put back where it can be found", () => {
+    store().claimFind("s1", "basin-stone", "deep-past");
+    const id = holdingCopyId("s1", "basin-stone")!;
+    store().release("s1", "basin-stone");
+    handle.sqlite.prepare(`UPDATE relic_copies SET state = 'return-pool', world = NULL, anchor_key = NULL WHERE copy_id = ?`).run(id);
+    expect(store().claimFind("s1", "basin-stone", "deep-past").ok).toBe(false);
+    store().replaceStrandedPrivateCopies();
+    expect(store().claimFind("s1", "basin-stone", "deep-past").ok).toBe(true);
+    expect(holdingCopyId("s1", "basin-stone")).toBe(id);
+  });
+
+  it("where a private relic rests is each brain's own", () => {
+    store().claimFind("s1", "basin-stone", "deep-past");
+    store().release("s1", "basin-stone");
+    expect(store().state("s1").currentAnchorByRelic["basin-stone"]).toBe(anchorsOf("basin-stone")[1]);
+    expect(store().state("s2").currentAnchorByRelic["basin-stone"]).toBe(anchorsOf("basin-stone")[0]);
+  });
+
+  it("a Seed counts as found though it is spent, not held", () => {
+    expect(store().claimFind("s1", "dawn-leaf", "growing-place").ok).toBe(true);
+    expect(store().foundIds("s1")).toEqual([]);
+    expect(store().state("s1").found).toContain("dawn-leaf");
   });
 
   it("a resting copy's anchor is never handed to a sibling copy", () => {

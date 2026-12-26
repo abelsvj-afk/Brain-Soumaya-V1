@@ -41,12 +41,16 @@ export const WARP_COST = 10;
  * free and unwidened.
  */
 export const RELIC_SCAN_WIDEN_COST = 1;
-/**
- * Bonus credited on a completed warp arrival (server-side, once per journey).
- * Deliberately less than WARP_COST: a warp never nets positive, so journeys
- * rebate travel without becoming a fuel farm.
- */
+/** The most a completed warp arrival gives back (server-side, once per journey). */
 export const EARN_JOURNEY_COMPLETE = 5;
+/**
+ * What a warp arrival gives back: half of what it cost, up to the most above.
+ * Tied to the charge so a warp never nets positive — a flat 5 turned free trips
+ * home and short hops into a fuel farm once warps were priced by distance.
+ */
+export function warpArrivalBonus(fuelCharged: number | null): number {
+  return Math.min(EARN_JOURNEY_COMPLETE, Math.floor(Math.max(0, fuelCharged ?? 0) / 2));
+}
 /** Bonus credited on a completed drift arrival — the slow free gait still counts as a journey. */
 export const EARN_JOURNEY_DRIFT = 3;
 /**
@@ -64,6 +68,13 @@ export function travelCancelWindowSeconds(destination: string): number {
 }
 
 export const FUEL_REGEN_PER_HOUR = 3.5;
+/**
+ * Passive regen refills only this far; the rest of the tank is earned. Refilling to
+ * the cap (84 a day, against 45 for three memories) kept every tank full for free,
+ * so earning fuel meant nothing. A quiet week still never strands anyone: this covers
+ * the longest warp twice over. Fuel already above it is never taken away.
+ */
+export const FUEL_REGEN_CEILING = 50;
 
 /**
  * An action item only pays out `EARN_ACTION_DONE` once it has existed this long —

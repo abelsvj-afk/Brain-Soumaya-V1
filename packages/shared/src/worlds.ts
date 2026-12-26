@@ -139,16 +139,19 @@ export interface EternityGateHoldings {
   witnessWithoutName: boolean;
   /** Other relics held (any relics besides the key). */
   otherRelicCount: number;
+  /** One of those others was found in the People world. */
+  peopleRelic: boolean;
 }
 
 export const NO_ETERNITY_HOLDINGS: EternityGateHoldings = {
   witnessWithoutName: false,
   otherRelicCount: 0,
+  peopleRelic: false,
 };
 
-/** The B-01 predicate, pure: key + any two other relics opens the gate. */
+/** The player's gate, pure: key + two other relics, one of them from People (see playerEternityGateOpen). */
 export function eternityGateOpens(holdings: EternityGateHoldings): boolean {
-  return holdings.witnessWithoutName && holdings.otherRelicCount >= ETERNITY_GATE_OTHER_RELICS;
+  return holdings.witnessWithoutName && holdings.otherRelicCount >= ETERNITY_GATE_OTHER_RELICS && holdings.peopleRelic;
 }
 
 /**
