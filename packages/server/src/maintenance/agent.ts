@@ -615,15 +615,9 @@ export async function executeJob(
       const embA = getEmbedding(ctx.handle.sqlite, a.id);
       const embB = getEmbedding(ctx.handle.sqlite, b.id);
       if (!embA || !embB || cosine(embA, embB) < MERGE_SIMILARITY) return null;
-      // LLM writes the merged narrative; then true-merge so photos/edges/insights/age
-      // all follow and nothing is lost. Fall back to a lossless concat if the LLM is off.
-      const { text } = await ctx.llm.synthesize(
-        { label: a.label, content: a.content },
-        { label: b.label, content: b.content },
-        1.0,
-      );
-      const mergedContent = text && text.trim().length > 0 ? text : combineContent(a.content, b.content);
-      await mergeMemories(ctx, spaceId, a.id, b.id, mergedContent);
+      // The user's own words, combined. Never LLM text: synthesize() returns a short
+      // insight ABOUT the pair, and storing that erased what they had written.
+      if (!(await mergeMemories(ctx, spaceId, a.id, b.id, combineContent(a.content, b.content)))) return null;
       description = `Fused redundant memory "${b.label}" into "${a.label}". Nothing lost — text, links & photos kept.`;
     }
   } else if (type === "sector_vibe" && targets.length === 1) {

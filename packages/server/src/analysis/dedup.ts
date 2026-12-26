@@ -1,3 +1,4 @@
+import type { GraphNode } from "@brain/shared";
 import type { AppContext } from "../context.js";
 import { NodesRepo } from "../repositories/nodes.repo.js";
 import { upsertEmbedding, getEmbedding, knn } from "../db/vec.js";
@@ -31,9 +32,23 @@ export function combineContent(a: string, b: string): string {
   return out.join("\n");
 }
 
+/** Same ceiling as an edit in Details; past it the pair stays separate rather than losing text. */
+const MAX_CONTENT = 100_000;
+
+/** Two memories can read alike and still not be the same thing. */
+function canMerge(keep: GraphNode, drop: GraphNode): boolean {
+  // A pending reminder lives on its own memory; merging it away means it never fires.
+  if (drop.remindAt && !drop.reminderFiredAt) return false;
+  // The same words about two different days are two events.
+  if (keep.occurredAt && drop.occurredAt && keep.occurredAt.slice(0, 10) !== drop.occurredAt.slice(0, 10)) return false;
+  // Merging across the archive would hide a live memory (or revive a resting one).
+  return (keep.status ?? "active") === (drop.status ?? "active");
+}
+
 /**
  * True-merge `dropId` INTO `keepId` with the given combined content. Returns false if
- * either id is missing / identical. Everything the dropped memory held is preserved.
+ * either id is missing / identical, or the pair must stay separate (see canMerge).
+ * Everything the dropped memory held is preserved.
  */
 export async function mergeMemories(
   ctx: AppContext,
@@ -48,6 +63,7 @@ export async function mergeMemories(
   const keep = repo.getById(keepId);
   const drop = repo.getById(dropId);
   if (!keep || !drop) return false;
+  if (!canMerge(keep, drop) || content.length > MAX_CONTENT) return false;
 
   // Combine metadata so nothing about EITHER memory is lost:
   const importance = Math.min(1, Math.max(keep.importance ?? 0, drop.importance ?? 0) + 0.05);
@@ -60,35 +76,49 @@ export async function mergeMemories(
   const createdAt =
     drop.createdAt && keep.createdAt && drop.createdAt < keep.createdAt ? drop.createdAt : keep.createdAt;
 
-  s.prepare(
-    `UPDATE nodes SET content = ?, importance = ?, emotional_weight = ?, created_at = ?, last_tended_at = datetime('now')
-     WHERE id = ? AND space_id = ?`,
-  ).run(content.slice(0, 8000), importance, ew, createdAt, keepId, spaceId);
+  const tags = [...new Set([...(keep.tags ?? []), ...(drop.tags ?? [])])];
+  const occurredAt = keep.occurredAt ?? drop.occurredAt ?? null;
+  const embedding = await ctx.embeddings.embed(`${keep.label}. ${content}`);
 
-  upsertEmbedding(s, keepId, await ctx.embeddings.embed(`${keep.label}. ${content}`));
-  ftsUpsert(s, keepId, keep.label, content);
+  // Everything below is one transaction: a failure midway must not leave half a merge.
+  return s.transaction((): boolean => {
+    // Embedding awaited, so re-read: an edit or a new reminder may have landed meanwhile.
+    const keepNow = repo.getById(keepId);
+    const dropNow = repo.getById(dropId);
+    if (!keepNow || !dropNow || !canMerge(keepNow, dropNow)) return false;
+    if (keepNow.content !== keep.content || dropNow.content !== drop.content) return false;
 
-  // Photos / files move to the survivor — never orphaned.
-  s.prepare(`UPDATE attachments SET node_id = ? WHERE space_id = ? AND node_id = ?`).run(keepId, spaceId, dropId);
+    s.prepare(
+      `UPDATE nodes SET content = ?, importance = ?, emotional_weight = ?, created_at = ?, tags = ?, occurred_at = ?,
+         last_tended_at = datetime('now')
+       WHERE id = ? AND space_id = ?`,
+    ).run(content, importance, ew, createdAt, tags.length ? JSON.stringify(tags) : null, occurredAt, keepId, spaceId);
 
-  // Reroute edges: drop the direct keep–drop links, repoint the rest, then dedupe + kill self-loops.
-  s.prepare(
-    `DELETE FROM edges WHERE space_id = ? AND ((source = ? AND target = ?) OR (source = ? AND target = ?))`,
-  ).run(spaceId, keepId, dropId, dropId, keepId);
-  s.prepare(`UPDATE edges SET source = ? WHERE space_id = ? AND source = ?`).run(keepId, spaceId, dropId);
-  s.prepare(`UPDATE edges SET target = ? WHERE space_id = ? AND target = ?`).run(keepId, spaceId, dropId);
-  s.prepare(`DELETE FROM edges WHERE space_id = ? AND source = target`).run(spaceId);
-  s.prepare(
-    `DELETE FROM edges WHERE space_id = ? AND id NOT IN (SELECT MIN(id) FROM edges WHERE space_id = ? GROUP BY source, target)`,
-  ).run(spaceId, spaceId);
+    upsertEmbedding(s, keepId, embedding);
+    ftsUpsert(s, keepId, keep.label, content);
 
-  // Insights that referenced the fused-away memory follow it to the survivor.
-  s.prepare(`UPDATE OR IGNORE insights SET node_a = ? WHERE space_id = ? AND node_a = ?`).run(keepId, spaceId, dropId);
-  s.prepare(`UPDATE OR IGNORE insights SET node_b = ? WHERE space_id = ? AND node_b = ?`).run(keepId, spaceId, dropId);
-  s.prepare(`DELETE FROM insights WHERE space_id = ? AND node_a = node_b`).run(spaceId);
+    // Photos / files move to the survivor — never orphaned.
+    s.prepare(`UPDATE attachments SET node_id = ? WHERE space_id = ? AND node_id = ?`).run(keepId, spaceId, dropId);
 
-  repo.softDelete(dropId, keepId); // recoverable; points at the survivor
-  return true;
+    // Reroute edges: drop the direct keep–drop links, repoint the rest, then dedupe + kill self-loops.
+    s.prepare(
+      `DELETE FROM edges WHERE space_id = ? AND ((source = ? AND target = ?) OR (source = ? AND target = ?))`,
+    ).run(spaceId, keepId, dropId, dropId, keepId);
+    s.prepare(`UPDATE edges SET source = ? WHERE space_id = ? AND source = ?`).run(keepId, spaceId, dropId);
+    s.prepare(`UPDATE edges SET target = ? WHERE space_id = ? AND target = ?`).run(keepId, spaceId, dropId);
+    s.prepare(`DELETE FROM edges WHERE space_id = ? AND source = target`).run(spaceId);
+    s.prepare(
+      `DELETE FROM edges WHERE space_id = ? AND id NOT IN (SELECT MIN(id) FROM edges WHERE space_id = ? GROUP BY source, target)`,
+    ).run(spaceId, spaceId);
+
+    // Insights that referenced the fused-away memory follow it to the survivor.
+    s.prepare(`UPDATE OR IGNORE insights SET node_a = ? WHERE space_id = ? AND node_a = ?`).run(keepId, spaceId, dropId);
+    s.prepare(`UPDATE OR IGNORE insights SET node_b = ? WHERE space_id = ? AND node_b = ?`).run(keepId, spaceId, dropId);
+    s.prepare(`DELETE FROM insights WHERE space_id = ? AND node_a = node_b`).run(spaceId);
+
+    repo.softDelete(dropId, keepId); // recoverable; points at the survivor
+    return true;
+  })();
 }
 
 export interface DedupOptions {
