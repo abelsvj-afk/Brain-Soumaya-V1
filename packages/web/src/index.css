@@ -320,6 +320,36 @@ body,
    (a11y PR) deliberately skips .tab-close so the two never stack. */
 .dock .tabs button:not(.tab-close) { min-height: 44px; }
 .dock .tabs .tab-close { min-width: 44px; min-height: 44px; }
+/* Laptop and desktop: room for a readable panel and for every tab at once.
+   The phone's sideways-scrolling row showed 4 of 12 here, and a mouse has no
+   easy way to swipe it. Tabs become an even grid, icon over name; the close
+   button holds the corner so it never wraps onto a row of its own. */
+@media (min-width: 1024px) and (min-height: 501px) {
+  :root { --dock-w: clamp(440px, 36vw, 600px); }
+  .dock { width: var(--dock-w); }
+  /* Pop-up messages sit beside an open panel, never over its tabs. */
+  .app:has(.dock) .toast-wrap {
+    left: auto;
+    right: calc(var(--dock-w) + 40px);
+    transform: none;
+    max-width: min(460px, calc(100vw - var(--dock-w) - 64px));
+  }
+  .dock .tabs {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+    overflow: visible;
+    padding: 4px 48px 4px 6px;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .dock .tabs button {
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    padding: 6px 4px;
+  }
+  .dock .tabs .tab-close { position: absolute; top: 4px; right: 4px; }
+}
 .dock-ambient-strip {
   display: flex;
   flex-direction: column;
