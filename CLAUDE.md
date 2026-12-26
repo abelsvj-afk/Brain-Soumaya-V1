@@ -144,6 +144,11 @@ never crosses brains. Pre-existing data lives under `legacy` and is claimed by t
 
 ## Deployment
 
+**CURRENT (2026-12-26, owner-stated): the app is hosted on Railway, not Fly.** GitHub's deployment records
+show `railway-app[bot]` running `main` at `69288bc3` as "Soumaya / production", so treat a merge to `main` as a
+production deploy. Set secrets and check disk, logs and releases in the Railway dashboard. Everything below about
+Fly (`fly deploy`, `fly secrets`, `fly.toml`, the Fly volume, the billing hold) is history: do not follow it.
+
 Single container (Fly.io): `Dockerfile` builds the web app, bakes the MiniLM
 embedding model into the image, and the Express server serves both the API and the
 static web (`WEB_DIR`). SQLite persists on a Fly volume at `/data`.
@@ -919,6 +924,9 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
   must calm or pause under it — and never encode meaning in colour alone (pair it with shape/size/label).
 
 ## Muse (King) — delegation for diagnosis + usage
+
+**Active handoff (2026-12-26, owner-approved):** Muse is implementing five of the deep-dive fixes alongside Claude.
+Jobs, file boundaries and done-when checks: [`docs/MUSE_HANDOFF_2026-12-26.md`](./docs/MUSE_HANDOFF_2026-12-26.md).
 
 The user (Sajacous) also uses **Muse (King)** as his personal agent, alongside Claude.
 Muse has MORE usage available than Claude, so routing work to Muse saves Claude's
