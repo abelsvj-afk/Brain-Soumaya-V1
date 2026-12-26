@@ -122,6 +122,11 @@ with that rule and no travel buttons. Don't list the secret story worlds or Eter
 meant to be discovered. Start at `lib/routeBoard.ts:141` and `TravelPanel.tsx`. Some tests expect
 People to be absent, so update them on purpose.
 
+**Claude has since built "What next?"** (`GuidePanel.tsx`, `shared/src/guide.ts`,
+`docs/specs/what-next-guide-2026-12-26.md`): one next step per lane, plus story clues. It already states the People rule
+with the player's own numbers. Your locked row and Help cards are still wanted; use the same wording for the rule. Please
+leave the guide's files to Claude, and don't put story clues or where to find them in Help.
+
 **Help.** In the "Playing the game" section of `HelpPanel.tsx` (~240):
 - Add short cards for travel and fuel, finding and holding relics, the Station's commissions, the
   Book, Captains and Fleet Defense. **Open each feature and describe what it does today.**

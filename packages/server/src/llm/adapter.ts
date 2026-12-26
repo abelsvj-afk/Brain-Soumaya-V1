@@ -58,6 +58,9 @@ export interface AnswerOptions {
    *  the UTC rendering, and memory relative-date tags are omitted rather
    *  than computed against an assumed zone. */
   timezone?: string | null;
+  /** The app guide's own words, when the message asked how the app works (guide.ts). Cloud providers get it inside
+   *  `systemExtra`; the offline provider leads its reply with this. */
+  guide?: string;
   /** Retrieved knowledge-document chunks, pre-formatted with doc names. */
   knowledge?: string;
   /** Text the user attached to THIS chat message (in-chat attachment, IM-106),

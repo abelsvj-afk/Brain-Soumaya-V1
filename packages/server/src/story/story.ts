@@ -48,6 +48,8 @@ export interface StoryBook {
   notes: StoryNote[];
 }
 
+const stillnessWorld = (entry: string): string | undefined => STORY_TRIGGERS.find((x) => x.entryId === entry && (x.how === "regard" || x.how === "listen"))?.world;
+
 export class StoryRepo {
   constructor(
     private h: DbHandle,
@@ -110,21 +112,26 @@ export class StoryRepo {
       const localHour = Number(localTime(new Date(nowMs), tz).slice(0, 2));
       // First stillness ever kept in THIS world: the world always answers (the once-a-day rule below still holds).
       // (The world a stillness belongs to is its TRIGGER's world — several entries are "anywhere" in the canon but are only ever answered in one place.)
-      const triggerWorld = (entry: string) => STORY_TRIGGERS.find((x) => x.entryId === entry && (x.how === "regard" || x.how === "listen"))?.world;
       const keptHere = (db.prepare(`SELECT entry_id FROM story_finds WHERE space_id = ? AND source IN ('regard','listen')`).all(this.spaceId) as { entry_id: string }[]).some(
-        (r) => triggerWorld(r.entry_id) === trigger.world,
+        (r) => stillnessWorld(r.entry_id) === trigger.world,
       );
       if (!worldAnswers(trigger, localHour, this.spaceId, dayKey, !keptHere)) throw new StoryError("Nothing stirs.", 403);
-      const recent = db
-        .prepare(`SELECT entry_id, found_at FROM story_finds WHERE space_id = ? AND source IN ('regard','listen') AND found_at >= ?`)
-        .all(this.spaceId, new Date(nowMs - 36 * 3_600_000).toISOString()) as { entry_id: string; found_at: string }[];
-      const spokeToday = recent.some((r) => triggerWorld(r.entry_id) === trigger.world && localDateKey(tz, Date.parse(r.found_at)) === dayKey);
-      if (spokeToday) throw new StoryError("Nothing stirs.", 403);
+      if (this.answeredToday(nowMs).has(trigger.world)) throw new StoryError("Nothing stirs.", 403);
     }
     const iso = new Date(nowMs).toISOString();
     const res = db.prepare(`INSERT OR IGNORE INTO story_finds (space_id, entry_id, found_at, source) VALUES (?, ?, ?, ?)`).run(this.spaceId, entryId, iso, source);
     const row = db.prepare(`SELECT found_at FROM story_finds WHERE space_id = ? AND entry_id = ?`).get(this.spaceId, entryId) as { found_at: string };
     return { entryId, foundAt: row.found_at, isNew: res.changes > 0 };
+  }
+
+  /** Worlds whose stillness has already answered this brain on its local day (each speaks at most once a day). */
+  answeredToday(nowMs: number = Date.now()): Set<string> {
+    const tz = spaceTimezone(this.h.sqlite, this.spaceId);
+    const today = localDateKey(tz, nowMs);
+    const recent = this.h.sqlite
+      .prepare(`SELECT entry_id, found_at FROM story_finds WHERE space_id = ? AND source IN ('regard','listen') AND found_at >= ?`)
+      .all(this.spaceId, new Date(nowMs - 36 * 3_600_000).toISOString()) as { entry_id: string; found_at: string }[];
+    return new Set(recent.filter((r) => localDateKey(tz, Date.parse(r.found_at)) === today).flatMap((r) => stillnessWorld(r.entry_id) ?? []));
   }
 
   /** A Concordance thread the player drew. Both ends must be things they have found; the pair is stored sorted, so a→b and b→a are one link. */

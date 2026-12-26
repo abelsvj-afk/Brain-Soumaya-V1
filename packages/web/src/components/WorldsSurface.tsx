@@ -125,7 +125,7 @@ import { relicAnchorNow, setRelicRestingPlaces } from "../graph/relicAssets.js";
 import { getCaptain } from "../api/captains.js";
 import { pushToast, type ToastAction } from "./Toasts.js";
 import { useStoryNotice } from "../hooks/useStoryNotice.js";
-import { inspectablesHere, locateLandmarks, makeReach } from "../graph/storySpots.js";
+import { NEAR_MISS, inspectablesHere, locateLandmarks, makeReach } from "../graph/storySpots.js";
 import { STORY_TRIGGERS, hourBand } from "@brain/shared";
 import { markRelicFound, replaceFoundRelics, useFoundRelics } from "./relicsFound.js";
 import { findRelic, sampleRelicClaimStart, type RelicsState } from "../api/relics.js";
@@ -1092,25 +1092,27 @@ export default function WorldsSurface({
   const transitTotalMs = transitKind ? TRANSIT_MS[transitKind] : 0;
   const mode = inFlightScene ? "transit" : atWorld ? "world" : null;
   const visible = !!mode && !dismissed && engaged;
+  // The viewer for the lore's physical spots: her ship once she is out and parked (the flight worlds), or her walking in the garden. Null = no one is out there to be still.
+  const storyReach = (slack = 1) => {
+    if (!currentWorld) return null;
+    if (currentWorld === "growing-place") {
+      const w = walkRef.current;
+      return w.route.length === 0 ? makeReach(currentWorld, null, [w.pos.x, 0, w.pos.z], slack) : null;
+    }
+    if (currentWorld === "eternity") return makeReach(currentWorld, null, overviewCamRef.current.pos, slack);
+    const fl = flightRef.current;
+    const root = sceneHandleRef.current?.group;
+    if (!fl || !root || fl.phase !== "idle") return null;
+    root.updateMatrixWorld(true);
+    return makeReach(currentWorld, root, fl.pos, slack);
+  };
   // Noticing things: stay still to regard or listen; met people and found relics are reported to the Book (the server validates every find).
   const story = useStoryNotice({
     active: !!mode && mode === "world" && !dismissed && engaged,
     world: currentWorld,
     notify: (t) => pushToast(t, "✦", 6500, "normal"),
-    // The viewer for the lore's physical spots: her ship once she is out and parked (the flight worlds), or her walking in the garden. Null = no one is out there to be still.
-    reach: () => {
-      if (!currentWorld) return null;
-      if (currentWorld === "growing-place") {
-        const w = walkRef.current;
-        return w.route.length === 0 ? makeReach(currentWorld, null, [w.pos.x, 0, w.pos.z]) : null;
-      }
-      if (currentWorld === "eternity") return makeReach(currentWorld, null, overviewCamRef.current.pos);
-      const fl = flightRef.current;
-      const root = sceneHandleRef.current?.group;
-      if (!fl || !root || fl.phase !== "idle") return null;
-      root.updateMatrixWorld(true);
-      return makeReach(currentWorld, root, fl.pos);
-    },
+    reach: () => storyReach(),
+    nearby: () => storyReach(NEAR_MISS),
   });
   const storyRef = useRef(story);
   storyRef.current = story;
@@ -3618,6 +3620,7 @@ export default function WorldsSurface({
         tiles: [
           { id: "regard", icon: "i:regard", label: "Regard", name: "Stay still and regard this place", active: story.noticing === "regard", onClick: () => story.begin("regard") },
           { id: "listen", icon: "i:music", label: "Listen", name: "Stay still and listen", active: story.noticing === "listen", onClick: () => story.begin("listen") },
+          { id: "guide", icon: "i:journeys", label: "What next", name: "What can I do here?", onClick: () => window.dispatchEvent(new Event("brain-open-guide")) },
         ],
       });
     }

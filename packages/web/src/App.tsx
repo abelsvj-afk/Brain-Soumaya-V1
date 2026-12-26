@@ -1,6 +1,6 @@
 import { logDiagnosticEvent } from "./diagnostics/buffer";
 import { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense, type CSSProperties } from "react";
-import type { GraphData, GraphNode, Fuel, Streak, AwayDigest, UnlockableItem, UnlockStats } from "@brain/shared";
+import type { GuideAction, GraphData, GraphNode, Fuel, Streak, AwayDigest, UnlockableItem, UnlockStats } from "@brain/shared";
 import { CELESTIAL_CLASSES, CELESTIAL_LABEL, COOLING_ENTROPY, WORLDS_TRAVEL_ENABLED } from "@brain/shared";
 // Pure presentational helpers live in App.helpers.ts (Post-MVP D4 split).
 import { focusItemStyle, songDotStyle, getFigurineIcon, getFigurineLabel, mergeGraphData, resolveFocusNode, billNotificationKey, hasLoggedToday, fanLayout, fanWindow, fanDownBottomPx, fanTargetCaption, galaxyEntityToastText, hudChromeHidden, shieldSavedToastText, measureSafeBottomInset } from "./App.helpers.js";
@@ -123,6 +123,7 @@ const SettingsPanel = lazyPanel(() => import("./components/SettingsPanel.js").th
 const ConnectionsPanel = lazyPanel(() => import("./components/ConnectionsPanel.js").then((m) => m.ConnectionsPanel));
 const TimelineView = lazyPanel(() => import("./components/TimelineView.js").then((m) => m.TimelineView));
 const ReviewPanel = lazyPanel(() => import("./components/ReviewPanel.js").then((m) => m.ReviewPanel));
+const GuidePanel = lazyPanel(() => import("./components/GuidePanel.js").then((m) => m.default));
 const HelpPanel = lazyPanel(() => import("./components/HelpPanel.js").then((m) => m.HelpPanel));
 const WealthFullscreen = lazyPanel(() => import("./components/WealthFullscreen.js").then((m) => m.WealthFullscreen));
 const FinanceFullscreen = lazyPanel(() => import("./components/FinanceFullscreen.js").then((m) => m.FinanceFullscreen));
@@ -659,6 +660,7 @@ export default function App() {
     };
   }, []);
   const [help, setHelp] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
   // The visual legend (🗺️) — auto-shows ONCE per brain so new users learn the
   // galaxy's language, then it's a tap away whenever they forget.
   const [showLegend, setShowLegend] = useState(false);
@@ -1876,7 +1878,7 @@ export default function App() {
       else if (a.kind === "tab" && a.value != null) { dismissObs(); setTab(String(a.value) as any); setPanel("dock"); }
       // Verb 1 (Tend a plot): the Help card's "Travel to Growing Place"
       // Try-It — the same travel-focus mechanism the world map uses.
-      else if (a.kind === "travel" && a.value != null) { openTravel(String(a.value)); }
+      else if (a.kind === "travel" && a.value != null) { openTravel(a.value ? String(a.value) : null); }
       else if (a.kind === "panel" && a.value != null) {
         // REG-188: a panel-kind action may carry the text the user already
         // typed (SearchBox's "Add as memory" hatch) — seed the capture box
@@ -1971,6 +1973,9 @@ export default function App() {
         case "settings":
           setShowSettings(true);
           break;
+        case "guide":
+          setShowGuide(true);
+          break;
         default:
           if (cmd.id.startsWith("tab:")) {
             dismissObs();
@@ -1981,6 +1986,21 @@ export default function App() {
     },
     [dismissObs],
   );
+
+  // "What next?" buttons: the overlays it can open live here; everything else rides the toast-action route above.
+  const runGuideAction = useCallback((a: GuideAction) => {
+    if (a.kind !== "open") {
+      window.dispatchEvent(new CustomEvent("brain-toast-action", { detail: a.kind === "travel" ? { kind: "travel", value: a.value ?? "" } : { kind: a.kind, value: a.value } }));
+      return;
+    }
+    if (a.value === "review") setShowReview(true);
+    else if (a.value === "connections") setShowConnections(true);
+    else if (a.value === "lenses") setShowLenses(true);
+    else if (a.value === "timeline") setShowTimeline(true);
+    else if (a.value === "legend") setShowLegend(true);
+    else if (a.value === "book") setShowBook(true);
+    else if (a.value === "help") setHelp(true);
+  }, []);
 
   // Wealth's "⛶ Expand" affordance (docs/specs/wealth-goals-allocation.md §13) — a dedicated
   // event rather than overloading brain-toast-action's `panel` kind, since that's tied to the
@@ -1999,13 +2019,16 @@ export default function App() {
     const onConnections = () => setShowConnections(true);
     const onLenses = () => setShowLenses(true);
     const onSettings = () => setShowSettings(true);
+    const onGuide = () => setShowGuide(true);
     window.addEventListener("brain-open-connections", onConnections);
     window.addEventListener("brain-open-lenses", onLenses);
     window.addEventListener("brain-open-settings", onSettings);
+    window.addEventListener("brain-open-guide", onGuide);
     return () => {
       window.removeEventListener("brain-open-connections", onConnections);
       window.removeEventListener("brain-open-lenses", onLenses);
       window.removeEventListener("brain-open-settings", onSettings);
+      window.removeEventListener("brain-open-guide", onGuide);
     };
   }, []);
 
@@ -2593,9 +2616,14 @@ export default function App() {
         />
       )}
 
+      {space && showGuide && <GuidePanel onClose={() => setShowGuide(false)} onAction={runGuideAction} />}
       {help && (
         <HelpPanel
           onClose={() => setHelp(false)}
+          onGuide={space ? () => {
+            setHelp(false);
+            setShowGuide(true);
+          } : undefined}
           installPrompt={installPrompt}
           onInstall={triggerInstall}
         />
@@ -2872,6 +2900,7 @@ export default function App() {
             onFocusMode={() => setFocusMode((v) => !v)}
             focusMode={focusMode}
             onHelp={() => setHelp(true)}
+            onGuide={() => setShowGuide(true)}
             // UX review #2: on phones the recenter/briefing/settings FABs
             // fold away (CSS) so Add, Chat, Panels and Tools always fit —
             // these entries keep every one of them one tap away.

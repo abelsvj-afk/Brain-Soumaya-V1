@@ -273,6 +273,8 @@ export class HeuristicProvider implements LlmProvider {
     // Offline, we can't truly reason over the persona/instructions, but we surface
     // any retrieved knowledge so doc-RAG is observably working without a key.
     const kb = opts?.knowledge ? `\n\nFrom your documents:\n${firstLines(opts.knowledge, 4)}` : "";
+    // A question about the app has a real answer even offline, so it leads (and stands alone when no memory matches).
+    if (opts?.guide && context.length === 0) return { answer: opts.guide + kb, citations: [], mood };
     if (context.length === 0) {
       const line = chitchat
         ? "Cruising the quiet outer reaches of your galaxy — calm out here, just starlight and a little drift. Ask me about a memory and I'll plot a course to it."
@@ -303,6 +305,7 @@ export class HeuristicProvider implements LlmProvider {
       ? " Your custom roles are set — they fully shape my voice once my deep mind is back online."
       : "";
     const answer =
+      (opts?.guide ? `${opts.guide}\n\n` : "") +
       preface +
       top.map((c) => `• ${c.label}: ${c.content}`).join("\n") +
       kb +

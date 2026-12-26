@@ -218,6 +218,14 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
 
 ## Pending Validation
 
+- **Panels opened behind worlds, FIXED 2026-12-26** (index.css `body.in-world .panel`): Chat, Add, Search and the dock were
+  z 10 under the worlds layer's 25, so inside a world they opened unseen. Checked headless at 1000x700 and 412x915.
+
+- **"What next?" guide** (GuidePanel.tsx, shared/guide.ts; spec `docs/specs/what-next-guide-2026-12-26.md`), 2026-12-26:
+  checked headless at 1440x900 and 412x915. Clues followed for real in the Station, Deep Past, Quiet/Archive and Scale.
+  Not walked: the garden and People clues, The Station's lower rim, and the field spot in Quiet/Archive. When a feature's
+  rule changes, change its answer in `GUIDE_TOPICS` in the same commit: Soumaya quotes them.
+
 - **Deep-dive fixes (2026-12-26, PR #189)**, checked in headless Chromium at 1440x900 and 412x915,
   not yet on the owner's own screens: laptop panels (all 12 tabs in a grid, pop-ups beside the panel),
   galaxy names that hide instead of overlapping (`graph/labelCrowding.ts`), keyboard control in worlds

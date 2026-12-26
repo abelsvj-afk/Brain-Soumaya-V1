@@ -106,7 +106,8 @@ describe("travel sheet — placement", () => {
     expect(appSrc.match(/setTravelFocus\(/g)).toHaveLength(1);
     expect(appSrc).toMatch(/const openTravel = useCallback\(\(world[^)]*\) => \{\s*setTravelFocus\(world\);\s*setShowTravel\(true\);/);
     expect(appSrc).toMatch(/openTravel\(world\)/);
-    expect(appSrc).toMatch(/openTravel\(String\(a\.value\)\)/);
+    // An empty value means "just open Travel", with no world picked out.
+    expect(appSrc).toMatch(/openTravel\(a\.value \? String\(a\.value\) : null\)/);
   });
 });
 

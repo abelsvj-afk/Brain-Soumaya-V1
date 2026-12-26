@@ -7,6 +7,8 @@ import { pushToast } from "./Toasts.js";
 
 interface Props {
   onClose: () => void;
+  /** Opens "What next?" in place of the manual. */
+  onGuide?: () => void;
   installPrompt?: any;
   onInstall?: () => void;
 }
@@ -480,7 +482,7 @@ const HELP_CSS = `
         }
 `;
 
-export function HelpPanel({ onClose, installPrompt, onInstall }: Props) {
+export function HelpPanel({ onClose, onGuide, installPrompt, onInstall }: Props) {
   const [activeTab, setActiveTab] = useState<string>("start");
   const [search, setSearch] = useState<string>("");
 
@@ -551,6 +553,14 @@ export function HelpPanel({ onClose, installPrompt, onInstall }: Props) {
       <p className="help-intro" style={{ marginBottom: "15px" }}>
         Welcome to your personal second brain. Your thoughts form a dynamic physical galaxy where semantic connections organize themselves, and stars glow hot or cool down over time.
       </p>
+
+      {onGuide && (
+        <div style={{ margin: "0 0 15px 0" }}>
+          <button className="guide-go" onClick={onGuide}>
+            Not sure what to do? See what's next for you
+          </button>
+        </div>
+      )}
 
       {installPrompt && onInstall && (
         <div className="help-install-container" style={{ margin: "0 0 15px 0" }}>

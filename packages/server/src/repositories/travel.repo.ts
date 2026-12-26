@@ -847,6 +847,12 @@ export class TravelRepo implements JourneyBonusCreditor {
   peopleGateOpen(): boolean {
     // Owner access: the deployment owner's brain is exempt (auth/owner.ts).
     if (isOwnerSpace(this.spaceId)) return true;
+    const p = this.peopleGateProgress();
+    return p.withEnough >= PEOPLE_GATE_MIN_PEOPLE && p.shared >= PEOPLE_GATE_MIN_SHARED_MEMORIES;
+  }
+
+  /** The counts the People gate is decided on, so the guide can show how far along a brain is with the gate's own numbers. */
+  peopleGateProgress(): { withEnough: number; shared: number } {
     const personWhere = `(kind = 'person_entity' OR type = 'person' OR type = 'relationship_reflection')`;
     // Null-safe negation: a memory node has kind NULL, and in SQLite
     // `NOT (NULL = 'person_entity')` is NULL, not true — a bare NOT
@@ -858,7 +864,7 @@ export class TravelRepo implements JourneyBonusCreditor {
         `SELECT id FROM nodes WHERE space_id = ? AND deleted_at IS NULL AND status IS NOT 'archived' AND ${personWhere}`,
       )
       .all(this.spaceId) as { id: number }[];
-    if (people.length < PEOPLE_GATE_MIN_PEOPLE) return false;
+    if (people.length === 0) return { withEnough: 0, shared: 0 };
     const personIds = new Set(people.map((p) => p.id));
     const others = this.h.sqlite
       .prepare(
@@ -896,7 +902,7 @@ export class TravelRepo implements JourneyBonusCreditor {
     for (const persons of personsByMemory.values()) {
       if (persons.size >= 2) shared++;
     }
-    return qualifying >= PEOPLE_GATE_MIN_PEOPLE && shared >= PEOPLE_GATE_MIN_SHARED_MEMORIES;
+    return { withEnough: qualifying, shared };
   }
 
   /** The append-only record for one journey (tests; future "World Changes"). */

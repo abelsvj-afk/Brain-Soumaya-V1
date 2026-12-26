@@ -35,14 +35,18 @@ export function locateLandmarks(root: THREE.Object3D, regexSource: string): Land
   return out;
 }
 
+/** How much wider than a spot's own reach still counts as "close": a Fly-to stops the ship 1.35 radii out, just outside most spots. */
+export const NEAR_MISS = 2.5;
+
 /**
  * A predicate "is the viewer at THIS trigger's spot?" for a viewer at `viewer` in `world`. `root` is the scene (flight worlds); the garden's origin spots need none.
  * Triggers with no spot (Eternity) are the caller's business (shared `eligibleHere`/`pickNoticed` treat them as open).
+ * `slack` widens every reach: NEAR_MISS asks "is something close by?" without finding it.
  */
-export function makeReach(world: string, root: THREE.Object3D | null, viewer: V3): (t: StoryTrigger) => boolean {
+export function makeReach(world: string, root: THREE.Object3D | null, viewer: V3, slack = 1): (t: StoryTrigger) => boolean {
   const cache = new Map<string, Landmark[]>();
   return (t) => {
-    const spot = t.spot;
+    const spot = t.spot && slack !== 1 ? { ...t.spot, near: t.spot.near * slack, min: (t.spot.min ?? (t.spot.origin ? 0 : 60)) * slack } : t.spot;
     if (!spot || t.world !== world) return !spot;
     if (spot.view) return viewReach(spot.view, viewer);
     if (spot.origin) return spotReach(spot, [0, 0, 0], 1, viewer);

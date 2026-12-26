@@ -254,7 +254,7 @@ export async function agentLoop(input: AgentLoopInput): Promise<AgentLoopResult>
     } catch {
       questionVec = undefined;
     }
-    companion = await buildCompanionContext(ctx.handle, spaceId, { questionVec, llm: ctx.llm });
+    companion = await buildCompanionContext(ctx.handle, spaceId, { questionVec, llm: ctx.llm, message: input.userMessage });
   } catch {
     companion = { systemExtra: "" };
   }

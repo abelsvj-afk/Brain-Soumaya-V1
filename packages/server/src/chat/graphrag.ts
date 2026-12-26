@@ -185,12 +185,13 @@ export async function chat(
   // does not: the already-computed question embedding (auto-profile
   // routing), the retrieved id set (bounds the intelligence/emotional
   // snapshots), clarification resolution, and the proactive handoff.
-  const { systemExtra, persona, chosenProfiles: chosen } = await buildCompanionContext(h, spaceId, {
+  const { systemExtra, persona, chosenProfiles: chosen, guide } = await buildCompanionContext(h, spaceId, {
     questionVec: vec ?? undefined,
     llm: deps.llm,
     retrievedIds: [...ids],
     clarification: { deps, question },
     proactiveContext,
+    message: question,
   });
 
   // Short-term conversational memory: the last few turns, oldest first, trimmed
@@ -239,6 +240,7 @@ export async function chat(
     timezone,
     systemExtra,
     persona,
+    guide,
     knowledge,
     attachments: attachmentText,
     history: turns.length > 0 ? turns.join("\n") : undefined,

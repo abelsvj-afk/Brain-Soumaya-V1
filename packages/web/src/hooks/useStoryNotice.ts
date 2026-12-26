@@ -11,6 +11,20 @@ import { getNarrationMode, playNarration } from "../lib/narration.js";
  * actually there, not someone tapping. Same under reduced motion (it is time, not animation).
  */
 export const NOTICE_MS = 8000;
+const NOTHING_STIRS = "Nothing stirs. The world is as it was.";
+/** What a stillness that found nothing says. Someone who was nearly there is told so; what is there, and where, is never said. */
+export function missCaption(
+  world: string,
+  how: "regard" | "listen",
+  found: ReadonlySet<string>,
+  here: ((t: StoryTrigger) => boolean) | null,
+  nearby: ((t: StoryTrigger) => boolean) | null,
+): string {
+  const other = how === "regard" ? "listen" : "regard";
+  if (here && pickNoticed(world, other, hourBand(new Date()), found, here)) return how === "regard" ? "Something is here, but it isn't something to look at." : "Something is here, but it makes no sound.";
+  if (nearby && pickNoticed(world, how, hourBand(new Date()), found, nearby)) return "Something is close by, but not right here. Go nearer and be still again.";
+  return NOTHING_STIRS;
+}
 const FIRST_DAY_KEY = "soumaya.story.first-day";
 
 const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -25,6 +39,7 @@ export function useStoryNotice({
   world,
   notify,
   reach,
+  nearby,
 }: {
   /** The worlds layer is showing a world (not the warp, not home). */
   active: boolean;
@@ -35,6 +50,8 @@ export function useStoryNotice({
    * or is moving). The lore lives at physical places (docs/specs/lore-physical-spots-2026-10-31.md); in a world with spots, nothing answers without it.
    */
   reach?: () => ((t: StoryTrigger) => boolean) | null;
+  /** The same question, asked more widely: is something close by? Only used to say so after a stillness that found nothing. */
+  nearby?: () => ((t: StoryTrigger) => boolean) | null;
 }) {
   const sb = useStoryBook(active);
   const foundRef = useRef<Set<string>>(new Set());
@@ -43,6 +60,8 @@ export function useStoryNotice({
   findRef.current = sb.find;
   const reachRef = useRef(reach);
   reachRef.current = reach;
+  const nearbyRef = useRef(nearby);
+  nearbyRef.current = nearby;
   const notifyRef = useRef(notify);
   notifyRef.current = notify;
   // A find is marked by a slow low sting (the SFX kit already honours the sound switch and reduced-motion).
@@ -110,8 +129,8 @@ export function useStoryNotice({
         const reaches = worldHasSpots(world) ? reachRef.current?.() : undefined;
         const id = worldHasSpots(world) && !reaches ? null : pickNoticed(world, how, hourBand(new Date()), foundRef.current, reaches ?? undefined);
         if (!id) {
-          setCaption("Nothing stirs. The world is as it was.");
-          window.setTimeout(() => setCaption(""), 4500);
+          setCaption(worldHasSpots(world) ? missCaption(world, how, foundRef.current, reaches ?? null, nearbyRef.current?.() ?? null) : NOTHING_STIRS);
+          window.setTimeout(() => setCaption(""), 6000);
           return;
         }
         const isNew = await report(id, how);

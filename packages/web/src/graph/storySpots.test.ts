@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
-import { STORY_TRIGGERS } from "@brain/shared";
+import { STORY_TRIGGERS, spotReach } from "@brain/shared";
 import { PLACE_RULES } from "./worldPlaces.js";
-import { locateLandmarks, makeReach, worldHasSpots } from "./storySpots.js";
+import { missCaption } from "../hooks/useStoryNotice.js";
+import { standoffPoint, type V3 } from "./worldFlight.js";
+import { NEAR_MISS, locateLandmarks, makeReach, worldHasSpots } from "./storySpots.js";
 
 const trig = (id: string) => STORY_TRIGGERS.find((t) => t.entryId === id)!;
 
@@ -87,5 +89,38 @@ describe("places with a past", () => {
     expect(inspectablesHere("great-station", new THREE.Group(), [1000, 0, 60])).toEqual([]);
     expect(inspectablesHere("growing-place", null, [100, 0, 0]).map((p) => p.id)).toEqual(["garden.tree"]);
     expect(inspectablesHere("growing-place", null, [900, 0, 0])).toEqual([]);
+  });
+});
+
+describe("a near miss says so, and finds nothing", () => {
+  const all = new Set(STORY_TRIGGERS.map((t) => t.entryId));
+  const only = (id: string) => new Set([...all].filter((e) => e !== id));
+  const plate = "sight.blank-nameplate"; // near 1.0 x radius, above the drydock's middle
+  it("where Fly-to stops the ship is outside the spot, but close enough to be told", () => {
+    const root = scene();
+    const [mark] = locateLandmarks(root, "^witness-drydock-gantry$");
+    const parked: V3 = standoffPoint([0, 0, 0], { center: mark!.center, radius: mark!.radius });
+    expect(makeReach("great-station", root, parked)(trig(plate))).toBe(false);
+    const near = makeReach("great-station", root, parked, NEAR_MISS);
+    expect(near(trig(plate))).toBe(true);
+    expect(missCaption("great-station", "regard", only(plate), makeReach("great-station", root, parked), near)).toMatch(/close by/);
+  });
+  it("in the Deep Past, where a tap doesn't fly the ship, First Light answers from where Fly-to stops", () => {
+    const { spot } = trig("obj.orus-bead");
+    for (const from of [[4000, 0, 0], [0, 3000, 900], [-700, -200, 5000]] as V3[])
+      expect(spotReach(spot!, [0, 0, 0], 95, standoffPoint(from, { center: [0, 0, 0], radius: 95 }))).toBe(true);
+  });
+  it("says nothing stirs when it is far, already found, or no one is out there", () => {
+    const root = scene();
+    const far = makeReach("great-station", root, [-4000, 0, 0], NEAR_MISS);
+    expect(missCaption("great-station", "regard", only(plate), far, far)).toMatch(/Nothing stirs/);
+    const near = makeReach("great-station", root, [1000, 60, 0], NEAR_MISS);
+    expect(missCaption("great-station", "regard", all, near, near)).toMatch(/Nothing stirs/);
+    expect(missCaption("great-station", "regard", only(plate), null, null)).toMatch(/Nothing stirs/);
+  });
+  it("tells a listener to look, and a looker to listen", () => {
+    const here = () => true;
+    expect(missCaption("great-station", "listen", only(plate), here, here)).toMatch(/makes no sound/);
+    expect(missCaption("quiet-archive", "regard", only("sight.ysmerels-hum"), here, here)).toMatch(/isn't something to look at/);
   });
 });
