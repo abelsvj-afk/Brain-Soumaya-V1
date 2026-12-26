@@ -281,6 +281,17 @@ type IngestOpts = {
   tags?: string[];
 };
 
+/** `key` identifies the capture itself, so the server can recognise a re-send. Absent on items
+ *  queued by an older version until the next flush stamps them. */
+type QueuedIngest = { text: string; opts?: IngestOpts; key?: string };
+
+function newCaptureKey(): string {
+  // randomUUID exists only on secure origins; a plain-http LAN address needs the fallback.
+  return typeof crypto !== "undefined" && crypto.randomUUID
+    ? crypto.randomUUID()
+    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`;
+}
+
 /** localStorage queue of ingests captured while offline, scoped to the active brain.
  *  Returns null when no brain is signed in — we never queue under a shared "default"
  *  bucket, which could later sync a note into the wrong brain. */
@@ -310,13 +321,13 @@ type EnqueueResult =
  * (`slice(-200)`), while the caller still claimed "saved". It now reports
  * its outcome; at capacity the NEW capture is refused (never a silent drop).
  */
-function enqueueIngest(text: string, opts?: IngestOpts): EnqueueResult {
+function enqueueIngest(text: string, opts: IngestOpts | undefined, captureKey: string): EnqueueResult {
   try {
     const key = ingestQueueKey();
     if (!key) return { queued: false, reason: "no-brain" }; // no brain signed in — don't stash an unattributable note
-    const q = JSON.parse(localStorage.getItem(key) || "[]") as { text: string; opts?: IngestOpts }[];
+    const q = JSON.parse(localStorage.getItem(key) || "[]") as QueuedIngest[];
     if (q.length >= INGEST_QUEUE_LIMIT) return { queued: false, reason: "full" };
-    q.push({ text, opts });
+    q.push({ text, opts, key: captureKey });
     localStorage.setItem(key, JSON.stringify(q));
     return { queued: true };
   } catch {
@@ -347,39 +358,57 @@ function throwForEnqueue(result: EnqueueResult): never {
  * "brain-ingest-synced" (with the new node ids) so the app can refresh + celebrate.
  * Safe to call repeatedly; re-queues anything that still fails.
  */
-export async function flushIngestQueue(): Promise<number> {
+export function flushIngestQueue(): Promise<number> {
+  const spaceId = getSpaceId();
   const key = ingestQueueKey();
-  if (!key) return 0; // no brain signed in
-  let q: { text: string; opts?: IngestOpts }[];
+  if (!spaceId || !key) return Promise.resolve(0); // no brain signed in
+  // Sign-in and the "online" event can both ask at once; the second joins the first.
+  const running = flushing.get(key);
+  if (running) return running;
+  const run = drainIngestQueue(key, spaceId).finally(() => flushing.delete(key));
+  flushing.set(key, run);
+  return run;
+}
+
+const flushing = new Map<string, Promise<number>>();
+
+async function drainIngestQueue(key: string, spaceId: string): Promise<number> {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return 0;
+  const read = (): QueuedIngest[] => JSON.parse(localStorage.getItem(key) || "[]") as QueuedIngest[];
+  let batch: QueuedIngest[];
   try {
-    q = JSON.parse(localStorage.getItem(key) || "[]");
+    batch = read().map((item) => (item.key ? item : { ...item, key: newCaptureKey() }));
+    if (!batch.length) return 0;
+    // Stamped BEFORE sending: if this flush dies half way, the next one re-sends the same keys.
+    localStorage.setItem(key, JSON.stringify(batch));
   } catch {
     return 0;
   }
-  if (!q.length || (typeof navigator !== "undefined" && navigator.onLine === false)) return 0;
-  const remaining: typeof q = [];
   const newIds: number[] = [];
-  for (const item of q) {
+  let synced = 0;
+  for (const item of batch) {
     try {
       const res = await afetch(`${API}/ingest`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: item.text, ...item.opts }),
+        // Pinned to the brain these were written in, even if the user switches mid-flush.
+        headers: { "Content-Type": "application/json", "x-space-id": spaceId },
+        body: JSON.stringify({ text: item.text, ...item.opts, idempotencyKey: item.key }),
       });
       if (!res.ok) throw new Error(String(res.status));
       const r = (await res.json()) as IngestResult;
       for (const n of r.nodes) newIds.push(n.id);
+      synced++;
     } catch {
-      remaining.push(item); // still failing — keep it for the next flush
+      continue; // still failing — it stays queued for the next flush
+    }
+    try {
+      // Remove just this one from the CURRENT queue: captures added during the flush stay.
+      localStorage.setItem(key, JSON.stringify(read().filter((q) => q.key !== item.key)));
+    } catch {
+      /* it will be re-sent, and the server will recognise its key */
     }
   }
-  try {
-    localStorage.setItem(key, JSON.stringify(remaining));
-  } catch {
-    /* ignore */
-  }
-  const synced = q.length - remaining.length;
-  if (synced > 0 && typeof window !== "undefined") {
+  if (synced > 0 && typeof window !== "undefined" && getSpaceId() === spaceId) {
     window.dispatchEvent(new CustomEvent("brain-ingest-synced", { detail: { newIds, synced } }));
   }
   return synced;
@@ -393,20 +422,21 @@ if (typeof window !== "undefined") {
 export async function ingestText(text: string, opts?: IngestOpts): Promise<IngestResult> {
   return tracked(
     (async () => {
+      const captureKey = newCaptureKey();
       // Offline up front → queue immediately, don't even try the network.
       if (typeof navigator !== "undefined" && navigator.onLine === false) {
-        throwForEnqueue(enqueueIngest(text, opts));
+        throwForEnqueue(enqueueIngest(text, opts, captureKey));
       }
       let res: Response;
       try {
         res = await afetch(`${API}/ingest`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text, ...opts }),
+          body: JSON.stringify({ text, ...opts, idempotencyKey: captureKey }),
         });
       } catch {
         // Network blip mid-request → save it for the next flush.
-        throwForEnqueue(enqueueIngest(text, opts));
+        throwForEnqueue(enqueueIngest(text, opts, captureKey));
       }
       if (!res.ok) {
         const body = (await res.json().catch(() => ({}))) as { error?: string };
