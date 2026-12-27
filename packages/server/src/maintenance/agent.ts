@@ -7,7 +7,8 @@ import { rationaleFor } from "./jobRationale.js";
 import { NodesRepo } from "../repositories/nodes.repo.js";
 import { EdgesRepo } from "../repositories/edges.repo.js";
 import { UserPersonaRepo } from "../repositories/knowledge.repo.js";
-import { deriveBehavior } from "../persona/behavior.js";
+import { buildCommunicationContext } from "../communication/context.js";
+import { HeuristicProvider } from "../llm/heuristic.js";
 import { GraphService } from "../graph/service.js";
 import { EconomyRepo, FUEL_JOB_COST } from "../economy.js";
 import { insights, agentLogs, settings, nodes, edges, dailyLogs } from "../db/schema.js";
@@ -650,17 +651,36 @@ export async function executeJob(
     const recentLogs = ctx.handle.sqlite
       .prepare(`SELECT action, description FROM agent_logs WHERE space_id = ? ORDER BY id DESC LIMIT 10`)
       .all(spaceId) as { action: string; description: string }[];
-    // Persona awareness: her autonomous log is tailored to who you are (she's
-    // aware of you, never becomes you) — plus the live behavioral read so the
-    // log's tone matches the stretch you're actually in.
-    const personaBase = new UserPersonaRepo(ctx.handle, spaceId).get() ?? "";
-    const behavior = deriveBehavior(ctx.handle, spaceId);
-    const persona = [personaBase, behavior].filter(Boolean).join("\n\n") || undefined;
-    const logText = await ctx.llm.generateDailyLog(
-      recentNodes.map((n) => ({ label: n.label, content: n.content })),
-      recentLogs.map((l) => l.description),
-      persona,
-    );
+    const logNodes = recentNodes.map((n) => ({ label: n.label, content: n.content }));
+    const logActions = recentLogs.map((l) => l.description);
+    let logText: string;
+    // daily_log is a free core duty. It must never bypass the Research Mode
+    // gate merely because a cloud provider happens to be configured. Cloud
+    // phrasing is allowed only when this space explicitly enables Research Mode;
+    // otherwise use the deterministic offline provider.
+    if (researchEnabled(ctx, spaceId) && ctx.llm.available) {
+      const comm = buildCommunicationContext(ctx.handle, spaceId, {
+        includeFullSpaceEmotionalTrajectory: true,
+      });
+      const personaBase = new UserPersonaRepo(ctx.handle, spaceId).get() ?? "";
+      const preferences = comm.preferences.length
+        ? `Learned communication preferences for this user (advisory — an explicit instruction always wins): ${comm.preferences.map((p) => `${p.signal}=${p.value}`).join(", ")}.`
+        : "";
+      const leadGently = comm.emotionalPatterns?.some(
+        (p) => p.type === "Stress cycle" || p.type === "Burnout risk" || p.type === "Downswing",
+      ) ?? false;
+      const persona = [
+        personaBase,
+        comm.behaviorGuidance,
+        preferences,
+        leadGently
+          ? "There's been a heavier stretch lately — lead gently. Don't name or diagnose it, just let the tone soften."
+          : "",
+      ].filter(Boolean).join("\n\n") || undefined;
+      logText = await ctx.llm.generateDailyLog(logNodes, logActions, persona, comm.soul);
+    } else {
+      logText = await new HeuristicProvider().generateDailyLog(logNodes, logActions);
+    }
     // Stored under the SPACE's local day (owner decision 2026-10-20), matching
     // selectJobInner's membership read — which derives from created_at, so
     // this row reads back consistently the moment it lands.
