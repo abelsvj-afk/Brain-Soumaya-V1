@@ -126,3 +126,17 @@ The current branch still confirms the default-path gap; this is not a stale find
 
 **Evidence paths:** `packages/web/src/graph/renderModel.ts` (default flag, selector, budget); `packages/web/src/graph/Graph3D.tsx` (lines around 300, 3740–3790, and 4550–4580); `packages/web/src/graph/graph3dHelpers.ts` (existing LOD behavior). Latest inspected blob SHAs: `renderModel.ts` = `aee4733a311642c22cf0fb5edd331d9af50f6823`; `Graph3D.tsx` = `63348860a3f4bbcfd137c977c65bbb6ec5b92f03`; `graph3dHelpers.ts` = `25ecfc49d55633bc5ce05c37bf56c82f3f302d14`.
 
+
+
+### SB-005 — cluster/lens frame-loop trace (2026-12-26)
+
+The primary hot-path issue is reproduced directly in source structure:
+
+- Inside Graph3D's animation-frame callback, the code reads `clusterRef.current` and, whenever a cluster is active, runs `dataRef.current.nodes.filter(...)` to construct a new `workNodes` array.
+- That array is passed to both `satellites.update(...)` and `subAgents.update(...)` on every frame. The no-cluster path reuses the original node array and does not allocate this filtered array.
+- The work set changes only when graph data or the active cluster/lens changes, so the repeated full-list filtering and array allocation are not required to preserve correctness. A precomputed/ref-held work set rebuilt on those state transitions is the likely root-cause remedy.
+- Separate per-frame allocations also exist in the visitor hazard mapping (`new THREE.Vector3()` per active visitor) and should be measured/handled as a distinct subfinding rather than mixed into the cluster-filter fix.
+
+**Repair gate:** a narrow SB-005a implementation can cache the cluster-filtered work-node array and rebuild it only when nodes or cluster membership changes, while preserving the current behavior that Soumaya/fleet work is restricted to visible lens members. Add tests for no-cluster identity, cluster membership, graph-data replacement, and cluster transitions. Before coding, trace the lifecycle of `dataRef` and `clusterRef` updates so the cache cannot become stale; then profile large and small graphs. The visitor-vector allocation remains a separately measured follow-up. No SB-005 code change is authorized or committed in this follow-up.
+
+**Evidence path:** `packages/web/src/graph/Graph3D.tsx`, animation-frame section around lines 2175–2245. Latest inspected blob SHA: `63348860a3f4bbcfd137c977c65bbb6ec5b92f03`.
