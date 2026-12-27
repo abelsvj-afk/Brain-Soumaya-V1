@@ -280,6 +280,7 @@ export const BOOTSTRAP_SQL = `
       name TEXT NOT NULL,
       mime TEXT NOT NULL DEFAULT 'text/plain',
       char_count INTEGER NOT NULL DEFAULT 0,
+      content_hash TEXT,
       created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
     );
     CREATE INDEX IF NOT EXISTS knowledge_docs_space_idx ON knowledge_docs(space_id);
@@ -299,6 +300,7 @@ export const BOOTSTRAP_SQL = `
       mime TEXT NOT NULL DEFAULT 'application/octet-stream',
       size INTEGER NOT NULL DEFAULT 0,
       data TEXT NOT NULL,
+      content_hash TEXT,
       created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
     );
     CREATE INDEX IF NOT EXISTS attachments_node_idx ON attachments(node_id);
