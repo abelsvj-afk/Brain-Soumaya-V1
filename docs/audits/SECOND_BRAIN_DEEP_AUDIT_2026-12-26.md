@@ -467,3 +467,16 @@ The repository's live mainline moved after this repair branch's base. This note 
 **Audit consequence:** SB-001 and SB-002 remain open because the GitHub default-branch setting and repository release documentation/workflow are still inconsistent, even though current main has a successful Railway deployment status. Do not change the default branch, delete the old workflow, or alter deployment configuration without owner approval and confirmation of Railway's actual production/recovery settings.
 
 **Branch divergence warning:** the repair branch is based on `800f1f2`; current main is `d25a7c6`. GitHub compare reports the repair branch as 108 commits ahead and 2 behind, with a merge base of `800f1f2`. Its changes overlap files touched by PR #190. Do not open a PR from this branch or merge it as-is. Reconcile the repair commits onto a fresh branch from current main, preserving the newer Muse fixes, before any PR is considered.
+
+
+## Telegram and API boundary recheck against current main — 2026-12-27
+
+Reviewed the current `main` versions (not just this repair branch):
+
+- `packages/server/src/telegram/bot.ts` at `22942bd47a491634eac5dfa2b13650ea613a3ed4` still parses `/link <name> <passcode>` and calls `SpacesRepo.authOrCreate()` directly. It still contains the invalid short example `/link soumaya hunter2`; the SB-029 correction exists only on the repair branch and has not reached main.
+- The current-main Telegram update type/handler does not read Telegram `chat.type`. Group/supergroup messages therefore still reach the same link and brain-routing path. SB-030 is confirmed on current main, not merely an old-branch artifact.
+- The direct `authOrCreate()` call remains outside the dedicated `/api/space/auth` limiter. The Telegram webhook only has the general API/IP limiter at its mount. SB-027 remains confirmed on current main.
+- The raw passcode command remains the linking mechanism, and the success message only asks the user to delete it afterward. SB-028 remains confirmed on current main.
+- Positive control: `api/server.ts` mounts the brain-specific data routers behind `requireSpace`; the public top-level exceptions are health, login/space routes, and the secret-protected Telegram webhook. This is a useful tenant-boundary control, but it does not fix the Telegram authentication and chat-privacy issues above.
+
+**Release implication:** the fixes committed on `codex/second-brain-deep-repair-2026-12-26` are not on current `main`. In particular, SB-029 is corrected in the repair branch but current main still serves the old example. Do not describe repair-branch commits as live production fixes.
