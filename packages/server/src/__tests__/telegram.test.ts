@@ -22,7 +22,7 @@ const send = async (chatId: number, text: string) => {
 };
 
 const update = (chatId: number, text: string): TelegramUpdate => ({
-  message: { chat: { id: chatId }, text },
+  message: { chat: { id: chatId, type: "private" }, text },
 });
 
 beforeEach(() => {
@@ -40,6 +40,36 @@ afterEach(() => {
 });
 
 describe("telegram multi-brain routing", () => {
+  it("ignores group and supergroup updates without linking or replying", async () => {
+    const groupUpdate = (type: string): TelegramUpdate => ({
+      message: { chat: { id: -100123, type }, text: "/link soumaya hunter222" },
+    });
+    await handleTelegramUpdate(ctx, groupUpdate("group"), send);
+    await handleTelegramUpdate(ctx, groupUpdate("supergroup"), send);
+    expect(outbox).toHaveLength(0);
+    expect(new TelegramLinksRepo(handle).get(-100123)).toBeUndefined();
+    expect(new TelegramLinksRepo(handle).all()).toHaveLength(0);
+  });
+
+  it("keeps legacy links with unknown chat type out of reads and digest delivery", async () => {
+    handle.sqlite.prepare(
+      `INSERT INTO telegram_links (chat_id, space_id, space_name) VALUES (?, ?, ?)`,
+    ).run(77, "legacy-space", "legacy");
+    const links = new TelegramLinksRepo(handle);
+    expect(links.get(77)).toBeUndefined();
+    expect(links.all()).toHaveLength(0);
+    expect(await sendDailyDigests(ctx, send)).toBe(0);
+    expect(outbox).toHaveLength(0);
+  });
+
+  it("stores and returns private chat type for a successful link", async () => {
+    await handleTelegramUpdate(ctx, update(11, "/link privatebrain privatepass"), send);
+    const row = handle.sqlite.prepare(
+      `SELECT chat_type FROM telegram_links WHERE chat_id = ?`,
+    ).get(11) as { chat_type: string };
+    expect(row.chat_type).toBe("private");
+    expect(new TelegramLinksRepo(handle).get(11)?.chatType).toBe("private");
+  });
   it("refuses to log or chat until the chat links to a brain", async () => {
     await handleTelegramUpdate(ctx, update(1, "/log buy milk"), send);
     expect(outbox.at(-1)!.text).toMatch(/isn't linked/i);
