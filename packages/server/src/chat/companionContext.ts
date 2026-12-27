@@ -224,7 +224,7 @@ ${recentLogs.map((l) => `  * [${l.created_at || "recent"}] ${l.action.toUpperCas
 - Total Memory Nodes in Space: ${totalMemories}
 - Sector/Type Distribution of Memories:
 ${Object.entries(typeCounts).map(([type, count]) => `  * Type "${type}": ${count} nodes`).join("\n")}
-- Celestial Hubs (Mass >= 0.70)${totalHubs > TELEMETRY_EXAMPLE_LIMIT ? `; showing ${mainHubs.length} of ${totalHubs}` : ""}:
+- Celestial Hubs (Mass >= 0.70${totalHubs > TELEMETRY_EXAMPLE_LIMIT ? `; showing ${mainHubs.length} of ${totalHubs}` : ""}):
 ${mainHubs.length > 0 ? mainHubs.map((hub) => `  * ${hub}`).join("\n") : "  * (No high mass hubs cataloged)"}
 
 4. AGENDA / ACTIONS TAB:
