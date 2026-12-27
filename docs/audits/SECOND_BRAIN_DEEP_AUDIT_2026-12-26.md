@@ -53,7 +53,7 @@ Status: **CONFIRMED-SOURCE** means directly visible in the inspected source/docs
 | SB-019 | P2 | Component architecture | `Graph3D.tsx` (~4,673 lines) and `App.tsx` (~3,472 lines) exceed maintainability guidance and mix multiple responsibilities. | CONFIRMED-SOURCE | Incremental extraction with behavior-preserving tests; no wholesale rewrite. |
 | SB-020 | P2 | Onboarding / discoverability | Dec 26 handoff lists five unresolved UX items: Great Station organization, Escape handling, first-run popup sequencing, Codex completion semantics, People gate/Help explanation. | CONFIRMED-DOCS | Each item has a reproducible case, owner-approved behavior, regression test, and desktop/mobile acceptance. |
 | SB-021 | P2 | Quality gates | Root scripts provide tests/typecheck/build, but no lint script; main has no verified push CI run for the latest merge. | CONFIRMED-SOURCE / NEEDS-RUNTIME | Required CI checks run on PRs to main; lint/static analysis added only after selecting/configuring the intended toolchain. |
-| SB-022 | P2 | Product coherence | Product specifications and runtime/UI contracts diverge in identity, capabilities, onboarding, and help. | CONFIRMED-SOURCE | Traceability matrix maps each product promise to UI, API, runtime behavior, and tests. |
+| SB-023 | P1 | Graphics settings | Auto mode replaces saved settings with a detected preset and silently drops the explicit Battery Saver preference. | IMPLEMENTED-UNVERIFIED | Auto quality selection preserves Battery Saver; adaptive rung cannot override its FPS, DPR, bloom, or scenery limits. |\n| SB-022 | P2 | Product coherence | Product specifications and runtime/UI contracts diverge in identity, capabilities, onboarding, and help. | CONFIRMED-SOURCE | Traceability matrix maps each product promise to UI, API, runtime behavior, and tests. |
 
 ## Repair sequence
 
@@ -313,3 +313,11 @@ The filters intentionally match the previous live graph semantics: current space
 **Commits:** `28e592e` (SQL aggregates and bounded examples), `d646389` (preserve small-space prompt format), `9af7197` (large-space regression test).
 
 **Status:** IMPLEMENTED — NOT VERIFIED. No test runner or database performance harness was available in this session. The golden test, new large-space regression, full server suite, and SQLite query-plan behavior still need to run. No deployment or merge.
+
+
+### SB-023 — preserve Battery Saver in Auto graphics mode (2026-12-26)
+
+- **Root cause:** `resolveGraphics()` replaced all saved fields with the detected Auto preset. That reset `batterySaver` to the preset's default `false`, so the later Battery Saver limits never ran in Auto mode even when the user had explicitly enabled the setting.
+- **Fix:** Auto mode still chooses its device-detected quality preset, but now carries the saved Battery Saver preference into the resolved settings. The existing safety limits continue to apply after adaptive-rung resolution: bloom off, render pixel ratio capped at 1, FPS capped at 30, and heavy scenery off (unless the explicit scenery override is on, which remains the existing documented override contract).
+- **Regression tests:** added coverage for Auto mode with Battery Saver on, Auto mode with an adaptive rung requesting higher quality, and Auto mode with Battery Saver off.
+- **Status: IMPLEMENTED — NOT VERIFIED.** Tests were added but could not be run in this environment. The browser settings flow and device behavior still require runtime verification.
