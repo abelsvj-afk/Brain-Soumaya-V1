@@ -262,3 +262,13 @@ Commits:
 - **Design required before implementation:** inventory every producer and consumer of `requestMaintenance`, `withClaim`, and `selectJob/executeJob`; classify each job as disposable, retryable, or user-requested; define claim ownership, lease expiry, heartbeat/renewal, completion/failure, and idempotency for each side effect; decide whether deployment is actually multi-instance on the target host; and specify what the UI reports when a user-requested maintenance item is queued, running, failed, or lost.
 - Acceptance proposal: two independent worker instances cannot claim the same non-idempotent job; expired leases recover after worker death; a requested maintenance item survives restart or is explicitly surfaced as not retained; job execution retries do not duplicate logs, rewards, memory merges, or outbound sends; and fairness remains bounded as tenant count grows.
 - **Status remains open.** Source confirms process-local state and its stated single-instance assumption, but deployment topology and the production impact of losing a requested queue item still need operational evidence. No code change made.
+
+
+### SB-014 — AI capability honesty: first source corrections (2026-12-26)
+
+- Corrected `packages/server/src/chat/companionContext.ts` so the telemetry heading no longer claims awareness of all tabs/pages or full access. It now explicitly describes the data as a partial, potentially stale per-turn snapshot and instructs the model not to claim exhaustive inspection.
+- Corrected `soul.md` so Soumaya no longer claims to have read everything the owner has ever entrusted to the brain. Recall is explicitly limited to memories, search results, and context actually available in the current turn; the truthful-recall value now warns that relevance samples are not exhaustive.
+- Corrected `identity.md` to remove the same exhaustive-memory implication.
+- These are targeted source corrections, not a complete SB-014 closure: other prompt templates, tool descriptions, generated persona copy, and channel-specific responses still need a systematic capability-claim review. Tests and runtime behavior remain unverified because the test runner is unavailable in this environment.
+- Implementation commits: `fdab65d87f4e0929d68340b9f6cdc60cc38bd39c` (telemetry), `b88e32290f1de17cee7735d073d79a7c658fb8e6` (identity), `a1773f1e3f08e45970d40e4cf4e474d1f28c8f2e` and `423a7c61089096f3f46560d4ef7e2c89bc7f5432` (soul).
+- **Status: partially implemented; not verified; keep open.**
