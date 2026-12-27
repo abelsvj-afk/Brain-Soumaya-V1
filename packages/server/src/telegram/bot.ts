@@ -11,6 +11,7 @@ import { buffsForSpace } from "../relics/buffs.js";
 import { StreakRepo, STREAK_DAY_BONUS } from "../streak.js";
 import { SpacesRepo, UserFacingError } from "../auth/spaces.js";
 import { TelegramLinksRepo } from "./links.js";
+import { TelegramLinkAttemptsRepo } from "./linkAttempts.js";
 import { getPreferences, setPreference, localDay, localTime } from "../agent/notify/policy.js";
 import { captureEpisode } from "../agent/episodic.js"; // W2: episode capture triggers (§5.1)
 import { memorySearchTool } from "../agent/tools/memorySearch.js";
@@ -513,6 +514,13 @@ export async function handleTelegramUpdate(
       return;
     }
     const [, name, passcode] = m;
+    const linkAttempts = new TelegramLinkAttemptsRepo(ctx.handle);
+    const reservation = linkAttempts.reserve(chatId);
+    if (!reservation.allowed) {
+      const minutes = Math.max(1, Math.ceil(reservation.retryAfterMs / 60_000));
+      await send(chatId, `Too many link attempts. Please try again in about ${minutes} minute(s).`);
+      return;
+    }
     let result;
     try {
       result = new SpacesRepo(ctx.handle).authOrCreate(name!.trim(), passcode!.trim());
@@ -534,7 +542,8 @@ export async function handleTelegramUpdate(
       await send(chatId, `A brain named "${name}" exists but that passcode is wrong.`);
       return;
     }
-    links.link(chatId, result.space.id, result.space.name, "private");
+    linkAttempts.clear(chatId);
+        links.link(chatId, result.space.id, result.space.name, "private");
     const verb = result.created ? "Created and linked" : "Linked";
     await send(
       chatId,
