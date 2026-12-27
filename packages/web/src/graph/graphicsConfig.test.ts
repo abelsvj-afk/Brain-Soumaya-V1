@@ -25,6 +25,32 @@ const base = (over: Partial<GraphicsSettings>): GraphicsSettings => ({
   ...over,
 });
 
+describe("resolveGraphics — Battery Saver in auto mode", () => {
+  it("preserves the saved Battery Saver preference while using the detected quality preset", () => {
+    const g = resolveGraphics(base({ mode: "auto", batterySaver: true, renderQuality: "auto" }));
+    expect(g.fpsCap).toBeLessThanOrEqual(30);
+    expect(g.pixelRatio).toBeLessThanOrEqual(1);
+    expect(g.bloom).toBe(false);
+    expect(g.heavyScenery).toBe(false);
+  });
+
+  it("Battery Saver still applies when the adaptive rung requests higher quality", () => {
+    const g = resolveGraphics(
+      base({ mode: "auto", batterySaver: true, renderQuality: "auto" }),
+      { pixelRatioCap: 2, detailTier: "quality", bloom: true, bloomStrength: 0.4, heavyScenery: true },
+    );
+    expect(g.fpsCap).toBeLessThanOrEqual(30);
+    expect(g.pixelRatio).toBeLessThanOrEqual(1);
+    expect(g.bloom).toBe(false);
+    expect(g.heavyScenery).toBe(false);
+  });
+
+  it("does not force Battery Saver on when the saved preference is off", () => {
+    const g = resolveGraphics(base({ mode: "auto", batterySaver: false }));
+    expect(g.heavyScenery).toBe(true);
+  });
+});
+
 describe("resolveGraphics — heavyScenery", () => {
   it("is ON by default on every explicit mode, not just quality", () => {
     for (const mode of ["performance", "balanced", "quality"] as const) {
@@ -107,9 +133,7 @@ describe("resolveGraphics — Stage 6 adaptive rung", () => {
   });
 
   it("Battery Saver still forces bloom off even when the rung wants it on", () => {
-    // (Battery Saver's own auto-mode wiring is a pre-existing, separate gap — see
-    // GEMINI_CHANGES.md-adjacent notes; this test only pins the rung/battery-saver
-    // INTERACTION for whichever mode actually applies batterySaver.)
+    // Explicit modes continue to honor the stored Battery Saver field as before.
     const g = resolveGraphics(base({ mode: "performance", batterySaver: true }), rung());
     expect(g.bloom).toBe(false);
   });
