@@ -175,7 +175,7 @@
  * 7, none missing, none extra, none misspelled. P3 changes ZERO
  * existing tables' columns (verified by DDL diff against main in
  * both schema locations), so no other entry change is owed.
- * Totals at v10: 157 named tables, 156 included, 26 MUST-BE-NONEMPTY,
+ * Totals at v12: 158 named tables, 157 included, 2 MUST-BE-NONEMPTY,
  * 130 MAY-BE-EMPTY, 1 excluded.
  *
  * v12 (2026-12-27): add `telegram_link_attempts` (MAY-BE-EMPTY), the
