@@ -375,7 +375,7 @@ export function migrateSchema(sqlite: RawDb): void {
   // adding the column, so databases migrated by the earlier fail-closed
   // version are repaired too.
   if (telegramLinkCols.length > 0) {
-    sqlite.exec(`UPDATE telegram_links SET chat_type = CASE WHEN chat_id > 0 THEN 'private' ELSE 'unknown' END WHERE chat_type = 'unknown'`);
+    sqlite.exec(`UPDATE telegram_links SET chat_type = CASE WHEN chat_id > 0 THEN 'private' ELSE 'unknown' END`);
   }
   const cols = sqlite.prepare(`PRAGMA table_info(nodes)`).all() as { name: string }[];
   if (!cols.some((c) => c.name === "importance")) {
