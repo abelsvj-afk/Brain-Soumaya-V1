@@ -36,7 +36,7 @@ const send = async (chatId: number, text: string) => {
 };
 
 const update = (chatId: number, text: string): TelegramUpdate => ({
-  message: { chat: { id: chatId }, text },
+  message: { chat: { id: chatId, type: "private" }, text },
 });
 
 /** Scripted LLM: answers directly (no tool calls), records every input. */
