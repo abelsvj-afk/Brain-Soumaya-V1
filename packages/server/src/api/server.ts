@@ -50,7 +50,7 @@ import { wordsRoutes } from "./routes/words.js";
 import { spaceRoutes } from "./routes/space.js";
 import { telegramRoutes } from "./routes/telegram.js";
 import { pushRoutes } from "./routes/push.js";
-import { securityHeaders, rateLimit, requireSpace } from "./middleware.js";
+import { securityHeaders, rateLimit, requireSpace, parsePositiveInt } from "./middleware.js";
 
 /** Assemble the Express app over an AppContext. */
 /**
@@ -111,7 +111,7 @@ export function createApp(ctx: AppContext): Express {
   // Auth (open): log in to or create a private brain. A much tighter limit than
   // the general API one — 4-char passcodes at 120 guesses/min was a brute-force
   // ceiling, and unlimited free creation inflates the autonomy loop's work.
-  app.use("/api/space/auth", rateLimit({ max: Number(process.env.AUTH_RATE_LIMIT_MAX ?? 10) }));
+  app.use("/api/space/auth", rateLimit({ max: parsePositiveInt(process.env.AUTH_RATE_LIMIT_MAX, 10) }));
   app.use("/api/space", spaceRoutes(ctx));
 
   // Telegram webhook (open — secured by its own secret, resolves the brain itself).
@@ -125,7 +125,7 @@ export function createApp(ctx: AppContext): Express {
   // and `/api/ingest` are entirely LLM-backed, so tightened at the whole-router mount;
   // digest.ts/nodes.ts/finance.ts mix cheap reads with a few expensive endpoints, so
   // those get the tighter limiter applied per-route inside their own files instead.
-  const llmLimiter = rateLimit({ max: Number(process.env.LLM_RATE_LIMIT_MAX ?? 20) });
+  const llmLimiter = rateLimit({ max: parsePositiveInt(process.env.LLM_RATE_LIMIT_MAX, 20) });
 
   // Usage/budget is deployment-wide (shared API budget). Guarded so it can't be
   // tampered with anonymously; the mutating routes additionally honor ADMIN_TOKEN.
