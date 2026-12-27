@@ -51,7 +51,7 @@ Status: **CONFIRMED-SOURCE** means directly visible in the inspected source/docs
 | SB-017 | P2 | API security | Security middleware does not currently emit an explicit Content-Security-Policy header. | CONFIRMED-SOURCE | CSP designed around actual app requirements, tested in report-only then enforced mode without breaking features. |
 | SB-018 | P2 | Build/runtime | Dockerfile appears to copy the whole repository and installed dependencies into runtime rather than a minimal production image. | CONFIRMED-SOURCE | Reproducible multi-stage/minimal image; runtime smoke test and image-size comparison. |
 | SB-019 | P2 | Component architecture | `Graph3D.tsx` (~4,673 lines) and `App.tsx` (~3,472 lines) exceed maintainability guidance and mix multiple responsibilities. | CONFIRMED-SOURCE | Incremental extraction with behavior-preserving tests; no wholesale rewrite. |
-| SB-020 | P2 | Onboarding / discoverability | Dec 26 handoff lists five unresolved UX items: Great Station organization, Escape handling, first-run popup sequencing, Codex completion semantics, People gate/Help explanation. | CONFIRMED-DOCS | Each item has a reproducible case, owner-approved behavior, regression test, and desktop/mobile acceptance. |
+| SB-020 | P2 | Onboarding / discoverability | Dec 26 handoff lists five UX items: Great Station organization, Escape handling, first-run popup sequencing, Codex completion semantics, People gate/Help explanation. Escape and Codex completion have source fixes; first-run proactive arrival is now gated behind all welcome surfaces. Great Station organization and People/Help wording still need reproduction and acceptance review. | PARTIALLY-IMPLEMENTED / NEEDS-UX-REVIEW | All five have reproducible cases, owner-approved behavior, regression coverage, and desktop/mobile acceptance. |
 | SB-021 | P2 | Quality gates | Root scripts provide tests/typecheck/build, but no lint script; main has no verified push CI run for the latest merge. | CONFIRMED-SOURCE / NEEDS-RUNTIME | Required CI checks run on PRs to main; lint/static analysis added only after selecting/configuring the intended toolchain. |
 | SB-022 | P2 | Product coherence | Product specifications and runtime/UI contracts diverge in identity, capabilities, onboarding, and help. | CONFIRMED-SOURCE | Traceability matrix maps each product promise to UI, API, runtime behavior, and tests. |
 | SB-023 | P1 | Graphics settings | Auto mode replaces saved settings with a detected preset and silently drops the explicit Battery Saver preference. | IMPLEMENTED-UNVERIFIED | Auto quality selection preserves Battery Saver; adaptive rung cannot override its FPS, DPR, bloom, or scenery limits. |
@@ -368,3 +368,14 @@ Additional hot-path fixes on the repair branch:
 **Commits:** `5fae51a`, `94da011`, `bc6b39c`, `d032f78`, `f0b1117`, `d9c94f5`, `126117f`, `4fefe4b`, `629dd6a`, `a488652`, `d426da9`, `df48888`, `f343df4`, `50d55fb`, `f2cde10`, `17a8ffb`, `dd28d02`, `be18eb7`, `649d609`, `338379d`, `3a6fbdb`.
 
 **Status: IMPLEMENTED IN THESE PATHS — NOT VERIFIED / NOT PROFILED.** The new visitor regression test and existing graph suites have not been executed. Other graph actors (including satellite/sub-agent snapshots), Three.js curve internals, and all device-specific GC/frame-time behavior remain to be inspected/profiled; do not mark SB-005 closed from source edits alone.
+
+
+### SB-020 — prevent proactive arrival from interrupting first-run onboarding (2026-12-26)
+
+**Confirmed defect:** the autonomous Soumaya-hail effect described itself as waiting until the Observatory settles, but its actual gate checked only that a space existed and data had loaded. Its seven-second timer could therefore fire while the first-run Welcome card, Observatory, Legend, a dock panel, or Chat was still active. That contradicted the existing one-surface-at-a-time onboarding policy and could make the ship/message compete with the welcome sequence.
+
+**Fix:** introduced the pure `canScheduleAutonomousHail` predicate and gated the timer on space readiness, loaded data, closed Welcome/Observatory/Legend, settled Observatory state, no open dock panel, and closed Chat. The effect now clears/restarts its timer as those surfaces change. Added regression coverage for each gate and the fully settled state.
+
+**Commits:** `264c857`, `2892820`, `2db14fc`.
+
+**Status: IMPLEMENTED — NOT VERIFIED.** Vitest/typecheck/build and first-run browser acceptance have not been run. The Great Station organization and People/Help explanation items remain unresolved pending precise reproduction and product-behavior confirmation; do not treat the broader SB-020 finding as closed.
