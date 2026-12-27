@@ -57,6 +57,7 @@ Status: **CONFIRMED-SOURCE** means directly visible in the inspected source/docs
 | SB-023 | P1 | Graphics settings | Auto mode replaces saved settings with a detected preset and silently drops the explicit Battery Saver preference. | IMPLEMENTED-UNVERIFIED | Auto quality selection preserves Battery Saver; adaptive rung cannot override its FPS, DPR, bloom, or scenery limits. |
 | SB-025 | P2 | Codex completion | Completion % counted relics in Scale and Quiet/Archive even though the registry explicitly marks those worlds undiscoverable until they ship, making 100% impossible with current content. | IMPLEMENTED-UNVERIFIED | Keep deferred relics visible but exclude them from completion denominator and category completion totals; when those worlds ship and relics become discoverable, they automatically count. |
 | SB-026 | P1 | Research Mode / cloud spend | The `daily_log` maintenance job was excluded from `PAID_JOBS` as a free core duty, but its execution called `ctx.llm.generateDailyLog()` directly. With a cloud provider configured, that could spend tokens while Research Mode was OFF or the USD usage budget was exhausted, contrary to the code comment and test contract that daily-log genesis uses the offline heuristic. | IMPLEMENTED-UNVERIFIED | Cloud phrasing is allowed only when the space has Research Mode enabled, the USD usage budget is not over limit, and a cloud provider is available. Otherwise daily log always uses deterministic offline generation. Regression tests prove Research Mode OFF and exhausted-budget states do not call the cloud provider. Verify focused test, full suite, typecheck, and build.
+| SB-030 | P1 | Telegram privacy boundary | `/link` accepts any Telegram chat type. `TelegramUpdate.message.chat` models only `id`, and the handler does not reject group/supergroup chats before binding the chat ID to a private brain. A group member could therefore expose private-brain responses and proactive digests to everyone in that group. | CONFIRMED-SOURCE | Private-chat-only linking and command handling; existing group links assessed and safely migrated/revoked; regression tests prove group updates cannot bind or access a brain. |
 | SB-027 | P1 | Telegram authentication throttling | `/link` calls `SpacesRepo.authOrCreate()` directly inside the Telegram webhook. The dedicated `/api/space/auth` 10/minute limiter does not cover it; webhook traffic only passes through the generic per-IP API limiter. There is no per-chat/per-account failed-passcode throttle or durable lockout. | CONFIRMED-SOURCE | Add a durable, privacy-conscious attempt throttle for Telegram linking (per chat and normalized account identifier), with bounded lockout/backoff, safe responses, multi-instance behavior, and tests; do not rely on the shared webhook IP limit. |
 | SB-028 | P1 | Telegram credential exposure | The documented `/link <name> <passcode>` flow asks the user to send their reusable brain passcode as a Telegram message. The bot tells them to delete it afterward, but deletion cannot guarantee removal from Telegram clients, notifications, backups, or chat exports. | CONFIRMED-SOURCE | Replace reusable passcode transmission with a short-lived, single-use link authorization generated after authenticated web sign-in; never log/store raw passcodes in Telegram updates or bot replies; document revocation and expiry. |
 | SB-029 | P2 | Telegram link guidance | The malformed `/link` usage response showed `/link soumaya hunter2`, a 7-character example rejected by the new-brain 8-character minimum. | IMPLEMENTED-UNVERIFIED | Usage response explains the 8-character minimum and has a regression test. Verify Telegram tests and full package gates.
@@ -400,11 +401,11 @@ Additional hot-path fixes on the repair branch:
 
 ## Progress snapshot — 2026-12-26
 
-- Total tracked findings: **29** (SB-001 through SB-029).
+- Total tracked findings: **30** (SB-001 through SB-030).
 - Fully closed with executed verification: **0**. No finding is marked closed because the repository test/build/runtime checks have not been executed in this environment.
 - Implemented source fixes awaiting verification: **8** (SB-008, SB-015, SB-016, SB-023, SB-024, SB-025, SB-026, SB-029).
 - Partially implemented, with material work still open: **3** (SB-005, SB-014, SB-020).
-- Not yet implemented / awaiting design, owner decision, or runtime evidence: **18** (SB-001–004, SB-006–007, SB-009–013, SB-017–019, SB-021–022, SB-027–028).
+- Not yet implemented / awaiting design, owner decision, or runtime evidence: **19** (SB-001–004, SB-006–007, SB-009–013, SB-017–019, SB-021–022, SB-027–028, SB-030).
 
 These are audit findings, not necessarily nine separate coding tasks: several findings require owner decisions, production evidence, cross-channel design, or browser/device verification rather than a quick source edit. Counts change only when a finding is verified and its acceptance criteria are met.
 
@@ -440,3 +441,13 @@ These are audit findings, not necessarily nine separate coding tasks: several fi
 **Commits:** source `f0418259bac8798669659a43402f9556dd5a9607`; test `edd60c17592b7e6742fcc269f66351e8daac1fe4`.
 
 **Status: IMPLEMENTED — NOT VERIFIED.** No tests, typecheck, or build were run in this environment.
+
+### SB-030 — Telegram group chats can be linked to a private brain (2026-12-26)
+
+**Confirmed source path:** `TelegramUpdate.message.chat` contains only an `id`; the handler does not inspect Telegram's `chat.type`. The `/link` command calls `TelegramLinksRepo.link(chatId, spaceId, spaceName)` for any chat ID, and subsequent messages in that chat are routed to the linked brain. The same link table is also used for proactive daily digests. Telegram group and supergroup chat IDs therefore pass through the same path as private chats.
+
+**Impact:** a user can accidentally link a private brain to a group chat. Replies containing retrieved memories, personal information, and proactive digests may then be visible to group members. The current success/help text does not warn about group exposure.
+
+**Required repair:** require Telegram `chat.type === "private"` for linking and for all brain-scoped commands; reject group/supergroup/channel updates before reading or writing brain data. Review existing non-private rows in `telegram_links` and provide a safe unlink/migration path rather than silently changing ownership. Add tests for group, supergroup, channel, and private updates. This should be coordinated with SB-028's one-time-link-code design; no production link records or behavior were changed in this audit pass.
+
+**Status: CONFIRMED-SOURCE — NOT IMPLEMENTED.** Private-only linking is also an explicit acceptance requirement in the Telegram linking design draft. Owner review is required before changing any existing group-link behavior.
