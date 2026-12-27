@@ -385,10 +385,10 @@ Additional hot-path fixes on the repair branch:
 
 **Confirmed gap:** the route board hides the People world until the server reports `peopleGateOpen`, but the Help manual did not explain why that destination might be absent or what the user could do to open it.
 
-**Verified server rule:** at least 3 people; each person must be connected by graph edges to at least 2 non-person memories; and at least 1 non-person memory must be connected to 2 different people. The server evaluates this against the space's own graph. The configured deployment owner space(s) are exempt from progression gates on their own brain only when their IDs are listed in `OWNER_SPACE_IDS`; unset means no exemptions. The route board remains server-authoritative.
+**Verified server rule:** at least 3 people; each person must be connected by graph edges to at least 2 other (non-person) graph entries; and at least 1 non-person graph entry must be connected to 2 different people. The server evaluates this against the space's own graph. The configured deployment owner space(s) are exempt from progression gates on their own brain only when their IDs are listed in `OWNER_SPACE_IDS`; unset means no exemptions. The route board remains server-authoritative.
 
 **Fix:** added a searchable Help card titled “Why the People world may be locked,” with the exact unlock requirements and a one-tap “Open Mind to add people” action. Added a HelpPanel regression test for the explanation and navigation action. Corrected the stale `CLAUDE.md` statement claiming no owner bypass exists, documenting the actual `OWNER_SPACE_IDS` behavior and threshold.
 
-**Commits:** `64e99dc` (Help copy), `80fa8d2` (regression test), `d90df92` (owner-gate documentation).
+**Commits:** `64e99dc` (Help copy), `80fa8d2` (initial regression test), `7fb79b5` (copy accuracy), `c94d8a2` (regression wording), `d90df92` (owner-gate documentation).
 
 **Status: IMPLEMENTED — NOT VERIFIED.** Tests, typecheck, and build remain unrun. The separate Great Station organization finding remains open.
