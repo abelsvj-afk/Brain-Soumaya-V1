@@ -213,11 +213,11 @@ export interface SatelliteSystem {
     stationPos?: THREE.Vector3 | null,
     soumayaPos?: THREE.Vector3 | null,
   ) => void;
-  /** Active beacons (currently beaming a memory) — for the focus button. */
+  /** Reused active-beacon snapshot; callers should consume it synchronously. */
   getActive: () => { object: THREE.Object3D; targetId: number }[];
-  /** Ids of memories currently under a beam (drifters avoid these). */
+  /** Reused set of memories currently under a beam (drifters avoid these). */
   getBeaconedIds: () => Set<number>;
-  /** World positions of active beacons (drifters flee these). */
+  /** Reused world-position snapshot of active beacons (drifters flee these). */
   getPositions: () => THREE.Vector3[];
   /** Ids of targets whose beacons are queued but not yet released. */
   getPendingDispatches: () => number[];
@@ -255,6 +255,16 @@ export function makeSatellites(maxCount = 3): SatelliteSystem {
   // rebuilt at 5Hz rather than every frame.
   let idMapT = 0;
   let idMap = new Map<number, any>();
+  const targetPositionScratch = new THREE.Vector3();
+  const wantedPositionScratch = new THREE.Vector3();
+  const directionScratch = new THREE.Vector3();
+  const beamFromScratch = new THREE.Vector3();
+  const beamDirectionScratch = new THREE.Vector3();
+  const beamHitScratch = new THREE.Vector3();
+  const activeEntries = slots.map((s) => ({ object: s.probe.group as THREE.Object3D, targetId: 0 }));
+  const activeList: { object: THREE.Object3D; targetId: number }[] = [];
+  const beaconedIds = new Set<number>();
+  const beaconPositions: THREE.Vector3[] = [];
 
   const reassign = (nodes: any[]) => {
     const memories = nodes.filter((n) => n.kind !== "action" && n.x != null);
@@ -322,7 +332,10 @@ export function makeSatellites(maxCount = 3): SatelliteSystem {
       for (const s of slots) {
         const g = s.probe.group;
         const target = s.targetId != null ? idMap.get(s.targetId) ?? null : null;
-        const tp = target && target.x != null ? vecOf(target) : null;
+        const hasTargetPosition = !!target && target.x != null;
+        if (hasTargetPosition) {
+          targetPositionScratch.set(target.x ?? 0, target.y ?? 0, target.z ?? 0);
+        }
 
         if (s.targetId != null && !s.released) {
           // Pinned to launcher (ship or station) until released by Soumaya
@@ -350,11 +363,11 @@ export function makeSatellites(maxCount = 3): SatelliteSystem {
         }
 
         // Materialise gently (slower fade) so a launch reads as a real event, not a pop-in.
-        const wantVisible = tp != null;
+        const wantVisible = hasTargetPosition;
         s.fade = THREE.MathUtils.clamp(s.fade + (wantVisible ? dt : -dt) * 0.7, 0, 1);
         g.visible = s.fade > 0.02;
 
-        if (!g.visible || !tp || !target) {
+        if (!g.visible || !hasTargetPosition || !target) {
           s.beam.visible = false;
           s.impact.visible = false;
           if (s.targetId == null) s.launchedFor = null; // allow a fresh launch next time
@@ -364,18 +377,18 @@ export function makeSatellites(maxCount = 3): SatelliteSystem {
         const radius = bodyRadius(target);
         const standoff = radius + 18;
         s.angle += dt * 0.6;
-        const want = new THREE.Vector3(
-          tp.x + Math.cos(s.angle) * standoff,
-          tp.y + Math.sin(s.angle * 0.7) * standoff * 0.4,
-          tp.z + Math.sin(s.angle) * standoff,
+        const want = wantedPositionScratch.set(
+          targetPositionScratch.x + Math.cos(s.angle) * standoff,
+          targetPositionScratch.y + Math.sin(s.angle * 0.7) * standoff * 0.4,
+          targetPositionScratch.z + Math.sin(s.angle) * standoff,
         );
-        const dir = want.clone().sub(g.position);
+        const dir = directionScratch.copy(want).sub(g.position);
         const d = dir.length();
         // Cruise out at a watchable pace (was 220 u/s — too fast to follow). Ease as it
         // nears its standoff point so the arrival reads as a deliberate deployment.
         const cruise = 78 + Math.min(d, 260) * 0.28; // faster when far, gentle on approach
         g.position.addScaledVector(dir.normalize(), Math.min(d, cruise * dt));
-        g.lookAt(tp);
+        g.lookAt(targetPositionScratch);
         g.scale.setScalar(1.5 * (0.4 + 0.6 * s.fade));
 
         const entropy = target.entropy ?? 0.5;
@@ -393,8 +406,8 @@ export function makeSatellites(maxCount = 3): SatelliteSystem {
         (s.probe.light.material as THREE.SpriteMaterial).opacity = 0.6 * s.fade;
 
         // --- The real beam: from the probe down to the memory's surface. ---
-        const from = g.position.clone();
-        const beamDir = tp.clone().sub(from);
+        const from = beamFromScratch.copy(g.position);
+        const beamDir = beamDirectionScratch.copy(targetPositionScratch).sub(from);
         const gap = beamDir.length();
         if (gap < 0.001) {
           // Probe sitting on top of the node — no meaningful beam this frame.
@@ -418,7 +431,7 @@ export function makeSatellites(maxCount = 3): SatelliteSystem {
         beamMat.opacity = (s.guard ? 0.16 : 0.22 + entropy * 0.4) * pulse * s.fade;
 
         // Impact glow where the beam strikes the surface (also emotion-tinted).
-        const hit = from.clone().addScaledVector(beamDir, len);
+        const hit = beamHitScratch.copy(from).addScaledVector(beamDir, len);
         s.impact.visible = true;
         s.impact.position.copy(hit);
         const isz = (radius * 1.4 + 6) * (0.85 + 0.15 * Math.sin(s.spin * 6));
@@ -432,16 +445,37 @@ export function makeSatellites(maxCount = 3): SatelliteSystem {
     }
   };
 
-  const getActive = () =>
-    slots
-      .filter((s) => s.targetId != null && s.fade > 0.5)
-      .map((s) => ({ object: s.probe.group as THREE.Object3D, targetId: s.targetId as number }));
+  const getActive = () => {
+    activeList.length = 0;
+    for (let i = 0; i < slots.length; i++) {
+      const s = slots[i]!;
+      if (s.targetId == null || s.fade <= 0.5) continue;
+      const entry = activeEntries[i]!;
+      entry.targetId = s.targetId;
+      activeList.push(entry);
+    }
+    return activeList;
+  };
 
-  const getBeaconedIds = () =>
-    new Set(slots.filter((s) => s.targetId != null && s.fade > 0.3).map((s) => s.targetId as number));
+  const getBeaconedIds = () => {
+    beaconedIds.clear();
+    for (const s of slots) {
+      if (s.targetId != null && s.fade > 0.3) beaconedIds.add(s.targetId);
+    }
+    return beaconedIds;
+  };
 
-  const getPositions = () =>
-    slots.filter((s) => s.fade > 0.3).map((s) => s.probe.group.position.clone());
+  const getPositions = () => {
+    beaconPositions.length = 0;
+    for (const s of slots) {
+      if (s.fade <= 0.3) continue;
+      const index = beaconPositions.length;
+      const position = beaconPositions[index] ?? (beaconPositions[index] = new THREE.Vector3());
+      position.copy(s.probe.group.position);
+      beaconPositions.push(position);
+    }
+    return beaconPositions;
+  };
 
   const getPendingDispatches = () =>
     slots.filter((s) => s.targetId != null && !s.released).map((s) => s.targetId as number);
