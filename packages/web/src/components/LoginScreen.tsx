@@ -21,6 +21,9 @@ export function LoginScreen({ onAuthed }: { onAuthed: (space: { id: string; name
   const [busy, setBusy] = useState(false);
   const [entering, setEntering] = useState(false);
   const [error, setError] = useState("");
+  // Existing brains retain the legacy four-character login floor; new brains
+  // must match SpacesRepo.NEW_PASSCODE_MIN_LENGTH (8) before submission.
+  const minimumPasscodeLength = isSignUp ? 8 : 4;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -137,8 +140,8 @@ export function LoginScreen({ onAuthed }: { onAuthed: (space: { id: string; name
               autoComplete={isSignUp ? "new-password" : "current-password"}
               value={passcode}
               onChange={(e) => setPasscode(e.target.value)}
-              placeholder="at least 4 characters"
-              minLength={4}
+              placeholder={`at least ${minimumPasscodeLength} characters`}
+              minLength={minimumPasscodeLength}
               required
             />
           </label>
@@ -149,7 +152,7 @@ export function LoginScreen({ onAuthed }: { onAuthed: (space: { id: string; name
               busy ||
               gamerTag.trim().length < 2 ||
               (isSignUp && brainName.trim().length < 2) ||
-              passcode.length < 4
+              passcode.length < minimumPasscodeLength
             }
           >
             {busy ? "Opening…" : isSignUp ? "Create my galaxy" : "Enter my galaxy"}
