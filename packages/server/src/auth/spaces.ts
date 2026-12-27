@@ -36,8 +36,25 @@ export class UserFacingError extends Error {
 // Every table carrying a space_id — the first account to register claims all
 // pre-multi-tenancy rows still sitting under 'legacy'. Keep in sync when adding
 // a space-scoped table, or the owner's data in it stays orphaned after claim.
-const TABLES_WITH_SPACE = [
+export const LEGACY_CLAIM_TABLES = [
   "nodes",
+  "corrections",
+  "review_grade_attempts",
+  "daily_earn_counts",
+  "garden_tends",
+  "undertakings",
+  "daily_contact",
+  "working_memory",
+  "inquiries",
+  "link_rejections",
+  "candidate_links",
+  "dismissed_names",
+  "timeline_chapters",
+  "inbox_notifications",
+  "episodes",
+  "episode_enrichments",
+  "user_model",
+  "push_subscriptions",
   "edges",
   "insights",
   "agent_logs",
@@ -412,7 +429,7 @@ export class SpacesRepo {
         .values({ id, name: trimmedName, gamerTag: trimmedGamerTag, passcodeHash, passcodeSalt: salt })
         .run();
       if (isFirst) {
-        for (const t of TABLES_WITH_SPACE) {
+        for (const t of LEGACY_CLAIM_TABLES) {
           // OR IGNORE: space_meta/user_persona/codex_claims key on space_id, so a
           // conflicting new-space row (shouldn't exist at creation, but cheap to
           // guard) must not abort the whole claim transaction.
