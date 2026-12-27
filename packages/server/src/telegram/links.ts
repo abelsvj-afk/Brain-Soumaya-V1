@@ -36,7 +36,7 @@ export class TelegramLinksRepo {
   /** The brain this chat is bound to, or undefined if it hasn't linked yet. */
   get(chatId: number): TelegramLink | undefined {
     const row = this.h.sqlite
-       .prepare(`SELECT * FROM telegram_links WHERE chat_id = ? AND chat_type = 'private'`)
+      .prepare(`SELECT * FROM telegram_links WHERE chat_id = ? AND chat_type = 'private'`)
       .get(chatId) as LinkRow | undefined;
     return row ? toLink(row) : undefined;
   }
