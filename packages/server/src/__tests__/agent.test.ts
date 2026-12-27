@@ -62,6 +62,22 @@ describe("maintenance agent (server-side autonomy core)", () => {
     expect(row?.content).toContain("Added");
   });
 
+  it("keeps daily-log cloud generation offline when the USD budget is exhausted", async () => {
+    await ingest(handle, { embeddings: ctx.embeddings, llm: ctx.llm }, "another thought for the daily log", "budgetlog");
+    setResearch(true);
+    (ctx.usage as any).overBudget = () => true;
+    const cloudLog = vi.fn(async () => "cloud-generated log");
+    (ctx as any).llm = { available: true, generateDailyLog: cloudLog };
+
+    const result = await executeJob(ctx, "budgetlog", { type: "daily_log", targets: [] });
+    expect(result).toBeTruthy();
+    expect(cloudLog).not.toHaveBeenCalled();
+    const row = handle.sqlite
+      .prepare("SELECT content FROM daily_logs WHERE space_id = ? ORDER BY id DESC LIMIT 1")
+      .get("budgetlog") as { content: string } | undefined;
+    expect(row?.content).toContain("Added");
+  });
+
   it("researchEnabled is per-space, falling back to the legacy global setting", () => {
     expect(researchEnabled(ctx, "legacy")).toBe(false);
     setResearch(true); // legacy global row → spaces with no explicit flag inherit it
