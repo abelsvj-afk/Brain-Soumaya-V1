@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { LoginScreen } from "./LoginScreen.js";
-import { authSpace } from "../api/client.js";
 
 vi.mock("../api/client.js", () => ({
   authSpace: vi.fn(),
@@ -31,7 +30,7 @@ describe("LoginScreen passcode requirements", () => {
     });
     fireEvent.change(passcode, { target: { value: "1234" } });
 
-    expect(submit).not.toBeDisabled();
+    expect((submit as HTMLButtonElement).disabled).toBe(false);
   });
 
   it("requires eight characters to create a new brain", () => {
@@ -52,7 +51,7 @@ describe("LoginScreen passcode requirements", () => {
     fireEvent.change(passcode, { target: { value: "1234567" } });
 
     const submit = screen.getByRole("button", { name: "Create my galaxy" });
-    expect(submit).toBeDisabled();
+    expect((submit as HTMLButtonElement).disabled).toBe(true);
 
     fireEvent.change(passcode, { target: { value: "12345678" } });
     expect(submit).not.toBeDisabled();
