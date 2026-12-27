@@ -180,7 +180,7 @@ describe("telegram /link — unexpected throw is sanitized, curated still verbat
       outbox.push({ chatId, text });
     };
     const update = (chatId: number, text: string): TelegramUpdate => ({
-      message: { chat: { id: chatId }, text },
+      message: { chat: { id: chatId, type: "private" }, text },
     });
     return { outbox, send, update };
   }
