@@ -227,6 +227,8 @@ export const BOOTSTRAP_SQL = `
       blocked_until_ms INTEGER,
       updated_at_ms INTEGER NOT NULL
     );
+    CREATE INDEX IF NOT EXISTS telegram_link_attempts_updated_idx
+      ON telegram_link_attempts(updated_at_ms);
     -- Telegram TTS (Phase D) / ADR-018 D2: synthesized voice-note audio, cached
     -- by a hash of (voice, model, prosody, normalized text) so an unchanged reply
     -- is free while cached — replays are free even after a restart, and cached
