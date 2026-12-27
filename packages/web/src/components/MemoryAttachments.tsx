@@ -4,6 +4,7 @@ import { listAttachmentsStrict, addAttachment, deleteAttachment, downloadAttachm
 import { prepareUpload, isImageMime } from "../lib/image.js";
 import { pushToast } from "./Toasts.js";
 import { ConfirmDialog } from "./ConfirmDialog.js";
+import { useDialogA11y } from "../hooks/useDialogA11y.js";
 import { parseTolerantMs } from "../utils/dueReminders.js";
 
 /**
@@ -42,6 +43,11 @@ export function MemoryAttachments({
   const [urls, setUrls] = useState<Record<number, string>>({}); // attId → objectURL (images)
   const [viewer, setViewer] = useState<number | null>(null); // index into images being viewed
   const inputRef = useRef<HTMLInputElement>(null);
+  // Deep-dive job 9a: while the photo viewer is open, Escape closes it and
+  // focus returns to the thumbnail that opened it (the section itself is
+  // not a dialog, so the hook is active only for the lightbox).
+  const lightboxRef = useRef<HTMLDivElement>(null);
+  useDialogA11y(lightboxRef, () => setViewer(null), viewer != null);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -198,7 +204,7 @@ export function MemoryAttachments({
       )}
 
       {viewer != null && images[viewer] && (
-        <div className="att-lightbox" role="dialog" aria-label="Photo viewer" onClick={() => setViewer(null)}>
+        <div className="att-lightbox" role="dialog" aria-label="Photo viewer" onClick={() => setViewer(null)} ref={lightboxRef}>
           <button className="att-lb-close" onClick={() => setViewer(null)} aria-label="Close">×</button>
           {images.length > 1 && (
             <button className="att-lb-nav prev" onClick={(e) => { e.stopPropagation(); setViewer((v) => (v! - 1 + images.length) % images.length); }} aria-label="Previous">‹</button>

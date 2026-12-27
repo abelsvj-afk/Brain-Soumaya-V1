@@ -3836,7 +3836,7 @@ export default function WorldsSurface({
           <span aria-hidden="true">←</span> Galaxy
         </button>
         {(atStation || atScale) && (
-          <button type="button" onClick={() => setShowCaptains((v) => !v)}>
+          <button type="button" className="worlds-surface-back" onClick={() => setShowCaptains((v) => !v)}>
             {showCaptains ? "Hide the captains" : "Captains"}
           </button>
         )}

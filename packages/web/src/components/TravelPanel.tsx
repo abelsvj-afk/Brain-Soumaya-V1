@@ -120,7 +120,11 @@ export default function TravelPanel({
                 <strong>{entry.name}</strong>
                 <span> {entry.blurb}</span>
               </div>
-              {entry.isCurrent ? (
+              {entry.locked ? (
+                // Job 16: a locked row explains its gate and offers no way
+                // to travel — the rule is the content, not a refusal.
+                <span className="route-note">🔒 {entry.lockNote}</span>
+              ) : entry.isCurrent ? (
                 <>
                   <span className="route-current">You are here</span>
                   {/* Opening the app lands in the home galaxy, not in the world the server last

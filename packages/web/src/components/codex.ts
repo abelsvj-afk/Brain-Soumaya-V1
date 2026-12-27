@@ -58,6 +58,14 @@ export interface CodexEntry {
   progressToNext?: { cur: number; target: number };
   /** A memory id to fly to, when the entry maps to a specific body. */
   focusId?: number;
+  /**
+   * Progress counting (deep-dive job 14): false means this entry is SHOWN
+   * in the Codex but kept out of codexProgress totals while undiscovered —
+   * set for relics that are not placed in any world yet, so they can never
+   * make 100% unreachable. The moment one is found anyway, it counts again
+   * (codexProgress counts a discovered entry regardless).
+   */
+  countsInProgress?: boolean;
   /** When the entry was charted (field notes carry the server's date). */
   createdAt?: string;
   /**
@@ -381,9 +389,14 @@ function relicEntries(found: ReadonlySet<string>): CodexEntry[] {
       category: "relics" as const,
       icon: r.icon,
       title: r.name,
+      // Job 14: an undiscoverable relic is not "in a world that hasn't
+      // opened" (Scale and Quiet/Archive ARE open) — it simply isn't
+      // placed yet. Say that, and keep it out of the progress totals
+      // until found (countsInProgress) so the Codex can reach 100%.
       lockedHint: r.discoverable
         ? `Something old rests ${r.place} in ${r.worldName} — travel there and look for its glimmer.`
-        : `${r.worldName} hasn't opened yet — this one waits there.`,
+        : `Not placed in the worlds yet.`,
+      countsInProgress: r.discoverable,
       lore: r.lore,
       discovered,
       level: discovered ? 1 : 0,
@@ -404,13 +417,19 @@ export function codexProgress(entries: CodexEntry[]): CodexProgress {
   const byCategory = {} as Record<CodexCategory, { discovered: number; total: number }>;
   for (const c of CODEX_CATEGORIES) byCategory[c.id] = { discovered: 0, total: 0 };
   let discovered = 0;
+  let total = 0;
   for (const e of entries) {
+    // Job 14: entries flagged countsInProgress === false (relics not placed
+    // in any world yet) are visible in the Codex but excluded from the
+    // totals while undiscovered — otherwise 100% (and the Galactic Atlas
+    // award) is mathematically impossible. Once found, they count again.
+    if (e.countsInProgress === false && !e.discovered) continue;
     byCategory[e.category].total++;
+    total++;
     if (e.discovered) {
       byCategory[e.category].discovered++;
       discovered++;
     }
   }
-  const total = entries.length;
   return { discovered, total, pct: total ? Math.round((discovered / total) * 100) : 0, byCategory };
 }

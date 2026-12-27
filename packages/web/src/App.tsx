@@ -661,11 +661,14 @@ export default function App() {
   }, []);
   const [help, setHelp] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
-  // The visual legend (🗺️) — auto-shows ONCE per brain so new users learn the
-  // galaxy's language, then it's a tap away whenever they forget.
+  // The visual legend (🗺️) — opens from Tools → Legend whenever the player
+  // wants it. It no longer opens by itself on first run (deep-dive job 10).
   const [showLegend, setShowLegend] = useState(false);
-  // First-run calm: true until this brain's one-time legend has been shown and closed (toasts wait for it too).
-  const [legendPending, setLegendPending] = useState(false);
+  // First run (job 10): one small dismissible pointer to Tools → Legend,
+  // shown once per brain INSTEAD of the legend opening by itself. Dismissing
+  // it (or opening the legend) writes brain.legendSeen.<id> — the same key
+  // the old auto-open used — so it never nags twice.
+  const [showLegendPointer, setShowLegendPointer] = useState(false);
   const [showLenses, setShowLenses] = useState(false);
   // True while the "Soumaya noticed" card is open — the object-lore card (same slot)
   // hides so the two never stack on top of each other.
@@ -1562,17 +1565,13 @@ export default function App() {
   // Buffer celebratory toasts until the Observatory gate resolves (so they don't
   // pop behind the cards). Signed-out never gates. Flushes on settle.
   useEffect(() => {
-    // First-run calm: toasts also wait for the Welcome card and the legend (docs/specs/first-run-calm-2026-10-30.md).
-    setToastsPaused(!!space && (showObs || !obsSettled || showIntro || showLegend || legendPending));
-  }, [space, showObs, obsSettled, showIntro, showLegend, legendPending]);
-  useEffect(() => {
-    if (!space) return;
-    try {
-      setLegendPending(!localStorage.getItem(`brain.legendSeen.${space.id}`));
-    } catch {
-      setLegendPending(false); // private mode: never hold toasts on a legend we can't remember showing
-    }
-  }, [space?.id]);
+    // First-run calm: toasts also wait for the Welcome card and for the
+    // legend while it is open (docs/specs/first-run-calm-2026-10-30.md).
+    // Job 10 removed the legendPending hold: the legend no longer opens by
+    // itself, so holding toasts until it had been seen could mute them for
+    // a whole first session.
+    setToastsPaused(!!space && (showObs || !obsSettled || showIntro || showLegend));
+  }, [space, showObs, obsSettled, showIntro, showLegend]);
 
   // Autonomous hail: once per app open, if Soumaya has surfaced something worth
   // seeing (a latent insight), she flies into view with a message and the 💬 FAB
@@ -1613,24 +1612,35 @@ export default function App() {
     };
   }, [space?.id, loaded]);
 
-  // First-run: show the visual legend ONCE per brain (after data loads) so a new
-  // user learns the galaxy's language up front; thereafter it's the 🗺️ FAB. Also waits
-  // out the first-launch framing card (same reasoning as the Observatory effect above).
-  // First-run calm: one surface at a time — the legend waits until the Observatory has been closed and no panel is open.
+  // First run (job 10): the legend no longer opens by itself — a new player
+  // was getting Welcome → Observatory → the full legend before ever touching
+  // the galaxy. Once the Welcome card and the Observatory have settled and
+  // no panel is open, show ONE small dismissible pointer to Tools → Legend
+  // instead, once per brain (brain.legendSeen.<id> is the memory — the same
+  // key the auto-open used, so brains that already saw the legend are not
+  // nagged either). First-run calm still holds: one surface at a time.
   useEffect(() => {
     if (!space || !loaded || showIntro || showObs || !obsSettled || panel !== null) return;
-    const key = `brain.legendSeen.${space.id}`;
     try {
-      if (localStorage.getItem(key)) return;
-      const t = window.setTimeout(() => {
-        setShowLegend(true);
-        localStorage.setItem(key, "1");
-      }, 1500);
-      return () => window.clearTimeout(t);
+      if (localStorage.getItem(`brain.legendSeen.${space.id}`)) return;
+    } catch {
+      return; // private mode: no key, no pointer — never nag blindly
+    }
+    const t = window.setTimeout(() => setShowLegendPointer(true), 1500);
+    return () => window.clearTimeout(t);
+  }, [space?.id, loaded, showIntro, showObs, obsSettled, panel]);
+
+  // The pointer has done its job (dismissed, or the legend was opened):
+  // remember that for this brain and take the pointer down.
+  const markLegendSeen = useCallback(() => {
+    setShowLegendPointer(false);
+    if (!space) return;
+    try {
+      localStorage.setItem(`brain.legendSeen.${space.id}`, "1");
     } catch {
       /* private mode */
     }
-  }, [space?.id, loaded, showIntro, showObs, obsSettled, panel]);
+  }, [space?.id]);
 
   // Close the Observatory and release any buffered toasts. The 🔭 FAB reopens it.
   const dismissObs = useCallback(() => {
@@ -2504,9 +2514,28 @@ export default function App() {
         </div>
       )}
 
-      {/* UX review #3: first run done (intro/Observatory/legend gone) and not
-          inside the quiet window after the intro or a fresh memory (perfQuiet). */}
-      {perfSuggest && !perfQuiet && !showIntro && !showObs && !showLegend && !legendPending && (obsSettled || !space) && (
+      {/* First run (job 10): the one-time pointer to Tools → Legend — a
+          small pill, not a window. It replaces the legend opening by
+          itself; dismissing it (or opening the legend) retires it for
+          this brain. */}
+      {showLegendPointer && space && (
+        <div className="legend-pointer" role="note">
+          <span>
+            🗺️ New here? The <strong>Legend</strong> explains every colour and shape in your galaxy — find it under{" "}
+            <strong>Tools → Legend</strong>.
+          </span>
+          <button type="button" className="legend-pointer-x" onClick={markLegendSeen} aria-label="Dismiss">
+            ×
+          </button>
+        </div>
+      )}
+
+      {/* UX review #3: first run done (intro/Observatory gone, legend pointer
+          dismissed) and not inside the quiet window after the intro or a
+          fresh memory (perfQuiet). Job 10: legendPending is gone with the
+          auto-open legend; the pointer takes its place in this gate so the
+          two pills never stack. */}
+      {perfSuggest && !perfQuiet && !showIntro && !showObs && !showLegend && !showLegendPointer && (obsSettled || !space) && (
         <div className="perf-suggest">
           <span>Soumaya noticed some lag — switch to Performance Mode?</span>
           <button
@@ -2633,7 +2662,7 @@ export default function App() {
         <Legend
           onClose={() => {
             setShowLegend(false);
-            setLegendPending(false);
+            markLegendSeen();
           }}
         />
       )}
@@ -2891,7 +2920,10 @@ export default function App() {
             onReview={() => setShowReview(true)}
             dueCount={dueCount}
             onTimeline={() => setShowTimeline(true)}
-            onLegend={() => setShowLegend(true)}
+            onLegend={() => {
+              setShowLegend(true);
+              markLegendSeen();
+            }}
             onWorldMap={() => setShowWorldMap(true)}
             onSociety={WORLDS_TRAVEL_ENABLED ? () => setShowSociety(true) : undefined}
             onBook={WORLDS_TRAVEL_ENABLED ? () => setShowBook(true) : undefined}

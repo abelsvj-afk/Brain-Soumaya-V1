@@ -3134,6 +3134,18 @@ button {
 .toast.actionable { cursor: pointer; }
 .toast.actionable:hover { border-color: rgba(122, 220, 255, 0.6); }
 
+/* Deep-dive job 6: while a world is open, pop-ups sit below the world bar —
+   and below the dock too when the world has one — so they never cover
+   "← Galaxy" or the dock controls. The heights mirror --worlds-bar-h as
+   .worlds-surface computes it (bar 3.5rem, bar + dock 8.25rem, each on top
+   of the HUD top row). z-index stays 150 (see the .toast-wrap note). */
+.app:has(.worlds-surface) .toast-wrap {
+  top: calc(3.5rem + var(--hud-top, 66px) + 0.5rem + env(safe-area-inset-top, 0px));
+}
+.app:has(.worlds-surface-docked) .toast-wrap {
+  top: calc(8.25rem + var(--hud-top, 66px) + 0.5rem + env(safe-area-inset-top, 0px));
+}
+
 /* Inbox panel (IM-75/76): dock design system — CSS vars only, no inline rgba. */
 .notification-inbox {
   display: flex;
@@ -4564,6 +4576,24 @@ button {
 .self-insight-chip:hover { filter: brightness(1.2); }
 
 /* The Living Legend — visual key to the galaxy (🗺️). */
+/* First run (deep-dive job 10): the one-time pointer to Tools → Legend — a
+   small pill in the perf-suggest spot, not a window. The performance pill
+   waits while this shows, so the two never stack. */
+.legend-pointer {
+  position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%);
+  z-index: 57; display: flex; align-items: center; gap: 10px;
+  max-width: 92vw; padding: 8px 8px 8px 14px; border-radius: 999px;
+  background: rgba(20, 26, 46, 0.92); border: 1px solid rgba(122, 200, 255, 0.35); backdrop-filter: blur(6px);
+  font-size: 0.78rem; color: #eaf0ff;
+}
+.legend-pointer-x {
+  flex: none; width: 28px; height: 28px; border-radius: 999px; cursor: pointer;
+  background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #eaf4ff; font-size: 0.9rem; line-height: 1;
+}
+@supports (padding: env(safe-area-inset-bottom)) {
+  .legend-pointer { bottom: calc(84px + env(safe-area-inset-bottom)); }
+}
 .legend-overlay {
   position: fixed;
   inset: 0;
@@ -7426,6 +7456,7 @@ button.mindspace-more { cursor: pointer; }
   z-index: 15;
 }
 .worlds-glimmer-row {
+  margin: 0;
   opacity: 0.9;
   background: rgba(16, 10, 32, 0.78);
   border: 1px solid rgba(255, 210, 122, 0.35);
