@@ -46,6 +46,13 @@ describe("telegram multi-brain routing", () => {
     expect(new TelegramLinksRepo(handle).get(1)).toBeUndefined();
   });
 
+  it("shows a valid-length passcode example when /link arguments are missing", async () => {
+    await handleTelegramUpdate(ctx, update(1, "/link"), send);
+    expect(outbox.at(-1)!.text).toContain("/link soumaya hunter222");
+    expect("hunter222").toHaveLength(9);
+    expect(new TelegramLinksRepo(handle).get(1)).toBeUndefined();
+  });
+
   it("/link creates a new brain and binds the chat to it", async () => {
     await handleTelegramUpdate(ctx, update(1, "/link soumaya hunter222"), send);
     expect(outbox.at(-1)!.text).toMatch(/Created and linked/i);
