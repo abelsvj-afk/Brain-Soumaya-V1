@@ -311,6 +311,7 @@ describe("G0 B1 snapshot + manifest + local verification", () => {
     expect(res.manifest.tableCounts["spaces"]).toBe(1);
     expect(res.manifest.tableCounts["nodes"]).toBe(1);
     expect(res.manifest.tableCounts["travel_journeys"]).toBe(0);
+    expect(res.manifest.tableCounts["telegram_link_attempts"]).toBe(0);
     expect(res.manifest.tableCounts["tts_audio_cache"]).toBeUndefined();
     // The attempt is listed as a backup (verified), exactly once.
     expect(listVerifiedBackups(handle).map((a) => a.id)).toEqual([res.attempt.id]);
