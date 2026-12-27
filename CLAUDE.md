@@ -1220,10 +1220,12 @@ the ErrorBoundary theory below; no JS error was thrown):**
   offers: Home (current), Great Station, Growing Place, Deep Past, Quiet/Archive, Scale —
   each with Warp (cost 10 fuel) and Drift (FREE). Drift is always affordable, so fuel
   cannot block discovery.
-- People world is gated by server verdict (`peopleGateOpen`: enough people + linked
-  memories + shared memories). Eternity's world is gated by B-01 (Witness + two other
-  relics, `eternityReachable`). There is NO dev/owner bypass in the code — gates apply
-  to everyone, including the owner.
+- People world is gated by the server verdict (`peopleGateOpen`): at least 3 people,
+  each linked to at least 2 non-person memories, plus at least 1 non-person memory linked
+  to 2 different people. The server rechecks the gate on departure. The configured
+  deployment owner space(s) in `OWNER_SPACE_IDS` are exempt from progression gates on
+  their own brain only; an unset secret exempts nobody. Eternity's world uses the B-01
+  relic chain (`eternityReachable`) with the same owner-space exemption.
 - "Warp gates" are not 3D objects in the galaxy; Warp/Drift are buttons in the
   TravelPanel. If the TravelPanel isn't visible, there are no warp options to see.
 - Server travel API exists: `GET /api/travel/state` (via `travelRoutes`),
