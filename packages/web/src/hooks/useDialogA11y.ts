@@ -58,6 +58,9 @@ export function useDialogA11y(
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        // Let a focused child control consume Escape first (e.g. cancel inline
+        // editing). The dialog only closes when the key remains unhandled.
+        if (e.defaultPrevented) return;
         e.stopPropagation();
         onCloseRef.current();
         return;
@@ -75,9 +78,9 @@ export function useDialogA11y(
         first.focus();
       }
     };
-    document.addEventListener("keydown", onKeyDown, true);
+    document.addEventListener("keydown", onKeyDown);
     return () => {
-      document.removeEventListener("keydown", onKeyDown, true);
+      document.removeEventListener("keydown", onKeyDown);
       restoreFocus(previouslyFocused);
     };
   }, [active, containerRef, initialFocus]);
