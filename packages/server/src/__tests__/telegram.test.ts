@@ -81,7 +81,7 @@ describe("telegram multi-brain routing", () => {
     });
     await handleTelegramUpdate(ctx, groupUpdate("group"), send);
     await handleTelegramUpdate(ctx, groupUpdate("supergroup"), send);
-    // An absent chat type is also untrusted and must fail closed.
+    // Deliberately omit chat.type: this is the fail-closed missing-type regression.
     await handleTelegramUpdate(ctx, {
       message: { chat: { id: 12345 }, text: "/link soumaya hunter222" },
     }, send);
