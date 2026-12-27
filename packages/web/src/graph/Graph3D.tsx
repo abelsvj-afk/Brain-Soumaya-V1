@@ -1321,6 +1321,8 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
   let engine: ReturnType<typeof makeEngineAudio> | null = null;
   let prevShipPos: THREE.Vector3 | null = null;
   const shipPanScratch = new THREE.Vector3(); // IM-135: ship screen-x projection for engine stereo pan
+  // Reuse visitor hazard positions across ticks; visitors have a fixed small cap.
+  const visitorHazardPositionsRef = useRef<THREE.Vector3[]>([]);
   let visitors: VisitorSystem | null = null;
   let galaxyDrifters: GalaxyDrifters | null = null;
   let satellites: SatelliteSystem | null = null;
@@ -2228,17 +2230,19 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
         }
         hadPendingBeaconsRef.current = pending.length > 0;
       }
-      // Defender live drifter intercept: wire visitor positions as a hazard context
-      let subAgentHazard: SubAgentHazard | undefined = undefined;
-      if (visitors) {
-        subAgentHazard = {
-          positions: visitors.getActive().map((v) => {
-            const p = new THREE.Vector3();
-            v.object.getWorldPosition(p);
-            return p;
-          }),
-        };
+      // Defender live drifter intercept: reuse the active visitor snapshot and its
+      // world-position vectors instead of allocating an array and Vector3 per visitor
+      // on every animation frame.
+      const activeVisitors = visitors?.getActive() ?? [];
+      const visitorHazardPositions = visitorHazardPositionsRef.current;
+      visitorHazardPositions.length = activeVisitors.length;
+      for (let i = 0; i < activeVisitors.length; i++) {
+        const position = visitorHazardPositions[i] ?? (visitorHazardPositions[i] = new THREE.Vector3());
+        activeVisitors[i]!.object.getWorldPosition(position);
       }
+      const subAgentHazard: SubAgentHazard | undefined = visitors
+        ? { positions: visitorHazardPositions }
+        : undefined;
       subAgents?.update(dt, workNodes, subAgentHazard, soumayaPos);
       // Drifters fear/hate the beacons: hand the visitor system the live hazard set.
       visitors?.update(
@@ -2272,7 +2276,7 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
       }
       // Tell React how many visitors are around (drives the "jump to visitor" FAB).
       if (visitors) {
-        const vActive = visitors.getActive();
+        const vActive = activeVisitors;
         if (vActive.length !== lastVisCountRef.current) {
           lastVisCountRef.current = vActive.length;
           onVisitorCount?.(vActive.length);
