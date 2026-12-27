@@ -132,3 +132,18 @@ Commits:
 **Verification:** tests were added but not executed. No typecheck/build was run. The limiter remains process-local and therefore is not a distributed rate limiter; that separate scaling limitation remains open.
 
 - Follow-up source inspection caught and corrected an over-escaped digit pattern in the new parser before closing this chunk; the final source uses the intended decimal-digit check. Correction commit: `f238f33`.
+
+
+## First-brain legacy ownership census — SB-034
+
+The first account registration transaction transfers pre-multitenancy rows whose `space_id` is `legacy` to the first brain. The explicit transfer list had fallen behind the schema: **17 tables** still declared `space_id DEFAULT 'legacy'` but were absent from the transfer list. Affected tables included corrections, episodes and episode enrichment, user model, push subscriptions, inbox notifications, and several newer activity/continuity tables.
+
+Impact: on a database where the first brain had not yet been registered, rows inserted into those tables using their schema default could remain attached to `legacy` after the original data was claimed. That can make records appear missing from the owner's brain and leave orphaned legacy rows. This finding does not establish that production currently has such orphaned rows.
+
+**Fix committed:** added all 17 omitted legacy-default tables to the first-brain claim transaction and renamed/exported the list as `LEGACY_CLAIM_TABLES` to make its purpose explicit. Added a schema-driven regression test that checks every table's actual SQLite `space_id` default against the transfer list. This prevents future schema additions from silently escaping the census.
+
+Commits:
+- `ae09940` add omitted legacy-default tables to first-brain claim
+- `d4ed635` add schema-driven regression test
+
+**Verification:** the regression test was added but not run. No live database migration or production data mutation was performed. Tables whose `space_id` is required with no legacy default were not automatically added; those require separate evidence that historical rows can legitimately use the legacy owner.
