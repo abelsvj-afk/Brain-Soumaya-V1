@@ -49,7 +49,7 @@ describe("Telegram persistent /link attempt guard", () => {
     }
     const blocked = attempts.reserve(500, now);
     expect(blocked.allowed).toBe(false);
-    expect(blocked.retryAfterMs).toBe(TELEGRAM_LINK_LOCKOUT_MS - TELEGRAM_LINK_MAX_ATTEMPTS);
+    expect(blocked.retryAfterMs).toBe(TELEGRAM_LINK_LOCKOUT_MS);
   });
 
   it("clears the lockout after successful authentication", () => {
