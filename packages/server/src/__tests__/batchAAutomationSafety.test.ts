@@ -34,7 +34,7 @@ const send = async (chatId: number, text: string) => {
   outbox.push({ chatId, text });
 };
 const update = (chatId: number, text: string): TelegramUpdate => ({
-  message: { chat: { id: chatId }, text },
+  message: { chat: { id: chatId, type: "private" }, text },
 });
 
 const MIDDAY = new Date("2026-10-19T15:00:00Z"); // 11:00 EDT — outside quiet hours
