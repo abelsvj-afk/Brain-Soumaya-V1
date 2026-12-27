@@ -361,10 +361,10 @@ Additional hot-path fixes on the repair branch:
 - `Graph3D.tsx`: ship/station/figurine camera-follow modes now reuse position, direction, camera, target, and panel-offset vectors; the camera tween receives a value object rather than a scratch-vector reference.
 
 - `satellites.ts`: beacon movement and beam/impact placement reuse scratch vectors and one color scratch. Active-beacon records, the beaconed-ID set, and active position snapshots are reused; position vectors come from a preallocated pool sized to the fixed beacon count.
-- `subAgents.ts`: escort, defender/scout, and tender movement reuse aim/direction vectors instead of constructing target and direction vectors every frame. The now-unused per-node vector conversion helper was removed from both satellite and sub-agent modules.
+- `subAgents.ts`: escort, defender/scout, and tender movement reuse aim/direction vectors instead of constructing target and direction vectors every frame. The followable fleet-craft list and its records are reused when the camera is following a fleet unit. The now-unused per-node vector conversion helper was removed from both satellite and sub-agent modules.
 - `Graph3D.tsx`: visitor and beacon hazard context objects are now stable across ticks as well as their arrays/vectors; no per-frame context object is created while handing positions between visitors and defenders. The visitor snapshot is refreshed after visitor movement so count/follow checks preserve their previous same-tick semantics.
 - Added `visitors.test.ts` coverage for stable active-visitor snapshot identity and continued movement toward the target.
 
-**Commits:** `5fae51a`, `94da011`, `bc6b39c`, `d032f78`, `f0b1117`, `d9c94f5`, `126117f`, `4fefe4b`, `629dd6a`, `a488652`, `d426da9`, `df48888`, `f343df4`, `50d55fb`, `f2cde10`, `17a8ffb`, `dd28d02`, `be18eb7`, `649d609`.
+**Commits:** `5fae51a`, `94da011`, `bc6b39c`, `d032f78`, `f0b1117`, `d9c94f5`, `126117f`, `4fefe4b`, `629dd6a`, `a488652`, `d426da9`, `df48888`, `f343df4`, `50d55fb`, `f2cde10`, `17a8ffb`, `dd28d02`, `be18eb7`, `649d609`, `338379d`.
 
 **Status: IMPLEMENTED IN THESE PATHS — NOT VERIFIED / NOT PROFILED.** The new visitor regression test and existing graph suites have not been executed. Other graph actors (including satellite/sub-agent snapshots), Three.js curve internals, and all device-specific GC/frame-time behavior remain to be inspected/profiled; do not mark SB-005 closed from source edits alone.
