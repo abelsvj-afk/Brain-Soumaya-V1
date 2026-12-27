@@ -101,15 +101,20 @@ describe("telegram multi-brain routing", () => {
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
       );
       INSERT INTO telegram_links (chat_id, space_id, space_name)
-      VALUES (88, 'old-space', 'old-brain');
+      VALUES (88, 'old-space', 'old-brain'), (-10088, 'old-group', 'old-group-brain');
     `);
     migrateSchema(handle.sqlite);
     const row = handle.sqlite.prepare(
       `SELECT chat_type FROM telegram_links WHERE chat_id = 88`,
     ).get() as { chat_type: string };
-    expect(row.chat_type).toBe("unknown");
-    expect(new TelegramLinksRepo(handle).get(88)).toBeUndefined();
-    expect(new TelegramLinksRepo(handle).all()).toHaveLength(0);
+    expect(row.chat_type).toBe("private");
+    const groupRow = handle.sqlite.prepare(
+      `SELECT chat_type FROM telegram_links WHERE chat_id = -10088`,
+    ).get() as { chat_type: string };
+    expect(groupRow.chat_type).toBe("unknown");
+    expect(new TelegramLinksRepo(handle).get(88)?.chatType).toBe("private");
+    expect(new TelegramLinksRepo(handle).get(-10088)).toBeUndefined();
+    expect(new TelegramLinksRepo(handle).all()).toHaveLength(1);
   });
 
   it("keeps legacy links with unknown chat type out of reads and digest delivery", async () => {
