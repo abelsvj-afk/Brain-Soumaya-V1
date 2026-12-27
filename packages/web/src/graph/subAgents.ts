@@ -99,7 +99,6 @@ export interface SubAgentSystem {
   getCraft: () => Array<{ id: SubAgentId; object: THREE.Object3D }>;
 }
 
-const vecOf = (n: any): THREE.Vector3 => new THREE.Vector3(n.x ?? 0, n.y ?? 0, n.z ?? 0);
 
 function glowSprite(color: string): THREE.Sprite {
   const c = document.createElement("canvas");
