@@ -47,7 +47,7 @@ const TG_API = "https://api.telegram.org";
 
 export interface TelegramUpdate {
   message?: {
-    chat?: { id?: number };
+    chat?: { id?: number; type?: string };
     text?: string;
     from?: { first_name?: string };
     /** Present when the user sent a voice note instead of text. */
@@ -481,6 +481,9 @@ export async function handleTelegramUpdate(
   };
   const msg = update.message;
   const chatId = msg?.chat?.id;
+  // Telegram groups, supergroups, and channels are not trusted private
+  // destinations for a brain. Missing chat.type also fails closed.
+  if (msg?.chat?.type !== "private") return;
   // Raw bytes are kept for note appends (verbatim dictation); `text` is the
   // trimmed copy all command parsing + the agent path have always used.
   const rawText = msg?.text ?? "";
@@ -531,7 +534,7 @@ export async function handleTelegramUpdate(
       await send(chatId, `A brain named "${name}" exists but that passcode is wrong.`);
       return;
     }
-    links.link(chatId, result.space.id, result.space.name);
+    links.link(chatId, result.space.id, result.space.name, "private");
     const verb = result.created ? "Created and linked" : "Linked";
     await send(
       chatId,
