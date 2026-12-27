@@ -9,6 +9,7 @@ import { GraphService } from "../graph/service.js";
 import { UsageTracker } from "../usage.js";
 import { handleTelegramUpdate, sendDailyDigests, formatLogConfirmation, type TelegramUpdate } from "../telegram/bot.js";
 import { TelegramLinksRepo } from "../telegram/links.js";
+import { TelegramLinkAttemptsRepo, TELEGRAM_LINK_LOCKOUT_MS, TELEGRAM_LINK_MAX_ATTEMPTS } from "../telegram/linkAttempts.js";
 import { setChatVoiceEnabled, clearChatVoiceModes } from "../telegram/voiceReply.js";
 import { SpacesRepo } from "../auth/spaces.js";
 import { SourcesRepo } from "../repositories/sources.repo.js";
@@ -37,6 +38,40 @@ beforeEach(() => {
 });
 afterEach(() => {
   handle.sqlite.close();
+});
+
+describe("Telegram persistent /link attempt guard", () => {
+  it("allows a bounded number of attempts, then blocks the chat", () => {
+    const attempts = new TelegramLinkAttemptsRepo(handle);
+    const now = 1_800_000_000_000;
+    for (let i = 0; i < TELEGRAM_LINK_MAX_ATTEMPTS; i++) {
+      expect(attempts.reserve(500, now + i).allowed).toBe(true);
+    }
+    const blocked = attempts.reserve(500, now + TELEGRAM_LINK_MAX_ATTEMPTS);
+    expect(blocked.allowed).toBe(false);
+    expect(blocked.retryAfterMs).toBe(TELEGRAM_LINK_LOCKOUT_MS - TELEGRAM_LINK_MAX_ATTEMPTS);
+  });
+
+  it("clears the lockout after successful authentication", () => {
+    const attempts = new TelegramLinkAttemptsRepo(handle);
+    const now = 1_800_000_000_000;
+    for (let i = 0; i < TELEGRAM_LINK_MAX_ATTEMPTS; i++) attempts.reserve(501, now + i);
+    expect(attempts.reserve(501, now + 10).allowed).toBe(false);
+    attempts.clear(501);
+    expect(attempts.reserve(501, now + 11).allowed).toBe(true);
+  });
+
+  it("resets attempts after the rolling window and expires idle caller rows", () => {
+    const attempts = new TelegramLinkAttemptsRepo(handle);
+    const now = 1_800_000_000_000;
+    for (let i = 0; i < TELEGRAM_LINK_MAX_ATTEMPTS - 1; i++) attempts.reserve(502, now + i);
+    expect(attempts.reserve(502, now + 16 * 60 * 1000).allowed).toBe(true);
+    attempts.reserve(503, now + 2 * 24 * 60 * 60 * 1000);
+    const stale = handle.sqlite.prepare(
+      `SELECT chat_id FROM telegram_link_attempts WHERE chat_id = 502`,
+    ).get();
+    expect(stale).toBeUndefined();
+  });
 });
 
 describe("telegram multi-brain routing", () => {
