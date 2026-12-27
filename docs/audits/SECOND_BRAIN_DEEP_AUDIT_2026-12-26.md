@@ -1,0 +1,107 @@
+# Second Brain — Deep Audit & Repair Register
+
+**Started:** 2026-12-26  
+**Repository:** `abelsvj-afk/Brain-Soumaya-V1`  
+**Audit baseline:** `main` at `800f1f259c02878baeb610d54ade177ea28051ee`  
+**Working branch:** `codex/second-brain-deep-repair-2026-12-26`  
+**Status:** Active; source inspection underway; no production deployment authorized.
+
+## Operating rules
+
+1. Work in small, independently reviewable repair units.
+2. For each completed bug, add or update a regression test, run the relevant test/typecheck/build gates, document the result, then make a separate commit and push that commit to this working branch.
+3. Never mark a test as passed unless it was actually executed against the commit being reported.
+4. Do not deploy, merge to production, change the default branch, or alter production secrets/data as part of this work. Deployment remains a separate owner action.
+5. Preserve existing product behavior unless a documented product decision authorizes a change. For broad architecture changes, write the design and acceptance criteria before implementation.
+6. Keep a finding open if its evidence is incomplete, its fix is not independently tested, or its live behavior cannot be verified.
+7. Prefer root-cause fixes over cosmetic workarounds. Keep data, memories, conversations, and user identity safe during migrations.
+
+## Baseline and repository control
+
+- GitHub reports the repository default branch as `claude/soumaya-second-brain-v1-m4z4hc`, while the latest inspected product merge is on `main` (`800f1f2`, PR #189).
+- The repository instructions identify `main` as the intended mainline and say every PR must target `main`; this conflicts with the GitHub default-branch metadata.
+- The repository contains a Fly deployment workflow and historical Fly deployment instructions, while the December 26 handoff and current owner-stated instructions identify Railway as production. The exact live deploy path must be reconciled before any deploy-related changes.
+- The repository's own instructions say to run `npm test` and `npm run typecheck` before committing. This audit must not claim those checks passed unless run.
+- No production deployment or merge is part of this repair branch.
+
+## Findings register
+
+Severity: **P0** = data/security/release blocker; **P1** = major correctness, continuity, or performance; **P2** = important UX/maintainability; **P3** = polish/documentation.
+
+Status: **CONFIRMED-SOURCE** means directly visible in the inspected source/docs, not necessarily reproduced in production. **NEEDS-RUNTIME** means instrumentation, a real browser, production configuration, or operational evidence is still required.
+
+| ID | Severity | Area | Finding / evidence | Status | Planned acceptance |
+|---|---|---|---|---|---|
+| SB-001 | P1 | Branch governance | GitHub default branch metadata points to the legacy Claude branch, while repository instructions identify `main` as the mainline and PR base. | CONFIRMED-SOURCE | One documented canonical branch; branch metadata and protection aligned by owner; all repair PRs target main. |
+| SB-002 | P1 | Deployment governance | Railway is identified as current production in the Dec 26 handoff/owner instructions, but Fly workflow and historical Fly instructions remain and contradict current deployment docs. | CONFIRMED-SOURCE | One verified production provider, deploy source, rollback path, and truthful docs; obsolete automation disabled/removed only after owner confirmation. |
+| SB-003 | P0 | Disaster recovery | Existing restore evidence is a Fly scratch-app drill; a Railway production restore drill is not evidenced. Backup code supports local-only operation if off-volume R2 is not configured. | NEEDS-RUNTIME | Verify actual remote backup status and perform a documented isolated restore drill on the current hosting platform. |
+| SB-004 | P1 | Graph rendering | Bounded detailed-link rendering is feature-flagged off by default (`?boundedLinks=1`); the default path retains unbounded detailed link construction. | CONFIRMED-SOURCE | Default rendering has bounded detail plus simplified/aggregated fallback; full graph relationships remain retrievable. |
+| SB-005 | P1 | Graph performance | Active cluster/lens path rebuilds `workNodes` from the full memory list in the animation loop; temporary vector allocations remain in frame-sensitive paths. | CONFIRMED-SOURCE | No full-list filtering or avoidable hot-path allocations per frame; profiling confirms improvement on large and small graphs. |
+| SB-006 | P1 | Performance telemetry | Adaptive quality decisions do not fully account for presented-frame gaps; existing forensic notes distinguish render submission from actual frame cadence. | CONFIRMED-SOURCE / NEEDS-RUNTIME | Controller reacts to user-visible frame pacing and CPU/GPU pressure; telemetry validated with controlled stalls. |
+| SB-007 | P1 | Desktop graphics | Quality configuration can use up to 2x device pixel ratio and bloom without a global pixel-count/viewport budget. | CONFIRMED-SOURCE | Resolution-aware pixel budget and sensible desktop defaults; benchmark common laptop resolutions. |
+| SB-008 | P1 | Chat latency | Each chat turn calls `nodesRepo.all()` and builds unbounded counts, high-importance hubs, and action-item context. | CONFIRMED-SOURCE | Bounded, purpose-specific context; aggregates computed in SQL; prompt size and latency stay bounded as memory grows. |
+| SB-009 | P1 | Conversation continuity | Browser ChatDock history is localStorage-per-brain; server does not persist full browser conversation threads. | CONFIRMED-SOURCE | Authenticated server-persisted threads shared across devices, with export/retention and migration behavior defined. |
+| SB-010 | P1 | Telegram continuity | Telegram keeps a short recent history in process memory; it is lost on restart. Webhook acknowledgment/background processing creates a potential acknowledged-but-unprocessed loss window. | CONFIRMED-SOURCE / NEEDS-RUNTIME | Durable per-brain threads and idempotent update processing; retries/restarts do not lose or duplicate messages. |
+| SB-011 | P1 | Authentication | Space ID is a bearer credential; passcode change does not rotate/revoke it. | CONFIRMED-SOURCE | Explicit session/token model, revocation/rotation, expiry, and migration plan; preserve safe access during rollout. |
+| SB-012 | P1 | Background jobs | Job claims/maintenance queues are process-local, creating multi-instance duplication/loss risks. | CONFIRMED-SOURCE | Durable database-backed claims, leases, retries, idempotency, and multi-instance tests. |
+| SB-013 | P1 | Identity / persona | Runtime soul text hard-codes Soumaya while user-selected companion names are supported elsewhere. | CONFIRMED-SOURCE | Product name, companion name, system identity, UI, Telegram, and proactive messages share one tested identity contract. |
+| SB-014 | P1 | AI honesty | Runtime persona language implies exhaustive memory access and telemetry visibility beyond the bounded retrieval/snapshot context actually supplied. | CONFIRMED-SOURCE | Prompts state capability boundaries; answers distinguish retrieved facts, inferred facts, and unknowns. |
+| SB-015 | P2 | Registration UX | LoginScreen advertises and enables 4-character passcodes for sign-up, while SpacesRepo requires 8 characters for new brains. | CONFIRMED-SOURCE | Sign-up UI enforces 8 characters with matching copy; existing-account login retains legacy 4-character compatibility; regression tests cover both. |
+| SB-016 | P2 | PWA storage | Service-worker asset cache has no explicit eviction/size policy for large models/audio. | CONFIRMED-SOURCE | Versioned bounded cache with quota-aware cleanup; offline behavior remains correct. |
+| SB-017 | P2 | API security | Security middleware does not currently emit an explicit Content-Security-Policy header. | CONFIRMED-SOURCE | CSP designed around actual app requirements, tested in report-only then enforced mode without breaking features. |
+| SB-018 | P2 | Build/runtime | Dockerfile appears to copy the whole repository and installed dependencies into runtime rather than a minimal production image. | CONFIRMED-SOURCE | Reproducible multi-stage/minimal image; runtime smoke test and image-size comparison. |
+| SB-019 | P2 | Component architecture | `Graph3D.tsx` (~4,673 lines) and `App.tsx` (~3,472 lines) exceed maintainability guidance and mix multiple responsibilities. | CONFIRMED-SOURCE | Incremental extraction with behavior-preserving tests; no wholesale rewrite. |
+| SB-020 | P2 | Onboarding / discoverability | Dec 26 handoff lists five unresolved UX items: Great Station organization, Escape handling, first-run popup sequencing, Codex completion semantics, People gate/Help explanation. | CONFIRMED-DOCS | Each item has a reproducible case, owner-approved behavior, regression test, and desktop/mobile acceptance. |
+| SB-021 | P2 | Quality gates | Root scripts provide tests/typecheck/build, but no lint script; main has no verified push CI run for the latest merge. | CONFIRMED-SOURCE / NEEDS-RUNTIME | Required CI checks run on PRs to main; lint/static analysis added only after selecting/configuring the intended toolchain. |
+| SB-022 | P2 | Product coherence | Product specifications and runtime/UI contracts diverge in identity, capabilities, onboarding, and help. | CONFIRMED-SOURCE | Traceability matrix maps each product promise to UI, API, runtime behavior, and tests. |
+
+## Repair sequence
+
+### Track A — Protect release and data
+- Reconcile canonical branch and production provider with the owner.
+- Verify database persistence, volumes, R2/off-volume backups, retention, and restore procedure.
+- Establish CI checks on pull requests to `main`.
+- No deployment until owner explicitly authorizes it.
+
+### Track B — Remove latency at its sources
+- Capture baseline timings: first load, graph-ready, interaction latency, frame pacing, chat first-token/complete latency, API timings, memory growth.
+- Profile representative small/medium/large brains on laptop and phone.
+- Fix per-frame work and allocations.
+- Make graph detail budgeting default-on with a simplified fallback.
+- Bound server context and optimize graph/memory retrieval.
+- Add performance budgets and regression tests.
+
+### Track C — Preserve continuity
+- Design persistent conversation/thread schema and browser/Telegram shared API.
+- Add durable Telegram webhook inbox/outbox and idempotency.
+- Replace process-local background job state with database-backed leases.
+- Design session revocation/rotation without stranding existing users.
+
+### Track D — Make product behavior truthful and coherent
+- Centralize companion identity and runtime capabilities.
+- Correct AI claims about memory and tool access.
+- Fix registration passcode validation.
+- Resolve onboarding/help/navigation issues against product specs.
+
+### Track E — Harden and simplify
+- Add PWA cache quota/eviction.
+- Design CSP and security headers.
+- Build a minimal runtime image.
+- Extract large components incrementally.
+- Expand route, accessibility, keyboard, and browser regression coverage.
+
+## Verification protocol for every repair
+
+For each repair unit:
+1. Record finding ID(s), expected behavior, affected paths, and risk.
+2. Add a regression test before/with the code change.
+3. Run the narrow test, affected package tests, `npm run typecheck`, and `npm run build` as appropriate.
+4. Run the full `npm test` and `npm run typecheck` before a batch is declared complete.
+5. Record exact command, exit code, commit SHA, and any skipped/runtime-only verification here.
+6. Commit each completed bug separately and push to this working branch.
+7. Keep changes unmerged and undeployed pending review and the owner's separate release action.
+
+## Current execution log
+
+- 2026-12-26: Created working branch from audited `main` baseline `800f1f259c02878baeb610d54ade177ea28051ee`.
+- 2026-12-26: Recorded initial source-level findings SB-001 through SB-022. No code has been changed yet. No tests have been executed in this environment.
