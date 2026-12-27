@@ -543,7 +543,7 @@ export async function handleTelegramUpdate(
       return;
     }
     linkAttempts.clear(chatId);
-        links.link(chatId, result.space.id, result.space.name, "private");
+    links.link(chatId, result.space.id, result.space.name, "private");
     const verb = result.created ? "Created and linked" : "Linked";
     await send(
       chatId,
