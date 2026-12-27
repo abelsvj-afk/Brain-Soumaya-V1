@@ -59,6 +59,7 @@ import { makeMoneySky, MONEY_SKY_BASE } from "./moneySky.js";
 import { getMoneySky } from "../api/finance.js";
 import { makeJourneyHubs, JOURNEY_HUBS_BASE } from "./journeyHubs.js";
 import { getJourneys } from "../api/journeys.js";
+import { incrementStat } from "../lib/progressSync.js";
 import { useWindowSize } from "../hooks/useWindowSize.js";
 import { addBloom } from "./bloom.js";
 import { resolveGraphics, getGraphics, detectTier, type ResolvedGraphics } from "./graphicsConfig.js";
@@ -2211,8 +2212,8 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
             // never changes — so it achieved nothing. Removed; the
             // diagnostic note goes with it so refreshCallsLast3s keeps
             // counting actual refresh() invocations.
-            const key = `stat.beacons_deployed.${spaceIdRef.current}`;
-            localStorage.setItem(key, String(parseInt(localStorage.getItem(key) || "0", 10) + pending.length));
+            // CONT-9: write-through increment — local cache + server record.
+            if (spaceIdRef.current) incrementStat("beacons_deployed", spaceIdRef.current, pending.length);
             // IM-135: a beacon launch pings, stereo-panned by the target
             // memory's projected on-screen x (transition-gated, once per batch).
             try {
@@ -3045,8 +3046,8 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
           d.links as any[],
           (x: number, y: number, z: number, type: string, nodeId: number | undefined) => {
             if (spaceIdRef.current) {
-              const hopKey = `stat.travel_hops.${spaceIdRef.current}`;
-              localStorage.setItem(hopKey, String(parseInt(localStorage.getItem(hopKey) || "0", 10) + 1));
+              // CONT-9: write-through increment — local cache + server record.
+              incrementStat("travel_hops", spaceIdRef.current, 1);
             }
             if (type === "beacon_dispatch" && nodeId != null) {
               satellitesRef.current?.release(nodeId);

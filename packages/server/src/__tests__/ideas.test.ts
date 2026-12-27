@@ -72,6 +72,39 @@ describe("ideas lifecycle (Cognitive Layer Phase 3)", () => {
     expect(sup.c).toBe(3);
   });
 
+  it("DATA-1: automatic merge unions content/aliases, folds ALL edges, and soft-deletes the dropped idea", async () => {
+    const repo = new NodesRepo(handle, "legacy");
+    const edges = new EdgesRepo(handle, "legacy");
+    const emb = await embeddings.embed("identical twin idea text");
+    const a = repo.create({ label: "Sell the truck", type: "concept", kind: "idea", content: "truck sale notes" } as never, emb);
+    const b = repo.create({ label: "Sell the trailer", type: "concept", kind: "idea", content: "trailer sale notes" } as never, emb);
+    await support(a.id, 2, "backing for truck");
+    await support(b.id, 1, "backing for trailer");
+    // A NON-'supports' edge that only the dropped idea holds, in each direction.
+    const other = repo.create({ label: "buyer", type: "daily", content: "a buyer lead" } as never, await embeddings.embed("a buyer lead"));
+    edges.create({ source: other.id, target: b.id, relationship: "relates_to", weight: 0.6 });
+    edges.create({ source: b.id, target: other.id, relationship: "builds_on", weight: 0.5 });
+
+    const res = stepIdeas(ctx, "legacy");
+    expect(res.merged).toBe(1);
+    // Survivor = the better-supported idea (a); its content unions BOTH texts.
+    const survivor = repo.getById(a.id)!;
+    expect(survivor.content).toContain("truck sale notes");
+    expect(survivor.content).toContain("trailer sale notes");
+    // The dropped idea's label survives as an alias on the survivor.
+    expect(survivor.aliases ?? []).toContain("Sell the trailer");
+    // Both non-'supports' edges were re-pointed at the survivor.
+    expect(edges.exists(other.id, a.id)).toBe(true);
+    expect(edges.exists(a.id, other.id)).toBe(true);
+    // The dropped idea is SOFT-deleted (row still there, recoverable), not hard-deleted.
+    const dropped = handle.sqlite
+      .prepare(`SELECT deleted_at AS deletedAt, merged_into AS mergedInto FROM nodes WHERE id = ?`)
+      .get(b.id) as { deletedAt: string | null; mergedInto: number | null } | undefined;
+    expect(dropped).toBeDefined();
+    expect(dropped!.deletedAt).not.toBeNull();
+    expect(dropped!.mergedInto).toBe(a.id);
+  });
+
   it("splits a two-thread idea into two branches, redistributing support", async () => {
     const id = await createCognitive(ctx, "legacy", "idea", "A creative project", "");
     const repo = new NodesRepo(handle, "legacy");

@@ -321,7 +321,14 @@ function JourneyCard({
   const [pct, setPct] = useState(serverPct);
   useEffect(() => setPct(serverPct), [serverPct]);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => { if (saveTimer.current) clearTimeout(saveTimer.current); }, []);
+  // DATA-11: the pending debounced save itself, so unmount can FLUSH it
+  // instead of discarding the user's last progress value.
+  const pendingSave = useRef<(() => void) | null>(null);
+  useEffect(() => () => {
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = null;
+    pendingSave.current?.();
+  }, []);
 
   const loadLinks = async (isCancelled: () => boolean) => {
     const result = await journeyLinks(j.id);
@@ -354,11 +361,18 @@ function JourneyCard({
     const clamped = Math.max(0, Math.min(100, next));
     setPct(clamped);
     if (saveTimer.current) clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => {
+    // DATA-11: keep the save itself so unmount can flush it (see the
+    // unmount effect above) instead of losing the last drag value.
+    pendingSave.current = () => {
+      pendingSave.current = null;
       void patchJourney(j.id, { progress: clamped / 100 }).then((ok) => {
         if (ok) onChanged();
         else { pushToast("Couldn't save that progress — try again.", "⚠️", 3500); setPct(serverPct); }
       });
+    };
+    saveTimer.current = setTimeout(() => {
+      saveTimer.current = null;
+      pendingSave.current?.();
     }, 350);
   };
 

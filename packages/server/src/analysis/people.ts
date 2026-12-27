@@ -1,6 +1,8 @@
 import type { AppContext } from "../context.js";
 import type { DbHandle } from "../db/client.js";
 import { NodesRepo } from "../repositories/nodes.repo.js";
+import { combineContent } from "./dedup.js";
+import { cleanAliases } from "./cognitiveTokens.js";
 import { labelTokens } from "./cognitive.js";
 import { spaceTimezone } from "../agent/notify/policy.js";
 import { localDateOfStored } from "../lib/time.js";
@@ -158,35 +160,74 @@ export function mergeDuplicatePeople(ctx: AppContext, spaceId: string): number {
           interactionCount(b) - interactionCount(a) ||
           a - b,
       )[0]!;
-    for (const dropId of ids) {
-      if (dropId === keep) continue;
-      const backers = s
-        .prepare(`SELECT source FROM edges WHERE space_id = ? AND target = ? AND relationship = 'supports'`)
-        .all(spaceId, dropId) as { source: number }[];
-      for (const b of backers) {
-        const dup = s
-          .prepare(`SELECT 1 FROM edges WHERE space_id = ? AND source = ? AND target = ? AND relationship = 'supports'`)
-          .get(spaceId, b.source, keep);
-        if (!dup) {
-          s.prepare(`INSERT INTO edges (space_id, source, target, relationship, weight) VALUES (?, ?, ?, 'supports', 0.7)`).run(
+    // DATA-3: fold each duplicate the way mergeMemories folds a memory —
+    // EVERY edge (any relationship, either direction), attachments and
+    // insights move to the survivor, content/aliases are unioned — then
+    // SOFT-delete the duplicate. The whole group merge is ONE transaction,
+    // so a mid-merge failure leaves no half-folded state.
+    const mergeGroup = s.transaction(() => {
+      for (const dropId of ids) {
+        if (dropId === keep) continue;
+        const read = (nid: number) =>
+          s
+            .prepare(`SELECT content, aliases FROM nodes WHERE id = ? AND space_id = ? AND deleted_at IS NULL`)
+            .get(nid, spaceId) as { content: string; aliases: string | null } | undefined;
+        const keepRow = read(keep);
+        const dropRow = read(dropId);
+        if (!keepRow || !dropRow) continue;
+        const parseAliases = (raw: string | null): string[] => {
+          if (!raw) return [];
+          try {
+            const p: unknown = JSON.parse(raw);
+            return Array.isArray(p) ? p.map(String) : [];
+          } catch {
+            return [];
+          }
+        };
+        const mergedAliases = cleanAliases([...parseAliases(keepRow.aliases), ...parseAliases(dropRow.aliases)]);
+        const mergedContent = combineContent(keepRow.content ?? "", dropRow.content ?? "");
+        s.prepare(`UPDATE nodes SET content = ?, aliases = ? WHERE id = ? AND space_id = ?`).run(
+          mergedContent,
+          mergedAliases ? JSON.stringify(mergedAliases) : null,
+          keep,
+          spaceId,
+        );
+
+        // Photos / files move to the survivor — never orphaned.
+        s.prepare(`UPDATE attachments SET node_id = ? WHERE space_id = ? AND node_id = ?`).run(keep, spaceId, dropId);
+
+        // Reroute edges: drop the direct keep–drop links, repoint the rest,
+        // then kill self-loops and dedupe (per relationship, so two distinct
+        // relationships between the same pair both survive).
+        s.prepare(
+          `DELETE FROM edges WHERE space_id = ? AND ((source = ? AND target = ?) OR (source = ? AND target = ?))`,
+        ).run(spaceId, keep, dropId, dropId, keep);
+        s.prepare(`UPDATE edges SET source = ? WHERE space_id = ? AND source = ?`).run(keep, spaceId, dropId);
+        s.prepare(`UPDATE edges SET target = ? WHERE space_id = ? AND target = ?`).run(keep, spaceId, dropId);
+        s.prepare(`DELETE FROM edges WHERE space_id = ? AND source = target`).run(spaceId);
+        s.prepare(
+          `DELETE FROM edges WHERE space_id = ? AND id NOT IN (SELECT MIN(id) FROM edges WHERE space_id = ? GROUP BY source, target, relationship)`,
+        ).run(spaceId, spaceId);
+
+        // Insights that referenced the duplicate follow it to the survivor.
+        s.prepare(`UPDATE OR IGNORE insights SET node_a = ? WHERE space_id = ? AND node_a = ?`).run(keep, spaceId, dropId);
+        s.prepare(`UPDATE OR IGNORE insights SET node_b = ? WHERE space_id = ? AND node_b = ?`).run(keep, spaceId, dropId);
+        s.prepare(`DELETE FROM insights WHERE space_id = ? AND node_a = node_b`).run(spaceId);
+
+        repo.softDelete(dropId, keep); // recoverable; points at the survivor
+        merged++;
+        try {
+          s.prepare(`INSERT INTO agent_logs (space_id, action, description, targets) VALUES (?, 'people_merged', ?, ?)`).run(
             spaceId,
-            b.source,
-            keep,
+            "Merged duplicate people into one.",
+            JSON.stringify([keep, dropId]),
           );
+        } catch {
+          /* best-effort */
         }
       }
-      repo.delete(dropId);
-      merged++;
-      try {
-        s.prepare(`INSERT INTO agent_logs (space_id, action, description, targets) VALUES (?, 'people_merged', ?, ?)`).run(
-          spaceId,
-          "Merged duplicate people into one.",
-          JSON.stringify([keep, dropId]),
-        );
-      } catch {
-        /* best-effort */
-      }
-    }
+    });
+    mergeGroup();
   }
   return merged;
 }

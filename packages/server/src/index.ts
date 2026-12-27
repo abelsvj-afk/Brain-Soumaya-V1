@@ -1,7 +1,6 @@
 import { narrationIssue } from "./story/narration.js";
 import { buildContext } from "./context.js";
 import { createApp } from "./api/server.js";
-import { NodesRepo } from "./repositories/nodes.repo.js";
 import { setTelegramWebhook, sendDailyDigests, tgSend, createTelegramSpaceSender, type TelegramSpaceSendReport } from "./telegram/bot.js";
 import { runToolRouter } from "./agent/tools/router.js";
 import { createPolicyNotify, sweepNotifications } from "./agent/notify/boundary.js";
@@ -11,6 +10,7 @@ import { createEternityVoice } from "./npcs/eternityVoiceProvider.js";
 import { sweepPendingPushes } from "./push/outbox.js";
 import { captureEpisode } from "./agent/episodic.js"; // W2: job_run capture (§5.1)
 import { selectJob, executeJob, researchEnabled } from "./maintenance/agent.js";
+import { expireActionItems } from "./maintenance/actionExpiry.js";
 import { nextAutonomyBatch } from "./maintenance/autonomyBatch.js";
 import { evolveLore } from "./lore/engine.js";
 import { refreshPersona } from "./persona/derive.js";
@@ -116,46 +116,10 @@ if (tgToken && tgSecret && publicUrl) {
 // even when no client is open. STRICTLY FREE work — it never calls the LLM, so it
 // can never drain the API key (all token-spending jobs stay client + Research Mode
 // gated). For now it expires due action items across every space (see
-// expireActionItems below).
+// expireActionItems in maintenance/actionExpiry.ts).
 const HEARTBEAT_MS = Number(process.env.HEARTBEAT_MS ?? 1000 * 60 * 15);
-function expireActionItems() {
-  // Sweep every brain: find due action items across all spaces, then expire each
-  // within its own space (so the log + deletion stay correctly scoped).
-  const due = ctx.handle.sqlite
-    .prepare(
-      `SELECT id, label, space_id AS spaceId FROM nodes
-       WHERE kind = 'action' AND deleted_at IS NULL AND expires_at <= ?`,
-    )
-    .all(new Date().toISOString()) as { id: number; label: string; spaceId: string }[];
-  if (due.length === 0) return;
-
-  const bySpace = new Map<string, { id: number; label: string }[]>();
-  for (const d of due) {
-    if (!bySpace.has(d.spaceId)) bySpace.set(d.spaceId, []);
-    bySpace.get(d.spaceId)!.push({ id: d.id, label: d.label });
-  }
-
-  for (const [spaceId, items] of bySpace) {
-    const summary = items.map((d) => d.label).join("; ");
-    try {
-      ctx.handle.sqlite
-        .prepare(
-          `INSERT INTO agent_logs (space_id, action, description, targets) VALUES (?, ?, ?, ?)`,
-        )
-        .run(
-          spaceId,
-          "action_expired",
-          `Action items timed out: ${summary}`,
-          JSON.stringify(items.map((d) => d.id)),
-        );
-    } catch {
-      /* logging is best-effort */
-    }
-    const repo = new NodesRepo(ctx.handle, spaceId);
-    for (const d of items) repo.delete(d.id);
-  }
-  console.log(`[soumaya] expired ${due.length} action item(s) across ${bySpace.size} brain(s)`);
-}
+// The sweep itself lives in maintenance/actionExpiry.ts (testable, and
+// PURP-3-scoped: agent-created items are never swept — see that module).
 
 setInterval(() => {
   try {
@@ -163,7 +127,7 @@ setInterval(() => {
     // (The old heartbeat also pruned one weak edge GLOBALLY — cross-tenant
     // mutation from global state, duplicating the autonomy loop's per-space,
     // logged pruning job at a different threshold. Dropped; the loop owns it.)
-    expireActionItems();
+    expireActionItems(ctx.handle);
   } catch (err) {
     console.error("[soumaya] heartbeat error:", err);
   }
@@ -171,7 +135,7 @@ setInterval(() => {
 // Sweep action items more often than the main heartbeat so they expire on time.
 setInterval(() => {
   try {
-    expireActionItems();
+    expireActionItems(ctx.handle);
   } catch (err) {
     console.error("[soumaya] action sweep error:", err);
   }

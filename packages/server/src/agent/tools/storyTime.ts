@@ -16,7 +16,9 @@ import { LoreRepo, getOrCreateLore } from "../../lore/engine.js";
  *   their prompt from `CHRONICLE_SYSTEM` + `buildChroniclePrompt`
  *   (`llm/prompts.ts`). The lore route's evolve handler upgrades a freshly
  *   written heuristic chapter through exactly that `chronicle()` call and
- *   persists it with `LoreRepo.updateText` — this tool mirrors that step.
+ *   persists it as a NEW chapter appended after it (`LoreRepo.append`) —
+ *   the genesis chapter itself is never rewritten. This tool mirrors
+ *   that step.
  * - If a memory ALREADY has a stored chapter, it is served VERBATIM: no new
  *   chapter is written and the LLM is never called. Generation only happens
  *   for a memory with no chapter yet.
@@ -161,12 +163,15 @@ export const storyTimeTool: Tool = {
       return { ok: false, summary: `story_time: could not create a chapter for #${node.id}` };
     }
     let text = created.text;
+    let toldVersion = created.version;
     let upgraded = false;
     // Best-effort richer prose, mirroring POST /api/lore/.../evolve: when a
     // cloud LLM is available, its chronicle() (CHRONICLE_SYSTEM /
-    // buildChroniclePrompt inside the provider) rewrites the chapter and
-    // the rewrite is persisted over the heuristic text. Offline-safe: any
-    // failure keeps the heuristic chapter.
+    // buildChroniclePrompt inside the provider) writes richer prose and
+    // the prose is persisted as a NEW chapter appended after the genesis —
+    // never over it: v1 is the genesis and is never rewritten (DATA-14,
+    // see lore/engine.ts). Offline-safe: any failure keeps the heuristic
+    // chapter.
     if (tc.ctx.llm.chronicle) {
       try {
         const richer = await tc.ctx.llm.chronicle(
@@ -174,8 +179,9 @@ export const storyTimeTool: Tool = {
           `Current heuristic chapter: ${created.text}\nPrior chapter: (this is the first chapter)`,
         );
         if (richer && richer.trim()) {
-          lore.updateText(created.id, richer.trim());
+          const appended = lore.append("memory", subjectId, richer.trim(), "chronicle");
           text = richer.trim();
+          toldVersion = appended.version;
           upgraded = true;
         }
       } catch {
@@ -184,13 +190,13 @@ export const storyTimeTool: Tool = {
     }
 
     const lines = [
-      `STORY TIME — "${node.label}" (#${node.id}, ${selection}; new chapter ${created.version}${upgraded ? ", written by the chronicle voice" : ""}):`,
+      `STORY TIME — "${node.label}" (#${node.id}, ${selection}; new chapter ${toldVersion}${upgraded ? ", written by the chronicle voice" : ""}):`,
       "",
       text,
     ];
     return {
       ok: true,
-      summary: `story_time: generated chapter ${created.version} of "${node.label}"`,
+      summary: `story_time: generated chapter ${toldVersion} of "${node.label}"`,
       targets: [node.id],
       message: lines.join("\n"),
     };

@@ -105,12 +105,17 @@ export const taskCreatorTool: Tool = {
       }
     }
 
-    const expiresAt = new Date(tc.now + 3 * 24 * 3_600_000).toISOString(); // a 3-day soft window
+    // PURP-3: agent-created actions carry NO expiry. The old 3-day
+    // expiresAt was a deadline the user never chose, and the heartbeat
+    // hard-deleted the item when it passed — an approved task vanished
+    // through inaction. The `origin: "agent"` stamp below is also what
+    // lets the heartbeat sweep recognise (and spare) agent-created rows
+    // written before this fix that still carry an expiry.
     const vec = await tc.ctx.embeddings.embed(label);
     let action: { id: number };
     try {
       action = new NodesRepo(tc.ctx.handle, tc.spaceId).create(
-        { label, type: "daily", content: label, importance: 0.12, kind: "action", expiresAt, origin: "agent", idempotencyKey: idemKey ?? undefined },
+        { label, type: "daily", content: label, importance: 0.12, kind: "action", origin: "agent", idempotencyKey: idemKey ?? undefined },
         vec,
       );
     } catch (err) {

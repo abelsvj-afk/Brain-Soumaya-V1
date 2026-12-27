@@ -268,9 +268,21 @@ export class RelicHoldingsStore {
     return this.h.sqlite.prepare(`SELECT * FROM relic_holdings WHERE space_id = ? ORDER BY found_at ASC, rowid ASC`).all(spaceId) as HoldingRow[];
   }
   foundIds(spaceId: string): string[] { return this.rows(spaceId).map((r) => r.relic_id); }
+  /**
+   * PURP-6: the ONE published found set — holdings rows ∪ recorded Seed
+   * effects. A Seed is consumed on claim and never writes a holdings
+   * row, so foundIds alone undercounts the collection state().found
+   * shows the player. state(), the gate (gateHoldings / gateView /
+   * recordGateCompletionIfComplete) and the grandfather check all read
+   * THIS set, so the gate can never again tell a player they need "one
+   * more relic" while their collection shows it found.
+   */
+  publishedFoundIds(spaceId: string): string[] {
+    return [...new Set([...this.foundIds(spaceId), ...seedEffectIdsForSpace(this.h, spaceId)])];
+  }
   heldIds(spaceId: string): string[] { return heldRelicIds(this.h, spaceId); }
   gateHoldings(spaceId: string): EternityGateHoldings {
-    const found = this.foundIds(spaceId);
+    const found = this.publishedFoundIds(spaceId);
     return {
       witnessWithoutName: found.includes("witness-without-a-name"),
       otherRelicCount: found.filter((id) => id !== "witness-without-a-name").length,
@@ -300,7 +312,7 @@ export class RelicHoldingsStore {
    * one implementation, every relic write path.
    */
   recordGateCompletionIfComplete(spaceId: string): void {
-    if (!playerEternityGateOpen(this.foundIds(spaceId))) return;
+    if (!playerEternityGateOpen(this.publishedFoundIds(spaceId))) return;
     try {
       this.h.sqlite.prepare(`INSERT OR IGNORE INTO relic_gate_opened (space_id) VALUES (?)`).run(spaceId);
     } catch { /* bare handle without the I-3 table: reads fall back to the arrived-journey derivation */ }
@@ -335,7 +347,7 @@ export class RelicHoldingsStore {
         if (this.h.sqlite.prepare(`SELECT 1 FROM settings WHERE key = ?`).get(PEOPLE_GATE_RULE_KEY)) return;
         const spaces = this.h.sqlite.prepare(`SELECT DISTINCT space_id FROM relic_holdings`).all() as { space_id: string }[];
         const open = this.h.sqlite.prepare(`INSERT OR IGNORE INTO relic_gate_opened (space_id) VALUES (?)`);
-        for (const { space_id } of spaces) if (eternityGateOpen(this.foundIds(space_id))) open.run(space_id);
+        for (const { space_id } of spaces) if (eternityGateOpen(this.publishedFoundIds(space_id))) open.run(space_id);
         this.h.sqlite.prepare(`INSERT INTO settings (key, value) VALUES (?, '1')`).run(PEOPLE_GATE_RULE_KEY);
       }).immediate();
     } catch { /* bare handle without the full schema */ }
@@ -905,8 +917,9 @@ export class RelicHoldingsStore {
       ).run(bound.copyId);
       this.recordEvent(bound.copyId, "consumed", { spaceId, world: RELIC_BY_ID.get(relicId)?.world ?? null, detail: { effectRecorded } });
       // Fix (a): the recorder rides this transaction too — uniform
-      // across award paths (a Seed never lands in foundIds, so it
-      // cannot complete the B-01 set itself).
+      // across award paths. (PURP-6: the recorder reads the published
+      // found set, holdings ∪ seed effects, so a Seed recorded above
+      // CAN complete the gate set itself.)
       this.recordGateCompletionIfComplete(spaceId);
       return { status: "seed-consumed", copyId: bound.copyId, anchorKey: bound.anchorKey, rewardAmount: effectiveReward, testOnly, duplicate: !effectRecorded };
     }
@@ -1664,7 +1677,7 @@ export class RelicHoldingsStore {
         openedBefore = row.n > 0;
       } catch { openedBefore = false; }
     }
-    const found = new Set(this.foundIds(spaceId));
+    const found = new Set(this.publishedFoundIds(spaceId));
     const open = openedBefore || playerEternityGateOpen(found);
     let missingPlain = "The way to Eternity's world is open to you.";
     if (!open) {
@@ -1690,7 +1703,8 @@ export class RelicHoldingsStore {
     const placeIds = this.placeUnlockedIds(spaceId);
     return {
       // A Seed is spent the moment it is found, so it never has a holding row — but it WAS found.
-      found: [...new Set([...rows.map((r) => r.relic_id), ...seedEffectIdsForSpace(this.h, spaceId)])],
+      // PURP-6: this IS publishedFoundIds — the same set the gate reads.
+      found: this.publishedFoundIds(spaceId),
       held,
       holdings: rows.map((r) => ({
         relicId: r.relic_id, name: RELIC_BY_ID.get(r.relic_id)?.name ?? r.relic_id,

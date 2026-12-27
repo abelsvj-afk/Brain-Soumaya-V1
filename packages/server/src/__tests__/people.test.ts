@@ -74,6 +74,58 @@ describe("people as entities (Cognitive Layer Phase 6)", () => {
     expect(personProfile(ctx, "legacy", remaining[0]!.id)!.count).toBe(2);
   });
 
+  it("DATA-3: duplicate merge folds ALL edges, attachments, insights and content — and soft-deletes", async () => {
+    const { AttachmentsRepo } = await import("../repositories/attachments.repo.js");
+    const keep = await createCognitive(ctx, "legacy", "person_entity", "Danny", "keep side notes");
+    const dup = await createCognitive(ctx, "legacy", "person_entity", "Danny", "dup side notes");
+    const edges = new EdgesRepo(handle, "legacy");
+    const a = await mem("m1", "hung out", 0.4);
+    const b = await mem("m2", "called them", 0.4);
+    const c = await mem("m3", "third memory", 0.4);
+    edges.create({ source: a.id, target: keep, relationship: "supports", weight: 0.7 });
+    edges.create({ source: c.id, target: keep, relationship: "supports", weight: 0.7 });
+    edges.create({ source: b.id, target: dup, relationship: "supports", weight: 0.7 });
+    // Non-'supports' edges only the duplicate holds, in each direction.
+    edges.create({ source: b.id, target: dup, relationship: "relates_to", weight: 0.6 });
+    edges.create({ source: dup, target: b.id, relationship: "builds_on", weight: 0.5 });
+    // A photo and an insight attached to the duplicate.
+    const atts = new AttachmentsRepo(handle, "legacy");
+    atts.create(dup, "danny.jpg", "image/jpeg", 1000, "base64data");
+    handle.sqlite
+      .prepare(`INSERT INTO insights (space_id, node_a, node_b, text) VALUES ('legacy', ?, ?, 'dup insight')`)
+      .run(dup, b.id);
+
+    expect(mergeDuplicatePeople(ctx, "legacy")).toBe(1);
+    // Survivor content unions BOTH people's notes.
+    const survivor = new NodesRepo(handle, "legacy").getById(keep)!;
+    expect(survivor.content).toContain("keep side notes");
+    expect(survivor.content).toContain("dup side notes");
+    // The photo followed the survivor.
+    expect(atts.listByNode(keep).length).toBe(1);
+    expect(atts.listByNode(dup).length).toBe(0);
+    // The insight now references the survivor, not the duplicate.
+    const ins = handle.sqlite.prepare(`SELECT node_a AS a, node_b AS b FROM insights WHERE text = 'dup insight'`).get() as { a: number; b: number };
+    expect(ins.a).toBe(keep);
+    // Both non-'supports' edges were re-pointed at the survivor.
+    expect(edges.exists(b.id, keep)).toBe(true);
+    const mentions = handle.sqlite
+      .prepare(`SELECT COUNT(*) AS c FROM edges WHERE space_id='legacy' AND source=? AND target=? AND relationship='builds_on'`)
+      .get(keep, b.id) as { c: number };
+    expect(mentions.c).toBe(1);
+    // No edge of any relationship still touches the duplicate.
+    const touching = (handle.sqlite
+      .prepare(`SELECT COUNT(*) AS c FROM edges WHERE space_id='legacy' AND (source=? OR target=?)`)
+      .get(dup, dup) as { c: number }).c;
+    expect(touching).toBe(0);
+    // The duplicate is SOFT-deleted (recoverable), not hard-deleted.
+    const dropped = handle.sqlite
+      .prepare(`SELECT deleted_at AS deletedAt, merged_into AS mergedInto FROM nodes WHERE id = ?`)
+      .get(dup) as { deletedAt: string | null; mergedInto: number | null } | undefined;
+    expect(dropped).toBeDefined();
+    expect(dropped!.deletedAt).not.toBeNull();
+    expect(dropped!.mergedInto).toBe(keep);
+  });
+
   it("NEVER merges people with different names — a person's name is sacred", async () => {
     await createCognitive(ctx, "legacy", "person_entity", "Danny", "");
     await createCognitive(ctx, "legacy", "person_entity", "Danny K", ""); // different person

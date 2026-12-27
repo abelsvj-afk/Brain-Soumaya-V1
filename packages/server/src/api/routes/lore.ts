@@ -37,14 +37,17 @@ export function loreRoutes(ctx: AppContext): Router {
     }
     const spaceId = spaceOf(res);
     const repo = new LoreRepo(ctx.handle, spaceId);
-    const entry = evolveLore(ctx.handle, spaceId, p.data.subjectType, p.data.subjectId, "manual");
+    let entry = evolveLore(ctx.handle, spaceId, p.data.subjectType, p.data.subjectId, "manual");
     if (!entry) {
       res.status(404).json({ error: "Subject not found" });
       return;
     }
-    // Best-effort upgrade: if a cloud LLM is available, rewrite this chapter as
-    // richer prose, building on the prior chapter. Heuristic chronicler stays as
-    // the always-present base, so this never breaks the offline path.
+    // Best-effort upgrade: if a cloud LLM is available, add its richer prose
+    // as a NEW chapter appended after the heuristic one, building on the
+    // prior chapter. Chapters are never rewritten in place — the genesis
+    // (v1) is permanent by design, and the heuristic text stays reachable
+    // in history (DATA-14). Heuristic chronicler stays as the
+    // always-present base, so this never breaks the offline path.
     if (ctx.llm.chronicle) {
       try {
         const prior = repo.history(p.data.subjectType, p.data.subjectId);
@@ -54,8 +57,7 @@ export function loreRoutes(ctx: AppContext): Router {
           `Current heuristic chapter: ${entry.text}\nPrior chapter: ${priorText}`,
         );
         if (richer && richer.trim()) {
-          repo.updateText(entry.id, richer.trim());
-          entry.text = richer.trim();
+          entry = repo.append(p.data.subjectType, p.data.subjectId, richer.trim(), "chronicle");
         }
       } catch {
         /* keep the heuristic chapter — offline-safe */

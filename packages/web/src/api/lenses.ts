@@ -1,4 +1,5 @@
 import { API, afetch } from "./http.js";
+import { incrementStat } from "../lib/progressSync.js";
 import type { Lens, LensQuery } from "@brain/shared";
 
 /**
@@ -39,8 +40,8 @@ export interface LensPreview {
 export function recordLensCreated(): void {
   try {
     const sid = localStorage.getItem("brain.spaceId") || "default";
-    const k = `stat.lenses_made.${sid}`;
-    localStorage.setItem(k, String((parseInt(localStorage.getItem(k) || "0", 10) || 0) + 1));
+    // CONT-9: write-through increment — local cache + server record.
+    incrementStat("lenses_made", sid, 1);
   } catch {
     /* ignore */
   }

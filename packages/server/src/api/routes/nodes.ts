@@ -219,15 +219,18 @@ export function nodesRoutes(ctx: AppContext): Router {
           text = "Information gaps detected. Please answer the clarifying questions to complete research.";
         } else {
           text = research.content;
-          const expandedContent = `${node.content}\n\n--- Research Deep Dive ---\n${text}`;
+          // DATA-5: never overwrite the user's own title with the AI's — the
+          // suggested title is preserved inside the appended Deep Dive instead,
+          // so it stays searchable without replacing the name the user gave.
+          const suggestedTitle =
+            research.label && research.label !== node.label ? `\nSuggested title: ${research.label}` : "";
+          const expandedContent = `${node.content}\n\n--- Research Deep Dive ---${suggestedTitle}\n${text}`;
           const newImp = Math.min(1.0, (node.importance ?? 0.5) + 0.2);
-          const newLabel = research.label || node.label;
           ctx.handle.db
             .update(nodes)
             .set({
               content: expandedContent,
               importance: newImp,
-              label: newLabel,
               researchQuestions: null,
               researchAnswers: null
             })
@@ -236,8 +239,8 @@ export function nodesRoutes(ctx: AppContext): Router {
           // REG-190: embed the same "label. content" composition the edit path
           // uses — content-only here made semantic findability depend on which
           // doors the node had passed through.
-          upsertEmbedding(ctx.handle.sqlite, id, await ctx.embeddings.embed(`${newLabel}. ${expandedContent}`));
-          ftsUpsert(ctx.handle.sqlite, id, newLabel, expandedContent);
+          upsertEmbedding(ctx.handle.sqlite, id, await ctx.embeddings.embed(`${node.label}. ${expandedContent}`));
+          ftsUpsert(ctx.handle.sqlite, id, node.label, expandedContent);
         }
       }
     } catch (err) {
@@ -422,19 +425,20 @@ export function nodesRoutes(ctx: AppContext): Router {
 
     try {
       const research = await ctx.llm.research({ label: node.label, content: node.content }, `${researchSteer(node as any)}\n\n${userAnswersText}`);
-      const expandedContent = `${node.content}\n\n--- Research Deep Dive ---\n${research.content}`;
+      // DATA-5: never overwrite the user's own title with the AI's — the
+      // suggested title is preserved inside the appended Deep Dive instead.
+      // (REG-104's concern is moot now: the label never changes on this path,
+      // so FTS/embedding index the user's label with the expanded content.)
+      const suggestedTitle =
+        research.label && research.label !== node.label ? `\nSuggested title: ${research.label}` : "";
+      const expandedContent = `${node.content}\n\n--- Research Deep Dive ---${suggestedTitle}\n${research.content}`;
       const newImp = Math.min(1.0, (node.importance ?? 0.5) + 0.2);
-      // REG-104: FTS must index the POST-update label — the old code passed
-      // node.label (the pre-update label), so BM25 matched a title the memory
-      // no longer had and missed the title it now has.
-      const newLabel = research.label || node.label;
 
       ctx.handle.db
         .update(nodes)
         .set({
           content: expandedContent,
           importance: newImp,
-          label: newLabel,
           researchQuestions: null,
           researchAnswers: JSON.stringify(answersMap),
         })
@@ -442,8 +446,8 @@ export function nodesRoutes(ctx: AppContext): Router {
         .run();
 
       // REG-190: same "label. content" composition as the edit path.
-      upsertEmbedding(ctx.handle.sqlite, id, await ctx.embeddings.embed(`${newLabel}. ${expandedContent}`));
-      ftsUpsert(ctx.handle.sqlite, id, newLabel, expandedContent);
+      upsertEmbedding(ctx.handle.sqlite, id, await ctx.embeddings.embed(`${node.label}. ${expandedContent}`));
+      ftsUpsert(ctx.handle.sqlite, id, node.label, expandedContent);
       nodesRepo.tend(id);
 
       const updatedNode = graphFor(res).getNode(id);

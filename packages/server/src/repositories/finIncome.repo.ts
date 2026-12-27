@@ -25,17 +25,30 @@ export class FinIncomeRepo {
     // with its own balance adjustment; finance/settlement.ts passes the
     // marker explicitly on every production path.
     balanceAppliedAt?: string | null;
+    // DATA-6: client-supplied idempotency key (UNIQUE per space). A create
+    // re-sent with the same key is deduped by the settlement helper, which
+    // checks findByIdempotencyKey inside the creation transaction.
+    idempotencyKey?: string | null;
   }): FinIncome {
     const marker = input.balanceAppliedAt === undefined ? new Date().toISOString() : input.balanceAppliedAt;
     const info = this.handle.sqlite
-      .prepare(`INSERT INTO fin_income (space_id, source_id, date, gross_cents, net_cents, tax_cents, hours, platform, confidence, balance_applied_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .prepare(`INSERT INTO fin_income (space_id, source_id, date, gross_cents, net_cents, tax_cents, hours, platform, confidence, balance_applied_at, idempotency_key)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .run(
         this.spaceId, input.sourceId ?? null, input.date.slice(0, 10),
         input.grossCents ?? null, Math.round(input.netCents), input.taxCents ?? null,
         input.hours ?? null, input.platform ?? null, input.confidence ?? null, marker,
+        input.idempotencyKey ?? null,
       );
     return this.get(Number(info.lastInsertRowid))!;
+  }
+
+  /** DATA-6: the income previously created under this idempotency key, if any. */
+  findByIdempotencyKey(key: string): FinIncome | null {
+    const r = this.handle.sqlite
+      .prepare(`SELECT * FROM fin_income WHERE space_id = ? AND idempotency_key = ? LIMIT 1`)
+      .get(this.spaceId, key);
+    return r ? this.map(r) : null;
   }
 
   get(id: number): FinIncome | null {

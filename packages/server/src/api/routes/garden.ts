@@ -12,6 +12,9 @@ const TendBody = z.object({
   text: z.string().max(2000).optional(),
   targetId: z.number().int().optional(),
   changed: z.boolean().optional(),
+  // DATA-7: client-generated per-attempt tend key — a retry with the same
+  // key returns the original tend result instead of duplicating it.
+  idempotencyKey: z.string().min(1).max(200).optional(),
 });
 
 /**
@@ -58,7 +61,7 @@ export function gardenRoutes(ctx: AppContext): Router {
       res.status(400).json({ error: "Body must be { nodeId, mode, text?, targetId?, changed? }", issues: parsed.error.issues });
       return;
     }
-    const result = await tendGardenPlot(ctx, spaceOf(res), parsed.data as { nodeId: number; mode: TendKind; text?: string; targetId?: number; changed?: boolean });
+    const result = await tendGardenPlot(ctx, spaceOf(res), parsed.data as { nodeId: number; mode: TendKind; text?: string; targetId?: number; changed?: boolean; idempotencyKey?: string });
     if (!result.ok) {
       const status = result.error === "not_found" || result.error === "target_not_found" ? 404 : 400;
       res.status(status).json({ error: result.error });

@@ -16,7 +16,7 @@ import { TelegramNoteDraftsRepo } from "../repositories/telegramNoteDrafts.repo.
 import { NodesRepo } from "../repositories/nodes.repo.js";
 import { SourcesRepo } from "../repositories/sources.repo.js";
 import { GraphService } from "../graph/service.js";
-import { NOTE_MAX_PARTS, NOTE_MAX_CHARS, NOTE_IDLE_EXPIRY_MS } from "../telegram/notes.js";
+import { NOTE_MAX_PARTS, NOTE_MAX_CHARS } from "../telegram/notes.js";
 import { requestApproval } from "../agent/approvals.js";
 import { taskCreatorTool } from "../agent/tools/taskCreator.js";
 import type { ToolContext } from "../agent/tools/types.js";
@@ -397,20 +397,29 @@ describe("telegram notes — bounds & expiry", () => {
     expect(drafts().get(spaceId, 7)!.text).toBe(almostFull);
   });
 
-  it("a draft idle over 24h is discarded on next contact, with a warning, and the message flows on", async () => {
+  it("PURP-5 regression: a draft idle far beyond 24h is still there — the next message appends to it and /done saves every word", async () => {
     const spaceId = await linkChat(7);
-    ctx.llm = capturingLlm(["fresh reply after expiry"]);
-    const oldIso = new Date(Date.now() - NOTE_IDLE_EXPIRY_MS - 60_000).toISOString();
-    drafts().insert(spaceId, 7, "stale dictated words", 1, oldIso);
+    ctx.llm = capturingLlm(["fresh reply that must NOT be used"]);
+    // 72h idle: three times the old 24h idle-expiry that used to eat drafts.
+    const oldIso = new Date(Date.now() - 72 * 60 * 60 * 1000).toISOString();
+    drafts().insert(spaceId, 7, "dictated words from days ago", 1, oldIso);
 
-    await handleTelegramUpdate(ctx, update(7, "hello again"), send);
-    // First the expiry warning, then the message itself was answered normally
-    // (it was NOT appended to the dead draft).
-    expect(outbox.at(-2)!.text).toMatch(/discarded/i);
-    expect(outbox.at(-2)!.text).toMatch(/24 hours/i);
-    expect(outbox.at(-1)!.text).toBe("fresh reply after expiry");
+    await handleTelegramUpdate(ctx, update(7, "and the rest of the thought"), send);
+    // No discard warning anywhere; the message was appended to the
+    // still-open draft instead of being answered as fresh chat.
+    expect(outbox.some((m) => /discarded/i.test(m.text))).toBe(false);
+    expect(outbox.at(-1)!.text).toMatch(/Part 2 added/i);
+    const draft = drafts().get(spaceId, 7);
+    expect(draft).toBeDefined();
+    expect(draft!.text).toBe("dictated words from days ago\nand the rest of the thought");
+
+    // And it is still sendable: /done saves both parts verbatim.
+    await handleTelegramUpdate(ctx, update(7, "/done"), send);
+    expect(outbox.at(-1)!.text).toMatch(/Note saved/i);
     expect(drafts().get(spaceId, 7)).toBeUndefined();
-    expect(new NodesRepo(handle, spaceId).all()).toHaveLength(0);
+    const nodes = new NodesRepo(handle, spaceId).all();
+    expect(nodes).toHaveLength(1);
+    expect(nodes[0]!.content).toBe("dictated words from days ago\nand the rest of the thought");
   });
 });
 

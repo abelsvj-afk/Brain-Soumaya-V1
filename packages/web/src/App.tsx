@@ -86,6 +86,7 @@ import { NotificationsBar } from "./components/NotificationsBar.js";
 import { NavRail } from "./components/NavRail.js";
 import { ToolsMenu } from "./components/ToolsMenu.js";
 import { REVEAL_EVENT } from "./lib/narrationBus.js";
+import { hydrateProgress, incrementStat, pushProgress, recordTypesSeen } from "./lib/progressSync.js";
 import { useEternityPresence } from "./hooks/useEternityPresence.js";
 import { ActionRail } from "./components/ActionRail.js";
 import {
@@ -1342,6 +1343,14 @@ export default function App() {
   // per brain, remembered on this device. Offline-safe (pure over loaded state).
   // The first pass after sign-in is silent (seeds already-earned ones) so we
   // don't spam a returning user with a backlog of toasts on every launch.
+  // CONT-9: hydrate the progress cache from the per-space server record
+  // once per space per load (progressSync guards repeats) — counters and
+  // the earned set merge in with max/union so nothing earned on another
+  // device is lost, and this device's local-only progress is pushed up.
+  useEffect(() => {
+    if (space?.id) void hydrateProgress(space.id);
+  }, [space?.id]);
+
   const achvInitedRef = useRef(false);
   useEffect(() => {
     if (!space || !loaded) return;
@@ -1351,13 +1360,8 @@ export default function App() {
     const linkObjects = data.links;
     // Seed "types seen" from the types actually IN your galaxy, so Galaxy Reader is
     // earnable by logging across kinds (normal use), not only by manually clicking each.
-    try {
-      const tk = `stat.types_seen.${space.id}`;
-      const seenT = new Set<string>(JSON.parse(localStorage.getItem(tk) || "[]"));
-      let changed = false;
-      for (const m of memories) if (m.type && !seenT.has(m.type)) { seenT.add(m.type); changed = true; }
-      if (changed) localStorage.setItem(tk, JSON.stringify([...seenT]));
-    } catch { /* storage unavailable */ }
+    // CONT-9: recordTypesSeen writes the local cache AND the server record.
+    recordTypesSeen(space.id, memories.map((m) => m.type).filter(Boolean) as string[]);
 
     const now = unlockedIds({ memories, links: linksCount, fuel, linkObjects, streak });
     const seen = loadUnlocked(space.id);
@@ -1367,6 +1371,9 @@ export default function App() {
     // Awards tab can show a real "earned on" date. Unlocks recorded before
     // timestamps existed keep no date — never an invented one.
     recordUnlocked(space.id, fresh, new Date().toISOString());
+    // CONT-9: write the earned set through to the server record so it
+    // survives a site-data clear and shows on other devices.
+    void pushProgress(space.id);
     // Seed silently the first time we ever evaluate this brain on this device.
     if (!achvInitedRef.current && seen.size === 0) {
       achvInitedRef.current = true;
@@ -1847,21 +1854,13 @@ export default function App() {
         // "The Gardener" — the memory had actually gone cold before this visit.
         // (Counting every click made them "tap any 10 nodes".)
         if ((n.entropy ?? 0) >= COOLING_ENTROPY) {
-          const tendKey = `stat.memories_tended.${space.id}`;
-          localStorage.setItem(tendKey, String(parseInt(localStorage.getItem(tendKey) || "0", 10) + 1));
+          // CONT-9: write-through increment — local cache + server record.
+          incrementStat("memories_tended", space.id, 1);
         }
         // Visual fluency: record which memory TYPES you've opened — you learn the
         // colour language by navigating it, and it earns "Galaxy Reader".
-        try {
-          const tk = `stat.types_seen.${space.id}`;
-          const seen = new Set<string>(JSON.parse(localStorage.getItem(tk) || "[]"));
-          if (n.type && !seen.has(n.type)) {
-            seen.add(n.type);
-            localStorage.setItem(tk, JSON.stringify([...seen]));
-          }
-        } catch {
-          /* storage unavailable */
-        }
+        // CONT-9: recordTypesSeen writes the local cache AND the server record.
+        if (n.type) recordTypesSeen(space.id, [n.type]);
         // Optimistic warm-up: the server reset entropy, but the client copy only
         // refreshed on the next full graph fetch — so a beacon's beam never cut
         // out when you tended its memory mid-session (verified). Mutating the

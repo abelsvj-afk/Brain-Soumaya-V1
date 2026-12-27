@@ -22,16 +22,26 @@ export class FinExpenseRepo {
     // explicit string = applied then, explicit null = scheduled,
     // omitted = applied now (pre-ADR-019 direct-caller semantics).
     balanceAppliedAt?: string | null;
+    // DATA-6: client-supplied idempotency key (UNIQUE per space) — see
+    // FinIncomeRepo.create; deduped by the settlement helper.
+    idempotencyKey?: string | null;
   }): FinExpense {
     const marker = input.balanceAppliedAt === undefined ? new Date().toISOString() : input.balanceAppliedAt;
     const info = this.handle.sqlite
-      .prepare(`INSERT INTO fin_expense (space_id, source_id, date, amount_cents, merchant, category, direction, confidence, balance_applied_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .prepare(`INSERT INTO fin_expense (space_id, source_id, date, amount_cents, merchant, category, direction, confidence, balance_applied_at, idempotency_key)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .run(
         this.spaceId, input.sourceId ?? null, input.date.slice(0, 10), Math.round(input.amountCents),
         input.merchant ?? null, input.category, input.direction ?? "out", input.confidence ?? null, marker,
+        input.idempotencyKey ?? null,
       );
     return this.get(Number(info.lastInsertRowid))!;
+  }
+
+  /** DATA-6: the expense previously created under this idempotency key, if any. */
+  findByIdempotencyKey(key: string): FinExpense | null {
+    const r = this.handle.sqlite.prepare(`SELECT * FROM fin_expense WHERE space_id = ? AND idempotency_key = ? LIMIT 1`).get(this.spaceId, key);
+    return r ? this.map(r) : null;
   }
 
   get(id: number): FinExpense | null {

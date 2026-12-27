@@ -40,11 +40,15 @@ export function spaceToday(handle: DbHandle, spaceId: string, now: Date = new Da
 export interface CreateIncomeInput {
   date: string; netCents: number; grossCents?: number | null; taxCents?: number | null;
   hours?: number | null; platform?: string | null; sourceId?: number | null; confidence?: number | null;
+  /** DATA-6: when set, a re-send with the same key returns the original entry (no second balance adjustment). */
+  idempotencyKey?: string | null;
 }
 
 export interface CreateExpenseInput {
   date: string; amountCents: number; category: string; direction?: ExpenseDirection;
   merchant?: string | null; sourceId?: number | null; confidence?: number | null;
+  /** DATA-6: when set, a re-send with the same key returns the original entry (no second balance adjustment). */
+  idempotencyKey?: string | null;
 }
 
 /**
@@ -63,6 +67,12 @@ export function createIncomeEntry(
   const date = input.date.slice(0, 10);
   const settled = date <= spaceToday(handle, spaceId, now);
   const tx = handle.sqlite.transaction((): FinIncome => {
+    // DATA-6: dedupe inside the creation transaction — a re-send with the
+    // same key returns the original row; no insert, no balance adjustment.
+    if (input.idempotencyKey) {
+      const existing = new FinIncomeRepo(handle, spaceId).findByIdempotencyKey(input.idempotencyKey);
+      if (existing) return existing;
+    }
     const row = new FinIncomeRepo(handle, spaceId).create({
       ...input,
       date,
@@ -86,6 +96,11 @@ export function createExpenseEntry(
   const date = input.date.slice(0, 10);
   const settled = date <= spaceToday(handle, spaceId, now);
   const tx = handle.sqlite.transaction((): FinExpense => {
+    // DATA-6: dedupe inside the creation transaction (see createIncomeEntry).
+    if (input.idempotencyKey) {
+      const existing = new FinExpenseRepo(handle, spaceId).findByIdempotencyKey(input.idempotencyKey);
+      if (existing) return existing;
+    }
     const row = new FinExpenseRepo(handle, spaceId).create({
       ...input,
       date,

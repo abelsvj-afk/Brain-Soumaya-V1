@@ -668,6 +668,19 @@ export const BOOTSTRAP_SQL = `
     );
     CREATE UNIQUE INDEX IF NOT EXISTS codex_disc_key ON codex_discoveries(space_id, key);
 
+    -- CONT-9: per-space server record backing the client's achievement/Codex
+    -- progress counters (stat.*), the earned-achievement set, and seen memory
+    -- types. One row per space; the three payloads are JSON merged with
+    -- max/union semantics in repositories/progress.repo.ts. localStorage
+    -- stays the client's render cache — this is the durable copy.
+    CREATE TABLE IF NOT EXISTS space_progress (
+      space_id TEXT PRIMARY KEY,
+      counters TEXT NOT NULL DEFAULT '{}',
+      earned TEXT NOT NULL DEFAULT '{}',
+      types_seen TEXT NOT NULL DEFAULT '[]',
+      updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+    );
+
     -- Server-backed Inbox notifications (IM-74). One row per real away-event
     -- (digest delivered, insight created, discovery charted, bill-risk warning).
     -- Retention (Q7 interim default): rows persist until the user clears them;

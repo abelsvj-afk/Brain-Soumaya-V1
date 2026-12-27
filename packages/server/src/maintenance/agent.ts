@@ -497,19 +497,57 @@ export async function executeJob(
     if (!researchEnabled(ctx, spaceId) || ctx.usage.overBudget()) return null;
     if (FUEL_JOBS.has(type) && !new EconomyRepo(ctx.handle, spaceId).canRunJob()) return null;
   }
-  // Execution dedupe: the 20s issuance claim can expire during the browser's
-  // next-job → complete-job round trip, after which the 24/7 loop re-selects the
-  // same job — research/sector_vibe would double-append and double-spend. If the
-  // identical job already committed recently, this one is a no-op. (Patrol is
-  // idempotent and cheap; leave it out.)
+  // Execution dedupe + DATA-9 atomic claim: the 20s issuance claim can expire
+  // during the browser's next-job → complete-job round trip, after which the
+  // 24/7 loop re-selects the same job. The old code only CHECKED the 10-minute
+  // agent_logs dedupe here and wrote the log row (and spent the fuel) at the
+  // very end, after awaited LLM work — two concurrent executions of the same
+  // job both passed the check and double-applied (double-append, double-spend).
+  // Now the dedupe check, the fuel spend, and the claim row the dedupe reads
+  // all land in ONE synchronous transaction BEFORE any await: the second
+  // caller sees the claim and backs off, and spend()'s result is checked
+  // before any paid work happens (insufficient fuel → no claim, no job).
+  // (Patrol is idempotent and cheap; leave it out.)
+  let fuelCharged = false;
+  const refundFuel = () => {
+    if (fuelCharged) {
+      new EconomyRepo(ctx.handle, spaceId).add(FUEL_JOB_COST);
+      fuelCharged = false;
+    }
+  };
   if (type !== "patrol") {
-    const dup = ctx.handle.sqlite
-      .prepare(
-        `SELECT 1 FROM agent_logs WHERE space_id = ? AND action = ? AND targets = ?
-         AND created_at >= datetime('now', '-10 minutes')`,
-      )
-      .get(spaceId, type, JSON.stringify(targets));
-    if (dup) return null;
+    const targetsJson = JSON.stringify(targets);
+    let claimed = false;
+    try {
+      claimed = ctx.handle.sqlite.transaction(() => {
+        const dup = ctx.handle.sqlite
+          .prepare(
+            `SELECT 1 FROM agent_logs WHERE space_id = ? AND action = ? AND targets = ?
+             AND created_at >= datetime('now', '-10 minutes')`,
+          )
+          .get(spaceId, type, targetsJson);
+        if (dup) return false;
+        if (FUEL_JOBS.has(type)) {
+          if (!new EconomyRepo(ctx.handle, spaceId).spend(FUEL_JOB_COST)) return false;
+          fuelCharged = true;
+        }
+        ctx.handle.db
+          .insert(agentLogs)
+          .values({
+            spaceId,
+            action: type,
+            description: job.description ?? `Claimed ${type} job.`,
+            targets: targetsJson,
+            result: JSON.stringify({ claim: true }),
+          })
+          .run();
+        return true;
+      })();
+    } catch (err) {
+      fuelCharged = false; // the transaction rolled back — the spend never landed
+      throw err;
+    }
+    if (!claimed) return null;
   }
   const [t0, t1] = targets as [number, number];
   const graph = new GraphService(ctx.handle, spaceId);
@@ -519,167 +557,181 @@ export async function executeJob(
   const rationale = buildRationale(ctx, spaceId, type, targets);
   let description: string | null = null;
 
-  if (type === "synthesis" && targets.length === 2) {
-    const a = nodesRepo.getById(t0);
-    const b = nodesRepo.getById(t1);
-    if (a && b) {
-      // Check if insight already exists to prevent duplicate synthesis!
-      const exists = ctx.handle.db
-        .select()
-        .from(insights)
-        .where(
-          and(
-            eq(insights.spaceId, spaceId),
-            or(
-              and(eq(insights.nodeA, t0), eq(insights.nodeB, t1)),
-              and(eq(insights.nodeA, t1), eq(insights.nodeB, t0))
+  try {
+    if (type === "synthesis" && targets.length === 2) {
+      const a = nodesRepo.getById(t0);
+      const b = nodesRepo.getById(t1);
+      if (a && b) {
+        // Check if insight already exists to prevent duplicate synthesis!
+        const exists = ctx.handle.db
+          .select()
+          .from(insights)
+          .where(
+            and(
+              eq(insights.spaceId, spaceId),
+              or(
+                and(eq(insights.nodeA, t0), eq(insights.nodeB, t1)),
+                and(eq(insights.nodeA, t1), eq(insights.nodeB, t0))
+              )
             )
           )
-        )
-        .get();
-      if (exists) {
-        return `Insight already exists between "${a.label}" and "${b.label}".`;
-      }
+          .get();
+        if (exists) {
+          return `Insight already exists between "${a.label}" and "${b.label}".`;
+        }
 
-      const { text, score } = await ctx.llm.synthesize(
-        { label: a.label, content: a.content },
-        { label: b.label, content: b.content },
-        0.9,
-      );
-      ctx.handle.db.insert(insights).values({ spaceId, nodeA: t0, nodeB: t1, text, score }).run();
-      nodesRepo.tend(t0);
-      nodesRepo.tend(t1);
-      description = `Synthesized latent connection between "${a.label}" and "${b.label}".`;
-    }
-  } else if (type === "calibration" && targets.length === 1) {
-    graph.setImportance(t0, null);
-    description = `Recalibrated importance for "${graph.getNode(t0)?.label || t0}".`;
-  } else if (type === "pruning" && targets.length === 2) {
-    ctx.handle.sqlite
-      .prepare(
-        `DELETE FROM edges WHERE space_id = ? AND ((source = ? AND target = ?) OR (source = ? AND target = ?)) AND weight < 0.25`,
-      )
-      .run(spaceId, t0, t1, t1, t0);
-    description = `Pruned weak connection between node ${t0} and ${t1}.`;
-  } else if (type === "harmonization" && targets.length === 1) {
-    ctx.handle.sqlite
-      .prepare(
-        `UPDATE nodes SET emotional_weight = (
-           SELECT AVG(n2.emotional_weight) FROM nodes n2
-           JOIN edges e ON (e.source = n2.id OR e.target = n2.id)
-           WHERE (e.source = ? OR e.target = ?)
-         ) WHERE id = ? AND space_id = ?`,
-      )
-      .run(t0, t0, t0, spaceId);
-    description = `Harmonized emotional resonance for "${graph.getNode(t0)?.label || t0}".`;
-  } else if (type === "research" && targets.length === 1) {
-    const original = nodesRepo.getById(t0);
-    // Precondition re-check (complete-job supplies client-crafted targets): a memory
-    // already researched in Research Mode doesn't get a second stacked dive (mirrors selection).
-    if (original?.content.includes("--- Research Deep Dive ---")) return null;
-    if (original) {
-      const research = await ctx.llm.research({ label: original.label, content: original.content }, researchSteer(original as any));
-      if (research.questions && research.questions.length > 0) {
-        nodesRepo.updateResearch(original.id, research.questions, {});
-        description = `Researched "${original.label}" and found information gaps. Generated ${research.questions.length} clarifying questions for the pilot.`;
-      } else {
-        const expandedContent = `${original.content}\n\n--- Research Deep Dive ---\n${research.content}`;
-        const newImp = Math.min(1.0, (original.importance ?? 0.5) + 0.2);
+        const { text, score } = await ctx.llm.synthesize(
+          { label: a.label, content: a.content },
+          { label: b.label, content: b.content },
+          0.9,
+        );
+        ctx.handle.db.insert(insights).values({ spaceId, nodeA: t0, nodeB: t1, text, score }).run();
+        nodesRepo.tend(t0);
+        nodesRepo.tend(t1);
+        description = `Synthesized latent connection between "${a.label}" and "${b.label}".`;
+      }
+    } else if (type === "calibration" && targets.length === 1) {
+      graph.setImportance(t0, null);
+      description = `Recalibrated importance for "${graph.getNode(t0)?.label || t0}".`;
+    } else if (type === "pruning" && targets.length === 2) {
+      ctx.handle.sqlite
+        .prepare(
+          `DELETE FROM edges WHERE space_id = ? AND ((source = ? AND target = ?) OR (source = ? AND target = ?)) AND weight < 0.25`,
+        )
+        .run(spaceId, t0, t1, t1, t0);
+      description = `Pruned weak connection between node ${t0} and ${t1}.`;
+    } else if (type === "harmonization" && targets.length === 1) {
+      ctx.handle.sqlite
+        .prepare(
+          `UPDATE nodes SET emotional_weight = (
+             SELECT AVG(n2.emotional_weight) FROM nodes n2
+             JOIN edges e ON (e.source = n2.id OR e.target = n2.id)
+             WHERE (e.source = ? OR e.target = ?)
+           ) WHERE id = ? AND space_id = ?`,
+        )
+        .run(t0, t0, t0, spaceId);
+      description = `Harmonized emotional resonance for "${graph.getNode(t0)?.label || t0}".`;
+    } else if (type === "research" && targets.length === 1) {
+      const original = nodesRepo.getById(t0);
+      // Precondition re-check (complete-job supplies client-crafted targets): a memory
+      // already researched in Research Mode doesn't get a second stacked dive (mirrors selection).
+      if (original?.content.includes("--- Research Deep Dive ---")) { refundFuel(); return null; }
+      if (original) {
+        const research = await ctx.llm.research({ label: original.label, content: original.content }, researchSteer(original as any));
+        if (research.questions && research.questions.length > 0) {
+          nodesRepo.updateResearch(original.id, research.questions, {});
+          description = `Researched "${original.label}" and found information gaps. Generated ${research.questions.length} clarifying questions for the pilot.`;
+        } else {
+          // DATA-5: never overwrite the user's own title with the AI's — the
+          // suggested title is preserved inside the appended Deep Dive instead.
+          const suggestedTitle =
+            research.label && research.label !== original.label ? `\nSuggested title: ${research.label}` : "";
+          const expandedContent = `${original.content}\n\n--- Research Deep Dive ---${suggestedTitle}\n${research.content}`;
+          const newImp = Math.min(1.0, (original.importance ?? 0.5) + 0.2);
+          ctx.handle.db
+            .update(nodes)
+            .set({
+              content: expandedContent,
+              importance: newImp,
+              researchQuestions: null,
+              researchAnswers: null
+            })
+            .where(and(eq(nodes.id, original.id), eq(nodes.spaceId, spaceId)))
+            .run();
+          // REG-190: same "label. content" composition as the edit path (the
+          // autonomous research expansion is the same write shape as synthesize).
+          upsertEmbedding(ctx.handle.sqlite, original.id, await ctx.embeddings.embed(`${original.label}. ${expandedContent}`));
+          ftsUpsert(ctx.handle.sqlite, original.id, original.label, expandedContent);
+          nodesRepo.tend(original.id);
+          nodesRepo.setAgent(original.id, "soumaya"); // attribute the Research Mode research to her
+          description = `Expanded memory hub "${original.label}" with Research Mode research. Node mass increased.`;
+        }
+      }
+    } else if (type === "merging" && targets.length === 2) {
+      const a = nodesRepo.getById(t0);
+      const b = nodesRepo.getById(t1);
+      if (a && b && t0 !== t1) {
+        // Precondition re-check: only true near-duplicates may fuse. complete-job
+        // accepts client-supplied targets, so without this ANY two owned memories
+        // could be irreversibly merged.
+        const embA = getEmbedding(ctx.handle.sqlite, a.id);
+        const embB = getEmbedding(ctx.handle.sqlite, b.id);
+        if (!embA || !embB || cosine(embA, embB) < MERGE_SIMILARITY) { refundFuel(); return null; }
+        // The user's own words, combined. Never LLM text: synthesize() returns a short
+        // insight ABOUT the pair, and storing that erased what they had written.
+        if (!(await mergeMemories(ctx, spaceId, a.id, b.id, combineContent(a.content, b.content)))) { refundFuel(); return null; }
+        description = `Fused redundant memory "${b.label}" into "${a.label}". Nothing lost — text, links & photos kept.`;
+      }
+    } else if (type === "sector_vibe" && targets.length === 1) {
+      const center = nodesRepo.getById(t0);
+      // Precondition re-check: one vibe per sector hub (mirrors selection's NOT LIKE guard).
+      if (center?.content.includes("--- Sector Vibe ---")) { refundFuel(); return null; }
+      if (center) {
+        const neighbors = ctx.handle.sqlite
+          .prepare(
+            `SELECT n.id, n.label, n.content FROM nodes n
+             JOIN edges e ON (e.source = n.id OR e.target = n.id)
+             WHERE n.space_id = ? AND (e.source = ? OR e.target = ?) AND n.id != ? LIMIT 5`,
+          )
+          .all(spaceId, center.id, center.id, center.id) as { id: number; label: string; content: string }[];
+        const vibe = await ctx.llm.summarizeSector(
+          [center, ...neighbors].map((n) => ({ label: n.label, content: n.content })),
+        );
         ctx.handle.db
           .update(nodes)
-          .set({
-            content: expandedContent,
-            importance: newImp,
-            label: research.label || original.label,
-            researchQuestions: null,
-            researchAnswers: null
-          })
-          .where(and(eq(nodes.id, original.id), eq(nodes.spaceId, spaceId)))
+          .set({ content: `${center.content}\n\n--- Sector Vibe ---\n${vibe}` })
+          .where(and(eq(nodes.id, center.id), eq(nodes.spaceId, spaceId)))
           .run();
-        // REG-190: same "label. content" composition as the edit path (the
-        // autonomous research expansion is the same write shape as synthesize).
-        upsertEmbedding(ctx.handle.sqlite, original.id, await ctx.embeddings.embed(`${research.label || original.label}. ${expandedContent}`));
-        ftsUpsert(ctx.handle.sqlite, original.id, research.label || original.label, expandedContent);
-        nodesRepo.tend(original.id);
-        nodesRepo.setAgent(original.id, "soumaya"); // attribute the Research Mode research to her
-        description = `Expanded memory hub "${original.label}" with Research Mode research. Node mass increased.`;
+        upsertEmbedding(ctx.handle.sqlite, center.id, await ctx.embeddings.embed(`${center.label}. ${center.content}\n\n--- Sector Vibe ---\n${vibe}`));
+        ftsUpsert(ctx.handle.sqlite, center.id, center.label, `${center.content}\n\n--- Sector Vibe ---\n${vibe}`);
+        nodesRepo.tend(center.id);
+        description = `Charted sector vibe around "${center.label}": ${vibe}`;
       }
-    }
-  } else if (type === "merging" && targets.length === 2) {
-    const a = nodesRepo.getById(t0);
-    const b = nodesRepo.getById(t1);
-    if (a && b && t0 !== t1) {
-      // Precondition re-check: only true near-duplicates may fuse. complete-job
-      // accepts client-supplied targets, so without this ANY two owned memories
-      // could be irreversibly merged.
-      const embA = getEmbedding(ctx.handle.sqlite, a.id);
-      const embB = getEmbedding(ctx.handle.sqlite, b.id);
-      if (!embA || !embB || cosine(embA, embB) < MERGE_SIMILARITY) return null;
-      // The user's own words, combined. Never LLM text: synthesize() returns a short
-      // insight ABOUT the pair, and storing that erased what they had written.
-      if (!(await mergeMemories(ctx, spaceId, a.id, b.id, combineContent(a.content, b.content)))) return null;
-      description = `Fused redundant memory "${b.label}" into "${a.label}". Nothing lost — text, links & photos kept.`;
-    }
-  } else if (type === "sector_vibe" && targets.length === 1) {
-    const center = nodesRepo.getById(t0);
-    // Precondition re-check: one vibe per sector hub (mirrors selection's NOT LIKE guard).
-    if (center?.content.includes("--- Sector Vibe ---")) return null;
-    if (center) {
-      const neighbors = ctx.handle.sqlite
-        .prepare(
-          `SELECT n.id, n.label, n.content FROM nodes n
-           JOIN edges e ON (e.source = n.id OR e.target = n.id)
-           WHERE n.space_id = ? AND (e.source = ? OR e.target = ?) AND n.id != ? LIMIT 5`,
-        )
-        .all(spaceId, center.id, center.id, center.id) as { id: number; label: string; content: string }[];
-      const vibe = await ctx.llm.summarizeSector(
-        [center, ...neighbors].map((n) => ({ label: n.label, content: n.content })),
+    } else if (type === "daily_log") {
+      const recentNodes = nodesRepo.recent(10);
+      const recentLogs = ctx.handle.sqlite
+        .prepare(`SELECT action, description FROM agent_logs WHERE space_id = ? ORDER BY id DESC LIMIT 10`)
+        .all(spaceId) as { action: string; description: string }[];
+      // Persona awareness: her autonomous log is tailored to who you are (she's
+      // aware of you, never becomes you) — plus the live behavioral read so the
+      // log's tone matches the stretch you're actually in.
+      const personaBase = new UserPersonaRepo(ctx.handle, spaceId).get() ?? "";
+      const behavior = deriveBehavior(ctx.handle, spaceId);
+      const persona = [personaBase, behavior].filter(Boolean).join("\n\n") || undefined;
+      const logText = await ctx.llm.generateDailyLog(
+        recentNodes.map((n) => ({ label: n.label, content: n.content })),
+        recentLogs.map((l) => l.description),
+        persona,
       );
+      // Stored under the SPACE's local day (owner decision 2026-10-20), matching
+      // selectJobInner's membership read — which derives from created_at, so
+      // this row reads back consistently the moment it lands.
+      const logDate = localDay(new Date(), getPreferences(ctx.handle.sqlite, spaceId).timezone);
       ctx.handle.db
-        .update(nodes)
-        .set({ content: `${center.content}\n\n--- Sector Vibe ---\n${vibe}` })
-        .where(and(eq(nodes.id, center.id), eq(nodes.spaceId, spaceId)))
+        .insert(dailyLogs)
+        .values({ spaceId, content: logText, date: logDate })
         .run();
-      upsertEmbedding(ctx.handle.sqlite, center.id, await ctx.embeddings.embed(`${center.label}. ${center.content}\n\n--- Sector Vibe ---\n${vibe}`));
-      ftsUpsert(ctx.handle.sqlite, center.id, center.label, `${center.content}\n\n--- Sector Vibe ---\n${vibe}`);
-      nodesRepo.tend(center.id);
-      description = `Charted sector vibe around "${center.label}": ${vibe}`;
+      description = `Captain's Log recorded: ${logText.slice(0, 50)}...`;
+    } else if (type === "patrol") {
+      description = `Performed routine patrol on node ${t0}.`;
     }
-  } else if (type === "daily_log") {
-    const recentNodes = nodesRepo.recent(10);
-    const recentLogs = ctx.handle.sqlite
-      .prepare(`SELECT action, description FROM agent_logs WHERE space_id = ? ORDER BY id DESC LIMIT 10`)
-      .all(spaceId) as { action: string; description: string }[];
-    // Persona awareness: her autonomous log is tailored to who you are (she's
-    // aware of you, never becomes you) — plus the live behavioral read so the
-    // log's tone matches the stretch you're actually in.
-    const personaBase = new UserPersonaRepo(ctx.handle, spaceId).get() ?? "";
-    const behavior = deriveBehavior(ctx.handle, spaceId);
-    const persona = [personaBase, behavior].filter(Boolean).join("\n\n") || undefined;
-    const logText = await ctx.llm.generateDailyLog(
-      recentNodes.map((n) => ({ label: n.label, content: n.content })),
-      recentLogs.map((l) => l.description),
-      persona,
-    );
-    // Stored under the SPACE's local day (owner decision 2026-10-20), matching
-    // selectJobInner's membership read — which derives from created_at, so
-    // this row reads back consistently the moment it lands.
-    const logDate = localDay(new Date(), getPreferences(ctx.handle.sqlite, spaceId).timezone);
-    ctx.handle.db
-      .insert(dailyLogs)
-      .values({ spaceId, content: logText, date: logDate })
-      .run();
-    description = `Captain's Log recorded: ${logText.slice(0, 50)}...`;
-  } else if (type === "patrol") {
-    description = `Performed routine patrol on node ${t0}.`;
+  } catch (err) {
+    // DATA-9: the claim (and any fuel) landed up front — a job whose work
+    // throws must not burn the tank for nothing. Refund, then rethrow.
+    refundFuel();
+    throw err;
   }
 
   if (description) {
-    if (FUEL_JOBS.has(type)) new EconomyRepo(ctx.handle, spaceId).spend(FUEL_JOB_COST);
+    // Fuel was already spent (and its result checked) in the atomic claim —
+    // never spend twice for one job.
     ctx.handle.db
       .insert(agentLogs)
       .values({ spaceId, action: type, description, targets: JSON.stringify(targets), result: JSON.stringify(rationale) })
       .run();
+  } else {
+    // Claimed but a no-op (e.g. the target vanished) — refund the claim's fuel.
+    refundFuel();
   }
   return description;
 }

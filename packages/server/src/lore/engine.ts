@@ -59,9 +59,17 @@ export class LoreRepo {
     return row ? toEntry(row) : null;
   }
 
-  /** Overwrite a chapter's text in place (e.g. upgrade the heuristic prose with LLM lore). */
+  /**
+   * Overwrite a chapter's text in place (e.g. upgrade the heuristic prose
+   * with LLM lore). The genesis is EXEMPT: version 1 is never rewritten
+   * (see the header rule), so this UPDATE cannot touch it — LLM prose for
+   * a genesis belongs in a NEW chapter appended after it (see `append`),
+   * keeping the heuristic original reachable forever (DATA-14).
+   */
   updateText(id: number, text: string): void {
-    this.h.sqlite.prepare(`UPDATE lore SET text = ? WHERE id = ? AND space_id = ?`).run(text, id, this.spaceId);
+    this.h.sqlite
+      .prepare(`UPDATE lore SET text = ? WHERE id = ? AND space_id = ? AND version > 1`)
+      .run(text, id, this.spaceId);
   }
 
   append(subjectType: LoreSubjectType, subjectId: string, text: string, trigger: string): LoreEntry {
