@@ -77,3 +77,38 @@ Persistent throttle implementation details:
 - The reservation transaction writes before the expensive password verification, serializing concurrent reservations through SQLite.
 - Regression tests exercise the exact 30-minute retry duration. Test execution is still pending.
 - Commits: `dc138b7`, `a3b50e0`, `211b8c9`, `4cb7359`, `f1e3c69`, `39836ca`, `e23dadc`, `d95a865`, `4002138`.
+
+
+## Credential and session-model review — residual security finding
+
+The next authentication review inspected the live login and request path rather than designing a Telegram code flow in isolation:
+
+- `POST /api/space/auth` returns the raw space ID.
+- The browser stores that ID in `localStorage` as `brain.spaceId` and attaches it as the `x-space-id` bearer credential on API requests.
+- `requireSpace` accepts the ID whenever it resolves to a space row. There is no expiry, server-side session record, device session, or revocation check in this path.
+- Passcode changes update only the scrypt hash and salt. The existing space ID remains valid; the source comment explicitly records this residual.
+- Telegram's current `/link <name> <passcode>` sends the reusable login passcode through Telegram chat history. The bot's instruction to delete the message is not a security control and cannot guarantee removal from notifications, synced clients, or retained chat history.
+
+**Finding SB-031 — P1: long-lived bearer credential has no revocation/expiry boundary.** Anyone who obtains a space ID can call every API route protected by `requireSpace` until the space is deleted. Browser localStorage also makes the credential accessible to any successful same-origin script execution. Changing the passcode does not invalidate a previously copied ID. This is not evidence that an attacker has obtained a credential; it is a weakness in the credential lifecycle.
+
+**Finding SB-032 — P1: Telegram linking exposes a reusable passcode.** The direct `/link name passcode` path sends the same secret used for web login through a third-party chat system. The current delete-message reminder does not undo exposure.
+
+**Safe remediation direction (not yet implemented):**
+
+1. Replace the raw space ID with revocable, scoped sessions. Store only a hash of each session token server-side; include creation/last-use/expiry/revocation metadata and a per-space session listing/revoke path.
+2. Keep the existing space ID valid only as a migration credential during a deliberately bounded compatibility period; do not silently invalidate all current devices without a recovery path.
+3. Make passcode rotation revoke all sessions except the current explicitly confirmed session, or offer a clear “sign out other devices” action.
+4. Add a web-authenticated, short-lived, cryptographically random Telegram link code. Store only its hash, bind it to one space, consume it atomically exactly once, expire it quickly, and rate-limit issuance and redemption. Telegram should receive only this one-time code, never the reusable passcode.
+5. Define recovery, unlink/relink, multi-device, and brain-deletion behavior before migrating the existing Telegram link flow.
+
+**Why no quick code patch was made:** the current API has no durable browser session model, and the UI's auth callback stores the raw space ID. Adding only a Telegram code endpoint would leave the primary bearer-credential problem untouched and could create a second authentication mechanism with unclear recovery semantics. This is a cross-cutting auth migration; it needs an explicit compatibility plan and dedicated tests before implementation.
+
+Evidence reviewed on this branch:
+- `packages/server/src/api/routes/space.ts` — auth response and passcode-change route.
+- `packages/server/src/auth/spaces.ts` — scrypt verification and passcode rotation preserving the space ID.
+- `packages/server/src/api/middleware.ts` — `requireSpace` accepts the raw ID as bearer credential.
+- `packages/web/src/api/http.ts` — `brain.spaceId` localStorage storage and automatic `x-space-id` header.
+- `packages/web/src/components/LoginScreen.tsx` — login obtains the credential through `authSpace`.
+- `packages/server/src/telegram/bot.ts` — direct reusable passcode linking and deletion reminder.
+
+No tests were run for this review. No production data or credentials were accessed.
