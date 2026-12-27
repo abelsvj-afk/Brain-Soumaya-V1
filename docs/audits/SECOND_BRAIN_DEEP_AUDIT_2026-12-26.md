@@ -57,6 +57,9 @@ Status: **CONFIRMED-SOURCE** means directly visible in the inspected source/docs
 | SB-023 | P1 | Graphics settings | Auto mode replaces saved settings with a detected preset and silently drops the explicit Battery Saver preference. | IMPLEMENTED-UNVERIFIED | Auto quality selection preserves Battery Saver; adaptive rung cannot override its FPS, DPR, bloom, or scenery limits. |
 | SB-025 | P2 | Codex completion | Completion % counted relics in Scale and Quiet/Archive even though the registry explicitly marks those worlds undiscoverable until they ship, making 100% impossible with current content. | IMPLEMENTED-UNVERIFIED | Keep deferred relics visible but exclude them from completion denominator and category completion totals; when those worlds ship and relics become discoverable, they automatically count. |
 | SB-026 | P1 | Research Mode / cloud spend | The `daily_log` maintenance job was excluded from `PAID_JOBS` as a free core duty, but its execution called `ctx.llm.generateDailyLog()` directly. With a cloud provider configured, that could spend tokens while Research Mode was OFF or the USD usage budget was exhausted, contrary to the code comment and test contract that daily-log genesis uses the offline heuristic. | IMPLEMENTED-UNVERIFIED | Cloud phrasing is allowed only when the space has Research Mode enabled, the USD usage budget is not over limit, and a cloud provider is available. Otherwise daily log always uses deterministic offline generation. Regression tests prove Research Mode OFF and exhausted-budget states do not call the cloud provider. Verify focused test, full suite, typecheck, and build.
+| SB-027 | P1 | Telegram authentication throttling | `/link` calls `SpacesRepo.authOrCreate()` directly inside the Telegram webhook. The dedicated `/api/space/auth` 10/minute limiter does not cover it; webhook traffic only passes through the generic per-IP API limiter. There is no per-chat/per-account failed-passcode throttle or durable lockout. | CONFIRMED-SOURCE | Add a durable, privacy-conscious attempt throttle for Telegram linking (per chat and normalized account identifier), with bounded lockout/backoff, safe responses, multi-instance behavior, and tests; do not rely on the shared webhook IP limit. |
+| SB-028 | P1 | Telegram credential exposure | The documented `/link <name> <passcode>` flow asks the user to send their reusable brain passcode as a Telegram message. The bot tells them to delete it afterward, but deletion cannot guarantee removal from Telegram clients, notifications, backups, or chat exports. | CONFIRMED-SOURCE | Replace reusable passcode transmission with a short-lived, single-use link authorization generated after authenticated web sign-in; never log/store raw passcodes in Telegram updates or bot replies; document revocation and expiry. |
+| SB-029 | P2 | Telegram link guidance | The malformed `/link` usage response showed `/link soumaya hunter2`, a 7-character example rejected by the new-brain 8-character minimum. | IMPLEMENTED-UNVERIFIED | Usage response explains the 8-character minimum and has a regression test. Verify Telegram tests and full package gates.
 | SB-024 | P2 | Dialog keyboard behavior | Dialogs listen for Escape during capture, so a nested editor cannot consume Escape first; inline thought editing therefore closes its parent dialog instead of only cancelling the edit. | IMPLEMENTED-UNVERIFIED | Dialog Escape handling runs after child handlers; a child can prevent the default to keep the dialog open; regression test covers this. |
 
 ## Repair sequence
@@ -397,11 +400,11 @@ Additional hot-path fixes on the repair branch:
 
 ## Progress snapshot — 2026-12-26
 
-- Total tracked findings: **26** (SB-001 through SB-026).
+- Total tracked findings: **29** (SB-001 through SB-029).
 - Fully closed with executed verification: **0**. No finding is marked closed because the repository test/build/runtime checks have not been executed in this environment.
-- Implemented source fixes awaiting verification: **7** (SB-008, SB-015, SB-016, SB-023, SB-024, SB-025, SB-026).
+- Implemented source fixes awaiting verification: **8** (SB-008, SB-015, SB-016, SB-023, SB-024, SB-025, SB-026, SB-029).
 - Partially implemented, with material work still open: **3** (SB-005, SB-014, SB-020).
-- Not yet implemented / awaiting design, owner decision, or runtime evidence: **16** (SB-001–004, SB-006–007, SB-009–013, SB-017–019, SB-021–022).
+- Not yet implemented / awaiting design, owner decision, or runtime evidence: **18** (SB-001–004, SB-006–007, SB-009–013, SB-017–019, SB-021–022, SB-027–028).
 
 These are audit findings, not necessarily nine separate coding tasks: several findings require owner decisions, production evidence, cross-channel design, or browser/device verification rather than a quick source edit. Counts change only when a finding is verified and its acceptance criteria are met.
 
@@ -417,3 +420,23 @@ These are audit findings, not necessarily nine separate coding tasks: several fi
 **Commits:** implementation `58af4225c37b4a216bdccad1cc0bd708d0868cfb` and USD-budget gate `e3e72719e3c4407bbf133198d2fd4d712e7077fa`; regression tests `6ded89180e8dd5b6500f6fc4b7e966c944d1c5db` and `33530b8a890a947bffb439e2f2e71de8352b5f0f`.
 
 **Status: IMPLEMENTED — NOT VERIFIED.** Tests, typecheck, and build remain unrun in this environment. The fix is committed to the repair branch only; no merge or deployment.
+
+### SB-027 — Telegram /link is outside the dedicated authentication limiter (2026-12-26)
+
+**Confirmed source path:** `/api/space/auth` is mounted with `AUTH_RATE_LIMIT_MAX` (default 10/minute), but Telegram linking authenticates by calling `SpacesRepo.authOrCreate()` directly from `handleTelegramUpdate()`. The webhook route is mounted separately and only receives the generic API per-IP limiter (default 300/minute). No per-chat or per-account failed-passcode throttle was found. Multiple Telegram chats can share the webhook source IP, and the per-space auth limiter is bypassed entirely.
+
+**Required design:** durable per-chat and normalized-account attempt accounting, bounded backoff/lockout, privacy-safe responses, retention/cleanup, and multi-instance correctness. Must not create an easy denial-of-service vector against a victim's account. Do not add a process-local-only throttle and call it complete. No code change made pending the durable design.
+
+### SB-028 — Telegram /link transmits a reusable passcode in chat (2026-12-26)
+
+**Confirmed source path:** Help instructs the user to send `/link <name> <passcode>` using the same credentials as the web app. The handler passes the raw command argument into `authOrCreate()`. Its success message asks the user to delete the command afterward, but that does not guarantee removal from Telegram notifications, synchronized clients, exports, or backups.
+
+**Required design:** replace reusable passcode entry with a short-lived, single-use linking code generated from an already-authenticated web session. The code should be scoped to one brain and one linking action, expire quickly, be stored hashed, be consumed atomically, and be revocable. Do not log or echo the raw code. No code change made pending the authentication/session design and owner approval.
+
+### SB-029 — Telegram /link usage example contradicted passcode policy (2026-12-26)
+
+**Fix:** removed the invalid 7-character `hunter2` example from the malformed-command response and replaced it with a direct statement that new passcodes must be at least 8 characters. Added a regression test in `packages/server/src/__tests__/telegram.test.ts`.
+
+**Commits:** source `f0418259bac8798669659a43402f9556dd5a9607`; test `edd60c17592b7e6742fcc269f66351e8daac1fe4`.
+
+**Status: IMPLEMENTED — NOT VERIFIED.** No tests, typecheck, or build were run in this environment.
