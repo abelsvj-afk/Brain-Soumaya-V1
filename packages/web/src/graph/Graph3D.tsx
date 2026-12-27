@@ -2248,7 +2248,7 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
       // Defender live drifter intercept: reuse the active visitor snapshot and its
       // world-position vectors instead of allocating an array and Vector3 per visitor
       // on every animation frame.
-      const activeVisitors = visitors?.getActive() ?? [];
+      let activeVisitors = visitors?.getActive() ?? [];
       const visitorHazardPositions = visitorHazardPositionsRef.current;
       visitorHazardPositions.length = activeVisitors.length;
       for (let i = 0; i < activeVisitors.length; i++) {
@@ -2269,6 +2269,9 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
         dataRef.current.nodes as any[],
         satellites ? visitorHazard : undefined,
       );
+      // Refresh the same reusable snapshot after movement so the count/follow checks
+      // below see any visitor that arrived, fled, or despawned during this tick.
+      if (visitors) activeVisitors = visitors.getActive();
       // Galaxy drifters: slow bounded visitors on their own paths —
       // calm motion (prefers-reduced-motion / focus mode) holds them
       // still, like the worlds' reduced motion. They are not visitors
