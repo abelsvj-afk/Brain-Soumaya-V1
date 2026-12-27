@@ -608,3 +608,19 @@ export function hasLoggedToday(
     (n) => n.kind !== "action" && localDateOfStored(n.createdAt, parseTolerantMs, timeZone) === today,
   );
 }
+
+
+/** True only when the first-run welcome stack and any active surface have cleared. */
+export function canScheduleAutonomousHail(state: {
+  spaceReady: boolean;
+  loaded: boolean;
+  introOpen: boolean;
+  observatoryOpen: boolean;
+  observatorySettled: boolean;
+  legendOpen: boolean;
+  panelOpen: boolean;
+  chatOpen: boolean;
+}): boolean {
+  return state.spaceReady && state.loaded && !state.introOpen && !state.observatoryOpen &&
+    state.observatorySettled && !state.legendOpen && !state.panelOpen && !state.chatOpen;
+}
