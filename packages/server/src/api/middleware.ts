@@ -52,13 +52,27 @@ interface Bucket {
  */
 export const DEFAULT_RATE_LIMIT_MAX = 300;
 
+/**
+ * Parse a positive whole-number limit from configuration. Invalid values must
+ * never turn a protective limiter into an accidental no-op (NaN comparisons
+ * are always false). Callers choose the safe default for their own boundary.
+ */
+export function parsePositiveInt(value: string | number | undefined, fallback: number): number {
+  if (typeof value === "number") {
+    return Number.isSafeInteger(value) && value > 0 ? value : fallback;
+  }
+  if (typeof value !== "string" || !/^\\d+$/.test(value.trim())) return fallback;
+  const parsed = Number(value.trim());
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : fallback;
+}
+
 export function rateLimit(
   opts: { windowMs?: number; max?: number } = {},
 ): (req: Request, res: Response, next: NextFunction) => void {
-  const windowMs = opts.windowMs ?? 60_000;
+  const windowMs = parsePositiveInt(opts.windowMs, 60_000);
   // 300/min: a normal session (galaxy + panels + ingest) peaked ~155/min
   // before the next-job throttle; this leaves headroom without opening abuse.
-  const max = opts.max ?? Number(process.env.RATE_LIMIT_MAX ?? DEFAULT_RATE_LIMIT_MAX);
+  const max = parsePositiveInt(opts.max ?? process.env.RATE_LIMIT_MAX, DEFAULT_RATE_LIMIT_MAX);
   const buckets = new Map<string, Bucket>();
 
   return (req, res, next) => {
