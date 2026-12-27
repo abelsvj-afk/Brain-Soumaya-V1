@@ -1964,6 +1964,13 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
     const followPos = new THREE.Vector3();
     const followDeltaScratch = new THREE.Vector3();
     const followCameraBasisScratch = new THREE.Vector3();
+    const followObjectPosScratch = new THREE.Vector3();
+    const followObjectForwardScratch = new THREE.Vector3();
+    const followObjectUpScratch = new THREE.Vector3();
+    const followObjectCameraScratch = new THREE.Vector3();
+    const followObjectTargetScratch = new THREE.Vector3();
+    const followObjectDirectionScratch = new THREE.Vector3();
+    const followObjectBasisScratch = new THREE.Vector3();
     // Scratch for the station/Soumaya world-position handed to satellites/subAgents each
     // frame — both consumers only read .x/.y/.z synchronously within the same call (they
     // .copy() into their own owned vectors), never retain the reference, so reusing one
@@ -3111,8 +3118,7 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
       // just track it so the body stays centered while you orbit the camera freely.
       const fo = followObjRef.current;
       if (fo && controls) {
-        const sp = new THREE.Vector3();
-        sp.copy(fo.position);
+        const sp = followObjectPosScratch.copy(fo.position);
         
         // Disable damping when following her ship to prevent aggravating lag/trailing.
         if (followKindRef.current === "ship") {
@@ -3123,19 +3129,19 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
 
         if (followKindRef.current === "ship" && shipViewModeRef.current === "cockpit") {
           // Cockpit Lock: camera is locked in front of the ship, looking back at the nose.
-          const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(fo.quaternion).normalize();
-          const up = new THREE.Vector3(0, 1, 0).applyQuaternion(fo.quaternion).normalize();
+          const fwd = followObjectForwardScratch.set(0, 0, 1).applyQuaternion(fo.quaternion).normalize();
+          const up = followObjectUpScratch.set(0, 1, 0).applyQuaternion(fo.quaternion).normalize();
           const dist = 28;
-          const camPos = sp.clone().addScaledVector(fwd, dist).addScaledVector(up, 8);
+          const camPos = followObjectCameraScratch.copy(sp).addScaledVector(fwd, dist).addScaledVector(up, 8);
           camera.position.copy(camPos);
           
-          const target = sp.clone();
+          const target = followObjectTargetScratch.copy(sp);
           if (insetRef.current) {
             if (window.innerWidth <= 720) {
-              const down = new THREE.Vector3(0, -1, 0).applyQuaternion(camera.quaternion);
+              const down = followObjectBasisScratch.set(0, -1, 0).applyQuaternion(camera.quaternion);
               target.addScaledVector(down, camera.position.distanceTo(sp) * 0.18);
             } else {
-              const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+              const right = followObjectBasisScratch.set(1, 0, 0).applyQuaternion(camera.quaternion);
               target.addScaledVector(right, camera.position.distanceTo(sp) * 0.095);
             }
           }
@@ -3147,21 +3153,21 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
           // fixed -4000 would put the camera inside it).
           if (followSnapRef.current) {
             const fd = (followObjRef.current as any)?.userData?.focusDist ?? 4000;
-            const dir = sp.clone().normalize();
-            const camPos = sp.clone().addScaledVector(dir, -fd);
+            const dir = followObjectDirectionScratch.copy(sp).normalize();
+            const camPos = followObjectCameraScratch.copy(sp).addScaledVector(dir, -fd);
             camPos.y -= fd * 0.2; // Looking up from below, scaled to size
             camera.position.copy(camPos);
             followObjAnchor.current.copy(sp);
             followObjAnchored.current = true;
             followSnapRef.current = false;
           }
-          const target = sp.clone();
+          const target = followObjectTargetScratch.copy(sp);
           if (insetRef.current) {
             if (window.innerWidth <= 720) {
-              const down = new THREE.Vector3(0, -1, 0).applyQuaternion(camera.quaternion);
+              const down = followObjectBasisScratch.set(0, -1, 0).applyQuaternion(camera.quaternion);
               target.addScaledVector(down, camera.position.distanceTo(sp) * 0.18);
             } else {
-              const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+              const right = followObjectBasisScratch.set(1, 0, 0).applyQuaternion(camera.quaternion);
               target.addScaledVector(right, camera.position.distanceTo(sp) * 0.095);
             }
           }
@@ -3169,14 +3175,15 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
         } else {
           // Standard Orbit Follow: FLY in once (you see the approach), then ride along.
           if (followSnapRef.current) {
-            const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(fo.quaternion).normalize();
+            const fwd = followObjectForwardScratch.set(0, 0, 1).applyQuaternion(fo.quaternion).normalize();
             const d = followDistRef.current;
-            const dest = sp.clone().addScaledVector(fwd, d).add(new THREE.Vector3(0, d * 0.35, 0));
+            const dest = followObjectCameraScratch.copy(sp).addScaledVector(fwd, d);
+            dest.y += d * 0.35;
             const fgc = fgRef.current;
             if (fgc && !calmMotionRef.current && camera.position.distanceTo(dest) > d * 0.6) {
               // Cinematic fly-to: cameraPosition tweens position AND look-target, so we
               // watch the body the whole way in before locking on.
-              fgc.cameraPosition({ x: dest.x, y: dest.y, z: dest.z }, sp, FOLLOW_FLY_MS);
+              fgc.cameraPosition({ x: dest.x, y: dest.y, z: dest.z }, { x: sp.x, y: sp.y, z: sp.z }, FOLLOW_FLY_MS);
               followFlyUntilRef.current = performance.now() + FOLLOW_FLY_MS + 30;
               // Flight-end settle: arm the completion latch with this
               // flight's end — the poll in the post-flight branch below
@@ -3209,17 +3216,17 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
             } else {
               // Ride along with the moving body: translate the camera by the body's
               // delta so the view stays locked instead of swinging to chase it.
-              camera.position.add(sp.clone().sub(followObjAnchor.current));
+              camera.position.add(followDeltaScratch.copy(sp).sub(followObjAnchor.current));
               followObjAnchor.current.copy(sp);
             }
-            const target = sp.clone();
+            const target = followObjectTargetScratch.copy(sp);
             // Offset the target when panel is open
             if (insetRef.current) {
               if (window.innerWidth <= 720) {
-                const down = new THREE.Vector3(0, -1, 0).applyQuaternion(camera.quaternion);
+                const down = followObjectBasisScratch.set(0, -1, 0).applyQuaternion(camera.quaternion);
                 target.addScaledVector(down, camera.position.distanceTo(sp) * 0.18);
               } else {
-                const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+                const right = followObjectBasisScratch.set(1, 0, 0).applyQuaternion(camera.quaternion);
                 target.addScaledVector(right, camera.position.distanceTo(sp) * 0.095);
               }
             }
