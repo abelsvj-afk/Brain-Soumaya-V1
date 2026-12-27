@@ -192,3 +192,20 @@ Current `graphicsConfig.ts` caps pixel ratio by quality tier (up to 2x) and devi
 **Repair plan:** introduce a single documented maximum drawing-buffer pixel budget, resolve the effective DPR from viewport area and device DPR, and ensure adaptive-rung updates cannot exceed that ceiling. Cover tiny phones, high-DPR tablets, desktop windows, resize changes, battery saver, and explicit render-quality settings. Select the ceiling from the existing device evidence/graphics design constraints rather than an unmeasured arbitrary constant; profile memory and GPU behavior before closure. No SB-007 code change in this pass.
 
 **Evidence paths:** `packages/web/src/graph/perfStats.ts` (independent present ring and snapshot); `packages/web/src/graph/Graph3D.tsx` (adaptive sampling); `packages/web/src/graph/adaptiveController.ts` (work-only sample contract); `packages/web/src/graph/graphicsConfig.ts` (DPR/tier resolution).
+
+
+### SB-016 — persistent PWA cache ceilings implemented (2026-12-26)
+
+The service worker now bounds its persistent large-asset and narration caches:
+
+- Heavy model/decoder cache: maximum 12 entries and estimated 160 MiB, using response `Content-Length` where available and a conservative 40 MiB fallback per unknown-size entry.
+- Narration cache: maximum 80 entries and estimated 48 MiB, using a 2 MiB fallback for unknown-size clips.
+- Oldest entries are evicted first when either the entry or byte ceiling is exceeded.
+- Narration clips now use their own named cache, so the narration eviction policy cannot accidentally evict model assets (and vice versa).
+- The service-worker activation cleanup preserves both persistent caches while still removing obsolete build-stamped app caches.
+
+Commits:
+- `c94a93f60ce5fded6c67d6f32bcddb99c132a809` — cache bounds
+- `21da0ed36c4b1354273c1755c2b894fa7990d30d` — separate narration cache
+
+**Status: IMPLEMENTED — NOT VERIFIED.** No service-worker/browser test harness was executed. Validate offline model loading, cache eviction order, cache quota failures, revalidation, narration isolation, and upgrade/activation behavior before closing SB-016.
