@@ -32,6 +32,22 @@ describe("useDialogA11y", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it("does not close the dialog when a nested control consumes Escape", () => {
+    const { container } = buildDialog();
+    const input = document.createElement("input");
+    container.appendChild(input);
+    const ref = createRef<HTMLElement>();
+    (ref as { current: HTMLElement }).current = container;
+    const onClose = vi.fn();
+    renderHook(() => useDialogA11y(ref, onClose));
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") event.preventDefault();
+    });
+
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it("moves focus into the dialog on mount", () => {
     const opener = document.createElement("button");
     document.body.appendChild(opener);
