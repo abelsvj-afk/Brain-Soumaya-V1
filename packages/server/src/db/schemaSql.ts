@@ -213,6 +213,7 @@ export const BOOTSTRAP_SQL = `
       chat_id INTEGER PRIMARY KEY,
       space_id TEXT NOT NULL,
       space_name TEXT NOT NULL,
+      chat_type TEXT NOT NULL DEFAULT 'unknown' CHECK (chat_type IN ('private','unknown')),
       last_digest_date TEXT,
       created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
     );
