@@ -1962,6 +1962,8 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
     const followAnchor = new THREE.Vector3();
     let followAnchorId: number | null = null;
     const followPos = new THREE.Vector3();
+    const followDeltaScratch = new THREE.Vector3();
+    const followCameraBasisScratch = new THREE.Vector3();
     // Scratch for the station/Soumaya world-position handed to satellites/subAgents each
     // frame — both consumers only read .x/.y/.z synchronously within the same call (they
     // .copy() into their own owned vectors), never retain the reference, so reusing one
@@ -2313,7 +2315,7 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
         if (fn && fn.x != null) {
           followPos.set(fn.x, fn.y, fn.z ?? 0);
           if (followAnchorId === fid) {
-            camera.position.add(followPos.clone().sub(followAnchor)); // ride along
+            camera.position.add(followDeltaScratch.copy(followPos).sub(followAnchor)); // ride along
           }
           controls.target.copy(followPos);
           // When the bottom sheet is open on mobile, look a bit lower so the body
@@ -2321,10 +2323,10 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
           // look a bit to the right to shift the focused target to the left.
           if (insetRef.current) {
             if (window.innerWidth <= 720) {
-              const down = new THREE.Vector3(0, -1, 0).applyQuaternion(camera.quaternion);
+              const down = followCameraBasisScratch.set(0, -1, 0).applyQuaternion(camera.quaternion);
               controls.target.addScaledVector(down, camera.position.distanceTo(followPos) * 0.18);
             } else {
-              const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+              const right = followCameraBasisScratch.set(1, 0, 0).applyQuaternion(camera.quaternion);
               controls.target.addScaledVector(right, camera.position.distanceTo(followPos) * 0.095);
             }
           }
