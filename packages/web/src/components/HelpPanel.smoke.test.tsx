@@ -198,3 +198,19 @@ describe("HelpPanel — MindSpace discoverability (REG-071 / GH-18)", () => {
     expect(screen.getByText("🧠 Open Mind")).toBeTruthy();
   });
 });
+
+
+describe("HelpPanel — People world gate explanation", () => {
+  it("explains the real server-side unlock rule and links to Mind", () => {
+    const onAction = vi.fn();
+    window.addEventListener("brain-toast-action", onAction);
+    render(<HelpPanel onClose={() => {}} />);
+    fireEvent.change(screen.getByPlaceholderText(/Search pilot guide/), { target: { value: "People world" } });
+    expect(screen.getByText(/at least 3 people/)).toBeTruthy();
+    expect(screen.getByText(/at least 2 of your other memories/)).toBeTruthy();
+    expect(screen.getByText(/at least 1 memory connected to 2 different people/)).toBeTruthy();
+    fireEvent.click(screen.getByText("🧠 Open Mind to add people"));
+    expect(onAction).toHaveBeenCalledWith(expect.objectContaining({ detail: { kind: "tab", value: "mind" } }));
+    window.removeEventListener("brain-toast-action", onAction);
+  });
+});
