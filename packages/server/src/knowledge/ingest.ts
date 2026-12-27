@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { DbHandle } from "../db/client.js";
 import { DEFAULT_SPACE, type KnowledgeDocRow } from "../db/schema.js";
 import type { EmbeddingProvider } from "../embeddings/adapter.js";
@@ -48,17 +49,23 @@ export async function ingestDocument(
   deps: { embeddings: EmbeddingProvider },
   input: { name: string; mime?: string; text: string },
   spaceId: string = DEFAULT_SPACE,
-): Promise<KnowledgeDocRow & { chunks: number }> {
+): Promise<KnowledgeDocRow & { chunks: number; deduplicated: boolean }> {
   const repo = new KnowledgeRepo(h, spaceId);
+  // DATA-15: dedupe by content hash per space — a retried upload returns
+  // the existing doc instead of re-chunking/re-embedding a twin copy.
+  const contentHash = createHash("sha256").update(input.text, "utf8").digest("hex");
+  const existing = repo.findDocByContentHash(contentHash);
+  if (existing) return { ...existing, deduplicated: true };
   const chunks = chunkText(input.text);
   const doc = repo.createDoc({
     name: input.name,
     mime: input.mime ?? "text/plain",
     charCount: input.text.length,
+    contentHash,
   });
   if (chunks.length > 0) {
     const embeddings = await deps.embeddings.embedBatch(chunks);
     repo.insertChunks(doc.id, chunks, embeddings);
   }
-  return { ...doc, chunks: chunks.length };
+  return { ...doc, chunks: chunks.length, deduplicated: false };
 }

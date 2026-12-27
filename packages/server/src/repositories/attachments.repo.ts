@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { and, desc, eq } from "drizzle-orm";
 import type { Attachment } from "@brain/shared";
 import type { DbHandle } from "../db/client.js";
@@ -22,9 +23,26 @@ export class AttachmentsRepo {
   }
 
   create(nodeId: number, filename: string, mime: string, size: number, data: string): Attachment {
+    // DATA-15: dedupe by byte hash per node — a re-sent upload (retry
+    // after a timeout/unmount) returns the existing row instead of
+    // storing a second copy of the same multi-MB blob. The hash is over
+    // the decoded bytes, so base64 spelling differences can't slip past.
+    const contentHash = createHash("sha256").update(Buffer.from(data, "base64")).digest("hex");
+    const existing = this.h.db
+      .select()
+      .from(attachments)
+      .where(
+        and(
+          eq(attachments.spaceId, this.spaceId),
+          eq(attachments.nodeId, nodeId),
+          eq(attachments.contentHash, contentHash),
+        ),
+      )
+      .get();
+    if (existing) return toMeta(existing);
     const row = this.h.db
       .insert(attachments)
-      .values({ spaceId: this.spaceId, nodeId, filename, mime, size, data })
+      .values({ spaceId: this.spaceId, nodeId, filename, mime, size, data, contentHash })
       .returning()
       .get();
     return toMeta(row);

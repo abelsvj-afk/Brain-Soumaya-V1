@@ -225,9 +225,15 @@ export const knowledgeDocs = sqliteTable(
     name: text("name").notNull(),
     mime: text("mime").notNull().default("text/plain"),
     charCount: integer("char_count").notNull().default(0),
+    // DATA-15: sha256 of the uploaded text — a re-sent upload dedupes to
+    // the existing doc instead of ingesting a twin. NULL on pre-fix rows.
+    contentHash: text("content_hash"),
     createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
   },
-  (t) => [index("knowledge_docs_space_idx").on(t.spaceId)],
+  (t) => [
+    index("knowledge_docs_space_idx").on(t.spaceId),
+    index("knowledge_docs_space_hash_idx").on(t.spaceId, t.contentHash),
+  ],
 );
 
 /** A retrievable chunk of a knowledge doc; its embedding lives in vec_docs (JOIN on id). */
@@ -259,9 +265,15 @@ export const attachments = sqliteTable(
     mime: text("mime").notNull().default("application/octet-stream"),
     size: integer("size").notNull().default(0),
     data: text("data").notNull(), // base64-encoded bytes
+    // DATA-15: sha256 of the decoded bytes — a re-sent upload to the same
+    // node dedupes to the existing row. NULL on pre-fix rows.
+    contentHash: text("content_hash"),
     createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
   },
-  (t) => [index("attachments_node_idx").on(t.nodeId)],
+  (t) => [
+    index("attachments_node_idx").on(t.nodeId),
+    index("attachments_node_hash_idx").on(t.nodeId, t.contentHash),
+  ],
 );
 export type AttachmentRow = typeof attachments.$inferSelect;
 
