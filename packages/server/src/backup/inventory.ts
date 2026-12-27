@@ -178,6 +178,12 @@
  * Totals at v10: 157 named tables, 156 included, 26 MUST-BE-NONEMPTY,
  * 130 MAY-BE-EMPTY, 1 excluded.
  *
+ * v12 (2026-12-27): add `telegram_link_attempts` (MAY-BE-EMPTY), the
+ * persistent per-chat Telegram authentication throttle table. It is
+ * application state and must be included in every backup.
+ * Totals at v12: 158 named tables, 157 included, 2 MUST-BE-NONEMPTY,
+ * 155 MAY-BE-EMPTY, 1 excluded.
+ *
  * Classes (spec §2): "must-be-nonempty" — zero rows in a snapshot means a
  * wiped/corrupt snapshot, reject; "may-be-empty" — count is recorded in
  * the manifest and compared, zero is legitimate; "excluded" — not counted
@@ -208,7 +214,7 @@
  */
 export type BackupTableClass = "must-be-nonempty" | "may-be-empty" | "excluded";
 
-export const BACKUP_INVENTORY_VERSION = 11;
+export const BACKUP_INVENTORY_VERSION = 12;
 
 export const BACKUP_TABLE_INVENTORY: Readonly<Record<string, BackupTableClass>> = {
   // ── Sources & content ──────────────────────────────────────────────
@@ -383,6 +389,7 @@ export const BACKUP_TABLE_INVENTORY: Readonly<Record<string, BackupTableClass>> 
   spaces: "must-be-nonempty",
   settings: "may-be-empty",
   telegram_links: "may-be-empty",
+  telegram_link_attempts: "may-be-empty",
   push_subscriptions: "may-be-empty",
   // ── Delivery state (all IN per plan ruling — dedup safety) ─────────
   notification_outbox: "may-be-empty",
