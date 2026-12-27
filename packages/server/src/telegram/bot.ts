@@ -506,7 +506,7 @@ export async function handleTelegramUpdate(
   if (text.startsWith("/link")) {
     const m = LINK_RE.exec(text);
     if (!m) {
-      await send(chatId, "Usage: /link <name> <passcode> — e.g. /link soumaya hunter2");
+      await send(chatId, "Usage: /link <name> <passcode>. New passcodes must be at least 8 characters.");
       return;
     }
     const [, name, passcode] = m;
