@@ -60,6 +60,9 @@ export interface CodexEntry {
   focusId?: number;
   /** When the entry was charted (field notes carry the server's date). */
   createdAt?: string;
+  /** False when its world/feature is not shipped yet; excluded from completion %,
+   *  while the locked entry remains visible in the Codex. */
+  countsTowardCompletion?: boolean;
   /**
    * IM-95: a locked entry whose unlock lives in another dock tab carries a
    * go-there action, instead of only naming that tab's vocabulary in prose.
@@ -386,6 +389,7 @@ function relicEntries(found: ReadonlySet<string>): CodexEntry[] {
         : `${r.worldName} hasn't opened yet — this one waits there.`,
       lore: r.lore,
       discovered,
+      countsTowardCompletion: r.discoverable,
       level: discovered ? 1 : 0,
       maxLevel: 1,
       levelLabel: discovered ? `Found in ${r.worldName}` : "Undiscovered",
@@ -405,12 +409,15 @@ export function codexProgress(entries: CodexEntry[]): CodexProgress {
   for (const c of CODEX_CATEGORIES) byCategory[c.id] = { discovered: 0, total: 0 };
   let discovered = 0;
   for (const e of entries) {
+    // Keep unreleased-world entries visible, but do not make the completion
+    // target impossible by counting relics that cannot yet be found.
+    if (e.countsTowardCompletion === false) continue;
     byCategory[e.category].total++;
     if (e.discovered) {
       byCategory[e.category].discovered++;
       discovered++;
     }
   }
-  const total = entries.length;
+  const total = discovered + Object.values(byCategory).reduce((sum, c) => sum + c.total - c.discovered, 0);
   return { discovered, total, pct: total ? Math.round((discovered / total) * 100) : 0, byCategory };
 }
