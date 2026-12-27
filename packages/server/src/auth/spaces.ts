@@ -33,9 +33,9 @@ export class UserFacingError extends Error {
   }
 }
 
-// Every table carrying a space_id — the first account to register claims all
-// pre-multi-tenancy rows still sitting under 'legacy'. Keep in sync when adding
-// a space-scoped table, or the owner's data in it stays orphaned after claim.
+// Every table whose space_id can default to 'legacy' — the first account
+// claims those pre-multi-tenancy rows. Keep the schema-driven census test in
+// spaceAccount.test.ts in sync whenever a new legacy-default table is added.
 export const LEGACY_CLAIM_TABLES = [
   "nodes",
   "corrections",
