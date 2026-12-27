@@ -263,6 +263,7 @@ export function makeSatellites(maxCount = 3): SatelliteSystem {
   const activeEntries = slots.map((s) => ({ object: s.probe.group as THREE.Object3D, targetId: 0 }));
   const activeList: { object: THREE.Object3D; targetId: number }[] = [];
   const beaconedIds = new Set<number>();
+  const beaconPositionPool = Array.from({ length: maxCount }, () => new THREE.Vector3());
   const beaconPositions: THREE.Vector3[] = [];
 
   const reassign = (nodes: any[]) => {
@@ -466,10 +467,10 @@ export function makeSatellites(maxCount = 3): SatelliteSystem {
 
   const getPositions = () => {
     beaconPositions.length = 0;
+    let index = 0;
     for (const s of slots) {
       if (s.fade <= 0.3) continue;
-      const index = beaconPositions.length;
-      const position = beaconPositions[index] ?? (beaconPositions[index] = new THREE.Vector3());
+      const position = beaconPositionPool[index++]!;
       position.copy(s.probe.group.position);
       beaconPositions.push(position);
     }
