@@ -294,7 +294,7 @@ export function makeVisitors(maxConcurrent = 3, onVisit?: OnVisit): VisitorSyste
         }
 
         if (s.phase === "arrive") {
-          wantedPosition.copy(targetPosition).add(new THREE.Vector3(60, 30, 60));
+          wantedPosition.set(targetPosition.x + 60, targetPosition.y + 30, targetPosition.z + 60);
           direction.copy(wantedPosition).sub(g.position);
           const d = direction.length();
           g.position.addScaledVector(direction.normalize(), Math.min(d, 140 * dt));
