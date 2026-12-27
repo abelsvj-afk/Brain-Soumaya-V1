@@ -53,7 +53,9 @@ Status: **CONFIRMED-SOURCE** means directly visible in the inspected source/docs
 | SB-019 | P2 | Component architecture | `Graph3D.tsx` (~4,673 lines) and `App.tsx` (~3,472 lines) exceed maintainability guidance and mix multiple responsibilities. | CONFIRMED-SOURCE | Incremental extraction with behavior-preserving tests; no wholesale rewrite. |
 | SB-020 | P2 | Onboarding / discoverability | Dec 26 handoff lists five unresolved UX items: Great Station organization, Escape handling, first-run popup sequencing, Codex completion semantics, People gate/Help explanation. | CONFIRMED-DOCS | Each item has a reproducible case, owner-approved behavior, regression test, and desktop/mobile acceptance. |
 | SB-021 | P2 | Quality gates | Root scripts provide tests/typecheck/build, but no lint script; main has no verified push CI run for the latest merge. | CONFIRMED-SOURCE / NEEDS-RUNTIME | Required CI checks run on PRs to main; lint/static analysis added only after selecting/configuring the intended toolchain. |
-| SB-023 | P1 | Graphics settings | Auto mode replaces saved settings with a detected preset and silently drops the explicit Battery Saver preference. | IMPLEMENTED-UNVERIFIED | Auto quality selection preserves Battery Saver; adaptive rung cannot override its FPS, DPR, bloom, or scenery limits. |\n| SB-022 | P2 | Product coherence | Product specifications and runtime/UI contracts diverge in identity, capabilities, onboarding, and help. | CONFIRMED-SOURCE | Traceability matrix maps each product promise to UI, API, runtime behavior, and tests. |
+| SB-022 | P2 | Product coherence | Product specifications and runtime/UI contracts diverge in identity, capabilities, onboarding, and help. | CONFIRMED-SOURCE | Traceability matrix maps each product promise to UI, API, runtime behavior, and tests. |
+| SB-023 | P1 | Graphics settings | Auto mode replaces saved settings with a detected preset and silently drops the explicit Battery Saver preference. | IMPLEMENTED-UNVERIFIED | Auto quality selection preserves Battery Saver; adaptive rung cannot override its FPS, DPR, bloom, or scenery limits. |
+| SB-024 | P2 | Dialog keyboard behavior | Dialogs listen for Escape during capture, so a nested editor cannot consume Escape first; inline thought editing therefore closes its parent dialog instead of only cancelling the edit. | IMPLEMENTED-UNVERIFIED | Dialog Escape handling runs after child handlers; a child can prevent the default to keep the dialog open; regression test covers this. |
 
 ## Repair sequence
 
@@ -321,3 +323,11 @@ The filters intentionally match the previous live graph semantics: current space
 - **Fix:** Auto mode still chooses its device-detected quality preset, but now carries the saved Battery Saver preference into the resolved settings. The existing safety limits continue to apply after adaptive-rung resolution: bloom off, render pixel ratio capped at 1, FPS capped at 30, and heavy scenery off (unless the explicit scenery override is on, which remains the existing documented override contract).
 - **Regression tests:** added coverage for Auto mode with Battery Saver on, Auto mode with an adaptive rung requesting higher quality, and Auto mode with Battery Saver off.
 - **Status: IMPLEMENTED — NOT VERIFIED.** Tests were added but could not be run in this environment. The browser settings flow and device behavior still require runtime verification.
+
+
+### SB-024 — allow nested controls to consume Escape (2026-12-26)
+
+- **Root cause:** `useDialogA11y()` registered its document keydown listener in capture phase and closed the dialog for every Escape. That ran before a nested control's own key handler. In MindPanel, Escape was intended to cancel inline thought editing, but the parent dialog could close first.
+- **Fix:** the shared dialog handler now listens in the normal bubble phase and ignores Escape when a child has called `preventDefault()`. MindPanel's inline editor now prevents default and stops propagation when Escape cancels the edit. Tab trapping remains in the dialog handler.
+- **Regression test:** dispatches Escape from a nested input that consumes the key and asserts the parent dialog stays open. Existing Escape-close and Tab-trap tests remain in place.
+- **Status: IMPLEMENTED — NOT VERIFIED.** Test execution and browser-level keyboard/focus verification remain outstanding.
