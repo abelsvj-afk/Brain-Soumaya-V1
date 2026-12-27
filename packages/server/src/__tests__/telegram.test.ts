@@ -57,6 +57,12 @@ describe("telegram multi-brain routing", () => {
     expect(new SpacesRepo(handle).getById(link!.spaceId)).toBeDefined();
   });
 
+  it("explains the 8-character minimum when /link usage is incomplete", async () => {
+    await handleTelegramUpdate(ctx, update(1, "/link soumaya"), send);
+    expect(outbox.at(-1)!.text).toMatch(/new passcodes must be at least 8 characters/i);
+    expect(new TelegramLinksRepo(handle).get(1)).toBeUndefined();
+  });
+
   it("rejects /link with a wrong passcode for an existing brain", async () => {
     new SpacesRepo(handle).authOrCreate("soumaya", "correctpass");
     await handleTelegramUpdate(ctx, update(1, "/link soumaya wrong"), send);
