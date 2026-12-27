@@ -55,6 +55,7 @@ Status: **CONFIRMED-SOURCE** means directly visible in the inspected source/docs
 | SB-021 | P2 | Quality gates | Root scripts provide tests/typecheck/build, but no lint script; main has no verified push CI run for the latest merge. | CONFIRMED-SOURCE / NEEDS-RUNTIME | Required CI checks run on PRs to main; lint/static analysis added only after selecting/configuring the intended toolchain. |
 | SB-022 | P2 | Product coherence | Product specifications and runtime/UI contracts diverge in identity, capabilities, onboarding, and help. | CONFIRMED-SOURCE | Traceability matrix maps each product promise to UI, API, runtime behavior, and tests. |
 | SB-023 | P1 | Graphics settings | Auto mode replaces saved settings with a detected preset and silently drops the explicit Battery Saver preference. | IMPLEMENTED-UNVERIFIED | Auto quality selection preserves Battery Saver; adaptive rung cannot override its FPS, DPR, bloom, or scenery limits. |
+| SB-025 | P2 | Codex completion | Completion % counted relics in Scale and Quiet/Archive even though the registry explicitly marks those worlds undiscoverable until they ship, making 100% impossible with current content. | IMPLEMENTED-UNVERIFIED | Keep deferred relics visible but exclude them from completion denominator and category completion totals; when those worlds ship and relics become discoverable, they automatically count. |
 | SB-024 | P2 | Dialog keyboard behavior | Dialogs listen for Escape during capture, so a nested editor cannot consume Escape first; inline thought editing therefore closes its parent dialog instead of only cancelling the edit. | IMPLEMENTED-UNVERIFIED | Dialog Escape handling runs after child handlers; a child can prevent the default to keep the dialog open; regression test covers this. |
 
 ## Repair sequence
@@ -331,3 +332,11 @@ The filters intentionally match the previous live graph semantics: current space
 - **Fix:** the shared dialog handler now listens in the normal bubble phase and ignores Escape when a child has called `preventDefault()`. MindPanel's inline editor now prevents default and stops propagation when Escape cancels the edit. Tab trapping remains in the dialog handler.
 - **Regression test:** dispatches Escape from a nested input that consumes the key and asserts the parent dialog stays open. Existing Escape-close and Tab-trap tests remain in place.
 - **Status: IMPLEMENTED — NOT VERIFIED.** Test execution and browser-level keyboard/focus verification remain outstanding.
+
+
+### SB-025 — make Codex completion achievable with shipped content (2026-12-26)
+
+- **Root cause:** `codexProgress()` counted every registry relic in its denominator. The shared relic registry explicitly marks Scale and Quiet/Archive relics `discoverable: false` because those worlds do not exist in the app yet. Those entries remain visible in the Codex, but no user can find them; they therefore permanently prevented 100% completion.
+- **Fix:** Codex entries now carry `countsTowardCompletion`. Relics inherit this from the registry's `discoverable` flag. Deferred relics remain visible as locked entries but are excluded from the overall and relic-category completion denominator. When their world is shipped and the registry flips `discoverable` to true, they automatically re-enter the completion target.
+- **Regression test:** builds the current Codex, simulates every currently eligible entry being discovered, and asserts completion reaches 100% while deferred relics remain undiscovered and excluded.
+- **Status: IMPLEMENTED — NOT VERIFIED.** Test execution and a browser check of the Codex panel/achievement/unlock gate remain outstanding.
