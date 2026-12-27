@@ -389,6 +389,6 @@ Additional hot-path fixes on the repair branch:
 
 **Fix:** added a searchable Help card titled “Why the People world may be locked,” with the exact unlock requirements and a one-tap “Open Mind to add people” action. Added a HelpPanel regression test for the explanation and navigation action. Corrected the stale `CLAUDE.md` statement claiming no owner bypass exists, documenting the actual `OWNER_SPACE_IDS` behavior and threshold.
 
-**Commits:** `64e99dc` (Help copy), `80fa8d2` (initial regression test), `7fb79b5` (copy accuracy), `c94d8a2` (regression wording), `d90df92` (owner-gate documentation).
+**Commits:** `64e99dc` (Help copy), `80fa8d2` (initial regression test), `7fb79b5` (copy accuracy), `c94d8a2` (regression wording), `c8de7ce` (linking guidance), `d90df92` (owner-gate documentation).
 
 **Status: IMPLEMENTED — NOT VERIFIED.** Tests, typecheck, and build remain unrun. The separate Great Station organization finding remains open.
