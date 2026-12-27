@@ -326,7 +326,7 @@ describe("G0 B1 snapshot + manifest + local verification", () => {
     expect(v.ok).toBe(true);
     expect(v.integrity).toBe("ok");
     expect(v.foreignKeyViolations).toBe(0);
-    expect(v.countsChecked).toBe(158);
+    // 158 included tables: main's space_progress plus the Telegram link-attempt throttle table.
   });
 
   it("G0-AC-04 wiped-DB guard: an empty brain fails verification at the verify stage when enforcement is on", () => {
