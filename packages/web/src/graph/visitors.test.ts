@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import * as THREE from "three";
 import { makeVisitors } from "./visitors.js";
 
 vi.mock("./gltf.js", () => ({
@@ -28,7 +29,7 @@ describe("visitor animation hot path", () => {
     visitors.update(8.1, nodes);
     const craft = visitors.getActive()[0]!.object;
     const target = nodes[0]!;
-    const before = craft.position.distanceTo({ x: target.x + 60, y: target.y + 30, z: target.z + 60 });
+    const before = craft.position.distanceTo(new THREE.Vector3(target.x + 60, target.y + 30, target.z + 60));
 
     visitors.update(0.1, nodes);
 
