@@ -380,12 +380,20 @@ export function makeSubAgents(): SubAgentSystem {
 
   // Followable craft for the fleet focus button — the Escort first (her direct command),
   // then the named craft + any deployed tenders, all only while visible.
+  const escortEntry = { id: "escort" as const, object: escort as THREE.Object3D };
+  const unitEntries = units.map((u) => ({ id: u.id, object: u.craft as THREE.Object3D }));
+  const tenderEntries = tenders.map((craft) => ({ id: "tender" as const, object: craft as THREE.Object3D }));
+  const craftList: Array<{ id: SubAgentId; object: THREE.Object3D }> = [];
   const getCraft = (): Array<{ id: SubAgentId; object: THREE.Object3D }> => {
-    const out: Array<{ id: SubAgentId; object: THREE.Object3D }> = [];
-    if (escort.visible) out.push({ id: "escort", object: escort });
-    for (const u of units) if (u.craft.visible) out.push({ id: u.id, object: u.craft });
-    for (let i = 0; i < tendersActive; i++) if (tenders[i]?.visible) out.push({ id: "tender", object: tenders[i]! });
-    return out;
+    craftList.length = 0;
+    if (escort.visible) craftList.push(escortEntry);
+    for (let i = 0; i < units.length; i++) {
+      if (units[i]!.craft.visible) craftList.push(unitEntries[i]!);
+    }
+    for (let i = 0; i < tendersActive; i++) {
+      if (tenders[i]?.visible) craftList.push(tenderEntries[i]!);
+    }
+    return craftList;
   };
 
   return { group, update, getStatus, getCraft };
