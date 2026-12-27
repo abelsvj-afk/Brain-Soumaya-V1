@@ -172,3 +172,23 @@ Commits:
 - `e25b46ba5fd9ff660e99bc997db45883f54c7503` — Graph3D integration
 
 **Status: IMPLEMENTED — NOT VERIFIED.** The repository environment still cannot execute Vitest/typecheck/build. No runtime profiling has been performed, so performance impact is structurally addressed but not measured. Do not close SB-005 until the tests, typecheck, large-graph profile, and lens-transition acceptance checks pass.
+
+
+### SB-006 — presentation-cadence telemetry and adaptive-controller gap (2026-12-26)
+
+Current source confirms the measurement exists but is not part of the adaptive decision:
+
+- `perfStats.ts` records three independent series: Graph3D tick work, renderer submission duration, and wall-clock gaps between actual renderer submissions (`present`). The snapshot exposes p50/p95/p99 for all three.
+- `Graph3D.tsx` currently feeds the adaptive controller only `tick.p95 + render.p95` as `workMs`; `present.p95` is not used by the controller.
+- A naive comparison of `present.p95` with the configured frame budget would falsely punish devices whose physical display refresh rate is below the selected FPS cap. A safe fix must separate the display's sustainable baseline cadence from missed/late frames and account for the render-rate cap's intentional skips.
+- The current instrumentation counts gaps above 25ms as dropped frames, but that fixed threshold also misclassifies intentional 30-FPS pacing as dropped frames.
+
+**Repair plan:** add an explicit cadence-quality signal that is normalized against the device's measured baseline and configured cap, and feed that into the adaptive controller only when the signal distinguishes involuntary missed frames from intentional cap pacing. Add tests for 30/45/60-FPS caps, 30-Hz displays, intentional skipped frames, and sustained jank. Do not use raw `present.p95` as a work duration or lower quality based on a device's native refresh ceiling. No SB-006 code change in this pass.
+
+### SB-007 — global drawing-buffer pixel budget (2026-12-26)
+
+Current `graphicsConfig.ts` caps pixel ratio by quality tier (up to 2x) and device DPR, but the cap is independent of viewport area. Thus a large viewport can still allocate a much larger drawing buffer than a small phone at the same DPR. `adaptiveController.ts` can lower DPR by rung, but it also has no explicit pixel-count ceiling.
+
+**Repair plan:** introduce a single documented maximum drawing-buffer pixel budget, resolve the effective DPR from viewport area and device DPR, and ensure adaptive-rung updates cannot exceed that ceiling. Cover tiny phones, high-DPR tablets, desktop windows, resize changes, battery saver, and explicit render-quality settings. Select the ceiling from the existing device evidence/graphics design constraints rather than an unmeasured arbitrary constant; profile memory and GPU behavior before closure. No SB-007 code change in this pass.
+
+**Evidence paths:** `packages/web/src/graph/perfStats.ts` (independent present ring and snapshot); `packages/web/src/graph/Graph3D.tsx` (adaptive sampling); `packages/web/src/graph/adaptiveController.ts` (work-only sample contract); `packages/web/src/graph/graphicsConfig.ts` (DPR/tier resolution).
