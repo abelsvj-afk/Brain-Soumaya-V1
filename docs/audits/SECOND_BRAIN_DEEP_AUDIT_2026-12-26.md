@@ -39,7 +39,7 @@ Status: **CONFIRMED-SOURCE** means directly visible in the inspected source/docs
 | SB-005 | P1 | Graph performance | Active cluster/lens path rebuilds `workNodes` from the full memory list in the animation loop; temporary vector allocations remain in frame-sensitive paths. | CONFIRMED-SOURCE | No full-list filtering or avoidable hot-path allocations per frame; profiling confirms improvement on large and small graphs. |
 | SB-006 | P1 | Performance telemetry | Adaptive quality decisions do not fully account for presented-frame gaps; existing forensic notes distinguish render submission from actual frame cadence. | CONFIRMED-SOURCE / NEEDS-RUNTIME | Controller reacts to user-visible frame pacing and CPU/GPU pressure; telemetry validated with controlled stalls. |
 | SB-007 | P1 | Desktop graphics | Quality configuration can use up to 2x device pixel ratio and bloom without a global pixel-count/viewport budget. | CONFIRMED-SOURCE | Resolution-aware pixel budget and sensible desktop defaults; benchmark common laptop resolutions. |
-| SB-008 | P1 | Chat latency | Each chat turn calls `nodesRepo.all()` and builds unbounded counts, high-importance hubs, and action-item context. | CONFIRMED-SOURCE | Bounded, purpose-specific context; aggregates computed in SQL; prompt size and latency stay bounded as memory grows. |
+| SB-008 | P1 | Chat latency / prompt growth | The shared companion-context builder previously materialized every live node and built unbounded hub/action lists on each turn. | IMPLEMENTED-UNVERIFIED | Exact SQL aggregates plus deterministic top-8 hub/action examples; preserve exact totals and disclose truncation. Run server tests, golden prompt, large-space test, query-plan/performance checks. |
 | SB-009 | P1 | Conversation continuity | Browser ChatDock history is localStorage-per-brain; server does not persist full browser conversation threads. | CONFIRMED-SOURCE | Authenticated server-persisted threads shared across devices, with export/retention and migration behavior defined. |
 | SB-010 | P1 | Telegram continuity | Telegram keeps a short recent history in process memory; it is lost on restart. Webhook acknowledgment/background processing creates a potential acknowledged-but-unprocessed loss window. | CONFIRMED-SOURCE / NEEDS-RUNTIME | Durable per-brain threads and idempotent update processing; retries/restarts do not lose or duplicate messages. |
 | SB-011 | P1 | Authentication | Space ID is a bearer credential; passcode change does not rotate/revoke it. | CONFIRMED-SOURCE | Explicit session/token model, revocation/rotation, expiry, and migration plan; preserve safe access during rollout. |
@@ -296,3 +296,20 @@ The initial finding was directionally correct but imprecise about where the name
 **SB-021 — lint gate:** root `package.json` exposes tests, typecheck, and web build scripts, but no lint script. The inspected root and web/server package manifests contain no ESLint dependency or lint command; conventional root ESLint config paths are absent. Adding a `lint` script that invokes an undeclared tool would create a broken gate, not improve quality. The next safe step is to choose the static-analysis tool and configuration as an explicit repository decision, then add it with pinned dependencies and a clean baseline. The user has separately prohibited GitHub Actions, so this audit does not add or modify Actions workflows. No lint or CI success is claimed.
 
 **Status:** both findings remain open. The evidence narrows the work required; it does not justify a cosmetic configuration change.
+
+### SB-008 — bounded companion telemetry implemented (2026-12-26)
+
+**Source change:** `packages/server/src/chat/companionContext.ts` no longer calls `NodesRepo.all()` for per-turn telemetry. It now:
+- obtains exact live/current memory totals using SQL `COUNT(*)`;
+- obtains exact per-type totals using SQL `GROUP BY`;
+- retrieves at most eight high-importance hub examples and eight action examples using deterministic SQL ordering;
+- obtains exact total hub/action counts separately and marks example lists as truncated when more than eight exist;
+- avoids materializing GraphNode content, tags, aliases, and other unused columns for this telemetry block.
+
+The filters intentionally match the previous live graph semantics: current space, not deleted, not archived, and not superseded. Both web chat and agent/Telegram paths share this builder, so the optimization applies to both without splitting parity.
+
+**Regression coverage added:** `packages/server/src/chat/__tests__/companionContext.test.ts` adds a large-space case asserting exact aggregate totals, top-eight truncation, and exclusion of lower-ranked examples. Existing byte-for-byte golden prompt coverage remains in place; for spaces with eight or fewer examples, the headings remain unchanged.
+
+**Commits:** `28e592e` (SQL aggregates and bounded examples), `d646389` (preserve small-space prompt format), `9af7197` (large-space regression test).
+
+**Status:** IMPLEMENTED — NOT VERIFIED. No test runner or database performance harness was available in this session. The golden test, new large-space regression, full server suite, and SQLite query-plan behavior still need to run. No deployment or merge.
