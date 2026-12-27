@@ -1347,7 +1347,7 @@ export function makeSoumaya(initialSkin = "default"): SoumayaHandle {
     // puff leaves big gaps and the trail looks like scattered dots. Evenly-spaced +
     // overlapping puffs read as one continuous streak at any speed.
     if (group.visible && currentVel > 2) {
-      const exhaust = plumeExhaustScratch.copy(group.position).add(plumeOffsetScratch.applyQuaternion(group.quaternion));
+      const exhaust = plumeExhaustScratch.copy(group.position).add(plumeOffsetScratch.set(0, 0, -3.5).applyQuaternion(group.quaternion));
       if (!lastPuffPos) lastPuffPos = exhaust.clone(); // one-time initialization
       if (lastPuffPos.distanceTo(exhaust) > PLUME_STEP * 24) {
         // A teleport / big jump (mode reset, re-frame) — don't streak across the void.
