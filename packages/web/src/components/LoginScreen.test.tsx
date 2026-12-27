@@ -54,7 +54,7 @@ describe("LoginScreen passcode requirements", () => {
     expect((submit as HTMLButtonElement).disabled).toBe(true);
 
     fireEvent.change(passcode, { target: { value: "12345678" } });
-    expect(submit).not.toBeDisabled();
+    expect((submit as HTMLButtonElement).disabled).toBe(false);
   });
 
   it("switches back to the legacy login minimum when changing tabs", () => {
