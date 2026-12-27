@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense, type
 import type { GuideAction, GraphData, GraphNode, Fuel, Streak, AwayDigest, UnlockableItem, UnlockStats } from "@brain/shared";
 import { CELESTIAL_CLASSES, CELESTIAL_LABEL, COOLING_ENTROPY, WORLDS_TRAVEL_ENABLED } from "@brain/shared";
 // Pure presentational helpers live in App.helpers.ts (Post-MVP D4 split).
-import { focusItemStyle, songDotStyle, getFigurineIcon, getFigurineLabel, mergeGraphData, resolveFocusNode, billNotificationKey, hasLoggedToday, fanLayout, fanWindow, fanDownBottomPx, fanTargetCaption, galaxyEntityToastText, hudChromeHidden, shieldSavedToastText, measureSafeBottomInset } from "./App.helpers.js";
+import { focusItemStyle, songDotStyle, getFigurineIcon, getFigurineLabel, mergeGraphData, resolveFocusNode, billNotificationKey, hasLoggedToday, fanLayout, fanWindow, fanDownBottomPx, fanTargetCaption, galaxyEntityToastText, hudChromeHidden, shieldSavedToastText, measureSafeBottomInset, canScheduleAutonomousHail } from "./App.helpers.js";
 import { useSpaceTimeZone } from "./utils/spaceTimezone.js";
 import { foresightChipText, flashbackLoreLine } from "./components/cl1a.helpers.js";
 
@@ -1578,12 +1578,25 @@ export default function App() {
   // seeing (a latent insight), she flies into view with a message and the 💬 FAB
   // pulses — tap to talk. Fires after the Observatory settles so it never stacks.
   useEffect(() => {
-    if (hailedRef.current || !space || !loaded) return;
+    if (hailedRef.current || !canScheduleAutonomousHail({
+      spaceReady: !!space,
+      loaded,
+      introOpen: showIntro,
+      observatoryOpen: showObs,
+      observatorySettled: obsSettled,
+      legendOpen: showLegend,
+      panelOpen: panel !== null,
+      chatOpen: showChat,
+    })) return;
+    // A new space must finish the whole welcome sequence before Soumaya's
+    // optional proactive arrival; otherwise the ship/message can compete with
+    // the first-run card, Observatory, Legend, or a panel the user opened.
     const t = window.setTimeout(async () => {
+      if (hailedRef.current) return;
       hailedRef.current = true;
       try {
         const insights = await getDigest();
-        if (insights && insights.length > 0 && !showChat) {
+        if (insights && insights.length > 0) {
           graphRef.current?.hailSoumaya("I found a connection worth seeing — tap to talk ✦");
           setChatPulse(true);
         }
@@ -1592,7 +1605,7 @@ export default function App() {
       }
     }, 7000);
     return () => window.clearTimeout(t);
-  }, [space, loaded]);
+  }, [space, loaded, showIntro, showObs, obsSettled, showLegend, panel, showChat]);
 
   // Ambient self-insight pill: foresight (time-sensitive) wins, else her newest
   // belief. Fetched once when the brain loads; purely glanceable.
