@@ -46,6 +46,10 @@ describe("telegram multi-brain routing", () => {
     });
     await handleTelegramUpdate(ctx, groupUpdate("group"), send);
     await handleTelegramUpdate(ctx, groupUpdate("supergroup"), send);
+    // An absent chat type is also untrusted and must fail closed.
+    await handleTelegramUpdate(ctx, {
+      message: { chat: { id: 12345 }, text: "/link soumaya hunter222" },
+    }, send);
     expect(outbox).toHaveLength(0);
     expect(new TelegramLinksRepo(handle).get(-100123)).toBeUndefined();
     expect(new TelegramLinksRepo(handle).all()).toHaveLength(0);
