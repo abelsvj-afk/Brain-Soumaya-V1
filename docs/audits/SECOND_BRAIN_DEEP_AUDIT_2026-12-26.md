@@ -104,4 +104,5 @@ For each repair unit:
 ## Current execution log
 
 - 2026-12-26: Created working branch from audited `main` baseline `800f1f259c02878baeb610d54ade177ea28051ee`.
-- 2026-12-26: Recorded initial source-level findings SB-001 through SB-022. No code has been changed yet. No tests have been executed in this environment.
+- 2026-12-26: Recorded initial source-level findings SB-001 through SB-022. Documentation commit: `42721557ef7d65d3fb42d4dcd4d024a2c884dfe2`.
+- 2026-12-26: Attempted to obtain a local working copy to run the required test/typecheck/build gates; the execution container could not resolve `github.com`, so repository checkout and test execution are currently unavailable. No code has been changed or represented as verified. The registration passcode mismatch (SB-015) is the first isolated repair queued; implementation is held until a test-capable execution environment is available, rather than committing an untested fix.
