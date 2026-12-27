@@ -369,6 +369,9 @@ export function migrateSchema(sqlite: RawDb): void {
   const telegramLinkCols = sqlite.prepare(`PRAGMA table_info(telegram_links)`).all() as { name: string }[];
   if (telegramLinkCols.length > 0 && !telegramLinkCols.some((c) => c.name === "chat_type")) {
     sqlite.exec(`ALTER TABLE telegram_links ADD COLUMN chat_type TEXT NOT NULL DEFAULT 'unknown'`);
+    // Telegram private-chat IDs are positive; group/supergroup/channel IDs
+    // are negative. Trust only the positive legacy IDs during this migration.
+    sqlite.exec(`UPDATE telegram_links SET chat_type = 'private' WHERE chat_id > 0`);
   }
   const cols = sqlite.prepare(`PRAGMA table_info(nodes)`).all() as { name: string }[];
   if (!cols.some((c) => c.name === "importance")) {
