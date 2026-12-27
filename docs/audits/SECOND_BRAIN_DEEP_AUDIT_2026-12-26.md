@@ -56,6 +56,7 @@ Status: **CONFIRMED-SOURCE** means directly visible in the inspected source/docs
 | SB-022 | P2 | Product coherence | Product specifications and runtime/UI contracts diverge in identity, capabilities, onboarding, and help. | CONFIRMED-SOURCE | Traceability matrix maps each product promise to UI, API, runtime behavior, and tests. |
 | SB-023 | P1 | Graphics settings | Auto mode replaces saved settings with a detected preset and silently drops the explicit Battery Saver preference. | IMPLEMENTED-UNVERIFIED | Auto quality selection preserves Battery Saver; adaptive rung cannot override its FPS, DPR, bloom, or scenery limits. |
 | SB-025 | P2 | Codex completion | Completion % counted relics in Scale and Quiet/Archive even though the registry explicitly marks those worlds undiscoverable until they ship, making 100% impossible with current content. | IMPLEMENTED-UNVERIFIED | Keep deferred relics visible but exclude them from completion denominator and category completion totals; when those worlds ship and relics become discoverable, they automatically count. |
+| SB-026 | P1 | Research Mode / cloud spend | The `daily_log` maintenance job was excluded from `PAID_JOBS` as a free core duty, but its execution called `ctx.llm.generateDailyLog()` directly. With a cloud provider configured, that could spend tokens while Research Mode was OFF, contrary to the code comment and test contract that daily-log genesis uses the offline heuristic. | IMPLEMENTED-UNVERIFIED | With Research Mode OFF, daily log always uses deterministic offline generation even when cloud credentials/provider are available; with Research Mode ON and cloud available, cloud phrasing may run. Regression test proves the off-state does not call the cloud provider. Verify focused test, full suite, typecheck, and build.
 | SB-024 | P2 | Dialog keyboard behavior | Dialogs listen for Escape during capture, so a nested editor cannot consume Escape first; inline thought editing therefore closes its parent dialog instead of only cancelling the edit. | IMPLEMENTED-UNVERIFIED | Dialog Escape handling runs after child handlers; a child can prevent the default to keep the dialog open; regression test covers this. |
 
 ## Repair sequence
@@ -396,10 +397,23 @@ Additional hot-path fixes on the repair branch:
 
 ## Progress snapshot — 2026-12-26
 
-- Total tracked findings: **25** (SB-001 through SB-025).
+- Total tracked findings: **26** (SB-001 through SB-026).
 - Fully closed with executed verification: **0**. No finding is marked closed because the repository test/build/runtime checks have not been executed in this environment.
-- Implemented source fixes awaiting verification: **6** (SB-008, SB-015, SB-016, SB-023, SB-024, SB-025).
+- Implemented source fixes awaiting verification: **7** (SB-008, SB-015, SB-016, SB-023, SB-024, SB-025, SB-026).
 - Partially implemented, with material work still open: **3** (SB-005, SB-014, SB-020).
 - Not yet implemented / awaiting design, owner decision, or runtime evidence: **16** (SB-001–004, SB-006–007, SB-009–013, SB-017–019, SB-021–022).
 
 These are audit findings, not necessarily nine separate coding tasks: several findings require owner decisions, production evidence, cross-channel design, or browser/device verification rather than a quick source edit. Counts change only when a finding is verified and its acceptance criteria are met.
+
+
+### SB-026 — enforce Research Mode for daily-log cloud generation (2026-12-26)
+
+**Confirmed defect:** `daily_log` is intentionally excluded from the paid-job set and described as a free core duty that uses the offline heuristic. However, `executeJob()` called `ctx.llm.generateDailyLog()` unconditionally. A configured cloud provider could therefore receive a daily-log request even while Research Mode was disabled. This contradicted the maintenance agent's own comment and the existing test contract.
+
+**Fix:** the job now calls the cloud provider only when both Research Mode is enabled for that space and the provider is available. Otherwise it instantiates the deterministic `HeuristicProvider` for the local daily log. When cloud generation is allowed, the job now uses `buildCommunicationContext()`, passing Soumaya's soul in its dedicated argument slot and incorporating the already-evidence-gated communication preferences and gentle-tone signal alongside the existing user persona.
+
+**Regression test:** `packages/server/src/__tests__/agent.test.ts` simulates an available cloud provider with Research Mode disabled, asserts its `generateDailyLog` method is never called, and checks that a local daily log is still written.
+
+**Commits:** implementation `58af4225c37b4a216bdccad1cc0bd708d0868cfb`; regression test `6ded89180e8dd5b6500f6fc4b7e966c944d1c5db`.
+
+**Status: IMPLEMENTED — NOT VERIFIED.** Tests, typecheck, and build remain unrun in this environment. The fix is committed to the repair branch only; no merge or deployment.
