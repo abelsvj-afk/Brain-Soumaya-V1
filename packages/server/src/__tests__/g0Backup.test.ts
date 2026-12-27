@@ -3,8 +3,8 @@
  * Maps to G0-AC-01 (consistent snapshot, never a raw WAL copy),
  * G0-AC-02 (snapshot passes SQLite integrity checks), G0-AC-04
  * (critical-table counts match the manifest; wiped-DB guard).
- * Inventory input: B0 pinned inventory v1.1 (anchor 6c115b4d) as bumped
- * to v2 by this increment (see backup/inventory.ts header).
+ * Inventory assertions track the current pinned inventory version in
+ * packages/server/src/backup/inventory.ts.
  */
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import BetterSqlite3 from "better-sqlite3";
@@ -131,10 +131,10 @@ afterEach(() => {
 });
 
 describe("G0 B1 inventory", () => {
-  it("pins 158 named tables: 157 included + tts_audio_cache excluded", () => {
+  it("pins 159 named tables: 158 included + tts_audio_cache excluded", () => {
     const names = Object.keys(BACKUP_TABLE_INVENTORY);
-    expect(names.length).toBe(158);
-    expect(INCLUDED_TABLES.length).toBe(157);
+    expect(names.length).toBe(159);
+    expect(INCLUDED_TABLES.length).toBe(158);
     expect(INCLUDED_TABLES).not.toContain("tts_audio_cache");
     expect(BACKUP_TABLE_INVENTORY["tts_audio_cache"]).toBe("excluded");
     // v11: only what every database with an account holds.
@@ -153,6 +153,9 @@ describe("G0 B1 inventory", () => {
     expect(BACKUP_TABLE_INVENTORY["backup_attempts"]).toBe("may-be-empty");
     // CONT-9 (pitfall Part A): the per-space progress record is backed up.
     expect(BACKUP_TABLE_INVENTORY["space_progress"]).toBe("may-be-empty");
+    // Telegram link throttling is persistent application state and must survive restore.
+    expect(BACKUP_TABLE_INVENTORY["telegram_link_attempts"]).toBe("may-be-empty");
+    expect(INCLUDED_TABLES).toContain("telegram_link_attempts");
     // v4 removals (owner-authorized 2026-10-30) SUPERSEDED by v6: the
     // deploy-line relic tables existed neither on main nor in
     // production, so v4 removed them "until the relics increments land
@@ -295,7 +298,7 @@ describe("G0 B1 snapshot + manifest + local verification", () => {
     // Manifest basics (spec §1).
     expect(res.manifest.backupId).toBe(res.attempt.id);
     expect(res.manifest.appCommit).toBe("test-commit");
-    expect(res.manifest.inventoryVersion).toBe(11);
+    expect(res.manifest.inventoryVersion).toBe(12);
     expect(typeof res.manifest.schemaVersion).toBe("number");
     // SHA-256 in the manifest is the hash of the actual snapshot file.
     const fileBytes = fs.readFileSync(res.attempt.snapshotPath!);
@@ -303,10 +306,8 @@ describe("G0 B1 snapshot + manifest + local verification", () => {
     expect(res.manifest.snapshotSha256).toBe(sha);
     expect(res.manifest.snapshotBytes).toBe(fileBytes.length);
     // Per-table counts for every included table; excluded table absent.
-    // (157 = inventory v10's included count of 156 + space_progress,
-    // the CONT-9 per-space progress record — see the census pin
-    // above.)
-    expect(Object.keys(res.manifest.tableCounts).length).toBe(157);
+    // 158 included tables: main's space_progress plus the Telegram link-attempt throttle table.
+    expect(Object.keys(res.manifest.tableCounts).length).toBe(158);
     expect(res.manifest.tableCounts["spaces"]).toBe(1);
     expect(res.manifest.tableCounts["nodes"]).toBe(1);
     expect(res.manifest.tableCounts["travel_journeys"]).toBe(0);
@@ -325,7 +326,7 @@ describe("G0 B1 snapshot + manifest + local verification", () => {
     expect(v.ok).toBe(true);
     expect(v.integrity).toBe("ok");
     expect(v.foreignKeyViolations).toBe(0);
-    expect(v.countsChecked).toBe(157);
+    expect(v.countsChecked).toBe(158);
   });
 
   it("G0-AC-04 wiped-DB guard: an empty brain fails verification at the verify stage when enforcement is on", () => {
