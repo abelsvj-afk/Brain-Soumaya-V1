@@ -374,7 +374,7 @@ export function migrateSchema(sqlite: RawDb): void {
   // are negative. Reconcile unknown rows on every startup as well as when
   // adding the column, so databases migrated by the earlier fail-closed
   // version are repaired too.
-  if (telegramLinkCols.length > 0 || sqlite.prepare(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'telegram_links'`).get()) {
+  if (telegramLinkCols.length > 0) {
     sqlite.exec(`UPDATE telegram_links SET chat_type = CASE WHEN chat_id > 0 THEN 'private' ELSE 'unknown' END WHERE chat_type = 'unknown'`);
   }
   const cols = sqlite.prepare(`PRAGMA table_info(nodes)`).all() as { name: string }[];
