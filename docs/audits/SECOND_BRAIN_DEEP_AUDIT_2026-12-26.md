@@ -231,3 +231,22 @@ Commits:
 - Acceptance proposal: tests simulate duplicate update IDs, two updates arriving out of order, worker crash after claim, crash after side effect but before completion, retry after timeout, unlink while queued, and multi-instance workers. Verify each update's durable state and side effects exactly once where technically achievable; represent outbound delivery as at-least-once/ambiguous rather than promising impossible exactly-once delivery.
 
 **Decision for this pass:** SB-009 and SB-010 remain open. This source trace confirms the architectural gaps but does not authorize a schema migration or production behavior change. The next implementation unit should be a reviewed design/ADR covering transcript privacy and Telegram inbox idempotency together, while keeping their storage/lifecycle contracts distinct.
+
+
+### SB-011 / SB-017 — authentication and response-header security: deeper source trace (2026-12-26)
+
+**SB-011 — bearer credential and passcode rotation**
+- `SpacesRepo` documents the random 128-bit space ID as the client bearer key. The API's `requireSpace` middleware trusts the `x-space-id` header when that ID resolves to an existing space; possession is sufficient for access.
+- `changePasscode()` verifies the current passcode and replaces the scrypt hash/salt, but intentionally leaves the space ID unchanged. Its source comment explicitly records that existing devices continue to work and that a leaked ID is not revoked by changing the passcode.
+- This is a known credential-model limitation, not a missing passcode check. The current model has no independently revocable session token layer in the inspected middleware path.
+- **No in-place token rotation is safe yet.** Existing clients persist the space ID and use it as their API credential; Telegram and other integrations may also rely on the same identity. Rotating it without a migration and recovery protocol can strand legitimate devices, while keeping old IDs valid defeats revocation.
+- Design requirements before implementation: introduce versioned sessions/credentials with server-side revocation and expiry; retain a deliberate migration window for existing clients; provide a recovery path if all sessions are revoked; inventory web, PWA/offline queue, Telegram linking, push, and background integrations; define logout-all and per-device logout; ensure secrets never enter logs/URLs; rate-limit session issuance and revocation; test concurrent rotation and stale clients. A passcode change should have an explicit policy (retain current sessions or revoke all) and communicate that policy to the user.
+- **Status remains open / design required.** The source confirms the limitation, but no production credential migration is made in this pass.
+
+**SB-017 — Content Security Policy**
+- The shared `securityHeaders()` middleware currently sets `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, and `X-DNS-Prefetch-Control: off`; it does not set either `Content-Security-Policy` or `Content-Security-Policy-Report-Only`.
+- The middleware is installed globally by `createApp()`, so it is the natural central point for a policy, but the policy itself cannot be safely guessed from the header list alone. The app uses a Vite-built frontend, external AI/provider APIs, WebGL assets/workers, and browser voice/network features; overly strict `script-src`, `connect-src`, `worker-src`, `img-src`, or `media-src` directives could break real functionality.
+- Safe sequence: inventory actual production origins and runtime resource loads; generate a restrictive candidate with explicit nonce/hash strategy if inline scripts exist; deploy report-only separately from enforcement; collect and classify violations without logging sensitive query strings or user content; add automated header and browser smoke tests; only then consider enforcement after owner review.
+- Do not add a permissive policy such as `default-src *` or `unsafe-inline` as a cosmetic checkbox, and do not switch to enforcement without browser acceptance evidence. No CSP code change is made in this pass.
+
+**Decision for this pass:** SB-011 remains design-gated due credential migration risk. SB-017 remains design- and runtime-gated because the allowed-origin/resource inventory and report-only evidence are not yet available.
