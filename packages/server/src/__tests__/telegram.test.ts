@@ -101,7 +101,7 @@ describe("telegram multi-brain routing", () => {
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
       );
       INSERT INTO telegram_links (chat_id, space_id, space_name)
-      VALUES (88, 'old-space', 'old-brain'), (-10088, 'old-group', 'old-group-brain');
+      VALUES (88, 'old-space', 'old-brain'), (-10088, 'old-group', 'old-group-brain'), (0, 'zero-space', 'zero-id');
     `);
     migrateSchema(handle.sqlite);
     const row = handle.sqlite.prepare(
@@ -112,6 +112,10 @@ describe("telegram multi-brain routing", () => {
       `SELECT chat_type FROM telegram_links WHERE chat_id = -10088`,
     ).get() as { chat_type: string };
     expect(groupRow.chat_type).toBe("unknown");
+    const zeroRow = handle.sqlite.prepare(
+      `SELECT chat_type FROM telegram_links WHERE chat_id = 0`,
+    ).get() as { chat_type: string };
+    expect(zeroRow.chat_type).toBe("unknown");
     expect(new TelegramLinksRepo(handle).get(88)?.chatType).toBe("private");
     expect(new TelegramLinksRepo(handle).get(-10088)).toBeUndefined();
     expect(new TelegramLinksRepo(handle).all()).toHaveLength(1);
