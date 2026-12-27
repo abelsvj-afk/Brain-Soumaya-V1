@@ -217,6 +217,16 @@ export const BOOTSTRAP_SQL = `
       last_digest_date TEXT,
       created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
     );
+    -- Telegram /link authentication attempts are global to the private caller,
+    -- not a brain's data. Reservation happens before scrypt to serialize abuse
+    -- control across server instances sharing this SQLite database.
+    CREATE TABLE IF NOT EXISTS telegram_link_attempts (
+      chat_id INTEGER PRIMARY KEY,
+      attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+      window_started_at_ms INTEGER NOT NULL,
+      blocked_until_ms INTEGER,
+      updated_at_ms INTEGER NOT NULL
+    );
     -- Telegram TTS (Phase D) / ADR-018 D2: synthesized voice-note audio, cached
     -- by a hash of (voice, model, prosody, normalized text) so an unchanged reply
     -- is free while cached — replays are free even after a restart, and cached
