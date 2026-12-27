@@ -477,6 +477,16 @@ export function makeSoumaya(initialSkin = "default"): SoumayaHandle {
   const turnScratch = new THREE.Vector3();
   const upAxisScratch = new THREE.Vector3();
   const lookAtScratch = new THREE.Vector3();
+  // Shared frame-motion scratch vectors. update() and updatePlume() are synchronous,
+  // mutually sequenced parts of one ship tick, so these can be safely reused across
+  // movement modes without retaining references to them.
+  const frameScratchA = new THREE.Vector3();
+  const frameScratchB = new THREE.Vector3();
+  const frameScratchC = new THREE.Vector3();
+  const frameScratchD = new THREE.Vector3();
+  const plumeExhaustScratch = new THREE.Vector3();
+  const plumeOffsetScratch = new THREE.Vector3(0, 0, -3.5);
+  const plumeDirectionScratch = new THREE.Vector3();
 
   // Pre-planning queues & unified priority order
   const plannedMaintenance: MaintenanceJob[] = [];
@@ -990,10 +1000,12 @@ export function makeSoumaya(initialSkin = "default"): SoumayaHandle {
       if (mode === "docking") {
         dockTime -= dt;
         orbitAngle += dt * 0.4;
-        const pos = stationLoc
-          .clone()
-          .add(new THREE.Vector3(Math.cos(orbitAngle) * 320, Math.sin(orbitAngle * 0.6) * 70, Math.sin(orbitAngle) * 320));
-        group.position.copy(pos);
+        frameScratchA.set(
+          stationLoc.x + Math.cos(orbitAngle) * 320,
+          stationLoc.y + Math.sin(orbitAngle * 0.6) * 70,
+          stationLoc.z + Math.sin(orbitAngle) * 320,
+        );
+        group.position.copy(frameScratchA);
         group.lookAt(stationLoc);
         jobTimer -= dt;
         if (jobTimer <= 0) {
@@ -1023,15 +1035,16 @@ export function makeSoumaya(initialSkin = "default"): SoumayaHandle {
           currentVel = 0;
         } else {
           group.position.copy(curve.getPoint(smooth(t)));
-          const tangent = curve.getTangent(smooth(t));
-          group.lookAt(group.position.clone().add(tangent));
+          const tangent = curve.getTangent(smooth(t), tangentScratch);
+          group.lookAt(lookAtScratch.copy(group.position).add(tangent));
           currentVel = 35;
         }
       } else if (mode === "distressHover") {
         jobTimer -= dt;
         orbitAngle += dt * 1.5;
-        const basePos = distressTarget || group.position.clone();
-        group.position.copy(basePos).add(new THREE.Vector3(0, Math.sin(orbitAngle) * 2.2, 0));
+        frameScratchA.copy(distressTarget ?? group.position);
+        frameScratchA.y += Math.sin(orbitAngle) * 2.2;
+        group.position.copy(frameScratchA);
         group.rotation.y += dt * 0.6; // slow dramatic spin
         currentVel = 0;
         if (jobTimer <= 0) {
@@ -1056,20 +1069,18 @@ export function makeSoumaya(initialSkin = "default"): SoumayaHandle {
         orbitTime -= dt;
         const speedMultiplier = 5 / (orbitRadius + 8);
         orbitAngle += dt * speedMultiplier;
-        const tp = vecOf(target);
-        const pos = tp
-          .clone()
+        const tp = frameScratchA.set(target.x ?? 0, target.y ?? 0, target.z ?? 0);
+        const pos = frameScratchB.copy(tp)
           .addScaledVector(ou, Math.cos(orbitAngle) * orbitRadius)
           .addScaledVector(ov, Math.sin(orbitAngle) * orbitRadius);
-        const tangent = ou
-          .clone()
+        const tangent = frameScratchC.copy(ou)
           .multiplyScalar(-Math.sin(orbitAngle))
           .addScaledVector(ov, Math.cos(orbitAngle));
         
         currentVel = speedMultiplier * orbitRadius;
         
         group.position.copy(pos);
-        group.lookAt(pos.clone().add(tangent));
+        group.lookAt(frameScratchD.copy(pos).add(tangent));
         jobTimer -= dt;
         if (jobTimer <= 0) {
           onArrive(tp.x, tp.y, tp.z, currentJob?.type || "patrol");
@@ -1101,8 +1112,8 @@ export function makeSoumaya(initialSkin = "default"): SoumayaHandle {
           activePlace = null;
           mode = "idle";
         } else {
-          const np = vecOf(target);
-          const toSlot = slot.clone().sub(np);
+          const np = frameScratchA.set(target.x ?? 0, target.y ?? 0, target.z ?? 0);
+          const toSlot = frameScratchB.copy(slot).sub(np);
           const dist = toSlot.length();
           const step = Math.min(dist, (40 + dist) * dt * 0.9 * pilotSpeed);
           if (dist < 5) {
@@ -1118,14 +1129,14 @@ export function makeSoumaya(initialSkin = "default"): SoumayaHandle {
             const nv = np.addScaledVector(toSlot.normalize(), step);
             target.x = nv.x; target.y = nv.y; target.z = nv.z;
             target.fx = nv.x; target.fy = nv.y; target.fz = nv.z;
-            const shipPos = nv.clone().add(new THREE.Vector3(0, bodyRadius(target) + 6, 0));
-            group.position.copy(shipPos);
+            frameScratchC.set(nv.x, nv.y + bodyRadius(target) + 6, nv.z);
+            group.position.copy(frameScratchC);
             group.lookAt(slot);
             currentVel = step / Math.max(dt, 0.001);
           }
         }
       } else if (mode === "removeCarry") {
-        const cargoPos = cargo.position.clone();
+        const cargoPos = frameScratchA.copy(cargo.position);
         const dist = cargoPos.length();
         if (!activeRemoval || dist <= SUN_RADIUS_MAX || cargoPos.lengthSq() < 1e-3) {
           onArrive(cargoPos.x, cargoPos.y, cargoPos.z, "consume");
@@ -1137,12 +1148,12 @@ export function makeSoumaya(initialSkin = "default"): SoumayaHandle {
           mode = "idle";
           currentVel = 0;
         } else {
-          const dirIn = cargoPos.clone().multiplyScalar(-1).normalize();
+          const dirIn = frameScratchB.copy(cargoPos).multiplyScalar(-1).normalize();
           const step = Math.min(dist - SUN_RADIUS_MAX, (70 + dist * 0.4) * dt * pilotSpeed);
-          const nc = cargoPos.addScaledVector(dirIn, step);
+          const nc = frameScratchC.copy(cargoPos).addScaledVector(dirIn, step);
           cargo.position.copy(nc);
           const standoff = Math.max(nc.length() + 50, SUN_RADIUS_MAX + 120);
-          group.position.copy(nc.clone().normalize().multiplyScalar(standoff));
+          group.position.copy(frameScratchD.copy(nc).normalize().multiplyScalar(standoff));
           group.lookAt(nc);
           currentVel = step / Math.max(dt, 0.001);
         }
@@ -1336,13 +1347,13 @@ export function makeSoumaya(initialSkin = "default"): SoumayaHandle {
     // puff leaves big gaps and the trail looks like scattered dots. Evenly-spaced +
     // overlapping puffs read as one continuous streak at any speed.
     if (group.visible && currentVel > 2) {
-      const exhaust = group.position.clone().add(new THREE.Vector3(0, 0, -3.5).applyQuaternion(group.quaternion));
-      if (!lastPuffPos) lastPuffPos = exhaust.clone();
+      const exhaust = plumeExhaustScratch.copy(group.position).add(plumeOffsetScratch.applyQuaternion(group.quaternion));
+      if (!lastPuffPos) lastPuffPos = exhaust.clone(); // one-time initialization
       if (lastPuffPos.distanceTo(exhaust) > PLUME_STEP * 24) {
         // A teleport / big jump (mode reset, re-frame) — don't streak across the void.
-        lastPuffPos = exhaust.clone();
+        lastPuffPos.copy(exhaust);
       } else {
-        const dir = new THREE.Vector3();
+        const dir = plumeDirectionScratch;
         let guard = 0;
         while (lastPuffPos.distanceTo(exhaust) >= PLUME_STEP && guard < PLUME_N) {
           guard++;
