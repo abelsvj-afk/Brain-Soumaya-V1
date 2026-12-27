@@ -16,6 +16,8 @@
  * entries participate: failed attempts
  * are attempt records (spec §5), not backups, and are left alone.
  */
+import * as fs from "node:fs";
+import * as nodePath from "node:path";
 import type { DbHandle } from "../db/client.js";
 import type { BackupObjectStore } from "./store.js";
 import {
@@ -137,4 +139,60 @@ export async function executeRetention(
     }
   }
   return { index: next, planned: plan.prune, pruned };
+}
+
+/**
+ * DATA-12: prune the local pre-restore safety copies next to the live
+ * database. Every successful restore moves the previous database aside
+ * as `<db>.pre-restore-<timestamp>` (plus its `-wal`/`-shm` siblings);
+ * nothing used to delete them, so repeated restores/drills filled the
+ * data volume with full database copies until the disk filled. Keeps
+ * the newest `keep` copy groups (a group = the db file plus any
+ * `-wal`/`-shm` siblings, ranked by the db file's own mtime) and removes
+ * the rest. Best-effort by design: a missing directory or an
+ * undeletable file never throws — retention must not break a restore.
+ * Returns the paths actually removed.
+ */
+export function prunePreRestoreCopies(dbPath: string, keep = 2): string[] {
+  const dir = nodePath.dirname(dbPath);
+  const prefix = `${nodePath.basename(dbPath)}.pre-restore-`;
+  let names: string[];
+  try {
+    names = fs.readdirSync(dir);
+  } catch {
+    return [];
+  }
+  const groups = new Map<string, { newest: number; files: string[] }>();
+  for (const name of names) {
+    if (!name.startsWith(prefix)) continue;
+    const isSibling = name.endsWith("-wal") || name.endsWith("-shm");
+    const stem = isSibling ? name.slice(0, -4) : name;
+    const full = nodePath.join(dir, name);
+    let mtime: number;
+    try {
+      mtime = fs.statSync(full).mtimeMs;
+    } catch {
+      continue;
+    }
+    const group = groups.get(stem) ?? { newest: 0, files: [] };
+    // Rank a group by its database file's own mtime (when that file was
+    // last the live brain) — sibling -wal/-shm mtimes are WAL noise and
+    // must not outvote it. An orphaned sibling ranks by its own mtime.
+    if (!isSibling || group.newest === 0) group.newest = Math.max(group.newest, mtime);
+    group.files.push(full);
+    groups.set(stem, group);
+  }
+  const byNewest = [...groups.values()].sort((a, b) => b.newest - a.newest);
+  const removed: string[] = [];
+  for (const group of byNewest.slice(Math.max(keep, 0))) {
+    for (const file of group.files) {
+      try {
+        fs.rmSync(file, { force: true });
+        removed.push(file);
+      } catch {
+        // Best effort — a locked copy is retried on the next restore.
+      }
+    }
+  }
+  return removed;
 }
