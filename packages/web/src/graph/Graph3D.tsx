@@ -97,7 +97,7 @@ import { createGalaxyDrifters, type GalaxyDrifters } from "./galaxyDrifters.js";
 import { isNodeProcessing, logVisits } from "../api/client.js";
 import { makeSatellites, type SatelliteSystem } from "./satellites.js";
 import { makeTaskSatellites, type TaskSatellites } from "./taskSatellites.js";
-import { makeSubAgents, type SubAgentSystem, type SubAgentHazard } from "./subAgents.js";
+import { makeSubAgents, type SubAgentSystem } from "./subAgents.js";
 import type { SceneIdentity } from "./sceneIdentity.js";
 import { BG, colorForType, EMOTION_RGB, emotionKind } from "./theme.js";
 
