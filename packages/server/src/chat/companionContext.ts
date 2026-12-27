@@ -177,8 +177,8 @@ export async function buildCompanionContext(
   }
 
   const telemetryContext = `
-=== CURRENT APP STATE & SYSTEM TELEMETRY (AWARENESS OF ALL APP TABS/PAGES) ===
-You have full access to read every tab and page of this application. Here is the current live state of all tabs:
+=== AVAILABLE APP-STATE SUMMARY (PARTIAL TELEMETRY, NOT LIVE TAB ACCESS) ===
+You do not have direct access to every tab, page, or record. The following is a limited snapshot assembled for this turn from selected database queries and service status; it may omit data and can become stale. Do not imply that you inspected a screen, queried every record, or have exhaustive visibility. For exact counts or complete lists, use the relevant exact-answer tool or ask the user to open the appropriate tab:
 
 1. COMPANION & SYSTEM SETTINGS TAB:
 - Cloud AI Status: ${llmStatus.available ? "ACTIVE & RUNNING" : "DEGRADED (On temporary fallback/cooldown)"}
