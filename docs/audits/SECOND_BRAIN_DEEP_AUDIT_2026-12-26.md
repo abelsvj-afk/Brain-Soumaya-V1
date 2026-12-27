@@ -250,3 +250,15 @@ Commits:
 - Do not add a permissive policy such as `default-src *` or `unsafe-inline` as a cosmetic checkbox, and do not switch to enforcement without browser acceptance evidence. No CSP code change is made in this pass.
 
 **Decision for this pass:** SB-011 remains design-gated due credential migration risk. SB-017 remains design- and runtime-gated because the allowed-origin/resource inventory and report-only evidence are not yet available.
+
+
+### SB-012 — background job claims and maintenance queue: deeper source trace (2026-12-26)
+
+- `maintenance/agent.ts` has a module-level `issuedJobs: Map<string, number>` for non-patrol job claims, with a 20-second TTL. Its own comment says this is safe only because browser and server loops currently hit the same single process; multiple instances would need a database claim.
+- The same module's user-requested priority queue is a module-level `requestedJobs: Map<string, number[]>`. The source describes requests as best-effort and naturally drained. A restart loses queued requests.
+- `index.ts` uses a process-local `running` boolean to prevent overlapping autonomy ticks and a process-local rotating space cursor. The cursor reset is explicitly considered harmless for fair batch rotation, but the running guard is not a cross-instance lock.
+- This is not one uniform failure mode. The rotating cursor is scheduling fairness state that can safely reset; the requested-maintenance queue represents user intent and can be lost; the 20-second issued-job map is a duplicate-suppression mechanism that fails across instances and expires independently of job completion. Treating all three as one generic persistent queue would overbuild the system and could change autonomy behavior.
+- Existing durable mechanisms are already present for other work classes (for example, notification outbox, push outbox, tool approvals, and source-processing leases). Reuse their proven lease/idempotency patterns where the semantics match; do not replace them or conflate their lifecycle with maintenance jobs.
+- **Design required before implementation:** inventory every producer and consumer of `requestMaintenance`, `withClaim`, and `selectJob/executeJob`; classify each job as disposable, retryable, or user-requested; define claim ownership, lease expiry, heartbeat/renewal, completion/failure, and idempotency for each side effect; decide whether deployment is actually multi-instance on the target host; and specify what the UI reports when a user-requested maintenance item is queued, running, failed, or lost.
+- Acceptance proposal: two independent worker instances cannot claim the same non-idempotent job; expired leases recover after worker death; a requested maintenance item survives restart or is explicitly surfaced as not retained; job execution retries do not duplicate logs, rewards, memory merges, or outbound sends; and fairness remains bounded as tenant count grows.
+- **Status remains open.** Source confirms process-local state and its stated single-instance assumption, but deployment topology and the production impact of losing a requested queue item still need operational evidence. No code change made.
