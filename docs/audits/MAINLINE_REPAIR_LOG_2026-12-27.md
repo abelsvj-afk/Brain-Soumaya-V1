@@ -50,3 +50,22 @@ Relevant commits:
 ### Remaining Telegram authentication work
 
 The direct `/link name passcode` flow still invokes `SpacesRepo.authOrCreate` from the webhook. The general API/IP limiter is not a durable per-chat/per-account failed-authentication policy. The next safe step is a persistent, transactionally updated attempt ledger with bounded retention and explicit retry-after behavior; avoid process-local Maps because the service may run multiple instances. The one-time-code replacement remains a separate design because it must coordinate web-session issuance, expiry, replay protection, and recovery.
+
+
+## Persistent Telegram /link throttling — implemented, awaiting execution
+
+- Added `telegram_link_attempts`, keyed by Telegram private chat ID (the caller), not by the requested brain. This prevents cycling usernames to evade the per-caller limit and avoids locking another user's brain.
+- Attempts are reserved atomically in SQLite **before** passcode verification/scrypt work, so concurrent requests share the same counter across processes using the database.
+- Policy: five attempts in a 15-minute window; the fifth is allowed but starts a 30-minute cooldown for subsequent attempts. Successful authentication clears the caller's counter.
+- Stale attempt rows older than 24 hours are removed during reservation; an index supports bounded cleanup.
+- A blocked caller receives a retry-after estimate. The counter is not cleared by a failed passcode.
+- Added tests for the threshold, cooldown, successful-auth reset, rolling-window reset, and stale-row cleanup.
+
+Relevant commits:
+- `dc138b7` persistent attempt guard
+- `a3b50e0`, `211b8c9` database table and cleanup index
+- `4cb7359` webhook integration
+- `f1e3c69` stale-row retention
+- `39836ca`, `e23dadc` throttling regression coverage
+
+**Verification remains outstanding:** no Vitest run, TypeScript check, or deployment migration has been executed. The existing general API limiter remains an additional outer control; this new limiter is scoped to private Telegram callers. It does not replace the planned one-time web-to-Telegram linking flow, and it does not remove the passcode text from Telegram's message history.
