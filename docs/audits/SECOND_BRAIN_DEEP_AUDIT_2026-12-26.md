@@ -155,3 +155,20 @@ The shared context builder confirms both database and prompt-size costs:
 **Repair gate:** design a bounded telemetry contract before changing prompts. Preserve an exact total and type counts via SQL aggregates; cap hub/action examples with deterministic ordering and explicit “showing X of Y” totals; avoid loading complete node bodies for telemetry. Confirm whether task counts/status and hub ordering should match current `NodesRepo.all()` semantics. Add tests with large seeded spaces proving prompt-size ceilings, exact aggregate counts, stable top-K ordering, and parity between web and Telegram/agent contexts. Update the golden fixture only as part of the approved behavior change. No SB-008 code change is authorized or committed in this follow-up.
 
 **Evidence paths:** `packages/server/src/chat/companionContext.ts` (shared builder, current full scan and prompt assembly); `packages/server/src/chat/__tests__/companionContext.test.ts` (byte-identical golden and channel parity tests); `packages/server/src/repositories/nodes.repo.ts` (`all()` implementation). Latest inspected blob SHAs: `companionContext.ts` = `11845952e20e51d63e03837a3b0a3267590a05e0`; `companionContext.test.ts` = `a8c4e632160fd2b9c4599043092b98a2fdc5dc2f`; `nodes.repo.ts` = `337182a91e7d6863e6641fa76f58d4449c2455b4`.
+
+
+### SB-005a — cached cluster work-node set implemented (2026-12-26)
+
+A narrow code repair is now committed:
+
+- Added pure `selectWorkNodes()` to `graph3dHelpers.ts`.
+- Added tests for no-cluster identity, the existing empty-cluster behavior, cluster filtering/order, and graph replacement.
+- `Graph3D.tsx` now stores the derived work-node array in a ref and rebuilds it when graph data or cluster state changes. The animation callback reads that ref instead of allocating/filtering the full node array every frame.
+- The visitor hazard-vector allocation noted in the earlier trace is intentionally not included in this isolated change.
+
+Commits:
+- `ad1cf31234c87b065946bee8ec967bca6ef9f69d` — helper
+- `634fe185660246b9826d9ceef5ffd60c12d30430` — regression tests
+- `e25b46ba5fd9ff660e99bc997db45883f54c7503` — Graph3D integration
+
+**Status: IMPLEMENTED — NOT VERIFIED.** The repository environment still cannot execute Vitest/typecheck/build. No runtime profiling has been performed, so performance impact is structurally addressed but not measured. Do not close SB-005 until the tests, typecheck, large-graph profile, and lens-transition acceptance checks pass.
