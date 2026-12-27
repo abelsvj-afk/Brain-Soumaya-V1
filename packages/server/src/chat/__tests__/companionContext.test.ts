@@ -82,6 +82,36 @@ function loopCtx(llm: LlmProvider, embeddings?: EmbeddingProvider): AppContext {
 }
 
 describe("agent loop companion-context parity (Phase 0)", () => {
+  it("keeps telemetry examples bounded while retaining exact aggregate counts", async () => {
+    await seedGoldenBrain(handle);
+    const insert = handle.sqlite.prepare(
+      `INSERT INTO nodes (space_id, label, type, content, importance, kind, created_at)
+       VALUES (?, ?, 'task', 'telemetry fixture', ?, ?, ?)`,
+    );
+    for (let i = 1; i <= 12; i++) {
+      insert.run(GOLDEN_SPACE, `Extra hub ${i}`, 0.9 - i / 100, null, "2026-10-20T12:00:00.000Z");
+      insert.run(GOLDEN_SPACE, `Extra action ${i}`, 0.5, "action", "2026-10-20T12:00:00.000Z");
+    }
+    const { llm, getSystem } = capturingLoopLlm();
+    await agentLoop({
+      ctx: loopCtx(llm),
+      spaceId: GOLDEN_SPACE,
+      principal: "telegram:4242",
+      userMessage: GOLDEN_QUESTION,
+      history: [],
+      now: GOLDEN_NOW_MS,
+      notify: async () => {},
+    });
+    const sys = getSystem();
+    expect(sys).toContain("Total Memory Nodes in Space: 33");
+    expect(sys).toContain("Celestial Hubs (Mass >= 0.70; showing 8 of 14)");
+    expect(sys).toContain("Unresolved Action Items/Tasks; showing 8 of 13");
+    expect(sys).toContain('"Extra hub 1"');
+    expect(sys).not.toContain('"Extra hub 12"');
+    expect(sys).toContain('"Extra action 1"');
+    expect(sys).not.toContain('"Extra action 12"');
+  });
+
   it.each(["telegram:4242", `web:${GOLDEN_SPACE}`])(
     "profile bodies, people roster, exact count line and persona reach the loop system instruction (%s)",
     async (principal) => {
