@@ -658,7 +658,7 @@ export async function executeJob(
     // gate merely because a cloud provider happens to be configured. Cloud
     // phrasing is allowed only when this space explicitly enables Research Mode;
     // otherwise use the deterministic offline provider.
-    if (researchEnabled(ctx, spaceId) && ctx.llm.available) {
+    if (researchEnabled(ctx, spaceId) && !ctx.usage.overBudget() && ctx.llm.available) {
       const comm = buildCommunicationContext(ctx.handle, spaceId, {
         includeFullSpaceEmotionalTrajectory: true,
       });
