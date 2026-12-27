@@ -33,6 +33,11 @@ export class TelegramLinkAttemptsRepo {
    */
   reserve(chatId: number, now = Date.now()): TelegramLinkAttemptResult {
     const reserve = this.handle.sqlite.transaction((): TelegramLinkAttemptResult => {
+      // Keep the global abuse-control table bounded; even a caller who never
+      // successfully links leaves no permanent record after one idle day.
+      this.handle.sqlite.prepare(
+        `DELETE FROM telegram_link_attempts WHERE updated_at_ms < ?`,
+      ).run(now - 24 * 60 * 60 * 1000);
       const row = this.handle.sqlite
         .prepare(`SELECT attempts, window_started_at_ms, blocked_until_ms
                  FROM telegram_link_attempts WHERE chat_id = ?`)
