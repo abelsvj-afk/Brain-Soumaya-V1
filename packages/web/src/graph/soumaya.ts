@@ -776,9 +776,9 @@ export function makeSoumaya(initialSkin = "default"): SoumayaHandle {
     }
     
     // Position task label dynamically above her head, slightly to the rear, aligned to her local coordinates.
-    const upVec = new THREE.Vector3(0, 1, 0).applyQuaternion(group.quaternion).normalize();
-    const fwdVec = new THREE.Vector3(0, 0, 1).applyQuaternion(group.quaternion).normalize();
-    const pos = group.position.clone().addScaledVector(upVec, 6.0).addScaledVector(fwdVec, -2.5);
+    const upVec = upAxisScratch.set(0, 1, 0).applyQuaternion(group.quaternion).normalize();
+    const fwdVec = tangentScratch.set(0, 0, 1).applyQuaternion(group.quaternion).normalize();
+    const pos = lookAtScratch.copy(group.position).addScaledVector(upVec, 6.0).addScaledVector(fwdVec, -2.5);
     taskLabel.sprite.position.copy(pos);
     taskLabel.tick(dt);
     // Hails + distress always show (attention grab); routine task labels honor the toggle.
