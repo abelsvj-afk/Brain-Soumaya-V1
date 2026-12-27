@@ -51,7 +51,7 @@ Status: **CONFIRMED-SOURCE** means directly visible in the inspected source/docs
 | SB-017 | P2 | API security | Security middleware does not currently emit an explicit Content-Security-Policy header. | CONFIRMED-SOURCE | CSP designed around actual app requirements, tested in report-only then enforced mode without breaking features. |
 | SB-018 | P2 | Build/runtime | Dockerfile appears to copy the whole repository and installed dependencies into runtime rather than a minimal production image. | CONFIRMED-SOURCE | Reproducible multi-stage/minimal image; runtime smoke test and image-size comparison. |
 | SB-019 | P2 | Component architecture | `Graph3D.tsx` (~4,673 lines) and `App.tsx` (~3,472 lines) exceed maintainability guidance and mix multiple responsibilities. | CONFIRMED-SOURCE | Incremental extraction with behavior-preserving tests; no wholesale rewrite. |
-| SB-020 | P2 | Onboarding / discoverability | Dec 26 handoff lists five UX items: Great Station organization, Escape handling, first-run popup sequencing, Codex completion semantics, People gate/Help explanation. Escape and Codex completion have source fixes; first-run proactive arrival is now gated behind all welcome surfaces. Great Station organization and People/Help wording still need reproduction and acceptance review. | PARTIALLY-IMPLEMENTED / NEEDS-UX-REVIEW | All five have reproducible cases, owner-approved behavior, regression coverage, and desktop/mobile acceptance. |
+| SB-020 | P2 | Onboarding / discoverability | Dec 26 handoff lists five UX items: Great Station organization, Escape handling, first-run popup sequencing, Codex completion semantics, People gate/Help explanation. Escape, Codex completion, first-run proactive arrival sequencing, and People-world gate guidance now have source changes/tests. Great Station organization still needs precise reproduction and acceptance review. | PARTIALLY-IMPLEMENTED / NEEDS-UX-REVIEW | All five have reproducible cases, owner-approved behavior, regression coverage, and desktop/mobile acceptance. |
 | SB-021 | P2 | Quality gates | Root scripts provide tests/typecheck/build, but no lint script; main has no verified push CI run for the latest merge. | CONFIRMED-SOURCE / NEEDS-RUNTIME | Required CI checks run on PRs to main; lint/static analysis added only after selecting/configuring the intended toolchain. |
 | SB-022 | P2 | Product coherence | Product specifications and runtime/UI contracts diverge in identity, capabilities, onboarding, and help. | CONFIRMED-SOURCE | Traceability matrix maps each product promise to UI, API, runtime behavior, and tests. |
 | SB-023 | P1 | Graphics settings | Auto mode replaces saved settings with a detected preset and silently drops the explicit Battery Saver preference. | IMPLEMENTED-UNVERIFIED | Auto quality selection preserves Battery Saver; adaptive rung cannot override its FPS, DPR, bloom, or scenery limits. |
@@ -378,4 +378,17 @@ Additional hot-path fixes on the repair branch:
 
 **Commits:** `264c857`, `2892820`, `2db14fc`.
 
-**Status: IMPLEMENTED — NOT VERIFIED.** Vitest/typecheck/build and first-run browser acceptance have not been run. The Great Station organization and People/Help explanation items remain unresolved pending precise reproduction and product-behavior confirmation; do not treat the broader SB-020 finding as closed.
+**Status: PARTIALLY IMPLEMENTED — NOT VERIFIED.** Vitest/typecheck/build and first-run browser acceptance have not been run. Great Station organization remains unresolved pending precise reproduction and product-behavior confirmation; do not treat the broader SB-020 finding as closed.
+
+
+### SB-020 — explain the People-world gate in Help (2026-12-26)
+
+**Confirmed gap:** the route board hides the People world until the server reports `peopleGateOpen`, but the Help manual did not explain why that destination might be absent or what the user could do to open it.
+
+**Verified server rule:** at least 3 people; each person must be connected by graph edges to at least 2 non-person memories; and at least 1 non-person memory must be connected to 2 different people. The server evaluates this against the space's own graph. The configured deployment owner space(s) are exempt from progression gates on their own brain only when their IDs are listed in `OWNER_SPACE_IDS`; unset means no exemptions. The route board remains server-authoritative.
+
+**Fix:** added a searchable Help card titled “Why the People world may be locked,” with the exact unlock requirements and a one-tap “Open Mind to add people” action. Added a HelpPanel regression test for the explanation and navigation action. Corrected the stale `CLAUDE.md` statement claiming no owner bypass exists, documenting the actual `OWNER_SPACE_IDS` behavior and threshold.
+
+**Commits:** `64e99dc` (Help copy), `80fa8d2` (regression test), `d90df92` (owner-gate documentation).
+
+**Status: IMPLEMENTED — NOT VERIFIED.** Tests, typecheck, and build remain unrun. The separate Great Station organization finding remains open.
