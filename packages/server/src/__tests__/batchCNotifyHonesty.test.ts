@@ -207,7 +207,7 @@ describe("H-4 on-demand command replies retry a failed send", () => {
   let calls: number;
 
   const update = (chatId: number, text: string): TelegramUpdate => ({
-    message: { chat: { id: chatId }, text },
+    message: { chat: { id: chatId, type: "private" }, text },
   });
 
   beforeEach(() => {
