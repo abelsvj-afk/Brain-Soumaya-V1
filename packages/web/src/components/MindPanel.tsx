@@ -817,7 +817,11 @@ export function MindPanel({
                     onChange={(e) => setEditThoughtText(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === "Enter") void saveThoughtEdit();
-                      if (e.key === "Escape") setEditThoughtId(null);
+                      if (e.key === "Escape") {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setEditThoughtId(null);
+                      }
                     }}
                     onBlur={() => void saveThoughtEdit()}
                   />
