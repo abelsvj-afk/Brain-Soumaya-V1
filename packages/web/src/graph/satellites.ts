@@ -45,13 +45,15 @@ const hubWeight = (n: any): number => (n.mass ?? 0) * 2 + (n.degree ?? 0) * 0.3;
  * tinted by the feeling it's tending. Falls back to the LLM-assigned node color,
  * then to the classic warm amber.
  */
-const colorFor = (n: any): THREE.Color => {
+const colorFor = (n: any, target: THREE.Color): THREE.Color => {
   if (typeof n.color === "string" && /^#?[0-9a-f]{6}$/i.test(n.color)) {
-    return new THREE.Color(n.color.startsWith("#") ? n.color : `#${n.color}`);
+    target.set(n.color.startsWith("#") ? n.color : `#${n.color}`);
+  } else {
+    // Scene-wide emotion palette (theme.ts) — the beam reads the same as the
+    // memory's links: gold joyful, indigo heavy, synapse green neutral.
+    target.set(emotionColorHex(n.emotionalWeight ?? 0));
   }
-  // Scene-wide emotion palette (theme.ts) — the beam reads the same as the
-  // memory's links: gold joyful, indigo heavy, synapse green neutral.
-  return new THREE.Color(emotionColorHex(n.emotionalWeight ?? 0));
+  return target;
 };
 
 /** Approximate a body's visual radius (mirrors nodeObject sizing) for standoff. */
@@ -260,6 +262,7 @@ export function makeSatellites(maxCount = 3): SatelliteSystem {
   const beamFromScratch = new THREE.Vector3();
   const beamDirectionScratch = new THREE.Vector3();
   const beamHitScratch = new THREE.Vector3();
+  const colorScratch = new THREE.Color();
   const activeEntries = slots.map((s) => ({ object: s.probe.group as THREE.Object3D, targetId: 0 }));
   const activeList: { object: THREE.Object3D; targetId: number }[] = [];
   const beaconedIds = new Set<number>();
@@ -395,7 +398,7 @@ export function makeSatellites(maxCount = 3): SatelliteSystem {
         // Guard mode = nothing's cold, so this beacon is sentinel over a heavy hub
         // (calm, steady) rather than rescuing a cooling memory (urgent, bright).
         s.guard = entropy < COLD_THRESHOLD;
-        const col = colorFor(target); // beam follows the memory's emotional color
+        const col = colorFor(target, colorScratch); // beam follows the memory's emotional color
         s.spin += dt;
         const pulse = 0.7 + 0.3 * Math.sin(s.spin * 3);
 
