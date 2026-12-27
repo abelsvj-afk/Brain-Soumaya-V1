@@ -48,7 +48,16 @@ describe("/api/health vs the general rate limiter", () => {
     expect((await fetch(`${base}/api/health`)).status).toBe(200);
   });
 
-  it("rejects malformed limiter configuration instead of disabling the guard", () => {\n    expect(parsePositiveInt("not-a-number", 10)).toBe(10);\n    expect(parsePositiveInt("0", 10)).toBe(10);\n    expect(parsePositiveInt("1.5", 10)).toBe(10);\n    expect(parsePositiveInt("25", 10)).toBe(25);\n    expect(parsePositiveInt(7, 10)).toBe(7);\n    expect(parsePositiveInt(Number.NaN, 10)).toBe(10);\n  });\n\n  it("default general limit is 300/min", () => {
+  it("rejects malformed limiter configuration instead of disabling the guard", () => {
+    expect(parsePositiveInt("not-a-number", 10)).toBe(10);
+    expect(parsePositiveInt("0", 10)).toBe(10);
+    expect(parsePositiveInt("1.5", 10)).toBe(10);
+    expect(parsePositiveInt("25", 10)).toBe(25);
+    expect(parsePositiveInt(7, 10)).toBe(7);
+    expect(parsePositiveInt(Number.NaN, 10)).toBe(10);
+  });
+
+  it("default general limit is 300/min", () => {
     expect(DEFAULT_RATE_LIMIT_MAX).toBe(300);
   });
 });
