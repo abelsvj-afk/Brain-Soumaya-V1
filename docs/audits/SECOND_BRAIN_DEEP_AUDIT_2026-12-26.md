@@ -393,3 +393,13 @@ Additional hot-path fixes on the repair branch:
 
 **Status: IMPLEMENTED — NOT VERIFIED.** Tests, typecheck, and build remain unrun. The separate Great Station organization finding remains open.
 - 2026-12-26: Continued SB-014 channel review. The primary GraphRAG answer prompt still claimed the companion knew the user's entire mind and whole life; corrected it to state that only retrieved memories/documents/summaries and conversation context are available, retrieval may be partial, and missing information must be acknowledged. Updated the golden prompt fixture's corresponding claims and telemetry heading to match the bounded, non-live-tab telemetry contract already implemented in `companionContext.ts`. Commits: prompt `3b267ee2628f593a20952d32059f57d4f16f1d63`; golden fixture `785880ed1ed0d8868b42dad0a1762c7efc95c6e0`; audit update `8e2706e4e7ce5a4ce9555a97a03b6870d5b6e851`. Reviewed the shared agent loop and proactive communication-context entry points; they use the shared companion-context builder, but channel-specific delivery and tool descriptions remain to be checked. No tests/typecheck/build could be run in this environment; the golden test remains unverified.
+
+## Progress snapshot — 2026-12-26
+
+- Total tracked findings: **25** (SB-001 through SB-025).
+- Fully closed with executed verification: **0**. No finding is marked closed because the repository test/build/runtime checks have not been executed in this environment.
+- Implemented source fixes awaiting verification: **6** (SB-008, SB-015, SB-016, SB-023, SB-024, SB-025).
+- Partially implemented, with material work still open: **3** (SB-005, SB-014, SB-020).
+- Not yet implemented / awaiting design, owner decision, or runtime evidence: **16** (SB-001–004, SB-006–007, SB-009–013, SB-017–019, SB-021–022).
+
+These are audit findings, not necessarily nine separate coding tasks: several findings require owner decisions, production evidence, cross-channel design, or browser/device verification rather than a quick source edit. Counts change only when a finding is verified and its acceptance criteria are met.
