@@ -488,3 +488,30 @@ describe("Batch I — enterLiteMode (REG-060 / GH-01)", () => {
     }
   });
 });
+
+
+describe("canScheduleAutonomousHail", () => {
+  const settled = {
+    spaceReady: true, loaded: true, introOpen: false, observatoryOpen: false,
+    observatorySettled: true, legendOpen: false, panelOpen: false, chatOpen: false,
+  };
+
+  it("allows the delayed hail only after every welcome surface has cleared", async () => {
+    const { canScheduleAutonomousHail } = await import("./App.helpers.js");
+    expect(canScheduleAutonomousHail(settled)).toBe(true);
+  });
+
+  it.each([
+    ["space is not ready", { spaceReady: false }],
+    ["data is loading", { loaded: false }],
+    ["intro is open", { introOpen: true }],
+    ["Observatory is open", { observatoryOpen: true }],
+    ["Observatory has not settled", { observatorySettled: false }],
+    ["Legend is open", { legendOpen: true }],
+    ["a dock panel is open", { panelOpen: true }],
+    ["chat is open", { chatOpen: true }],
+  ])("waits when %s", async (_label, override) => {
+    const { canScheduleAutonomousHail } = await import("./App.helpers.js");
+    expect(canScheduleAutonomousHail({ ...settled, ...override })).toBe(false);
+  });
+});
