@@ -61,7 +61,7 @@ export function parsePositiveInt(value: string | number | undefined, fallback: n
   if (typeof value === "number") {
     return Number.isSafeInteger(value) && value > 0 ? value : fallback;
   }
-  if (typeof value !== "string" || !/^\\d+$/.test(value.trim())) return fallback;
+  if (typeof value !== "string" || !/^\d+$/.test(value.trim())) return fallback;
   const parsed = Number(value.trim());
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : fallback;
 }
