@@ -224,6 +224,8 @@ export function makeSubAgents(): SubAgentSystem {
   // stale positionally — only the membership/ordering of the two arrays is allowed to lag by
   // up to 200ms, which is imperceptible for "who's the frontier" / "who's coldest".
   let memRefreshT = 0;
+  const aimScratch = new THREE.Vector3();
+  const directionScratch = new THREE.Vector3();
   let cachedMemories: any[] = [];
   let cachedCooling: any[] = [];
 
@@ -246,12 +248,12 @@ export function makeSubAgents(): SubAgentSystem {
       escort.visible = escortActive;
       if (leaderPos) {
         escortAngle += dt * 0.6;
-        const aim = new THREE.Vector3(
+        const aim = aimScratch.set(
           leaderPos.x + Math.cos(escortAngle) * 26,
           leaderPos.y + 9 + Math.sin(escortAngle * 1.5) * 4,
           leaderPos.z + Math.sin(escortAngle) * 26,
         );
-        const dir = aim.clone().sub(escort.position);
+        const dir = directionScratch.copy(aim).sub(escort.position);
         const dist = dir.length();
         escort.position.addScaledVector(dir.normalize(), Math.min(dist, 320 * dt));
         if (dist > 0.01) escort.lookAt(leaderPos); // keep her nose-to-nose with the flagship
@@ -287,7 +289,7 @@ export function makeSubAgents(): SubAgentSystem {
             }
           }
           if (nearest && best < 900) {
-            aim = nearest.clone();
+            aim = aimScratch.copy(nearest);
             u.status = "Intercepting a drifter";
             u.targetLabel = null;
           }
@@ -296,11 +298,10 @@ export function makeSubAgents(): SubAgentSystem {
         if (!aim && target) {
           angle[u.id] += dt * (u.id === "scout" ? 0.5 : 0.3);
           const r = 26 + (target.mass ?? 0.3) * 10;
-          const tp = vecOf(target);
-          aim = new THREE.Vector3(
-            tp.x + Math.cos(angle[u.id]) * r,
-            tp.y + Math.sin(angle[u.id] * 0.7) * r * 0.5,
-            tp.z + Math.sin(angle[u.id]) * r,
+          aim = aimScratch.set(
+            (target.x ?? 0) + Math.cos(angle[u.id]) * r,
+            (target.y ?? 0) + Math.sin(angle[u.id] * 0.7) * r * 0.5,
+            (target.z ?? 0) + Math.sin(angle[u.id]) * r,
           );
           u.status = u.id === "scout" ? `Surveying "${target.label}"` : `Guarding "${target.label}"`;
         }
@@ -311,7 +312,7 @@ export function makeSubAgents(): SubAgentSystem {
           continue;
         }
         u.craft.visible = true;
-        const dir = aim.clone().sub(u.craft.position);
+        const dir = directionScratch.copy(aim).sub(u.craft.position);
         const dist = dir.length();
         u.craft.position.addScaledVector(dir.normalize(), Math.min(dist, 260 * dt));
         if (dist > 0.01) u.craft.lookAt(aim);
@@ -334,13 +335,12 @@ export function makeSubAgents(): SubAgentSystem {
         craft.visible = true;
         tenderAngle[i]! += dt * 0.7;
         const r = 20 + (tgt.mass ?? 0.3) * 8;
-        const tp = vecOf(tgt);
-        const aim = new THREE.Vector3(
-          tp.x + Math.cos(tenderAngle[i]!) * r,
-          tp.y + Math.sin(tenderAngle[i]! * 1.3) * r * 0.5,
-          tp.z + Math.sin(tenderAngle[i]!) * r,
+        const aim = aimScratch.set(
+          (tgt.x ?? 0) + Math.cos(tenderAngle[i]!) * r,
+          (tgt.y ?? 0) + Math.sin(tenderAngle[i]! * 1.3) * r * 0.5,
+          (tgt.z ?? 0) + Math.sin(tenderAngle[i]!) * r,
         );
-        const dir = aim.clone().sub(craft.position);
+        const dir = directionScratch.copy(aim).sub(craft.position);
         const dist = dir.length();
         craft.position.addScaledVector(dir.normalize(), Math.min(dist, 240 * dt));
         if (dist > 0.01) craft.lookAt(aim);
