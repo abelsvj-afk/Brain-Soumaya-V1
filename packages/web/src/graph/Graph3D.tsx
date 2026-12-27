@@ -12,7 +12,7 @@ import ForceGraph3D from "react-force-graph-3d";
 import * as THREE from "three";
 // Pure helpers (link LOD, figurine building, GPU disposal) live in graph3dHelpers.ts
 // (Post-MVP D4 split); behaviour unchanged.
-import { LINK_LOD_MIN, LINK_LOD_ZOOM, LINK_LOD_CUTOFF, linkEnd, linkKey, linkDrawWidth, isNodeLit, updateFigurine, disposeObject3D, isNodeCacheEntryValid, shouldApplyPixelRatio, highlightMaterialState, computeGlowFar, pickNearestIds } from "./graph3dHelpers.js";
+import { LINK_LOD_MIN, LINK_LOD_ZOOM, LINK_LOD_CUTOFF, linkEnd, linkKey, linkDrawWidth, isNodeLit, updateFigurine, disposeObject3D, isNodeCacheEntryValid, shouldApplyPixelRatio, highlightMaterialState, computeGlowFar, pickNearestIds, selectWorkNodes } from "./graph3dHelpers.js";
 import { CurvedLinkGeometryCache, type LinkPositions } from "./linkTube.js";
 import {
   createZoomSettleScheduler,
@@ -559,8 +559,10 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
   // Mirror the cluster into a ref so the render loop can scope Soumaya + the fleet to the
   // VISIBLE bodies only (she shouldn't fly off to tend things hidden by a lens/category view).
   const clusterRef = useRef<Set<number> | null>(null);
+  const workNodesRef = useRef<any[]>(data.nodes as any[]);
   useEffect(() => {
     clusterRef.current = cluster;
+    workNodesRef.current = selectWorkNodes(dataRef.current.nodes as any[], cluster);
     recomputeDetailedLinksRef.current();
   }, [cluster]);
   // Hover wins; otherwise the selected node drives the highlight (mobile = no hover).
@@ -764,6 +766,7 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
   const orbitsRef = useRef(makeOrbitSystem());
   useEffect(() => {
     dataRef.current = data;
+    workNodesRef.current = selectWorkNodes(data.nodes as any[], clusterRef.current);
     const liveIds = new Set((data.nodes as any[]).map((n) => n.id));
     for (const [id, entry] of nodeThreeObjCacheRef.current) {
       if (!liveIds.has(id)) {
@@ -2177,12 +2180,8 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
         bloomRef.current.strength += (target - bloomRef.current.strength) * Math.min(1, dt * 3);
       }
 
-      // Scope Soumaya + the fleet to the VISIBLE bodies when a lens/category view is active —
-      // she can't work on things a lens is hiding. No cluster → the whole galaxy, as before.
-      const _cl = clusterRef.current;
-      const workNodes = _cl && _cl.size
-        ? (dataRef.current.nodes as any[]).filter((n: any) => _cl.has(n.id))
-        : (dataRef.current.nodes as any[]);
+      // Rebuilt on graph-data/lens changes, not on every animation frame.
+      const workNodes = workNodesRef.current;
 
       // Beacons launch from the station/ship, so hand the satellites their world positions.
       const stationWorld = stationObjRef.current
