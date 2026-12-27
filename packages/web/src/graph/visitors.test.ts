@@ -33,7 +33,7 @@ describe("visitor animation hot path", () => {
 
     visitors.update(0.1, nodes);
 
-    const after = craft.position.distanceTo({ x: target.x + 60, y: target.y + 30, z: target.z + 60 });
+    const after = craft.position.distanceTo(new THREE.Vector3(target.x + 60, target.y + 30, target.z + 60));
     expect(after).toBeLessThan(before);
   });
 });
