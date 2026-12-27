@@ -127,13 +127,17 @@ export interface VisitorHazard {
   positions: THREE.Vector3[];
 }
 
+export interface ActiveVisitor {
+  object: THREE.Object3D;
+  targetId: number | null;
+  variantName: string;
+}
+
 export interface VisitorSystem {
   group: THREE.Group;
   update: (dt: number, nodes: any[], hazard?: VisitorHazard) => void;
-  /** Visible craft currently in the sandbox (for the "jump to visitor" button).
-   *  IM-19: carries the variant's name so the shell can identify the craft
-   *  in-scene instead of leaving it anonymous. */
-  getActive: () => { object: THREE.Object3D; targetId: number | null; variantName: string }[];
+  /** Reused active-visitor snapshot; callers should consume it synchronously. */
+  getActive: () => ActiveVisitor[];
 }
 
 /** How close a beacon must get before a drifter panics and bolts. */
@@ -149,6 +153,15 @@ export function makeVisitors(maxConcurrent = 3, onVisit?: OnVisit): VisitorSyste
     slots.push({ craft, phase: "idle", targetId: null, loiter: 0, angle: 0, exit: new THREE.Vector3(), variant: NEUTRAL });
   }
   let spawnTimer = 8; // first visitor a few seconds in
+  // Reuse both the returned list and its per-slot records: Graph3D reads this every
+  // animation frame for hazard positions and the visitor-follow control.
+  const activeEntries: ActiveVisitor[] = slots.map((s) => ({
+    object: s.craft.group,
+    targetId: null,
+    variantName: s.variant.name,
+  }));
+  const activeList: ActiveVisitor[] = [];
+
   // Per-slot target lookup used to be a full `nodes.find()` linear scan every frame for
   // every slot. Node identities are stable and mutated in place by the orbit system, so
   // caching id->node here stays positionally fresh even though the Map itself is only
@@ -327,10 +340,18 @@ export function makeVisitors(maxConcurrent = 3, onVisit?: OnVisit): VisitorSyste
     }
   };
 
-  const getActive = () =>
-    slots
-      .filter((s) => s.phase !== "idle" && s.craft.group.visible)
-      .map((s) => ({ object: s.craft.group as THREE.Object3D, targetId: s.targetId, variantName: s.variant.name }));
+  const getActive = (): ActiveVisitor[] => {
+    activeList.length = 0;
+    for (let i = 0; i < slots.length; i++) {
+      const s = slots[i]!;
+      if (s.phase === "idle" || !s.craft.group.visible) continue;
+      const entry = activeEntries[i]!;
+      entry.targetId = s.targetId;
+      entry.variantName = s.variant.name;
+      activeList.push(entry);
+    }
+    return activeList;
+  };
 
   return { group, update, getActive };
 }
