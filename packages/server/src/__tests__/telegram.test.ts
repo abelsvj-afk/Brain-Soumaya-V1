@@ -117,6 +117,25 @@ describe("telegram multi-brain routing", () => {
     expect(new TelegramLinksRepo(handle).all()).toHaveLength(1);
   });
 
+  it("reconciles unknown rows from the earlier migration on a later startup", () => {
+    handle.sqlite.prepare(
+      `INSERT INTO telegram_links (chat_id, space_id, space_name, chat_type) VALUES (?, ?, ?, 'unknown')`,
+    ).run(99, "previously-migrated-private", "private");
+    handle.sqlite.prepare(
+      `INSERT INTO telegram_links (chat_id, space_id, space_name, chat_type) VALUES (?, ?, ?, 'unknown')`,
+    ).run(-10099, "previously-migrated-group", "group");
+
+    migrateSchema(handle.sqlite);
+
+    const rows = handle.sqlite.prepare(
+      `SELECT chat_id, chat_type FROM telegram_links WHERE chat_id IN (99, -10099) ORDER BY chat_id DESC`,
+    ).all() as { chat_id: number; chat_type: string }[];
+    expect(rows).toEqual([
+      { chat_id: 99, chat_type: "private" },
+      { chat_id: -10099, chat_type: "unknown" },
+    ]);
+  });
+
   it("keeps legacy links with unknown chat type out of reads and digest delivery", async () => {
     handle.sqlite.prepare(
       `INSERT INTO telegram_links (chat_id, space_id, space_name) VALUES (?, ?, ?)`,
