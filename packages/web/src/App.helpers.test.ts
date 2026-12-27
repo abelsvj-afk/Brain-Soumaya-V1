@@ -496,9 +496,8 @@ describe("canScheduleAutonomousHail", () => {
     observatorySettled: true, legendOpen: false, panelOpen: false, chatOpen: false,
   };
 
-  it("allows the delayed hail only after every welcome surface has cleared", async () => {
-    const { canScheduleAutonomousHail } = await import("./App.helpers.js");
-    expect(canScheduleAutonomousHail(settled)).toBe(true);
+  it("allows the delayed hail only after every welcome surface has cleared", () => {
+    expect(helpers.canScheduleAutonomousHail(settled)).toBe(true);
   });
 
   it.each([
@@ -510,8 +509,7 @@ describe("canScheduleAutonomousHail", () => {
     ["Legend is open", { legendOpen: true }],
     ["a dock panel is open", { panelOpen: true }],
     ["chat is open", { chatOpen: true }],
-  ])("waits when %s", async (_label, override) => {
-    const { canScheduleAutonomousHail } = await import("./App.helpers.js");
-    expect(canScheduleAutonomousHail({ ...settled, ...override })).toBe(false);
+  ])("waits when %s", (_label, override) => {
+    expect(helpers.canScheduleAutonomousHail({ ...settled, ...override })).toBe(false);
   });
 });
