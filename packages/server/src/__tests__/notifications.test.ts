@@ -180,7 +180,7 @@ describe("producers — real away-events land in the store", () => {
       } as AppContext;
       const sent: { chatId: number; text: string }[] = [];
       const send = async (chatId: number, text: string) => void sent.push({ chatId, text });
-      await handleTelegramUpdate(ctx, { message: { chat: { id: 9 }, text: "/link alice alicepass" } }, send);
+      await handleTelegramUpdate(ctx, { message: { chat: { id: 9, type: "private" }, text: "/link alice alicepass" } }, send);
       const spaceId = new TelegramLinksRepo(handle).get(9)!.spaceId;
 
       expect(await sendDailyDigests(ctx, send)).toBe(1);
