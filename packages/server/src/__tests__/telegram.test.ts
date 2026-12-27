@@ -90,7 +90,7 @@ describe("telegram multi-brain routing", () => {
     expect(new TelegramLinksRepo(handle).all()).toHaveLength(0);
   });
 
-  it("migrates pre-existing Telegram links to unknown rather than trusting them", async () => {
+  it("classifies positive legacy chat IDs as private and group IDs as unknown", async () => {
     handle.sqlite.exec(`
       DROP TABLE telegram_links;
       CREATE TABLE telegram_links (
