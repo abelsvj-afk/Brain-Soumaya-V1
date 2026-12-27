@@ -154,9 +154,10 @@ Commits:
 Work was paused on new audit findings to correct four issues identified during review.
 
 1. **Backup manifest inventory:** added `telegram_link_attempts` as an included `may-be-empty` application-state table and advanced the pinned inventory to v12. Without this entry, the strict manifest census rejects backups because the new throttle table exists in the database but is absent from the inventory.
-2. **Legacy Telegram link migration:** existing positive `chat_id` values are classified as `private`; zero/negative IDs remain `unknown`. The reconciliation runs on every startup, not only when the column is first added, so databases that already ran the earlier fail-closed migration are repaired too. Regression coverage checks both fresh legacy migration and rows left `unknown` by the previous migration.
+2. **Legacy Telegram link migration:** existing positive `chat_id` values are classified as `private`; zero/negative IDs remain `unknown`. The reconciliation runs on every startup and rewrites every row from its ID: positive IDs become `private`; zero/negative IDs become `unknown`. This also repairs databases that already ran the earlier fail-closed migration and corrects any incorrectly classified non-positive row. Regression coverage checks positive, zero, negative, and previously migrated rows.
 3. **Rate-limit test syntax:** replaced literal escaped `\\n` sequences in `healthRateLimit.test.ts` with actual source line breaks.
 4. **Telegram test fixtures:** updated valid Telegram test updates to include `chat.type: "private"`, and updated every direct `TelegramLinksRepo.link()` test call to pass `"private"`. The two intentional negative security fixtures remain negative: one sends a group/supergroup type, and one omits `chat.type` to verify fail-closed behavior.
+5. **Backup regression assertions:** updated the backup inventory test for 158 named / 157 included tables and inventory version 12, asserted that `telegram_link_attempts` is in the manifest with a zero-row count, and updated the verifier's expected checked-table count to 157. Corrected the inventory header and current totals while preserving historical v10 totals.
 
 The December 26 repair branch was not merged or cherry-picked. In particular, no `Graph3D.tsx` changes were brought across; the reported hook-order violation remains excluded from this branch.
 
@@ -164,7 +165,9 @@ The December 26 repair branch was not merged or cherry-picked. In particular, no
 
 Relevant repair commits include:
 - `98b0c64` backup inventory v12
-- `1e7ab26`, `eef1170`, `7b377bb` legacy Telegram-link migration
+- `e77f0a8`, `6533b09`, `24a589b` backup inventory/manifest regression assertions
+- `1b2bbc2`, `9e90e5c`, `838fd87` inventory documentation/version totals
+- `1e7ab26`, `eef1170`, `7b377bb`, `3169ee4` legacy Telegram-link migration
 - `df4866a`, `3c2a33e` rate-limit test line-break repair
-- `21d85c1`, `b6d0ec2`, `0242d3e` migration regression coverage
+- `21d85c1`, `b6d0ec2`, `0242d3e`, `22687b6` migration regression coverage
 - `839d257`, `718ca3e`, `43c3978`, `2299ad7`, `ba5f489`, `6d6d38f`, `5ef0c8a` Telegram test fixture corrections
