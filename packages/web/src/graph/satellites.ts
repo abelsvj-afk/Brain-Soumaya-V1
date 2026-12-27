@@ -35,7 +35,6 @@ export const SATELLITE_LORE =
  *  threshold the ❄️ badge, the Browse cooling filter and the daily quest all use. */
 const COLD_THRESHOLD = COOLING_ENTROPY;
 
-const vecOf = (n: any): THREE.Vector3 => new THREE.Vector3(n.x ?? 0, n.y ?? 0, n.z ?? 0);
 
 /** How "heavy a hub" a memory is — what the fleet guards when nothing is cold. */
 const hubWeight = (n: any): number => (n.mass ?? 0) * 2 + (n.degree ?? 0) * 0.3;
