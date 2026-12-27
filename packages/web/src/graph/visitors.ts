@@ -156,6 +156,13 @@ export function makeVisitors(maxConcurrent = 3, onVisit?: OnVisit): VisitorSyste
   let idMapT = 0;
   let idMap = new Map<number, any>();
 
+  // The update loop runs every animation frame. Reuse these scratch vectors across
+  // visitor slots instead of allocating target/direction/wanted-position vectors per
+  // active craft per frame. They are consumed synchronously and never escape update().
+  const targetPosition = new THREE.Vector3();
+  const wantedPosition = new THREE.Vector3();
+  const direction = new THREE.Vector3();
+
   const spawn = (nodes: any[], hazard?: VisitorHazard) => {
     const slot = slots.find((s) => s.phase === "idle");
     if (!slot) return;
@@ -268,13 +275,16 @@ export function makeVisitors(maxConcurrent = 3, onVisit?: OnVisit): VisitorSyste
         }
 
         const target = s.targetId != null ? idMap.get(s.targetId) ?? null : null;
-        const tp = target && target.x != null ? vecOf(target) : null;
+        const hasTargetPosition = !!target && target.x != null;
+        if (hasTargetPosition) {
+          targetPosition.set(target.x ?? 0, target.y ?? 0, target.z ?? 0);
+        }
 
-        if (s.phase === "leave" || !tp) {
+        if (s.phase === "leave" || !hasTargetPosition) {
           // Cruise outward, then despawn.
-          const dir = s.exit.clone().sub(g.position);
-          const d = dir.length();
-          g.position.addScaledVector(dir.normalize(), Math.min(d, 120 * dt));
+          direction.copy(s.exit).sub(g.position);
+          const d = direction.length();
+          g.position.addScaledVector(direction.normalize(), Math.min(d, 120 * dt));
           g.lookAt(s.exit);
           if (d < 60 || g.position.length() > 2400) {
             s.phase = "idle";
@@ -284,11 +294,11 @@ export function makeVisitors(maxConcurrent = 3, onVisit?: OnVisit): VisitorSyste
         }
 
         if (s.phase === "arrive") {
-          const want = tp.clone().add(new THREE.Vector3(60, 30, 60));
-          const dir = want.clone().sub(g.position);
-          const d = dir.length();
-          g.position.addScaledVector(dir.normalize(), Math.min(d, 140 * dt));
-          g.lookAt(tp);
+          wantedPosition.copy(targetPosition).add(new THREE.Vector3(60, 30, 60));
+          direction.copy(wantedPosition).sub(g.position);
+          const d = direction.length();
+          g.position.addScaledVector(direction.normalize(), Math.min(d, 140 * dt));
+          g.lookAt(targetPosition);
           if (d < 12) {
             s.phase = "loiter";
             // It has arrived — record the visit (the memory + which craft type).
@@ -301,11 +311,11 @@ export function makeVisitors(maxConcurrent = 3, onVisit?: OnVisit): VisitorSyste
           s.loiter -= dt;
           s.angle += dt * 0.5;
           g.position.set(
-            tp.x + Math.cos(s.angle) * 70,
-            tp.y + Math.sin(s.angle * 0.6) * 24,
-            tp.z + Math.sin(s.angle) * 70,
+            targetPosition.x + Math.cos(s.angle) * 70,
+            targetPosition.y + Math.sin(s.angle * 0.6) * 24,
+            targetPosition.z + Math.sin(s.angle) * 70,
           );
-          g.lookAt(tp);
+          g.lookAt(targetPosition);
           if (s.loiter <= 0) {
             s.phase = "leave";
             s.exit.copy(g.position).normalize().multiplyScalar(2600);
