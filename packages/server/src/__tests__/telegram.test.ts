@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { createHash } from "node:crypto";
-import { createDb, type DbHandle } from "../db/client.js";
+import { createDb, migrateSchema, type DbHandle } from "../db/client.js";
 import { HashEmbeddingProvider } from "../embeddings/hash.js";
 import { HeuristicProvider } from "../llm/heuristic.js";
 import { EMBED_DIM } from "../db/vec.js";
@@ -48,6 +48,28 @@ describe("telegram multi-brain routing", () => {
     await handleTelegramUpdate(ctx, groupUpdate("supergroup"), send);
     expect(outbox).toHaveLength(0);
     expect(new TelegramLinksRepo(handle).get(-100123)).toBeUndefined();
+    expect(new TelegramLinksRepo(handle).all()).toHaveLength(0);
+  });
+
+  it("migrates pre-existing Telegram links to unknown rather than trusting them", async () => {
+    handle.sqlite.exec(`
+      DROP TABLE telegram_links;
+      CREATE TABLE telegram_links (
+        chat_id INTEGER PRIMARY KEY,
+        space_id TEXT NOT NULL,
+        space_name TEXT NOT NULL,
+        last_digest_date TEXT,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+      INSERT INTO telegram_links (chat_id, space_id, space_name)
+      VALUES (88, 'old-space', 'old-brain');
+    `);
+    migrateSchema(handle.sqlite);
+    const row = handle.sqlite.prepare(
+      `SELECT chat_type FROM telegram_links WHERE chat_id = 88`,
+    ).get() as { chat_type: string };
+    expect(row.chat_type).toBe("unknown");
+    expect(new TelegramLinksRepo(handle).get(88)).toBeUndefined();
     expect(new TelegramLinksRepo(handle).all()).toHaveLength(0);
   });
 
