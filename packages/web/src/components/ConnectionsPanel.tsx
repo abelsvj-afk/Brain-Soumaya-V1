@@ -12,6 +12,7 @@ import {
 } from "../api/client.js";
 import { pushToast } from "./Toasts.js";
 import { ConfirmDialog } from "./ConfirmDialog.js";
+import { useDialogA11y } from "../hooks/useDialogA11y.js";
 import { playSfx } from "../graph/sfx.js";
 
 /**
@@ -163,8 +164,13 @@ export function ConnectionsPanel({
     }
   };
 
+  // Deep-dive job 9a: Escape closes the panel and focus returns to the
+  // opener (standard useDialogA11y behavior; this panel had neither).
+  const overlayRef = useRef<HTMLDivElement>(null);
+  useDialogA11y(overlayRef, onClose);
+
   return (
-    <div className="connections-overlay" role="dialog" aria-label="Suggested connections">
+    <div className="connections-overlay" role="dialog" aria-label="Suggested connections" ref={overlayRef}>
       <div className="connections-card">
         <header className="connections-head">
           <h2>🔗 Connections</h2>

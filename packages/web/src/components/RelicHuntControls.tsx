@@ -44,12 +44,12 @@ export function RelicHuntControls({
   };
 
   return (
-    <p className="worlds-surface-fallback">
+    <p className="worlds-glimmer-row">
       Something glimmers {glimmer}.{" "}
-      <button type="button" onClick={onLookCloser} disabled={settling}>
+      <button type="button" className="worlds-surface-back" onClick={onLookCloser} disabled={settling}>
         {settling ? "Settling beside it…" : "Look closer"}
       </button>{" "}
-      <button type="button" onClick={() => void feel()} disabled={scanning}>
+      <button type="button" className="worlds-surface-back" onClick={() => void feel()} disabled={scanning}>
         {scanning ? "Feeling…" : "Feel for it"}
       </button>
       {stirring && <span style={{ display: "block", marginTop: "0.3rem" }}>{stirringLine(stirring)}</span>}

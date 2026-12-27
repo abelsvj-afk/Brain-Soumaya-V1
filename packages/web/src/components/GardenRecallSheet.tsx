@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { useDialogA11y } from "../hooks/useDialogA11y.js";
 import { gradeReviewDetailed, type GradeResult } from "../api/features.js";
 
 /**
@@ -54,6 +55,17 @@ export function GardenRecallSheet({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<(GradeResult & { remembered: boolean }) | null>(null);
+  // Deep-dive job 9a: Escape closes the sheet (both its faces share the
+  // ref), focus returns to the opener. On the unanswered pod face Escape
+  // means "Not today" — the parent's onClose is the caught path (it drops
+  // the pod from due reviews), so Esc must not call it before a grade.
+  // While a grade is in flight Escape does nothing, like the buttons.
+  const sheetRef = useRef<HTMLDivElement>(null);
+  useDialogA11y(sheetRef, () => {
+    if (busy) return;
+    if (result) onClose();
+    else onNotToday();
+  });
 
   const grade = async (remembered: boolean) => {
     setBusy(true);
@@ -75,7 +87,7 @@ export function GardenRecallSheet({
         ? ` It ripens again in about ${result.nextIntervalDays} day${result.nextIntervalDays === 1 ? "" : "s"}.`
         : "";
     return (
-      <div className="garden-sheet" role="dialog" aria-label="Seed pod caught">
+      <div className="garden-sheet" role="dialog" aria-label="Seed pod caught" ref={sheetRef}>
         <h3>🌼 It blooms{where}</h3>
         <p className="garden-sheet-quiet">
           {result.remembered ? "Held onto — that memory is stronger now." : "Seen again — it'll come back a little sooner."}
@@ -92,7 +104,7 @@ export function GardenRecallSheet({
   }
 
   return (
-    <div className="garden-sheet" role="dialog" aria-label="A seed pod">
+    <div className="garden-sheet" role="dialog" aria-label="A seed pod" ref={sheetRef}>
       <div className="garden-sheet-head">
         <h3>✨ {recallPrompt(memory.id, memory.label)}</h3>
       </div>

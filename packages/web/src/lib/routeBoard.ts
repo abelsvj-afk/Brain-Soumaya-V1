@@ -23,6 +23,9 @@ export const WORLD_CHART: readonly {
   name: string;
   blurb: string;
   gated?: boolean;
+  /** For a world the board shows while its gate is closed (People, job 16):
+   *  the plain rule that opens it, printed on the locked row. */
+  lockedNote?: string;
 }[] = [
   { key: "home", name: "Home", blurb: "Your galaxy — every memory, always here." },
   {
@@ -44,6 +47,10 @@ export const WORLD_CHART: readonly {
     key: "people",
     name: "The People",
     blurb: "The people of your life, gathered warm — who is with you, and what do you owe each other.",
+    // The server's rule (TravelRepo.peopleGateOpen): ≥3 people with ≥2
+    // linked memories each, plus ≥1 memory shared between two of them.
+    lockedNote:
+      "Opens when three people in your galaxy each have two or more linked memories, and one memory is shared between two of them.",
   },
   {
     key: FADED_WARD_WORLD_KEY,
@@ -118,6 +125,12 @@ export interface RouteEntry {
   blurb: string;
   isCurrent: boolean;
   options: RouteOption[];
+  /** Job 16: shown on the board while its gate is closed (People only) —
+   *  the row carries the opening rule and NO travel options, so a new
+   *  player learns how it opens before ever being refused. The secret
+   *  story worlds and Eternity stay unlisted until their gates open. */
+  locked?: boolean;
+  lockNote?: string;
 }
 
 /** Fuel the server charges for one leg of this kind from `origin` to `destination` — the shared `warpCost` (it follows
@@ -139,16 +152,18 @@ function option(kind: TravelKind, origin: string, world: string, balance: number
 
 export function buildRouteBoard(state: TravelState): RouteEntry[] {
   // The People gate (P3-3, Q1) is the server's verdict, read from its
-  // travel state: the board offers People only when the server says the
-  // gate is open — never on the client's own guess. A missing flag (an
-  // older server) reads as closed. The one exception is being there:
-  // if the traveller is already in People, the entry stays, so the
-  // board never hides the world they are standing in.
+  // travel state — never the client's own guess. A missing flag (an
+  // older server) reads as closed. Job 16 changed what "closed" means
+  // on the board: People now stays listed as a LOCKED row carrying the
+  // opening rule (and no travel options) instead of vanishing, so a new
+  // player can learn how it opens without first flying into a refusal.
+  // Being there still keeps the entry, as before. The secret story
+  // worlds and Eternity keep the old behavior — unlisted until open.
   // Eternity's world is GATED (B-01): the board offers it only when the
   // server says the gate stands open (eternityReachable) — the board
   // never offers a journey the server would refuse.
   const chart = WORLD_CHART.filter((w) => {
-    if (w.key === "people") return state.peopleGateOpen === true || state.currentWorld === "people";
+    if (w.key === "people") return true;
     if (w.key === FOLDED_LETTER_WORLD_KEY) return state.foldedLetterGateOpen === true || state.currentWorld === FOLDED_LETTER_WORLD_KEY;
     if (w.key === LONG_MORNING_WORLD_KEY) return state.longMorningGateOpen === true || state.currentWorld === LONG_MORNING_WORLD_KEY;
     if (w.key === YARD_WORLD_KEY) return state.yardGateOpen === true || state.currentWorld === YARD_WORLD_KEY;
@@ -162,12 +177,17 @@ export function buildRouteBoard(state: TravelState): RouteEntry[] {
   });
   return chart.map((w) => {
     const isCurrent = state.currentWorld === w.key;
+    const locked = w.key === "people" && !isCurrent && state.peopleGateOpen !== true;
     return {
       world: w.key,
       name: w.name,
       blurb: w.blurb,
       isCurrent,
-      options: isCurrent ? [] : [option("warp", state.currentWorld, w.key, state.fuel.fuel), option("drift", state.currentWorld, w.key, state.fuel.fuel)],
+      ...(locked ? { locked: true, lockNote: w.lockedNote } : {}),
+      options:
+        isCurrent || locked
+          ? []
+          : [option("warp", state.currentWorld, w.key, state.fuel.fuel), option("drift", state.currentWorld, w.key, state.fuel.fuel)],
     };
   });
 }

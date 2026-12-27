@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useDialogA11y } from "../hooks/useDialogA11y.js";
 import { EARN_MIND, EARN_MIND_DAILY_CAP } from "@brain/shared";
 import type { GraphData, GraphNode } from "@brain/shared";
 import { search, type SearchHit } from "../api/client.js";
@@ -124,8 +125,13 @@ export function GardenTendSheet({
       ? "A visit earns no fuel — just warmth."
       : `Tending with an edit or a link earns +${EARN_MIND} fuel as Mind work (up to ${EARN_MIND_DAILY_CAP} paid tends a day).`;
 
+  // Deep-dive job 9a: Escape closes the sheet, focus returns to the opener.
+  const sheetRef = useRef<HTMLDivElement>(null);
+  useDialogA11y(sheetRef, onClose);
+
   return (
     <div
+      ref={sheetRef}
       role="dialog"
       aria-label={`Tend ${node.label}`}
       style={{

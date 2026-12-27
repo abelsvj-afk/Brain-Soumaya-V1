@@ -10,7 +10,8 @@ import {
   COGNITIVE_META,
   type NodeType,
 } from "@brain/shared";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useDialogA11y } from "../hooks/useDialogA11y.js";
 import { TYPE_COLORS, emotionHex, isColorblind } from "../graph/theme.js";
 import { FLEET } from "../graph/fleet.js";
 import { THOUGHT_SOURCE_COLOR } from "@brain/shared";
@@ -47,6 +48,11 @@ const TYPE_MEANING: Record<NodeType, string> = {
 };
 
 export function Legend({ onClose }: { onClose: () => void }) {
+  // Deep-dive job 9a: Escape closes the legend and focus returns to the
+  // opener — the standard dialog behavior every other overlay gets from
+  // this hook (the legend had neither: nine Esc presses did nothing).
+  const overlayRef = useRef<HTMLDivElement>(null);
+  useDialogA11y(overlayRef, onClose);
   // Re-render when the colorblind palette is toggled so swatches + names stay honest.
   const [, bump] = useState(0);
   useEffect(() => {
@@ -61,7 +67,7 @@ export function Legend({ onClose }: { onClose: () => void }) {
     heavy: { color: emotionHex("heavy"), name: cb ? "Orange" : "Indigo" },
   };
   return (
-    <div className="legend-overlay" role="dialog" aria-label="Galaxy legend" onClick={onClose}>
+    <div className="legend-overlay" role="dialog" aria-label="Galaxy legend" onClick={onClose} ref={overlayRef}>
       <div className="legend-card" onClick={(e) => e.stopPropagation()}>
         <header className="legend-head">
           <h2>🗺️ Reading your galaxy</h2>

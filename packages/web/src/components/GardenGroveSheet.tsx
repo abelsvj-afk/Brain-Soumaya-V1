@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useDialogA11y } from "../hooks/useDialogA11y.js";
 import type { GraphNode } from "@brain/shared";
 import { askChat, deleteNode, ingestText } from "../api/client.js";
 import { linkToJourney } from "../api/journeys.js";
@@ -109,8 +110,12 @@ export function GardenGroveSheet({
     grove.status === "paused" ? "Resting under mist" : grove.status === "done" ? "Completed" : "Growing";
   const open = missions.filter((m) => !doneIds.has(m.id));
 
+  // Deep-dive job 9a: Escape closes the sheet, focus returns to the opener.
+  const sheetRef = useRef<HTMLDivElement>(null);
+  useDialogA11y(sheetRef, onClose);
+
   return (
-    <div className="garden-sheet" role="dialog" aria-label={`${grove.title} grove`}>
+    <div className="garden-sheet" role="dialog" aria-label={`${grove.title} grove`} ref={sheetRef}>
       <div className="garden-sheet-head">
         <div>
           <h3>

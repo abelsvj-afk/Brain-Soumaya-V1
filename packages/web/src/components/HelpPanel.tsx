@@ -239,20 +239,30 @@ const CATEGORIES: {
     ]
   },
   {
-    // Verb 1 (Tend a plot) — the game loop's Help home. Copy is verbatim
+    // The game loop's Help home. Verb 1 (Tend a plot) copy is verbatim
     // from the game-loop design of record
     // (~/workspace/soumaya-readonly-audit/GAME-LOOP-FOUR-VERBS-2026-10-26.md,
-    // "Help menu" section). Only the two cards for the built verb are here:
-    // the overview, and Tend. Resurface, Commission, and Relic cards come
-    // with their verbs — they are designed, not built.
+    // "Help menu" section). Deep-dive job 16 widened the section to every
+    // built feature and removed the "Resurface a memory in Deep Past"
+    // claim: that verb was designed, never built — there is no such
+    // action in Deep Past (checked: the Deep Past offers descent and
+    // exploration only). Every card below describes the feature as it
+    // works today; no fuel prices, earn rates, or gate requirements
+    // beyond what the game itself prints are quoted.
     id: "play",
     title: "🎮 Playing the game",
     icon: "🎮",
-    desc: "Soumaya is a second brain first and a game second. These are the four things you can actually do inside the worlds — and what each one does to your real memories.",
+    desc: "Soumaya is a second brain first and a game second. Here's what you can actually do inside the worlds — and what each one does to your real memories.",
     items: [
       { icon: "⌨️", title: "Moving around with a keyboard", body: "Inside a world: arrow keys or A and D turn the view, W and S move closer and back, Shift with the up or down arrow tilts, F flies to the middle of the view, and R puts the view back.", tags: ["keyboard", "keys", "wasd", "arrows", "move", "fly", "computer", "laptop"] },
-      { icon: "🎮", title: "The four verbs", body: "There are four things you can do inside the worlds. Tend a plot in Growing Place. Resurface a memory in Deep Past. Take a commission at the Station. Find a relic anywhere. Each one is a real action on your real memories — never just an animation. Do them in any order, or ignore them entirely; your brain works fine without them.", tags: ["verbs", "game", "play", "worlds", "tend", "resurface", "commission", "relic"] },
+      { icon: "🎮", title: "Playing inside the worlds", body: "The worlds are places your memories live, and there are real things to do in them. Tend a plot in the Growing Place. Travel between worlds and hunt the relics that glimmer there. Take work from the Station's board. Meet the Captains, read the Book, and stand with the fleet when it defends your sky. Each one is a real action on your real memories — never just an animation. Do them in any order, or ignore them entirely; your brain works fine without them.", tags: ["play", "game", "worlds", "overview", "tend", "travel", "relic", "commission", "captains", "book", "defense"] },
       { icon: "🌱", title: "Tend a plot", body: "In Growing Place, every plot is one of your memories and every path is a link between two. Soumaya suggests three plots that have gone quiet. Pick one and tend it: add a line, link it to another memory, or just sit with it. The plot warms and glows. Tending with an edit earns fuel like Mind work. Just visiting warms the plot but earns nothing — so looking is never farmed.", tags: ["tend", "garden", "growing place", "plot", "warm", "cooling", "fuel"], tryIt: { label: "🌱 Travel to Growing Place", action: { kind: "travel", value: "growing-place" } } },
+      { icon: "🧳", title: "Travel and fuel", body: "The Travel board (Tools → Travel) lists the worlds and what each trip takes. Warp gets you there in moments and burns fuel — farther worlds burn more. Drift is always free, but the crossing takes longer. Either way, you can change your mind shortly after setting out, free. Fuel isn't bought: you earn it by using your brain — adding and tending memories, reviewing what's due, finding things. A world whose gate is closed says right on its row what opens it.", tags: ["travel", "warp", "drift", "fuel", "worlds", "board", "journey"], tryIt: { label: "🧳 Travel to the Great Station", action: { kind: "travel", value: "great-station" } } },
+      { icon: "✨", title: "Finding and holding relics", body: "Old things rest in the worlds. When one is near, a row appears over the world — “Something glimmers…” Look closer to settle beside it, or feel for it to test the trail; stay with the moment and the relic is yours. Sometimes a stirring is already astir — a trail that was charted for you — and the row says so. Everything you find is held in your Codex, in the Relics section, with its story.", tags: ["relic", "glimmer", "find", "hunt", "codex", "stirring", "look closer", "feel for it"], tryIt: { label: "⚓ Travel to the Great Station", action: { kind: "travel", value: "great-station" } } },
+      { icon: "📋", title: "The Station's board", body: "The Great Station keeps a board of work that's actually waiting — open Board from the Station's dock. It has four kinds: Link, Review, Journey step, Inbox item. The board invents nothing: each kind opens the surface where that work already lives — review what's due, take the next step on a journey, clear an inbox item, or connect something to a journey (links live on a journey's card). It's a signpost, not a quest log: no fake commissions, and the board itself promises no rewards.", tags: ["commission", "board", "station", "work", "link", "review", "journey step", "inbox"], tryIt: { label: "⚓ Travel to the Great Station", action: { kind: "travel", value: "great-station" } } },
+      { icon: "📖", title: "The Book", body: "The Book (Tools → The Book) is the story of your sky, drawn as a night sky of its own. What you have found shines as a light; what you haven't is only a shape in the dark — no counts, no percentages, nothing “locked”. Open a light to read its piece, and hear it read aloud if you like. Lay two lights beside each other and, if the story joins them, a thread appears between them. Nothing in the Book can be lost.", tags: ["book", "story", "read", "listen", "lights", "thread", "lore"] },
+      { icon: "🧭", title: "Captains", body: "Captains are travellers who live in the worlds — they fly between them, work their own plans, and keep their own ledgers. Open Captains at the Great Station or at Scale to see where each one is right now (a captain in transit is shown honestly, with the leg they're on), what they're doing, and their why-log in their own words. You can ask each captain three questions — what are you doing, have we met, where are you headed — and you hold their stop and resume switches. Some captains aren't flying yet; the panel says which, plainly. At the Station the panel also carries the Chronicle, the running record of their deeds.", tags: ["captains", "travellers", "npc", "chronicle", "questions", "station", "scale"], tryIt: { label: "⚓ Travel to the Great Station", action: { kind: "travel", value: "great-station" } } },
+      { icon: "🛡️", title: "Fleet Defense", body: "Sometimes something you chose to release draws a purge fleet from another world, and Soumaya and her fleet defend your galaxy. Fleet Defense lives in the Soumaya tab, beside the Fleet roster. The board is calm and turn-based — three lanes, the invaders stepping closer — and she can hold it on her own, or you can take the helm; there's a practice board too. Defending is free, and losing costs nothing: the fleet disperses, what you released stays released, and no memory is ever touched. A purge takes only what was offered.", tags: ["fleet", "defense", "purge", "release", "defend", "invaders", "practice"], tryIt: { label: "🛰️ Open Soumaya", action: { kind: "tab", value: "soumaya" } } },
     ]
   }
 ];
@@ -277,8 +287,10 @@ const CATEGORY_TRY_IT: Record<string, { label: string; action: { kind: string; v
   hangar: { label: "🛠️ Open Hangar", action: { kind: "tab", value: "hangar" } },
   money: { label: "💵 Open Money", action: { kind: "tab", value: "money" } },
   journeys: { label: "🧭 Open Journeys", action: { kind: "tab", value: "journeys" } },
-  // Verb 1: the game loop's category jump — the existing Journeys tab.
-  play: { label: "🧭 Open Journeys", action: { kind: "tab", value: "journeys" } },
+  // Job 16: the game loop's category jump is Travel, not Journeys — the
+  // section is about moving between worlds, and the travel action opens
+  // the Travel sheet (focused on the Station, where routes begin).
+  play: { label: "🧳 Open Travel", action: { kind: "travel", value: "great-station" } },
 };
 
 /** Hoisted to module scope — this was a template literal recreated inline

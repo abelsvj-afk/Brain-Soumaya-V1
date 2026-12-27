@@ -22,35 +22,41 @@ function openPlayCategory() {
   fireEvent.click(screen.getByRole("button", { name: /Playing the game/ }));
 }
 
-describe("HelpPanel — 'Playing the game' category (Verb 1)", () => {
-  it("lists the play category with the spec's title and description", () => {
+describe("HelpPanel — 'Playing the game' category (Verb 1; widened by job 16)", () => {
+  it("lists the play category with its title and description", () => {
     openPlayCategory();
     expect(screen.getByRole("heading", { level: 3, name: "🎮 Playing the game" })).toBeTruthy();
     expect(
       screen.getByText(
-        "Soumaya is a second brain first and a game second. These are the four things you can actually do inside the worlds — and what each one does to your real memories.",
+        "Soumaya is a second brain first and a game second. Here's what you can actually do inside the worlds — and what each one does to your real memories.",
       ),
     ).toBeTruthy();
   });
 
-  it("shows EXACTLY TWO cards: the overview and Tend — never the unbuilt verbs' cards", () => {
+  it("shows a card for every built feature — and never claims the unbuilt Resurface verb", () => {
     openPlayCategory();
-    expect(screen.getByText("The four verbs")).toBeTruthy();
+    expect(screen.getByText("Playing inside the worlds")).toBeTruthy();
     expect(screen.getByText("Tend a plot")).toBeTruthy();
-    // The overview card's body names the other verbs in prose — but no
-    // card of their own exists until their verbs are built.
-    expect(screen.queryByText("Resurface a memory")).toBeNull();
-    expect(screen.queryByText("Take a commission")).toBeNull();
-    expect(screen.queryByText("Find a relic")).toBeNull();
+    expect(screen.getByText("Travel and fuel")).toBeTruthy();
+    expect(screen.getByText("Finding and holding relics")).toBeTruthy();
+    expect(screen.getByText("The Station's board")).toBeTruthy();
+    expect(screen.getByText("The Book")).toBeTruthy();
+    expect(screen.getByText("Captains")).toBeTruthy();
+    expect(screen.getByText("Fleet Defense")).toBeTruthy();
+    // Job 16: "Resurface a memory in Deep Past" was promised by the old
+    // overview but no such action exists in Deep Past — the claim is gone
+    // from the whole section, card bodies included.
+    expect(document.body.textContent ?? "").not.toContain("Resurface a memory in Deep Past");
+    expect(screen.queryByText("The four verbs")).toBeNull();
   });
 
-  it("the category Try-It opens the existing Journeys tab", () => {
+  it("the category Try-It opens Travel, not Journeys (job 16)", () => {
     const onAction = vi.fn();
     window.addEventListener("brain-toast-action", onAction);
     openPlayCategory();
-    fireEvent.click(screen.getByText("🧭 Open Journeys"));
+    fireEvent.click(screen.getByText("🧳 Open Travel"));
     expect(onAction).toHaveBeenCalledWith(
-      expect.objectContaining({ detail: { kind: "tab", value: "journeys" } }),
+      expect.objectContaining({ detail: { kind: "travel", value: "great-station" } }),
     );
     window.removeEventListener("brain-toast-action", onAction);
   });
