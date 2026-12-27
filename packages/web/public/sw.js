@@ -22,6 +22,14 @@
 const CACHE = "soumaya-__BUILD_ID__";
 const ASSET_CACHE = "soumaya-assets-v1";
 const SHELL = ["/", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png"];
+// Explicit persistent-cache ceilings. Content-Length is used when available; the
+// fallback is deliberately conservative for opaque/streamed responses.
+const HEAVY_CACHE_MAX_ENTRIES = 12;
+const HEAVY_CACHE_MAX_BYTES = 160 * 1024 * 1024;
+const HEAVY_CACHE_FALLBACK_BYTES = 40 * 1024 * 1024;
+const NARRATION_CACHE_MAX_ENTRIES = 80;
+const NARRATION_CACHE_MAX_BYTES = 48 * 1024 * 1024;
+const NARRATION_CACHE_FALLBACK_BYTES = 2 * 1024 * 1024;
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -119,7 +127,7 @@ async function narrationClip(e, req, url) {
   if (hit) return hit;
   const res = await fetch(req);
   if (res.status === 200 && /audio\//i.test(res.headers.get("content-type") || "")) {
-    e.waitUntil(cache.put(key, res.clone()).catch(() => {}));
+    e.waitUntil(cache.put(key, res.clone()).then(() => trimCache(cache, NARRATION_CACHE_MAX_ENTRIES, NARRATION_CACHE_MAX_BYTES, NARRATION_CACHE_FALLBACK_BYTES)).catch(() => {}));
   }
   return res;
 }
@@ -161,7 +169,7 @@ async function heavyAsset(e, req) {
     pending = fetch(req).then((res) => {
       if (isGoodAsset(res)) {
         // put() only resolves once the whole body is read, so an interrupted download is never kept.
-        e.waitUntil(cache.put(req, res.clone()).catch(() => {}));
+        e.waitUntil(cache.put(req, res.clone()).then(() => trimCache(cache, HEAVY_CACHE_MAX_ENTRIES, HEAVY_CACHE_MAX_BYTES, HEAVY_CACHE_FALLBACK_BYTES)).catch(() => {}));
       }
       return res;
     });
@@ -194,9 +202,37 @@ async function revalidateAsset(cache, req, cached) {
       },
     });
     if (res.status === 304) return;
-    if (isGoodAsset(res)) await cache.put(req, res);
+    if (isGoodAsset(res)) {
+      await cache.put(req, res);
+      await trimCache(cache, HEAVY_CACHE_MAX_ENTRIES, HEAVY_CACHE_MAX_BYTES, HEAVY_CACHE_FALLBACK_BYTES);
+    }
   } catch {
     /* offline or server down — the cached copy keeps serving */
+  }
+}
+
+/**
+ * Bound persistent CacheStorage growth. Cache.keys() preserves insertion order,
+ * so eviction removes the oldest cached response first. The byte estimate uses
+ * Content-Length where present and a conservative per-entry fallback otherwise.
+ */
+async function trimCache(cache, maxEntries, maxBytes, fallbackBytes) {
+  const keys = await cache.keys();
+  const entries = [];
+  let totalBytes = 0;
+  for (const request of keys) {
+    const response = await cache.match(request);
+    const rawLength = response && response.headers.get("content-length");
+    const parsedLength = rawLength ? Number(rawLength) : NaN;
+    const bytes = Number.isFinite(parsedLength) && parsedLength >= 0 ? parsedLength : fallbackBytes;
+    entries.push({ request, bytes });
+    totalBytes += bytes;
+  }
+  while (entries.length > maxEntries || totalBytes > maxBytes) {
+    const oldest = entries.shift();
+    if (!oldest) break;
+    await cache.delete(oldest.request);
+    totalBytes -= oldest.bytes;
   }
 }
 
