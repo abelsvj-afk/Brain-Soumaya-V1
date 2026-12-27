@@ -21,6 +21,7 @@
  */
 const CACHE = "soumaya-__BUILD_ID__";
 const ASSET_CACHE = "soumaya-assets-v1";
+const NARRATION_CACHE = "soumaya-narration-v1";
 const SHELL = ["/", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png"];
 // Explicit persistent-cache ceilings. Content-Length is used when available; the
 // fallback is deliberately conservative for opaque/streamed responses.
@@ -39,7 +40,7 @@ self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== ASSET_CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== ASSET_CACHE && k !== NARRATION_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -118,7 +119,7 @@ function tag(str) {
 async function narrationClip(e, req, url) {
   let cache;
   try {
-    cache = await caches.open(ASSET_CACHE);
+    cache = await caches.open(NARRATION_CACHE);
   } catch {
     return fetch(req);
   }
