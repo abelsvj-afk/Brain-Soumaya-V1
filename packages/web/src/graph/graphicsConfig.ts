@@ -177,8 +177,12 @@ const ANIM = { low: 0.5, medium: 0.8, high: 1 } as const;
 export function resolveGraphics(s: GraphicsSettings = getGraphics(), rung?: RungSettings): ResolvedGraphics {
   const detected = detectTier();
   const tier = s.mode === "auto" ? detected : s.mode;
-  // In auto mode the device decides; otherwise honor the stored (possibly custom) fields.
-  const eff: Omit<GraphicsSettings, "mode"> = s.mode === "auto" ? { ...PRESETS[tier] } : s;
+  // In auto mode the device decides the quality preset, but Battery Saver is an explicit
+  // user preference and must survive preset resolution. Otherwise Auto silently ignores
+  // the setting even though the Settings UI persists it.
+  const eff: Omit<GraphicsSettings, "mode"> = s.mode === "auto"
+    ? { ...PRESETS[tier], batterySaver: s.batterySaver }
+    : s;
   const dpr = window.devicePixelRatio || 1;
   const useRung = s.mode === "auto" && rung != null;
   const detailTier = useRung ? rung!.detailTier : tier;
