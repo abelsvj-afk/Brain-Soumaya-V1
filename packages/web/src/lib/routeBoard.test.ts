@@ -12,7 +12,8 @@ const state = (currentWorld: string, fuel: number, peopleGateOpen?: boolean): Tr
 describe("buildRouteBoard", () => {
   it("charts both worlds and marks the current one (no options to stay put)", () => {
     const board = buildRouteBoard(state("home", 25));
-    expect(board.map((e) => e.world)).toEqual(["home", "great-station", "growing-place", "deep-past", "quiet-archive", "scale"]);
+    // Job 16: People is always charted now — locked while its gate is closed.
+    expect(board.map((e) => e.world)).toEqual(["home", "great-station", "growing-place", "deep-past", "people", "quiet-archive", "scale"]);
     expect(board[0]!.isCurrent).toBe(true);
     expect(board[0]!.options).toEqual([]);
   });
@@ -22,7 +23,7 @@ describe("buildRouteBoard", () => {
     const garden = board[2]!;
     expect(garden.name).toBe("The Growing Place");
     expect(garden.options).toEqual([
-      { kind: "warp", label: "Warp", cost: 10, affordable: true },
+      { kind: "warp", label: "Warp", cost: 7, affordable: true },
       { kind: "drift", label: "Drift", cost: 0, affordable: true },
     ]);
   });
@@ -32,16 +33,25 @@ describe("buildRouteBoard", () => {
     const past = board[3]!;
     expect(past.name).toBe("The Deep Past");
     expect(past.options).toEqual([
-      { kind: "warp", label: "Warp", cost: 10, affordable: true },
+      { kind: "warp", label: "Warp", cost: 8, affordable: true },
       { kind: "drift", label: "Drift", cost: 0, affordable: true },
     ]);
   });
 
-  it("hides People while the server says the gate is closed (P3-3, Q1)", () => {
-    const board = buildRouteBoard(state("home", 25));
-    expect(board.map((e) => e.world)).not.toContain("people");
-    const closedFlag = buildRouteBoard(state("home", 25, false));
-    expect(closedFlag.map((e) => e.world)).not.toContain("people");
+  it("shows People LOCKED with its opening rule while the gate is closed (job 16, was P3-3 hide)", () => {
+    // A missing flag (older server) and an explicit false both read closed.
+    for (const board of [buildRouteBoard(state("home", 25)), buildRouteBoard(state("home", 25, false))]) {
+      const people = board.find((e) => e.world === "people")!;
+      expect(people).toBeTruthy();
+      expect(people.locked).toBe(true);
+      expect(people.options).toEqual([]);
+      expect(people.lockNote).toMatch(/three people/i);
+      expect(people.lockNote).toMatch(/two or more linked memories/i);
+      expect(people.lockNote).toMatch(/shared between two of them/i);
+      // The secret story worlds and Eternity stay unlisted until open.
+      expect(board.map((e) => e.world)).not.toContain("eternity");
+      expect(board.some((e) => e.locked && e.world !== "people")).toBe(false);
+    }
   });
 
   it("charts People once the server says the gate is open, same warp/drift options", () => {
@@ -49,8 +59,9 @@ describe("buildRouteBoard", () => {
     expect(board.map((e) => e.world)).toEqual(["home", "great-station", "growing-place", "deep-past", "people", "quiet-archive", "scale"]);
     const people = board[4]!;
     expect(people.name).toBe("The People");
+    expect(people.locked).toBeFalsy();
     expect(people.options).toEqual([
-      { kind: "warp", label: "Warp", cost: 10, affordable: true },
+      { kind: "warp", label: "Warp", cost: 9, affordable: true },
       { kind: "drift", label: "Drift", cost: 0, affordable: true },
     ]);
   });
@@ -61,7 +72,7 @@ describe("buildRouteBoard", () => {
     const archive = board.find((e) => e.world === "quiet-archive")!;
     expect(archive.name).toBe("Quiet/Archive");
     expect(archive.options).toEqual([
-      { kind: "warp", label: "Warp", cost: 10, affordable: true },
+      { kind: "warp", label: "Warp", cost: 11, affordable: true },
       { kind: "drift", label: "Drift", cost: 0, affordable: true },
     ]);
   });
@@ -72,7 +83,7 @@ describe("buildRouteBoard", () => {
     expect(scale.name).toBe("Scale");
     expect(scale.blurb).toMatch(/actual station, actual size/);
     expect(scale.options).toEqual([
-      { kind: "warp", label: "Warp", cost: 10, affordable: true },
+      { kind: "warp", label: "Warp", cost: 11, affordable: true },
       { kind: "drift", label: "Drift", cost: 0, affordable: true },
     ]);
   });
@@ -82,14 +93,15 @@ describe("buildRouteBoard", () => {
     const people = board.find((e) => e.world === "people")!;
     expect(people).toBeTruthy();
     expect(people.isCurrent).toBe(true);
+    expect(people.locked).toBeFalsy();
     expect(people.options).toEqual([]);
   });
 
-  it("prices warp at the shared cost and drift free, by the server's rules", () => {
+  it("prices warp by distance (shared warpCost) and drift free, by the server's rules", () => {
     const board = buildRouteBoard(state("home", 25));
     const station = board[1]!;
     expect(station.options).toEqual([
-      { kind: "warp", label: "Warp", cost: 10, affordable: true },
+      { kind: "warp", label: "Warp", cost: 8, affordable: true },
       { kind: "drift", label: "Drift", cost: 0, affordable: true },
     ]);
   });
@@ -110,7 +122,9 @@ describe("buildRouteBoard", () => {
 
   it("Eternity's world is not offered while the gate stands closed", () => {
     const board = buildRouteBoard(state("home", 25));
-    expect(board.map((e) => e.world)).toEqual(["home", "great-station", "growing-place", "deep-past", "quiet-archive", "scale"]);
+    // Job 16: the list now includes the locked People row — Eternity is
+    // still not on it at all (its gate stays a discovery, not a menu item).
+    expect(board.map((e) => e.world)).toEqual(["home", "great-station", "growing-place", "deep-past", "people", "quiet-archive", "scale"]);
     expect(board.find((e) => e.world === "eternity")).toBeUndefined();
   });
 
@@ -119,7 +133,7 @@ describe("buildRouteBoard", () => {
     const eternity = board.find((e) => e.world === "eternity")!;
     expect(eternity.name).toBe("Eternity's World");
     expect(eternity.options).toEqual([
-      { kind: "warp", label: "Warp", cost: 10, affordable: true },
+      { kind: "warp", label: "Warp", cost: 11, affordable: true },
       { kind: "drift", label: "Drift", cost: 0, affordable: true },
     ]);
   });

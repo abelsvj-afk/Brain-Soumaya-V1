@@ -14,6 +14,9 @@ import { inquiryKindLabel, inquiryAgeText } from "./cl1a.helpers.js";
  *
  * Hidden entirely while a panel/Observatory is up (via `hidden`).
  */
+import { Icon } from "./icons/Icon.js";
+import { useDialogA11y } from "../hooks/useDialogA11y.js";
+
 export function NoticingCard({
   onFocus,
   onAnswered,
@@ -33,6 +36,11 @@ export function NoticingCard({
   }, []);
   const [inquiries, setInquiries] = useState<Inquiry[]>([]);
   const [open, setOpen] = useState(false);
+  // Deep-dive job 9a: while the card is open, Escape closes it and focus
+  // returns to the Notices button that opened it (the component stays
+  // mounted, so the hook is gated on `open` — the ToolsMenu pattern).
+  const cardRef = useRef<HTMLDivElement>(null);
+  useDialogA11y(cardRef, () => setOpen(false), open);
   const [reply, setReply] = useState("");
   const [busy, setBusy] = useState(false);
   // IM-07: which inquiry in the queue is showing — the card used to pin [0]
@@ -192,13 +200,13 @@ export function NoticingCard({
         aria-label={`Soumaya noticed ${inquiries.length}`}
         title={glow ? "Soumaya noticed something new" : "Soumaya's noticings"}
       >
-        💭
+        <Icon name="notices" />
         <span className="fab-cap">Notices</span>
         <span className="fab-badge noticing-count">{inquiries.length > 9 ? "9+" : inquiries.length}</span>
       </button>
 
       {open && (
-        <div className="noticing-card" role="dialog" aria-label="Soumaya noticed something">
+        <div className="noticing-card" role="dialog" aria-label="Soumaya noticed something" ref={cardRef}>
           <div className="noticing-head">
             <span className="noticing-eye">💭</span>
             <span className="noticing-title">Soumaya noticed{inquiries.length > 1 ? ` (${safeIndex + 1} of ${inquiries.length})` : ""}</span>

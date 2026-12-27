@@ -1,4 +1,4 @@
-import { ETERNITY_WORLD_KEY, WARP_COST, type TravelKind } from "@brain/shared";
+import { ETERNITY_WORLD_KEY, FADED_WARD_WORLD_KEY, ROAD_WORLD_KEY, FOLDED_LETTER_WORLD_KEY, LONG_MORNING_WORLD_KEY, SIEGE_WORLD_KEY, UNMADE_WORLD_KEY, YARD_WORLD_KEY, VILLAGE_WORLD_KEY, warpCost, type TravelKind } from "@brain/shared";
 import type { TravelState } from "../api/travel.js";
 
 /**
@@ -23,6 +23,9 @@ export const WORLD_CHART: readonly {
   name: string;
   blurb: string;
   gated?: boolean;
+  /** For a world the board shows while its gate is closed (People, job 16):
+   *  the plain rule that opens it, printed on the locked row. */
+  lockedNote?: string;
 }[] = [
   { key: "home", name: "Home", blurb: "Your galaxy — every memory, always here." },
   {
@@ -44,6 +47,50 @@ export const WORLD_CHART: readonly {
     key: "people",
     name: "The People",
     blurb: "The people of your life, gathered warm — who is with you, and what do you owe each other.",
+    // The server's rule (TravelRepo.peopleGateOpen): ≥3 people with ≥2
+    // linked memories each, plus ≥1 memory shared between two of them.
+    lockedNote:
+      "Opens when three people in your galaxy each have two or more linked memories, and one memory is shared between two of them.",
+  },
+  {
+    key: FADED_WARD_WORLD_KEY,
+    name: "The Faded Ward",
+    blurb: "A long hall of narrow cots, ember lanterns down its length, and the far end lost in fog. It opens for those who have found the ward in the People.",
+  },
+  {
+    key: VILLAGE_WORLD_KEY,
+    name: "The Village",
+    blurb: "A hillside village at night with every window lit, and a path of small gold hooks climbing to a tall doorway. It opens for those who have found the thread that was passed hand to hand.",
+  },
+  {
+    key: FOLDED_LETTER_WORLD_KEY,
+    name: "The Folded Letter",
+    blurb: "A small bare room with a letter on the floor, still folded. There is no reason to go. You may go, and you may leave when you like.",
+  },
+  {
+    key: LONG_MORNING_WORLD_KEY,
+    name: "The Long Morning",
+    blurb: "A world of warm light with no horizon, a ring of ruled leaves with no gap in it, and tall soft columns that lean toward a visitor. It opens for those who have held a fragment of a record from before.",
+  },
+  {
+    key: YARD_WORLD_KEY,
+    name: "The Unlit Hulls",
+    blurb: "A vast, dim shipyard where six long hulls lie unlit on their slips and a seventh stands as ribs. It opens for those who have seen a plate that carries no name.",
+  },
+  {
+    key: SIEGE_WORLD_KEY,
+    name: "The Siege of the First Light",
+    blurb: "A broad pale field of crescent edges that lean toward a small bead of light, and a table that holds the whole of it. It opens for those who have been given a bead of the first morning.",
+  },
+  {
+    key: UNMADE_WORLD_KEY,
+    name: "The Unmade Hour",
+    blurb: "A wide pale floor that remembers nothing, where shallow hollows lead to a ring and stop. It opens for those who have found the hollow along a certain hull.",
+  },
+  {
+    key: ROAD_WORLD_KEY,
+    name: "The Road to the Seam",
+    blurb: "A long road under the Station, lamps at even spacing and a nail in the wall at every stride. It opens for those who have found the nail a traveller set in the harbor door.",
   },
   {
     key: "quiet-archive",
@@ -58,7 +105,7 @@ export const WORLD_CHART: readonly {
   {
     key: ETERNITY_WORLD_KEY,
     name: "Eternity's World",
-    blurb: "The furthest world — a white void where Eternity himself stands. The way there runs through two other worlds, and the gate opens only for those carrying the Witness and two other relics.",
+    blurb: "The furthest world — a white void where Eternity himself stands. The way there runs through two other worlds, and the gate opens only for those carrying the Witness and two other relics, one of them found among your People.",
     gated: true,
   },
 ];
@@ -78,18 +125,23 @@ export interface RouteEntry {
   blurb: string;
   isCurrent: boolean;
   options: RouteOption[];
+  /** Job 16: shown on the board while its gate is closed (People only) —
+   *  the row carries the opening rule and NO travel options, so a new
+   *  player learns how it opens before ever being refused. The secret
+   *  story worlds and Eternity stay unlisted until their gates open. */
+  locked?: boolean;
+  lockNote?: string;
 }
 
-/** Fuel the server charges for one leg of this kind to this destination —
- *  the server's own price (WARP_COST), displayed only; the server
- *  settles. Warp home and drift are always free. The world map reads the
- *  same price, so the board and the map can never disagree. */
-export function routeLegCost(kind: TravelKind, destination: string): number {
-  return destination === "home" || kind === "drift" ? 0 : WARP_COST;
+/** Fuel the server charges for one leg of this kind from `origin` to `destination` — the shared `warpCost` (it follows
+ *  distance), displayed only; the server settles with the same function. Warp home and drift are always free. The board, the
+ *  world map and the tours all read this, so they can never disagree. */
+export function routeLegCost(kind: TravelKind, origin: string, destination: string): number {
+  return kind === "drift" ? 0 : warpCost(origin, destination);
 }
 
-function option(kind: TravelKind, world: string, balance: number): RouteOption {
-  const cost = routeLegCost(kind, world);
+function option(kind: TravelKind, origin: string, world: string, balance: number): RouteOption {
+  const cost = routeLegCost(kind, origin, world);
   return {
     kind,
     label: kind === "warp" ? "Warp" : "Drift",
@@ -100,27 +152,42 @@ function option(kind: TravelKind, world: string, balance: number): RouteOption {
 
 export function buildRouteBoard(state: TravelState): RouteEntry[] {
   // The People gate (P3-3, Q1) is the server's verdict, read from its
-  // travel state: the board offers People only when the server says the
-  // gate is open — never on the client's own guess. A missing flag (an
-  // older server) reads as closed. The one exception is being there:
-  // if the traveller is already in People, the entry stays, so the
-  // board never hides the world they are standing in.
+  // travel state — never the client's own guess. A missing flag (an
+  // older server) reads as closed. Job 16 changed what "closed" means
+  // on the board: People now stays listed as a LOCKED row carrying the
+  // opening rule (and no travel options) instead of vanishing, so a new
+  // player can learn how it opens without first flying into a refusal.
+  // Being there still keeps the entry, as before. The secret story
+  // worlds and Eternity keep the old behavior — unlisted until open.
   // Eternity's world is GATED (B-01): the board offers it only when the
   // server says the gate stands open (eternityReachable) — the board
   // never offers a journey the server would refuse.
   const chart = WORLD_CHART.filter((w) => {
-    if (w.key === "people") return state.peopleGateOpen === true || state.currentWorld === "people";
+    if (w.key === "people") return true;
+    if (w.key === FOLDED_LETTER_WORLD_KEY) return state.foldedLetterGateOpen === true || state.currentWorld === FOLDED_LETTER_WORLD_KEY;
+    if (w.key === LONG_MORNING_WORLD_KEY) return state.longMorningGateOpen === true || state.currentWorld === LONG_MORNING_WORLD_KEY;
+    if (w.key === YARD_WORLD_KEY) return state.yardGateOpen === true || state.currentWorld === YARD_WORLD_KEY;
+    if (w.key === SIEGE_WORLD_KEY) return state.siegeGateOpen === true || state.currentWorld === SIEGE_WORLD_KEY;
+    if (w.key === UNMADE_WORLD_KEY) return state.unmadeGateOpen === true || state.currentWorld === UNMADE_WORLD_KEY;
+    if (w.key === VILLAGE_WORLD_KEY) return state.villageGateOpen === true || state.currentWorld === VILLAGE_WORLD_KEY;
+    if (w.key === ROAD_WORLD_KEY) return state.roadGateOpen === true || state.currentWorld === ROAD_WORLD_KEY;
+    if (w.key === FADED_WARD_WORLD_KEY) return state.wardGateOpen === true || state.currentWorld === FADED_WARD_WORLD_KEY;
     if (w.gated) return state.eternityReachable === true;
     return true;
   });
   return chart.map((w) => {
     const isCurrent = state.currentWorld === w.key;
+    const locked = w.key === "people" && !isCurrent && state.peopleGateOpen !== true;
     return {
       world: w.key,
       name: w.name,
       blurb: w.blurb,
       isCurrent,
-      options: isCurrent ? [] : [option("warp", w.key, state.fuel.fuel), option("drift", w.key, state.fuel.fuel)],
+      ...(locked ? { locked: true, lockNote: w.lockedNote } : {}),
+      options:
+        isCurrent || locked
+          ? []
+          : [option("warp", state.currentWorld, w.key, state.fuel.fuel), option("drift", state.currentWorld, w.key, state.fuel.fuel)],
     };
   });
 }

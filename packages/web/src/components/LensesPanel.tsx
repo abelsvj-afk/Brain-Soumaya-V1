@@ -3,6 +3,7 @@ import type { Lens, LensQuery } from "@brain/shared";
 import { getLenses, createLens, deleteLens, updateLens, lensNodes, previewLens, type LensPreview } from "../api/lenses.js";
 import { NODE_TYPES, NODE_TYPE_LABEL, SUGGESTED_TAGS } from "@brain/shared";
 import { pushToast } from "./Toasts.js";
+import { useDialogA11y } from "../hooks/useDialogA11y.js";
 
 /**
  * Smart Lenses (the "self-updating view" pattern). A lens is a saved query the galaxy
@@ -245,8 +246,14 @@ export function LensesPanel({
     onClose();
   };
 
+  // Deep-dive job 9a: Escape takes the same confirm-guarded way out as the
+  // backdrop and the × (the SettingsPanel pattern), and focus returns to
+  // the opener.
+  const overlayRef = useRef<HTMLDivElement>(null);
+  useDialogA11y(overlayRef, closeWithConfirm);
+
   return (
-    <div className="lenses-overlay" role="dialog" aria-label="Smart Lenses" onClick={closeWithConfirm}>
+    <div className="lenses-overlay" role="dialog" aria-label="Smart Lenses" onClick={closeWithConfirm} ref={overlayRef}>
       <div className="lenses-card" onClick={(e) => e.stopPropagation()}>
         <header className="lenses-head">
           <h2>⧉ Smart Lenses</h2>

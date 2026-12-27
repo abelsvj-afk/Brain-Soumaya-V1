@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useDialogA11y } from "../hooks/useDialogA11y.js";
 import { EARN_MIND, EARN_MIND_DAILY_CAP } from "@brain/shared";
 import type { GraphData, GraphNode } from "@brain/shared";
 import { search, type SearchHit } from "../api/client.js";
@@ -32,11 +33,14 @@ export function GardenTendSheet({
   graph,
   onClose,
   onTended,
+  onCarry,
 }: {
   node: GraphNode;
   graph: GraphData;
   onClose: () => void;
   onTended: (result: TendResult) => void;
+  /** Garden v2: offered for a loose meadow memory — pick it up and carry it to a grove. */
+  onCarry?: () => void;
 }) {
   const [mode, setMode] = useState<TendMode>("line");
   const [text, setText] = useState("");
@@ -121,8 +125,13 @@ export function GardenTendSheet({
       ? "A visit earns no fuel — just warmth."
       : `Tending with an edit or a link earns +${EARN_MIND} fuel as Mind work (up to ${EARN_MIND_DAILY_CAP} paid tends a day).`;
 
+  // Deep-dive job 9a: Escape closes the sheet, focus returns to the opener.
+  const sheetRef = useRef<HTMLDivElement>(null);
+  useDialogA11y(sheetRef, onClose);
+
   return (
     <div
+      ref={sheetRef}
       role="dialog"
       aria-label={`Tend ${node.label}`}
       style={{
@@ -165,6 +174,11 @@ export function GardenTendSheet({
             <div>
               <h3 style={{ margin: "0 0 4px", fontSize: "17px" }}>🌱 Tend this plot</h3>
               <p style={{ margin: 0, opacity: 0.85, fontSize: "14px", lineHeight: 1.4 }}>{node.label}</p>
+              {onCarry && (
+                <button type="button" className="mini" onClick={onCarry} style={{ marginTop: "8px" }}>
+                  🧺 Carry it to a grove
+                </button>
+              )}
             </div>
             <button className="mini" onClick={onClose} aria-label="Close">
               ✕

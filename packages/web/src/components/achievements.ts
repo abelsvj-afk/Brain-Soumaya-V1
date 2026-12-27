@@ -1,5 +1,6 @@
 import type { GraphNode, Fuel, Streak } from "@brain/shared";
 import { buildCodex, codexProgress } from "./codex.js";
+import { loadFoundRelics } from "./relicsFound.js";
 
 /** Codex completion % from an achievement context (the one meta-badge hook). */
 function codexPctFrom(c: { memories: GraphNode[]; links: number }): number {
@@ -7,6 +8,13 @@ function codexPctFrom(c: { memories: GraphNode[]; links: number }): number {
     memories: c.memories.filter((n) => n.kind !== "moc" && n.kind !== "action"),
     constellations: c.memories.filter((n) => n.kind === "moc"),
     links: c.links,
+    // Job 14: the award must agree with the Codex panel's own percentage,
+    // so feed it the player's real found-relic set — the same store App
+    // and CodexPanel read (the achievement ctx carries no relics, and the
+    // current brain id resolves the same way statsSpaceId does below).
+    // Without this the Galactic Atlas test silently counted every relic
+    // as unfound forever.
+    foundRelics: loadFoundRelics(statsSpaceId()),
   });
   return codexProgress(codex).pct;
 }

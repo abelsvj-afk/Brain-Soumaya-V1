@@ -1,6 +1,6 @@
 import { logDiagnosticEvent } from "./diagnostics/buffer";
 import { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense, type CSSProperties } from "react";
-import type { GraphData, GraphNode, Fuel, Streak, AwayDigest, UnlockableItem, UnlockStats } from "@brain/shared";
+import type { GuideAction, GraphData, GraphNode, Fuel, Streak, AwayDigest, UnlockableItem, UnlockStats } from "@brain/shared";
 import { CELESTIAL_CLASSES, CELESTIAL_LABEL, COOLING_ENTROPY, WORLDS_TRAVEL_ENABLED } from "@brain/shared";
 // Pure presentational helpers live in App.helpers.ts (Post-MVP D4 split).
 import { focusItemStyle, songDotStyle, getFigurineIcon, getFigurineLabel, mergeGraphData, resolveFocusNode, billNotificationKey, hasLoggedToday, fanLayout, fanWindow, fanDownBottomPx, fanTargetCaption, galaxyEntityToastText, hudChromeHidden, shieldSavedToastText, measureSafeBottomInset } from "./App.helpers.js";
@@ -15,14 +15,10 @@ const Graph3D = lazy(() => import("./graph/Graph3D.js").then((m) => ({ default: 
 import { ErrorBoundary } from "./components/ErrorBoundary.js";
 import { makeAmbientAudio, TRACKS, type AmbientAudio } from "./graph/audio.js";
 import { setGraphicsMode, resolveGraphics, getGraphics } from "./graph/graphicsConfig.js";
-import { IngestPanel } from "./components/IngestPanel.js";
 import { Observatory } from "./components/Observatory.js";
+import { useWorldPlace } from "./lib/worldPlace.js";
 import { ChatDock } from "./components/ChatDock.js";
-import { SettingsPanel } from "./components/SettingsPanel.js";
-import { ConnectionsPanel } from "./components/ConnectionsPanel.js";
-import { TimelineView } from "./components/TimelineView.js";
 import { FuelEarnSheet, type EarnKind } from "./components/FuelEarnSheet.js";
-import { ReviewPanel } from "./components/ReviewPanel.js";
 import { getDueReviews } from "./api/client.js";
 import { FuelGauge } from "./components/FuelGauge.js";
 import { StreakEmber } from "./components/StreakEmber.js";
@@ -31,29 +27,22 @@ import { CommandPalette } from "./components/CommandPalette.js";
 import { isCaptureShortcut, isPaletteShortcut, isTextEntryTarget, parseShareLanding } from "./lib/quickCapture.js";
 import type { PaletteCommand } from "./lib/commandPalette.js";
 import { RightDock, type DockTab } from "./components/RightDock.js";
-import { HelpPanel } from "./components/HelpPanel.js";
-import { WealthFullscreen } from "./components/WealthFullscreen.js";
-import { FinanceFullscreen } from "./components/FinanceFullscreen.js";
 import { Legend } from "./components/Legend.js";
 import { WelcomeIntro } from "./components/WelcomeIntro.js";
-import { LensesPanel } from "./components/LensesPanel.js";
 import { GalaxyViews } from "./components/GalaxyViews.js";
 import { GalaxyErrorCard } from "./components/GalaxyErrorCard.js";
 import TravelPanel from "./components/TravelPanel.js";
 import ToursPanel from "./components/ToursPanel.js";
 import ApprovalsInbox from "./components/ApprovalsInbox.js";
 import WorldChangesView from "./components/WorldChangesView.js";
-import WorldsSurface from "./components/WorldsSurface.js";
-import WorldMap from "./components/WorldMap.js";
-import TravelSheet from "./components/TravelSheet.js";
 import { getMoneySky } from "./api/finance.js";
 import { galaxyEntity, galaxyEntityKindFromRef } from "./api/graph.js";
 import { MindSpace } from "./components/MindSpace.js";
+import { ownContentCount, hasAgentStar } from "./utils/welcomeSeed.js";
+import { useQuietWindow, useFirstRunToastHold } from "./hooks/useQuietWindow.js";
 import { NoticingCard } from "./components/NoticingCard.js";
-import { playSfx, sfxEnabled } from "./graph/sfx.js";
-import { isVoiceEnabled } from "./voice.js";
+import { playSfx } from "./graph/sfx.js";
 import {
-  AudioStateChip,
   BeaconReadout,
   ShipStatusStack,
   EmptyGalaxyCue,
@@ -96,6 +85,8 @@ import { ObjectLoreCard } from "./components/ObjectLoreCard.js";
 import { NotificationsBar } from "./components/NotificationsBar.js";
 import { NavRail } from "./components/NavRail.js";
 import { ToolsMenu } from "./components/ToolsMenu.js";
+import { REVEAL_EVENT } from "./lib/narrationBus.js";
+import { useEternityPresence } from "./hooks/useEternityPresence.js";
 import { ActionRail } from "./components/ActionRail.js";
 import {
   currentSpace,
@@ -122,6 +113,27 @@ import {
   type ProactiveContext,
   type ProactiveContextSource,
 } from "./api/client.js";
+import { lazyPanel } from "./lib/lazyPanel.js";
+import { loadHealthWithBackoff } from "./lib/healthRetry.js";
+import { createPerfMonitor, browserPerfMonitorDeps, perfOfferDismissed, dismissPerfOffer } from "./lib/perfMonitor.js";
+import { Icon } from "./components/icons/Icon.js";
+
+// Loaded on demand (speed audit S2): rarely opened panels and the whole worlds layer stay out of the entry bundle.
+const SettingsPanel = lazyPanel(() => import("./components/SettingsPanel.js").then((m) => m.SettingsPanel));
+const ConnectionsPanel = lazyPanel(() => import("./components/ConnectionsPanel.js").then((m) => m.ConnectionsPanel));
+const TimelineView = lazyPanel(() => import("./components/TimelineView.js").then((m) => m.TimelineView));
+const ReviewPanel = lazyPanel(() => import("./components/ReviewPanel.js").then((m) => m.ReviewPanel));
+const GuidePanel = lazyPanel(() => import("./components/GuidePanel.js").then((m) => m.default));
+const HelpPanel = lazyPanel(() => import("./components/HelpPanel.js").then((m) => m.HelpPanel));
+const WealthFullscreen = lazyPanel(() => import("./components/WealthFullscreen.js").then((m) => m.WealthFullscreen));
+const FinanceFullscreen = lazyPanel(() => import("./components/FinanceFullscreen.js").then((m) => m.FinanceFullscreen));
+const LensesPanel = lazyPanel(() => import("./components/LensesPanel.js").then((m) => m.LensesPanel));
+const IngestPanel = lazyPanel(() => import("./components/IngestPanel.js").then((m) => m.IngestPanel));
+const WorldsSurface = lazyPanel(() => import("./components/WorldsSurface.js").then((m) => m.default));
+const WorldMap = lazyPanel(() => import("./components/WorldMap.js").then((m) => m.default));
+const SocietyPanel = lazyPanel(() => import("./components/SocietyPanel.js").then((m) => m.default));
+const StoryBook = lazyPanel(() => import("./components/StoryBook.js").then((m) => m.default));
+const TravelSheet = lazyPanel(() => import("./components/TravelSheet.js").then((m) => m.default));
 
 type Panel = "search" | "ingest" | "dock" | null;
 
@@ -132,6 +144,10 @@ const PROACTIVE_TOAST_SOURCE: Record<string, ProactiveContextSource> = {
   "tool:goal_trend": "goal_trend",
   "tool:bill_risk": "bill_risk",
 };
+
+/** UX review #3: quiet windows for the Performance Mode offer (see perfQuiet). */
+const PERF_QUIET_AFTER_INTRO_MS = 45_000;
+const PERF_QUIET_AFTER_INGEST_MS = 30_000;
 
 export default function App() {
   const renderCount = useRef(0);
@@ -146,6 +162,8 @@ export default function App() {
   // defaults via utils/spaceTimezone.ts) follows the SPACE's zone.
   const spaceTimeZone = useSpaceTimeZone();
   const [space, setSpace] = useState<{ id: string; name: string } | null>(null);
+  // Eternity's presence in the home sky + his one daily word (docs/specs/eternity-autonomy-2026-10-29.md §2d/§2e).
+  useEternityPresence(!!space);
   const [authChecked, setAuthChecked] = useState(false);
   const [data, setData] = useState<GraphData>({ nodes: [], links: [] });
   // Several panels can request a graph refresh at once. Only the response from the
@@ -154,6 +172,9 @@ export default function App() {
   const graphRefreshSequenceRef = useRef(0);
   const [selected, setSelected] = useState<GraphNode | null>(null);
   const [health, setHealth] = useState<Health | null>(null);
+  // True once the health check gave up (429/5xx after retries): the status
+  // line still shows the memory count, with "status unknown".
+  const [healthUnknown, setHealthUnknown] = useState(false);
   // Fuel on the main HUD (was buried in the Soumaya tab) — polled while signed in.
   const [fuel, setFuel] = useState<Fuel | null>(null);
   // Batch I (REG-067 / GH-09): whether the fuel load has FAILED. The
@@ -212,6 +233,20 @@ export default function App() {
   // The world map overlay (Rev 116) and the world it should focus the
   // travel panel on when the map hands the traveller over.
   const [showWorldMap, setShowWorldMap] = useState(false);
+  const [showSociety, setShowSociety] = useState(false);
+  const [showBook, setShowBook] = useState(false);
+  const [bookOpenId, setBookOpenId] = useState<string | null>(null);
+  // A new find, when the player has asked for the lore to be read to them, opens in the Book (docs/specs/lore-narration-2026-10-30.md §5).
+  useEffect(() => {
+    const on = (e: Event) => {
+      const id = (e as CustomEvent<{ entryId: string }>).detail?.entryId;
+      if (!id) return;
+      setBookOpenId(id);
+      setShowBook(true);
+    };
+    window.addEventListener(REVEAL_EVENT, on);
+    return () => window.removeEventListener(REVEAL_EVENT, on);
+  }, []);
   const [travelFocus, setTravelFocus] = useState<string | null>(null);
   // The travel sheet: the worlds panels' one positioned home. Every way in
   // (Tools → Travel, the map's handoff, a Try-It "travel" action) goes
@@ -235,6 +270,7 @@ export default function App() {
     dismissCurrent: dismissUnlockMoment,
   } = useCelebrationQueue();
   const [awayDigest, setAwayDigest] = useState<AwayDigest | null>(null);
+  const place = useWorldPlace();
   // The Observatory home overlay — fades in once, after the cinematic fly-in settles.
   const [showObs, setShowObs] = useState(false);
   // Phase M first-launch framing (docs/specs/soumaya-product-audit.md) — a single, one-time
@@ -257,7 +293,6 @@ export default function App() {
   }, [focusMode]);
   useEffect(() => {
     setFocusCalm(focusMode);
-    setToastsQuiet(focusMode);
   }, [focusMode]);
   const obsShownRef = useRef(false);
   // True once we're past the Observatory gate (it was shown+closed, or won't show).
@@ -363,6 +398,24 @@ export default function App() {
 
   const [panel, setPanel] = useState<Panel>(null);
   const [loaded, setLoaded] = useState(false);
+  // LOAD GATE (2026-10-30): the "Mapping your galaxy…" overlay used to lift the
+  // moment the graph DATA arrived (`loaded`) — so the HUD popped up while the
+  // 3D scene was still building and streaming in behind it. The overlay now
+  // lifts only when the galaxy has actually RENDERED (Graph3D's onFirstFrame,
+  // via liftLoadGate), with an absolute fallback timeout so it can never trap
+  // the pilot. `loaded` keeps its old meaning (data arrived; it mounts the
+  // galaxy) — only the overlay's dismissal moved.
+  const [galaxyReady, setGalaxyReady] = useState(false);
+  const loadGatePathRef = useRef<null | "first-frame" | "timeout">(null);
+  const liftLoadGate = useCallback((path: "first-frame" | "timeout") => {
+    if (loadGatePathRef.current) return; // one-way latch, first path wins
+    loadGatePathRef.current = path;
+    logDiagnosticEvent("state", "App.loadGate", { path });
+    setGalaxyReady(true);
+  }, []);
+  // The lifted overlay fades (~0.35 s, see .loading-lifted in index.css) and
+  // then unmounts; loaderGone flips at the end of the fade.
+  const [loaderGone, setLoaderGone] = useState(false);
   // IM-142: ⌘K command palette visibility (global keydown effect below).
   const [showPalette, setShowPalette] = useState(false);
   // IM-141: one-shot Ingest prefill from a PWA share-target landing. `nonce`
@@ -398,6 +451,13 @@ export default function App() {
   });
   const [showDiag, setShowDiag] = useState(false);
   const [perfSuggest, setPerfSuggest] = useState(false);
+  // UX review #3: the Performance Mode offer never lands in the first-run pile-up.
+  // It stays quiet for a while after the Welcome card is dismissed and right after
+  // a memory is added (the moment that already shows toasts + the new star), then
+  // appears if the lag is still real. Gated on first-run being DONE plus a timer —
+  // not on the user having added anything, so a slow device that never adds a
+  // memory still gets the offer.
+  const [perfQuiet, quietPerfOffer] = useQuietWindow();
   const [history, setHistory] = useState<number[]>([]);
   const [aiBusy, setAiBusy] = useState(0);
   const [music, setMusic] = useState(false);
@@ -433,9 +493,6 @@ export default function App() {
     { variantName: string; targetId: number | null; targetLabel: string | null }[]
   >([]);
   const [sceneCardDismissed, setSceneCardDismissed] = useState(false);
-  const [sfxOnHud, setSfxOnHud] = useState(sfxEnabled());
-  const [voiceOnHud, setVoiceOnHud] = useState(isVoiceEnabled());
-  const [settingsFocusAudio, setSettingsFocusAudio] = useState(false);
   const hudJsonRef = useRef("");
   useEffect(() => {
     if (!loaded) return;
@@ -446,8 +503,6 @@ export default function App() {
         fleet: g.getFleetStatus(),
         identity: g.getSceneIdentity(),
         visitors: g.getActiveVisitors(),
-        sfx: sfxEnabled(),
-        voice: isVoiceEnabled(),
       };
       const json = JSON.stringify(next);
       if (json === hudJsonRef.current) return; // no visible change — skip the re-render
@@ -455,8 +510,6 @@ export default function App() {
       setFleetStatusHud(next.fleet);
       setSceneIdentity(next.identity);
       setActiveVisitors(next.visitors);
-      setSfxOnHud(next.sfx);
-      setVoiceOnHud(next.voice);
     };
     poll();
     const t = setInterval(poll, 2500);
@@ -539,9 +592,9 @@ export default function App() {
   );
   // HUD round 3: the ship-status stack is SUMMONABLE — collapsed to a
   // one-line mini-bar until he brings it up, so the galaxy's centre is
-  // his again. Open state persisted PER BRAIN (ship.status.<id>, the
-  // useShipStatusOpen hook in GalaxyHud); the phone default is collapsed
-  // after a one-time first-run expanded reveal, desktop starts expanded.
+  // his again. Owner request (t38u): it always starts as a compact pill on
+  // every screen, expands on tap, and folds itself away after a few seconds
+  // (useShipStatusOpen / ShipStatusStack in GalaxyHud).
   const [shipStatusOpen, setShipStatusOpen] = useShipStatusOpen(space?.id ?? null);
   // Camera mode persists PER BRAIN like the ship-task label beside it
   // (REG-171/SF-06 — it used to be a plain useState, so a locked cockpit
@@ -607,9 +660,15 @@ export default function App() {
     };
   }, []);
   const [help, setHelp] = useState(false);
-  // The visual legend (🗺️) — auto-shows ONCE per brain so new users learn the
-  // galaxy's language, then it's a tap away whenever they forget.
+  const [showGuide, setShowGuide] = useState(false);
+  // The visual legend (🗺️) — opens from Tools → Legend whenever the player
+  // wants it. It no longer opens by itself on first run (deep-dive job 10).
   const [showLegend, setShowLegend] = useState(false);
+  // First run (job 10): one small dismissible pointer to Tools → Legend,
+  // shown once per brain INSTEAD of the legend opening by itself. Dismissing
+  // it (or opening the legend) writes brain.legendSeen.<id> — the same key
+  // the old auto-open used — so it never nags twice.
+  const [showLegendPointer, setShowLegendPointer] = useState(false);
   const [showLenses, setShowLenses] = useState(false);
   // True while the "Soumaya noticed" card is open — the object-lore card (same slot)
   // hides so the two never stack on top of each other.
@@ -977,6 +1036,20 @@ export default function App() {
     return Math.round(lvl * 100) / 100;
   }, [view.nodes, streak]);
 
+  // /api/health can answer 429 (rate-limited) or 5xx; retry with backoff and
+  // fall back to "status unknown" instead of crashing on a missing body.
+  const healthLoadSeqRef = useRef(0);
+  const loadHealthWithRetry = () => {
+    const seq = ++healthLoadSeqRef.current;
+    void loadHealthWithBackoff(getHealth, { isCancelled: () => seq !== healthLoadSeqRef.current }).then((h) => {
+      if (seq !== healthLoadSeqRef.current) return;
+      if (h) {
+        setHealth(h);
+        setHealthUnknown(false);
+      } else setHealthUnknown(true);
+    });
+  };
+
   const refresh = useCallback(async (newIds?: number[], fuelEarned?: number, linkCount?: number) => {
     const sequence = ++graphRefreshSequenceRef.current;
     try {
@@ -1042,9 +1115,7 @@ export default function App() {
     } finally {
       console.info("[BOOT] loaded complete");
     }
-    getHealth()
-      .then(setHealth)
-      .catch(() => {});
+    loadHealthWithRetry();
   }, []);
 
   // If every beacon fades (its memory got tended) while we're watching one, the
@@ -1086,30 +1157,27 @@ export default function App() {
     }
   }, [authChecked]);
 
-  // FPS monitor: after a warm-up, sample the frame rate; if it stays rough and the
-  // pilot isn't already in Performance Mode, OFFER (never force) a downgrade. Auto
-  // Mode already picks a sane tier — this catches devices that still struggle.
+  // Sustained-lag monitor (lib/perfMonitor.ts): if the frame rate stays rough
+  // and the pilot isn't already in Performance Mode, OFFER (never force) a
+  // downgrade. Auto Mode already picks a sane tier — this catches devices that
+  // still struggle. It arms only once boot has settled — the galaxy rendered
+  // (load gate lifted), lite mode got its data, or startup errored — plus a
+  // settle window inside the monitor, so load-in jank (scene build, shader
+  // compiles, asset streaming) is never measured as "lag". Sampling is
+  // visibility-correct (hidden time never counts) and a "Not now" dismissal
+  // silences it for the rest of the session. The previous inline version
+  // armed 8 s after mount regardless of readiness, counted hidden time as
+  // ≈0 fps, and re-armed on every load — why the offer cried wolf.
+  const perfArmReady = lite ? loaded : galaxyReady || initError !== null;
   useEffect(() => {
-    let frames = 0, t0 = performance.now(), lowStreak = 0, raf = 0, stopped = false;
-    const sample = () => {
-      frames++;
-      const now = performance.now();
-      if (now - t0 >= 2000) {
-        const fps = (frames * 1000) / (now - t0);
-        frames = 0;
-        t0 = now;
-        lowStreak = fps < 24 ? lowStreak + 1 : 0;
-        if (lowStreak >= 3 && getGraphics().mode !== "performance") {
-          setPerfSuggest(true);
-          stopped = true;
-          return;
-        }
-      }
-      if (!stopped) raf = requestAnimationFrame(sample);
-    };
-    const warm = window.setTimeout(() => { raf = requestAnimationFrame(sample); }, 8000);
-    return () => { window.clearTimeout(warm); cancelAnimationFrame(raf); };
-  }, []);
+    if (!perfArmReady) return;
+    const monitor = createPerfMonitor(browserPerfMonitorDeps(), {
+      isSuppressed: () => perfOfferDismissed() || getGraphics().mode === "performance",
+      onOffer: () => setPerfSuggest(true),
+    });
+    monitor.arm();
+    return () => monitor.dispose();
+  }, [perfArmReady]);
 
   // Resolve the stored brain (if any) on first load.
   useEffect(() => {
@@ -1132,6 +1200,27 @@ export default function App() {
   // Whether the 3D galaxy is about to mount this render (mirrors the JSX gate below).
   const galaxyWillMount = loaded && !lite;
   console.log("[App] galaxyWillMount:", galaxyWillMount, { loaded, lite });
+
+  // LOAD GATE — absolute fallback + fade-out. If the galaxy becomes mountable
+  // but no first frame has arrived within 12 s (a stalled renderer, a zero-node
+  // brain — onFirstFrame requires nodes — or a scene error the boundary caught),
+  // the overlay lifts anyway via the "timeout" path and the lift is recorded in
+  // diagnostics. 12 s matches the boot watchdog convention in index.html. The
+  // loader can never trap the pilot: first frame, timeout, initError (the
+  // recovery screen replaces it), or the overlay's own lite escape hatch.
+  useEffect(() => {
+    if (!galaxyWillMount || galaxyReady) return;
+    const t = window.setTimeout(() => liftLoadGate("timeout"), 12_000);
+    return () => window.clearTimeout(t);
+  }, [galaxyWillMount, galaxyReady, liftLoadGate]);
+  // The overlay lifts when the galaxy has rendered — or, in lite mode (no
+  // galaxy to wait for), when its data arrived, exactly as before.
+  const loadGateLifted = lite ? loaded : galaxyReady;
+  useEffect(() => {
+    if (!loadGateLifted || loaderGone) return;
+    const t = window.setTimeout(() => setLoaderGone(true), 400);
+    return () => window.clearTimeout(t);
+  }, [loadGateLifted, loaderGone]);
   // Heal any stale "galaxy stuck" flag left by the earlier crash-loop breaker. That
   // safeguard existed only to survive the achievement-DFS freeze (now fixed at the
   // source); with the freeze gone it was misfiring on ordinary lag and hiding a
@@ -1166,7 +1255,7 @@ export default function App() {
     greetedRef.current = true;
     const memories = (data.nodes as GraphNode[]).filter((n) => n.kind !== "action");
     if (memories.length === 0) {
-      pushToast(`Welcome, ${space.name}. Drop your first thought to begin.`, "🛰️", 10000);
+      pushToast(`Welcome, ${space.name}. Add your first memory to begin.`, "🛰️", 10000);
       return;
     }
     const cooling = memories.filter((n) => (n.entropy ?? 0) >= COOLING_ENTROPY).length;
@@ -1445,6 +1534,7 @@ export default function App() {
 
   const dismissIntro = () => {
     setShowIntro(false);
+    quietPerfOffer(PERF_QUIET_AFTER_INTRO_MS);
     if (space) {
       try {
         localStorage.setItem(`brain.introSeen.${space.id}`, "1");
@@ -1475,8 +1565,13 @@ export default function App() {
   // Buffer celebratory toasts until the Observatory gate resolves (so they don't
   // pop behind the cards). Signed-out never gates. Flushes on settle.
   useEffect(() => {
-    setToastsPaused(!!space && (showObs || !obsSettled));
-  }, [space, showObs, obsSettled]);
+    // First-run calm: toasts also wait for the Welcome card and for the
+    // legend while it is open (docs/specs/first-run-calm-2026-10-30.md).
+    // Job 10 removed the legendPending hold: the legend no longer opens by
+    // itself, so holding toasts until it had been seen could mute them for
+    // a whole first session.
+    setToastsPaused(!!space && (showObs || !obsSettled || showIntro || showLegend));
+  }, [space, showObs, obsSettled, showIntro, showLegend]);
 
   // Autonomous hail: once per app open, if Soumaya has surfaced something worth
   // seeing (a latent insight), she flies into view with a message and the 💬 FAB
@@ -1517,23 +1612,35 @@ export default function App() {
     };
   }, [space?.id, loaded]);
 
-  // First-run: show the visual legend ONCE per brain (after data loads) so a new
-  // user learns the galaxy's language up front; thereafter it's the 🗺️ FAB. Also waits
-  // out the first-launch framing card (same reasoning as the Observatory effect above).
+  // First run (job 10): the legend no longer opens by itself — a new player
+  // was getting Welcome → Observatory → the full legend before ever touching
+  // the galaxy. Once the Welcome card and the Observatory have settled and
+  // no panel is open, show ONE small dismissible pointer to Tools → Legend
+  // instead, once per brain (brain.legendSeen.<id> is the memory — the same
+  // key the auto-open used, so brains that already saw the legend are not
+  // nagged either). First-run calm still holds: one surface at a time.
   useEffect(() => {
-    if (!space || !loaded || showIntro) return;
-    const key = `brain.legendSeen.${space.id}`;
+    if (!space || !loaded || showIntro || showObs || !obsSettled || panel !== null) return;
     try {
-      if (localStorage.getItem(key)) return;
-      const t = window.setTimeout(() => {
-        setShowLegend(true);
-        localStorage.setItem(key, "1");
-      }, 5200); // after the fly-in + Observatory have settled
-      return () => window.clearTimeout(t);
+      if (localStorage.getItem(`brain.legendSeen.${space.id}`)) return;
+    } catch {
+      return; // private mode: no key, no pointer — never nag blindly
+    }
+    const t = window.setTimeout(() => setShowLegendPointer(true), 1500);
+    return () => window.clearTimeout(t);
+  }, [space?.id, loaded, showIntro, showObs, obsSettled, panel]);
+
+  // The pointer has done its job (dismissed, or the legend was opened):
+  // remember that for this brain and take the pointer down.
+  const markLegendSeen = useCallback(() => {
+    setShowLegendPointer(false);
+    if (!space) return;
+    try {
+      localStorage.setItem(`brain.legendSeen.${space.id}`, "1");
     } catch {
       /* private mode */
     }
-  }, [space?.id, loaded, showIntro]);
+  }, [space?.id]);
 
   // Close the Observatory and release any buffered toasts. The 🔭 FAB reopens it.
   const dismissObs = useCallback(() => {
@@ -1781,7 +1888,7 @@ export default function App() {
       else if (a.kind === "tab" && a.value != null) { dismissObs(); setTab(String(a.value) as any); setPanel("dock"); }
       // Verb 1 (Tend a plot): the Help card's "Travel to Growing Place"
       // Try-It — the same travel-focus mechanism the world map uses.
-      else if (a.kind === "travel" && a.value != null) { openTravel(String(a.value)); }
+      else if (a.kind === "travel" && a.value != null) { openTravel(a.value ? String(a.value) : null); }
       else if (a.kind === "panel" && a.value != null) {
         // REG-188: a panel-kind action may carry the text the user already
         // typed (SearchBox's "Add as memory" hatch) — seed the capture box
@@ -1876,6 +1983,9 @@ export default function App() {
         case "settings":
           setShowSettings(true);
           break;
+        case "guide":
+          setShowGuide(true);
+          break;
         default:
           if (cmd.id.startsWith("tab:")) {
             dismissObs();
@@ -1886,6 +1996,21 @@ export default function App() {
     },
     [dismissObs],
   );
+
+  // "What next?" buttons: the overlays it can open live here; everything else rides the toast-action route above.
+  const runGuideAction = useCallback((a: GuideAction) => {
+    if (a.kind !== "open") {
+      window.dispatchEvent(new CustomEvent("brain-toast-action", { detail: a.kind === "travel" ? { kind: "travel", value: a.value ?? "" } : { kind: a.kind, value: a.value } }));
+      return;
+    }
+    if (a.value === "review") setShowReview(true);
+    else if (a.value === "connections") setShowConnections(true);
+    else if (a.value === "lenses") setShowLenses(true);
+    else if (a.value === "timeline") setShowTimeline(true);
+    else if (a.value === "legend") setShowLegend(true);
+    else if (a.value === "book") setShowBook(true);
+    else if (a.value === "help") setHelp(true);
+  }, []);
 
   // Wealth's "⛶ Expand" affordance (docs/specs/wealth-goals-allocation.md §13) — a dedicated
   // event rather than overloading brain-toast-action's `panel` kind, since that's tied to the
@@ -1904,13 +2029,16 @@ export default function App() {
     const onConnections = () => setShowConnections(true);
     const onLenses = () => setShowLenses(true);
     const onSettings = () => setShowSettings(true);
+    const onGuide = () => setShowGuide(true);
     window.addEventListener("brain-open-connections", onConnections);
     window.addEventListener("brain-open-lenses", onLenses);
     window.addEventListener("brain-open-settings", onSettings);
+    window.addEventListener("brain-open-guide", onGuide);
     return () => {
       window.removeEventListener("brain-open-connections", onConnections);
       window.removeEventListener("brain-open-lenses", onLenses);
       window.removeEventListener("brain-open-settings", onSettings);
+      window.removeEventListener("brain-open-guide", onGuide);
     };
   }, []);
 
@@ -2075,6 +2203,21 @@ export default function App() {
     void refresh();
   }, [refresh]);
 
+  // One recenter routine shared by the NavRail button and (on phones, where
+  // the camera buttons fold away) the Tools menu entry.
+  const recenterGalaxy = () => {
+    graphRef.current?.recenter();
+    setFollowShip(false);
+    setFollowStation(false);
+    setFollowSatellite(false);
+    setFollowVisitor(false);
+    setFollowFleet(false);
+    setFollowFig1(false);
+    setFollowFig2(false);
+    setFocusMenuOpen(false);
+    setClustered(false);
+    setActiveLens(null);
+  };
   const toggle = (p: Exclude<Panel, null>) => {
     setPanel((cur) => {
       const next = cur === p ? null : p;
@@ -2083,7 +2226,23 @@ export default function App() {
     });
   };
 
-  const llmStatus = health
+  // Reviewer r2 (#173): hold routine toasts during a first run until the user's
+  // first memory (or a 3-minute cap) — see useFirstRunToastHold.
+  // The hold also covers the Add sheet while it is still open after that first
+  // memory: releasing on save dropped the held pile ("N more in your Inbox")
+  // straight onto the top of the open sheet on phones. It releases when the
+  // sheet closes (the sheet's own result line already confirms the save).
+  const firstRunNoContent = !!space && loaded && !showIntro && ownContentCount(data.nodes) === 0;
+  const firstRunSeenRef = useRef(false);
+  if (firstRunNoContent) firstRunSeenRef.current = true;
+  const firstRunToastHold = useFirstRunToastHold(
+    firstRunNoContent || (firstRunSeenRef.current && panel === "ingest"),
+  );
+  useEffect(() => {
+    setToastsQuiet(focusMode || firstRunToastHold);
+  }, [focusMode, firstRunToastHold]);
+
+  const llmStatus = health?.llm
     ? health.llm.available
       ? health.llm.model
       : health.llm.degraded
@@ -2175,6 +2334,7 @@ export default function App() {
         onFirstFrame={() => {
           clearGalaxyStuck();
           setLoaded(true);
+          liftLoadGate("first-frame");
           console.info("[BOOT] Galaxy rendered — loading complete");
         }}
         onFuelBurn={(amount) => {
@@ -2259,8 +2419,8 @@ export default function App() {
       </ErrorBoundary>
       )}
 
-      {!loaded && !initError && (
-        <div className="loading">
+      {!loaderGone && !initError && (
+        <div className={`loading${loadGateLifted ? " loading-lifted" : ""}`}>
           <div className="loader-orb" />
           <p>Mapping your galaxy…</p>
           <button
@@ -2354,7 +2514,28 @@ export default function App() {
         </div>
       )}
 
-      {perfSuggest && (
+      {/* First run (job 10): the one-time pointer to Tools → Legend — a
+          small pill, not a window. It replaces the legend opening by
+          itself; dismissing it (or opening the legend) retires it for
+          this brain. */}
+      {showLegendPointer && space && (
+        <div className="legend-pointer" role="note">
+          <span>
+            🗺️ New here? The <strong>Legend</strong> explains every colour and shape in your galaxy — find it under{" "}
+            <strong>Tools → Legend</strong>.
+          </span>
+          <button type="button" className="legend-pointer-x" onClick={markLegendSeen} aria-label="Dismiss">
+            ×
+          </button>
+        </div>
+      )}
+
+      {/* UX review #3: first run done (intro/Observatory gone, legend pointer
+          dismissed) and not inside the quiet window after the intro or a
+          fresh memory (perfQuiet). Job 10: legendPending is gone with the
+          auto-open legend; the pointer takes its place in this gate so the
+          two pills never stack. */}
+      {perfSuggest && !perfQuiet && !showIntro && !showObs && !showLegend && !showLegendPointer && (obsSettled || !space) && (
         <div className="perf-suggest">
           <span>Soumaya noticed some lag — switch to Performance Mode?</span>
           <button
@@ -2367,7 +2548,14 @@ export default function App() {
           >
             Switch
           </button>
-          <button onClick={() => setPerfSuggest(false)}>Not now</button>
+          <button
+            onClick={() => {
+              dismissPerfOffer();
+              setPerfSuggest(false);
+            }}
+          >
+            Not now
+          </button>
         </div>
       )}
 
@@ -2376,9 +2564,10 @@ export default function App() {
           {space?.name ?? "Soumaya"} <span className="sep">·</span> Second Brain
         </h1>
         <div className="brand-row">
-          {health && (
+          {(health || healthUnknown || loaded) && (
             <span className="status">
-              {memCountShown} memories · {llmStatus}
+              {memCountShown} {memCountShown === 1 ? "memory" : "memories"}
+              {llmStatus ? ` · ${llmStatus}` : healthUnknown ? " · status unknown" : ""}
             </span>
           )}
           {/* Fuel now lives in the always-visible <FuelGauge> on the left edge (below),
@@ -2456,17 +2645,30 @@ export default function App() {
         />
       )}
 
+      {space && showGuide && <GuidePanel onClose={() => setShowGuide(false)} onAction={runGuideAction} />}
       {help && (
         <HelpPanel
           onClose={() => setHelp(false)}
+          onGuide={space ? () => {
+            setHelp(false);
+            setShowGuide(true);
+          } : undefined}
           installPrompt={installPrompt}
           onInstall={triggerInstall}
         />
       )}
 
-      {showLegend && <Legend onClose={() => setShowLegend(false)} />}
+      {showLegend && (
+        <Legend
+          onClose={() => {
+            setShowLegend(false);
+            markLegendSeen();
+          }}
+        />
+      )}
       {showIntro && space && (
         <WelcomeIntro
+          place={place}
           companionName={space.name || "Soumaya"}
           onClose={dismissIntro}
           onSeeHelp={() => {
@@ -2513,7 +2715,7 @@ export default function App() {
         <TravelSheet open={showTravel} onClose={() => setShowTravel(false)}>
           {/* Worlds travel (Phase 2, P2-3). */}
           <ErrorBoundary label="travel" fallback={null}>
-            <TravelPanel focusWorld={travelFocus} />
+            <TravelPanel focusWorld={travelFocus} onTransit={() => setShowTravel(false)} />
           </ErrorBoundary>
 
           {/* Guided tours (Wave 2, N7) — saved Chronicle routes with a voice. */}
@@ -2536,6 +2738,8 @@ export default function App() {
       {/* World map (Rev 116) — the full-screen star map from the Tools
           popup menu. Travelling still happens in the travel panel: the
           map hands over with a focus world, closes, and opens the sheet. */}
+      {space && showSociety && <SocietyPanel onClose={() => setShowSociety(false)} />}
+      {space && showBook && <StoryBook openId={bookOpenId} onClose={() => { setShowBook(false); setBookOpenId(null); }} />}
       {space && showWorldMap && (
         <ErrorBoundary label="world-map" fallback={null}>
           <WorldMap
@@ -2565,6 +2769,8 @@ export default function App() {
             getFleetStatus={() => graphRef.current?.getFleetStatus()}
             onFocus={focus}
             onHangarEquipChanged={() => void handleChanged(-1)}
+            onGardenChanged={(ids) => void refresh(ids)}
+            equippedTrail={previewTrail ?? equippedTrail}
           />
         </ErrorBoundary>
       )}
@@ -2658,15 +2864,9 @@ export default function App() {
             />
           )}
           <BeaconReadout status={fleetStatusHud} onFocus={(id) => focus(id)} />
-          <AudioStateChip
-            sfx={sfxOnHud}
-            voice={voiceOnHud}
-            music={music}
-            onOpenAudioSettings={() => {
-              setSettingsFocusAudio(true);
-              setShowSettings(true);
-            }}
-          />
+          {/* Owner request (t39u): the "Sounds on · Voice off · Music off" tile is
+              gone from the HUD — the Music button already shows and controls
+              what's playing; sound/voice toggles stay in Settings. */}
         </ShipStatusStack>
       )}
 
@@ -2675,8 +2875,12 @@ export default function App() {
           galaxy itself once you're standing in it. Batch I (REG-068 /
           GH-15): same shared hide rule — the cue used to stay up over
           Connections and the Timeline. */}
-      {loaded && data.nodes.length === 0 && !hudChromeHidden({ panel, showChat, showObs, showSettings, showConnections, showTimeline }) && (
-        <EmptyGalaxyCue onAdd={() => toggle("ingest")} />
+      {/* UX review #3: the server's seeded welcome star is Soumaya's
+          (origin "agent"), not the user's — counting it meant a new user never
+          saw this cue. It shows beside the welcome star, after the Welcome card,
+          and its copy acknowledges that star when it is there. */}
+      {loaded && ownContentCount(data.nodes) === 0 && !showIntro && !hudChromeHidden({ panel, showChat, showObs, showSettings, showConnections, showTimeline }) && (
+        <EmptyGalaxyCue onAdd={() => toggle("ingest")} hasWelcomeStar={hasAgentStar(data.nodes)} />
       )}
 
       {/* Right-side-up: a clearly-visible pill (not a buried FAB) whenever you're following
@@ -2716,51 +2920,37 @@ export default function App() {
             onReview={() => setShowReview(true)}
             dueCount={dueCount}
             onTimeline={() => setShowTimeline(true)}
-            onLegend={() => setShowLegend(true)}
+            onLegend={() => {
+              setShowLegend(true);
+              markLegendSeen();
+            }}
             onWorldMap={() => setShowWorldMap(true)}
+            onSociety={WORLDS_TRAVEL_ENABLED ? () => setShowSociety(true) : undefined}
+            onBook={WORLDS_TRAVEL_ENABLED ? () => setShowBook(true) : undefined}
             onTravel={WORLDS_TRAVEL_ENABLED ? () => openTravel() : undefined}
             onFlashback={triggerFlashback}
             onFocusMode={() => setFocusMode((v) => !v)}
             focusMode={focusMode}
             onHelp={() => setHelp(true)}
+            onGuide={() => setShowGuide(true)}
+            // UX review #2: on phones the recenter/briefing/settings FABs
+            // fold away (CSS) so Add, Chat, Panels and Tools always fit —
+            // these entries keep every one of them one tap away.
+            phoneExtras={{
+              onBriefing: () => setShowObs(true),
+              onSettings: () => setShowSettings(true),
+              onRecenter: recenterGalaxy,
+            }}
           />
           <NavRail
+            onSearch={() => toggle("search")}
             onDock={() => toggle("dock")}
-            onRecenter={() => {
-              graphRef.current?.recenter();
-              setFollowShip(false);
-              setFollowStation(false);
-              setFollowSatellite(false);
-              setFollowVisitor(false);
-              setFollowFleet(false);
-              setFollowFig1(false);
-              setFollowFig2(false);
-              setFocusMenuOpen(false);
-              setClustered(false);
-              setActiveLens(null);
-            }}
+            onRecenter={recenterGalaxy}
             onZoomIn={() => graphRef.current?.zoomBy(0.8)}
             onZoomOut={() => graphRef.current?.zoomBy(1.25)}
           />
-          {/* Package B (finding #6, §6.4): the deep-space focus-mode toggle
-              is a real button again, in the camera cluster's bottom slot
-              (🎯 → Views circle → this toggle). Its CSS class survived in
-              index.css after the button itself was folded into the Tools
-              menu, and the orphan slot sat buried under the Views pill and
-              faded out whenever the target fan opened. Here it stays
-              visible in both states (the fan travels UP from the 🎯; this
-              slot is below it) and toggles the same focusMode state as the
-              Tools menu entry — two doors to the same room, neither hidden. */}
-          <button
-            className={`fab fab-focus-toggle ${focusMode ? "on" : ""}`}
-            onClick={() => setFocusMode((v) => !v)}
-            aria-label={focusMode ? "Exit calm" : "Calm mode"}
-            aria-pressed={focusMode}
-            title={focusMode ? "Exit deep-space calm mode" : "Deep-space calm mode — dim the chrome for a calm read"}
-          >
-            {focusMode ? "🌐" : "🌌"}
-            <span className="fab-cap">Calm</span>
-          </button>
+          {/* Calm mode lives in the Tools menu (and the command palette) only — the rail button was a second door to the same
+              room (docs/specs/persistent-hud-2026-10-30.md, redundancy rulings). */}
           {/* Game-style focus cluster: one button that pops up the camera targets. */}
           {(() => {
             // Mobile HUD pass (round 2, S3): the fan's targets are a list
@@ -2927,6 +3117,10 @@ export default function App() {
             const layout = fanLayout(fanVw, fanVh, targets.length, safeBottomInset);
             const win = fanWindow(targets.length, layout, fanPage);
             const visible = targets.slice(win.start, win.start + win.count);
+            // UX review #7: a closed fan's targets are invisible (scaled to 0.4, opacity 0) but were
+            // still Tab stops / screen-reader buttons measuring 18×18 px — they now leave the
+            // tab order and the accessibility tree until the fan opens.
+            const fanClosedA11y = focusMenuOpen ? {} : { tabIndex: -1, "aria-hidden": true as const };
             return (
               <div className={`focus-cluster ${focusMenuOpen ? "open" : ""}`}>
                 {visible.map((t, i) => (
@@ -2934,6 +3128,7 @@ export default function App() {
                     key={t.key}
                     className={t.className}
                     style={focusItemStyle(i, focusMenuOpen, layout.step, layout.direction)}
+                    {...fanClosedA11y}
                     onClick={t.onClick}
                     aria-label={t.ariaLabel}
                     title={t.title}
@@ -2946,6 +3141,7 @@ export default function App() {
                   <button
                     className="fab focus-item fan-more"
                     style={focusItemStyle(visible.length, focusMenuOpen, layout.step, layout.direction)}
+                    {...fanClosedA11y}
                     onClick={() => setFanPage((p) => (p + 1) % layout.pageCount)}
                     aria-label={`More focus targets (page ${win.page + 1} of ${layout.pageCount})`}
                     title="More focus targets"
@@ -2965,7 +3161,7 @@ export default function App() {
                   aria-label="Camera focus targets"
                   title="Focus targets (ship · station · beacons · figurines)"
                 >
-                  {focusMenuOpen ? "✕" : "🎯"}
+                  {focusMenuOpen ? <Icon name="close" /> : <Icon name="focus" />}
                   <span className="fab-cap">Focus</span>
                 </button>
               </div>
@@ -2980,7 +3176,7 @@ export default function App() {
             aria-label="Ambient music: click to play/pause, double-click to skip, hold for the song list"
             title="Click = play/pause · double-click = next · hold = song list"
           >
-            {music ? "🔊" : "🔈"}
+            {music ? <Icon name="music" /> : <Icon name="music-off" />}
             <span className="fab-cap">Music</span>
           </button>
           {/* Radial song menu — dots circling the music button (press-and-hold to open).
@@ -3055,10 +3251,7 @@ export default function App() {
 
       {showSettings && space && (
         <SettingsPanel
-          onClose={() => {
-            setShowSettings(false);
-            setSettingsFocusAudio(false);
-          }}
+          onClose={() => setShowSettings(false)}
           onProfileUpdated={(name) => setSpace((s) => (s ? { ...s, name } : s))}
           onBrainDeleted={() => {
             // The brain is deleted server-side and AccountSettings already
@@ -3077,7 +3270,6 @@ export default function App() {
             setPendingJourneyTitle(null);
             setShowSettings(false);
           }}
-          focusAudio={settingsFocusAudio}
         />
       )}
 
@@ -3169,6 +3361,7 @@ export default function App() {
 
       {showObs && space && (
         <Observatory
+          place={place}
           spaceName={space.name}
           spaceId={space.id}
           memories={(data.nodes as GraphNode[]).filter((n) => n.kind !== "action")}
@@ -3216,7 +3409,10 @@ export default function App() {
         <IngestPanel
           key={ingestSeed ? `share-${ingestSeed.nonce}` : "capture"}
           initialText={ingestSeed?.text}
-          onIngested={refresh}
+          onIngested={(newIds, fuelEarned, linkCount) => {
+            quietPerfOffer(PERF_QUIET_AFTER_INGEST_MS);
+            void refresh(newIds, fuelEarned, linkCount);
+          }}
           onClose={() => {
             setPanel(null);
             setIngestSeed(null);

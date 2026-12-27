@@ -62,16 +62,28 @@ describe("TravelPanel", () => {
     expect(screen.getByText("Quiet/Archive")).toBeTruthy();
     expect(screen.getByText("Scale")).toBeTruthy();
     expect(screen.getByText("You are here")).toBeTruthy();
-    // Five off-world destinations now: each offers warp at the shared cost
-    // and drift free. Scoped per destination so a sixth world cannot hide
+    // Five off-world destinations offer travel; People is a sixth row but
+    // LOCKED while its gate is closed (job 16) — it explains the rule and
+    // offers no buttons. Scoped per destination so a new world cannot hide
     // behind a single-element query.
     const entries = screen.getAllByRole("listitem").filter((li) => li.className.includes("route-entry"));
-    expect(entries).toHaveLength(6);
-    for (const entry of entries.slice(1)) {
-      const scoped = within(entry as HTMLElement);
-      expect(scoped.getByRole("button", { name: /Warp · 10 fuel/ })).toBeTruthy();
+    expect(entries).toHaveLength(7);
+    // Fuel follows distance from Home: Station 8, Growing Place 7, Deep Past 8, Quiet/Archive 11, Scale 11.
+    const priced: [number, number][] = [
+      [1, 8],
+      [2, 7],
+      [3, 8],
+      [5, 11],
+      [6, 11],
+    ];
+    for (const [idx, price] of priced) {
+      const scoped = within(entries[idx] as HTMLElement);
+      expect(scoped.getByRole("button", { name: new RegExp(`Warp · ${price} fuel`) })).toBeTruthy();
       expect(scoped.getByRole("button", { name: /Drift · free/ })).toBeTruthy();
     }
+    const people = within(entries[4] as HTMLElement);
+    expect(people.getByText(/three people in your galaxy each have two or more linked memories/)).toBeTruthy();
+    expect(people.queryByRole("button")).toBeNull();
   });
 
   it("disables warp on a low balance and says why — drift stays possible", () => {
@@ -97,26 +109,32 @@ describe("TravelPanel", () => {
     render(<TravelPanel enabled />);
     const entries = screen.getAllByRole("listitem").filter((li) => li.className.includes("route-entry"));
     const station = within(entries[1] as HTMLElement);
-    fireEvent.click(station.getByRole("button", { name: /Warp · 10 fuel/ }));
+    fireEvent.click(station.getByRole("button", { name: /Warp · 8 fuel/ }));
     expect(t.depart).toHaveBeenCalledWith("warp", "great-station");
     const garden = within(entries[2] as HTMLElement);
-    fireEvent.click(garden.getByRole("button", { name: /Warp · 10 fuel/ }));
+    fireEvent.click(garden.getByRole("button", { name: /Warp · 7 fuel/ }));
     expect(t.depart).toHaveBeenCalledWith("warp", "growing-place");
     const past = within(entries[3] as HTMLElement);
-    fireEvent.click(past.getByRole("button", { name: /Warp · 10 fuel/ }));
+    fireEvent.click(past.getByRole("button", { name: /Warp · 8 fuel/ }));
     expect(t.depart).toHaveBeenCalledWith("warp", "deep-past");
-    const archive = within(entries[4] as HTMLElement);
-    fireEvent.click(archive.getByRole("button", { name: /Warp · 10 fuel/ }));
+    // entries[4] is the locked People row (job 16) — no travel buttons.
+    const archive = within(entries[5] as HTMLElement);
+    fireEvent.click(archive.getByRole("button", { name: /Warp · 11 fuel/ }));
     expect(t.depart).toHaveBeenCalledWith("warp", "quiet-archive");
-    const scale = within(entries[5] as HTMLElement);
-    fireEvent.click(scale.getByRole("button", { name: /Warp · 10 fuel/ }));
+    const scale = within(entries[6] as HTMLElement);
+    fireEvent.click(scale.getByRole("button", { name: /Warp · 11 fuel/ }));
     expect(t.depart).toHaveBeenCalledWith("warp", "scale");
   });
 
-  it("shows People only when the server says the gate is open (P3-3, Q1)", () => {
-    // Gate closed (the default mock carries no flag): no People entry.
+  it("shows People locked with its rule while closed, travel-ready once the server opens the gate (job 16)", () => {
+    // Gate closed (the default mock carries no flag): the People row is
+    // there, but locked — it states the opening rule and has no buttons.
     const { unmount } = render(<TravelPanel enabled />);
-    expect(screen.queryByText("The People")).toBeNull();
+    expect(screen.getByText("The People")).toBeTruthy();
+    const closedEntries = screen.getAllByRole("listitem").filter((li) => li.className.includes("route-entry"));
+    const closedPeople = within(closedEntries[4] as HTMLElement);
+    expect(closedPeople.getByText(/Opens when three people/)).toBeTruthy();
+    expect(closedPeople.queryByRole("button")).toBeNull();
     unmount();
     // Gate open: People appears as a seventh entry, wired like any world.
     const t = fakeTravel({
@@ -133,10 +151,10 @@ describe("TravelPanel", () => {
     const entries = screen.getAllByRole("listitem").filter((li) => li.className.includes("route-entry"));
     expect(entries).toHaveLength(7);
     const people = within(entries[4] as HTMLElement);
-    fireEvent.click(people.getByRole("button", { name: /Warp · 10 fuel/ }));
+    fireEvent.click(people.getByRole("button", { name: /Warp · 9 fuel/ }));
     expect(t.depart).toHaveBeenCalledWith("warp", "people");
     const scale = within(entries[6] as HTMLElement);
-    fireEvent.click(scale.getByRole("button", { name: /Warp · 10 fuel/ }));
+    fireEvent.click(scale.getByRole("button", { name: /Warp · 11 fuel/ }));
     expect(t.depart).toHaveBeenCalledWith("warp", "scale");
   });
 
