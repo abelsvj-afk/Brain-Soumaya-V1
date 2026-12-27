@@ -506,7 +506,7 @@ export async function handleTelegramUpdate(
   if (text.startsWith("/link")) {
     const m = LINK_RE.exec(text);
     if (!m) {
-      await send(chatId, "Usage: /link <name> <passcode> — e.g. /link soumaya hunter2");
+      await send(chatId, "Usage: /link <name> <passcode> — e.g. /link soumaya hunter222");
       return;
     }
     const [, name, passcode] = m;
