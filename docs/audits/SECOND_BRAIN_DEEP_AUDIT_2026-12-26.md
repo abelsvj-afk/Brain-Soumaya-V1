@@ -140,3 +140,18 @@ The primary hot-path issue is reproduced directly in source structure:
 **Repair gate:** a narrow SB-005a implementation can cache the cluster-filtered work-node array and rebuild it only when nodes or cluster membership changes, while preserving the current behavior that Soumaya/fleet work is restricted to visible lens members. Add tests for no-cluster identity, cluster membership, graph-data replacement, and cluster transitions. Before coding, trace the lifecycle of `dataRef` and `clusterRef` updates so the cache cannot become stale; then profile large and small graphs. The visitor-vector allocation remains a separately measured follow-up. No SB-005 code change is authorized or committed in this follow-up.
 
 **Evidence path:** `packages/web/src/graph/Graph3D.tsx`, animation-frame section around lines 2175–2245. Latest inspected blob SHA: `63348860a3f4bbcfd137c977c65bbb6ec5b92f03`.
+
+
+### SB-008 — per-turn memory scan and prompt growth (2026-12-26)
+
+The shared context builder confirms both database and prompt-size costs:
+
+- Every `buildCompanionContext()` call constructs a `NodesRepo` and calls `nodesRepo.all()`. That repository method selects every live, non-archived, non-deleted, non-superseded node for the space and materializes each row as a full `GraphNode`.
+- The builder then traverses that full array multiple times to derive the total, all high-importance hubs, all type counts, and every action-kind node.
+- The resulting hub and action lists are interpolated without a cap into the system telemetry prompt. Thus the issue is not only a full-table read on every turn; the prompt itself grows with the number of matching memories/tasks.
+- This shared builder is used by both web GraphRAG and the agent loop, so a change affects both channels. Existing golden tests intentionally pin the assembled prompt byte-for-byte, and parity tests assert the exact total-count line. Any optimization must preserve those semantics where possible or deliberately update the golden contract with owner approval.
+- The existing `retrievedIds` option bounds some intelligence/emotional snapshots, but it does not bound this telemetry scan/list construction.
+
+**Repair gate:** design a bounded telemetry contract before changing prompts. Preserve an exact total and type counts via SQL aggregates; cap hub/action examples with deterministic ordering and explicit “showing X of Y” totals; avoid loading complete node bodies for telemetry. Confirm whether task counts/status and hub ordering should match current `NodesRepo.all()` semantics. Add tests with large seeded spaces proving prompt-size ceilings, exact aggregate counts, stable top-K ordering, and parity between web and Telegram/agent contexts. Update the golden fixture only as part of the approved behavior change. No SB-008 code change is authorized or committed in this follow-up.
+
+**Evidence paths:** `packages/server/src/chat/companionContext.ts` (shared builder, current full scan and prompt assembly); `packages/server/src/chat/__tests__/companionContext.test.ts` (byte-identical golden and channel parity tests); `packages/server/src/repositories/nodes.repo.ts` (`all()` implementation). Latest inspected blob SHAs: `companionContext.ts` = `11845952e20e51d63e03837a3b0a3267590a05e0`; `companionContext.test.ts` = `a8c4e632160fd2b9c4599043092b98a2fdc5dc2f`; `nodes.repo.ts` = `337182a91e7d6863e6641fa76f58d4449c2455b4`.
