@@ -15,6 +15,7 @@ import * as sqliteVec from "sqlite-vec";
 import type { RawDb } from "../db/vec.js";
 import {
   BACKUP_INVENTORY_VERSION,
+  TABLE_ADDED_IN,
   BACKUP_TABLE_INVENTORY,
   INCLUDED_TABLES,
   MUST_BE_NONEMPTY_TABLES,
@@ -138,7 +139,7 @@ function isShadowOf(name: string, parent: string): boolean {
  * Row counts for every included inventory table. A listed table missing
  * from the database is schema drift and throws (fail loudly), naming it.
  */
-export function countIncludedTables(sqlite: RawDb): Record<string, number> {
+export function countIncludedTables(sqlite: RawDb, inventoryVersion = BACKUP_INVENTORY_VERSION): Record<string, number> {
   const present = new Set(
     (sqlite.prepare(`SELECT name FROM sqlite_master WHERE type IN ('table', 'view')`).all() as { name: string }[]).map(
       (r) => r.name,
@@ -147,6 +148,7 @@ export function countIncludedTables(sqlite: RawDb): Record<string, number> {
   const counts: Record<string, number> = {};
   for (const table of INCLUDED_TABLES) {
     if (!present.has(table)) {
+      if ((TABLE_ADDED_IN[table] ?? 0) > inventoryVersion) continue; // newer than the backup being checked
       throw new Error(`inventory table missing from database: ${table}`);
     }
     const row = sqlite.prepare(`SELECT COUNT(*) AS n FROM "${table}"`).get() as { n: number };
@@ -250,7 +252,7 @@ export function verifySnapshotFile(
     // Tier 1b: counts reconcile with the manifest.
     let counts: Record<string, number> | null = null;
     try {
-      counts = countIncludedTables(sqlite);
+      counts = countIncludedTables(sqlite, manifest.inventoryVersion);
     } catch (err) {
       failures.push(`count failed: ${err instanceof Error ? err.message : String(err)}`);
     }

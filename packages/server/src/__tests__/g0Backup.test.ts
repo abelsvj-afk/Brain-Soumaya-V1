@@ -397,6 +397,22 @@ describe("G0 B1 snapshot + manifest + local verification", () => {
     expect(v2.failures.join(" ")).toMatch(/sha-256/i);
   });
 
+  it("a backup made before a table existed still verifies; a current one missing that table does not", () => {
+    seedMinimalBrain(handle);
+    const res = runBackupAttempt(handle, { dir, enforceMustNonempty: false });
+    if (!res.ok) throw new Error("backup failed");
+    const path = res.attempt.snapshotPath!;
+    const db = new BetterSqlite3(path);
+    db.exec("DROP TABLE telegram_link_attempts");
+    db.close();
+    const bytes = fs.readFileSync(path);
+    const { telegram_link_attempts: _dropped, ...tableCounts } = res.manifest.tableCounts;
+    const file = { tableCounts, snapshotBytes: bytes.length, snapshotSha256: createHash("sha256").update(bytes).digest("hex") };
+    const old = verifySnapshotFile(path, { ...res.manifest, ...file, inventoryVersion: 11 }, { enforceMustNonempty: false });
+    expect(old.failures).toEqual([]);
+    expect(verifySnapshotFile(path, { ...res.manifest, ...file }, { enforceMustNonempty: false }).ok).toBe(false);
+  });
+
   it("G0-AC-01: the snapshot is a real standalone database taken while the source stays usable", () => {
     seedMinimalBrain(handle);
     const res = runBackupAttempt(handle, { dir, enforceMustNonempty: false });

@@ -216,6 +216,12 @@ export type BackupTableClass = "must-be-nonempty" | "may-be-empty" | "excluded";
 
 export const BACKUP_INVENTORY_VERSION = 12;
 
+/**
+ * The inventory version each table first appeared in, for tables added since restore began honouring it. A backup made
+ * before then cannot contain the table, and must still restore; the app creates it empty at the next start.
+ */
+export const TABLE_ADDED_IN: Readonly<Record<string, number>> = { telegram_link_attempts: 12 };
+
 export const BACKUP_TABLE_INVENTORY: Readonly<Record<string, BackupTableClass>> = {
   // ── Sources & content ──────────────────────────────────────────────
   sources: "may-be-empty",
