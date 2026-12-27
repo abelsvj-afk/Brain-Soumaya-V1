@@ -156,18 +156,46 @@ export async function buildCompanionContext(
     console.error("[chat] failed to fetch agent logs for telemetry:", err);
   }
 
-  const allNodes = nodesRepo.all();
-  const totalMemories = allNodes.length;
-  const mainHubs = allNodes
-    .filter((n) => typeof n.importance === "number" && n.importance >= 0.7)
-    .map((n) => `"${n.label}" (Type: ${n.type}, Mass: ${n.importance})`);
+  // Telemetry must stay cheap even for very large spaces. Keep exact aggregate
+  // counts in SQLite and fetch only bounded examples for the prompt; never
+  // materialize every GraphNode (and its content/JSON fields) on each turn.
+  const telemetryNodeWhere = `space_id = ? AND deleted_at IS NULL
+    AND status != 'archived' AND superseded_at IS NULL`;
+  const totalMemories = (
+    h.sqlite.prepare(`SELECT COUNT(*) AS count FROM nodes WHERE ${telemetryNodeWhere}`)
+      .get(spaceId) as { count: number }
+  ).count;
+  const typeRows = h.sqlite
+    .prepare(`SELECT type, COUNT(*) AS count FROM nodes WHERE ${telemetryNodeWhere} GROUP BY type ORDER BY type ASC`)
+    .all(spaceId) as { type: string; count: number }[];
+  const typeCounts: Record<string, number> = Object.fromEntries(
+    typeRows.map((row) => [row.type, row.count]),
+  );
 
-  const typeCounts: Record<string, number> = {};
-  for (const n of allNodes) {
-    typeCounts[n.type] = (typeCounts[n.type] ?? 0) + 1;
-  }
+  const TELEMETRY_EXAMPLE_LIMIT = 8;
+  const hubSummary = h.sqlite
+    .prepare(`SELECT label, type, importance FROM nodes
+      WHERE ${telemetryNodeWhere} AND importance >= 0.7
+      ORDER BY importance DESC, id ASC LIMIT ?`)
+    .all(spaceId, TELEMETRY_EXAMPLE_LIMIT) as { label: string; type: string; importance: number }[];
+  const totalHubs = (
+    h.sqlite.prepare(`SELECT COUNT(*) AS count FROM nodes
+      WHERE ${telemetryNodeWhere} AND importance >= 0.7`)
+      .get(spaceId) as { count: number }
+  ).count;
+  const mainHubs = hubSummary.map((n) => `"${n.label}" (Type: ${n.type}, Mass: ${n.importance})`);
 
-  const activeActions = allNodes.filter((n) => n.kind === "action");
+  const actionSummary = h.sqlite
+    .prepare(`SELECT label, importance FROM nodes
+      WHERE ${telemetryNodeWhere} AND kind = 'action'
+      ORDER BY importance DESC, id ASC LIMIT ?`)
+    .all(spaceId, TELEMETRY_EXAMPLE_LIMIT) as { label: string; importance: number | null }[];
+  const totalActions = (
+    h.sqlite.prepare(`SELECT COUNT(*) AS count FROM nodes
+      WHERE ${telemetryNodeWhere} AND kind = 'action'`)
+      .get(spaceId) as { count: number }
+  ).count;
+  const activeActions = actionSummary;
 
   let recentInsights: string[] = [];
   try {
@@ -196,11 +224,11 @@ ${recentLogs.map((l) => `  * [${l.created_at || "recent"}] ${l.action.toUpperCas
 - Total Memory Nodes in Space: ${totalMemories}
 - Sector/Type Distribution of Memories:
 ${Object.entries(typeCounts).map(([type, count]) => `  * Type "${type}": ${count} nodes`).join("\n")}
-- Celestial Hubs (Mass >= 0.70):
+- Celestial Hubs (Mass >= 0.70; showing ${mainHubs.length} of ${totalHubs}):
 ${mainHubs.length > 0 ? mainHubs.map((hub) => `  * ${hub}`).join("\n") : "  * (No high mass hubs cataloged)"}
 
 4. AGENDA / ACTIONS TAB:
-- Unresolved Action Items/Tasks:
+- Unresolved Action Items/Tasks (showing ${activeActions.length} of ${totalActions}):
 ${activeActions.length > 0 ? activeActions.map((a) => `  * [ ] "${a.label}" (Priority weight: ${a.importance ?? 0.4})`).join("\n") : "  * (No action items pending)"}
 
 5. INSIGHTS / DIGEST TAB:
