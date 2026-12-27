@@ -1321,8 +1321,14 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
   let engine: ReturnType<typeof makeEngineAudio> | null = null;
   let prevShipPos: THREE.Vector3 | null = null;
   const shipPanScratch = new THREE.Vector3(); // IM-135: ship screen-x projection for engine stereo pan
-  // Reuse visitor hazard positions across ticks; visitors have a fixed small cap.
+  // Reuse visitor/beacon hazard vectors and context objects across ticks; both
+  // consumers read them synchronously and do not retain the snapshots.
   const visitorHazardPositionsRef = useRef<THREE.Vector3[]>([]);
+  const visitorHazardContextRef = useRef<{ beaconedIds: Set<number>; positions: THREE.Vector3[] }>({
+    beaconedIds: new Set<number>(),
+    positions: [],
+  });
+  const subAgentHazardContextRef = useRef<{ positions: THREE.Vector3[] }>({ positions: [] });
   let visitors: VisitorSystem | null = null;
   let galaxyDrifters: GalaxyDrifters | null = null;
   let satellites: SatelliteSystem | null = null;
@@ -2249,17 +2255,19 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
         const position = visitorHazardPositions[i] ?? (visitorHazardPositions[i] = new THREE.Vector3());
         activeVisitors[i]!.object.getWorldPosition(position);
       }
-      const subAgentHazard: SubAgentHazard | undefined = visitors
-        ? { positions: visitorHazardPositions }
-        : undefined;
-      subAgents?.update(dt, workNodes, subAgentHazard, soumayaPos);
+      const subAgentHazard = subAgentHazardContextRef.current;
+      subAgentHazard.positions = visitorHazardPositions;
+      subAgents?.update(dt, workNodes, visitors ? subAgentHazard : undefined, soumayaPos);
       // Drifters fear/hate the beacons: hand the visitor system the live hazard set.
+      const visitorHazard = visitorHazardContextRef.current;
+      if (satellites) {
+        visitorHazard.beaconedIds = satellites.getBeaconedIds();
+        visitorHazard.positions = satellites.getPositions();
+      }
       visitors?.update(
         dt,
         dataRef.current.nodes as any[],
-        satellites
-          ? { beaconedIds: satellites.getBeaconedIds(), positions: satellites.getPositions() }
-          : undefined,
+        satellites ? visitorHazard : undefined,
       );
       // Galaxy drifters: slow bounded visitors on their own paths —
       // calm motion (prefers-reduced-motion / focus mode) holds them
