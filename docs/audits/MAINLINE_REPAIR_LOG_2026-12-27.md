@@ -130,3 +130,5 @@ Commits:
 - `7332725` regression tests
 
 **Verification:** tests were added but not executed. No typecheck/build was run. The limiter remains process-local and therefore is not a distributed rate limiter; that separate scaling limitation remains open.
+
+- Follow-up source inspection caught and corrected an over-escaped digit pattern in the new parser before closing this chunk; the final source uses the intended decimal-digit check. Correction commit: `f238f33`.
