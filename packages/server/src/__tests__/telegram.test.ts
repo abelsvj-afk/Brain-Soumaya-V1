@@ -45,9 +45,9 @@ describe("Telegram persistent /link attempt guard", () => {
     const attempts = new TelegramLinkAttemptsRepo(handle);
     const now = 1_800_000_000_000;
     for (let i = 0; i < TELEGRAM_LINK_MAX_ATTEMPTS; i++) {
-      expect(attempts.reserve(500, now + i).allowed).toBe(true);
+      expect(attempts.reserve(500, now).allowed).toBe(true);
     }
-    const blocked = attempts.reserve(500, now + TELEGRAM_LINK_MAX_ATTEMPTS);
+    const blocked = attempts.reserve(500, now);
     expect(blocked.allowed).toBe(false);
     expect(blocked.retryAfterMs).toBe(TELEGRAM_LINK_LOCKOUT_MS - TELEGRAM_LINK_MAX_ATTEMPTS);
   });
@@ -55,10 +55,10 @@ describe("Telegram persistent /link attempt guard", () => {
   it("clears the lockout after successful authentication", () => {
     const attempts = new TelegramLinkAttemptsRepo(handle);
     const now = 1_800_000_000_000;
-    for (let i = 0; i < TELEGRAM_LINK_MAX_ATTEMPTS; i++) attempts.reserve(501, now + i);
-    expect(attempts.reserve(501, now + 10).allowed).toBe(false);
+    for (let i = 0; i < TELEGRAM_LINK_MAX_ATTEMPTS; i++) attempts.reserve(501, now);
+    expect(attempts.reserve(501, now).allowed).toBe(false);
     attempts.clear(501);
-    expect(attempts.reserve(501, now + 11).allowed).toBe(true);
+    expect(attempts.reserve(501, now).allowed).toBe(true);
   });
 
   it("resets attempts after the rolling window and expires idle caller rows", () => {
