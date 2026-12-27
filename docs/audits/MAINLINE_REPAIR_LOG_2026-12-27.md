@@ -69,3 +69,11 @@ Relevant commits:
 - `39836ca`, `e23dadc` throttling regression coverage
 
 **Verification remains outstanding:** no Vitest run, TypeScript check, or deployment migration has been executed. The existing general API limiter remains an additional outer control; this new limiter is scoped to private Telegram callers. It does not replace the planned one-time web-to-Telegram linking flow, and it does not remove the passcode text from Telegram's message history.
+
+
+Persistent throttle implementation details:
+- The limiter is applied to every syntactically valid private-chat `/link` attempt before calling `authOrCreate`; malformed usage does not consume an authentication attempt.
+- A successful login/registration clears the caller's attempt row. Wrong credentials and curated registration errors retain the attempt.
+- The reservation transaction writes before the expensive password verification, serializing concurrent reservations through SQLite.
+- Regression tests exercise the exact 30-minute retry duration. Test execution is still pending.
+- Commits: `dc138b7`, `a3b50e0`, `211b8c9`, `4cb7359`, `f1e3c69`, `39836ca`, `e23dadc`, `d95a865`, `4002138`.
