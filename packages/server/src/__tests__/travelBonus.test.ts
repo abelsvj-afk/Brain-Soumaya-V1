@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, beforeAll, afterAll } from "vitest";
 import { createDb, type DbHandle } from "../db/client.js";
+import { warpArrivalBonus, warpCost } from "@brain/shared";
 import { EconomyRepo, FUEL_CAP, EARN_JOURNEY_COMPLETE, EARN_JOURNEY_DRIFT } from "../economy.js";
 import {
   TravelRepo,
@@ -62,20 +63,35 @@ function completeJourney(
   return j.id;
 }
 
+/** Home → Great Station: half of what that warp costs. */
+const STATION_BONUS = warpArrivalBonus(warpCost("home", "great-station"));
+
+describe("warp bonus follows the charge", () => {
+  it("never pays back more than half, and a free warp home pays nothing", () => {
+    for (let cost = 0; cost <= 25; cost++) expect(warpArrivalBonus(cost)).toBeLessThanOrEqual(cost / 2);
+    const t = travel();
+    completeJourney(t, "out", "warp", "great-station", T0, 60_000);
+    const before = econ().get();
+    const home = completeJourney(t, "back", "warp", "home", T0 + 120_000, 60_000);
+    expect(t.bonusOutcome(home)?.amount).toBe(0);
+    expect(econ().get()).toBeCloseTo(before, 1);
+  });
+});
+
 describe("C1 — exactly once", () => {
-  it("a warp arrival credits +5 once; a retried arrival returns the recorded outcome and never re-pays", () => {
+  it("a warp arrival gives back half its cost once; a retried arrival returns the recorded outcome and never re-pays", () => {
     const t = travel();
     const id = completeJourney(t, "w1", "warp", "great-station", T0, 60_000);
     const afterFirst = econ().get();
     const outcome = t.bonusOutcome(id);
     expect(outcome?.credited).toBe(true);
-    expect(outcome?.amount).toBe(EARN_JOURNEY_COMPLETE);
+    expect(outcome?.amount).toBe(STATION_BONUS);
     expect(outcome?.reason).toBeNull();
 
     const retry = t.arrive(id, T0 + 3_600_000);
     expect(retry?.state).toBe("arrived");
     expect(econ().get()).toBeCloseTo(afterFirst, 1); // no second credit (regen aside)
-    expect(t.bonusOutcome(id)?.amount).toBe(EARN_JOURNEY_COMPLETE);
+    expect(t.bonusOutcome(id)?.amount).toBe(STATION_BONUS);
     expect(t.eventsFor(id).filter((e) => e.type === "arrived")).toHaveLength(1);
   });
 
@@ -85,7 +101,7 @@ describe("C1 — exactly once", () => {
     const before = econ().get();
     const res = t.creditJourneyBonus(id, "warp");
     expect(res.credited).toBe(true);
-    expect(res.amount).toBe(EARN_JOURNEY_COMPLETE);
+    expect(res.amount).toBe(STATION_BONUS);
     expect(econ().get()).toBeCloseTo(before, 1);
   });
 
@@ -202,7 +218,7 @@ describe("edges", () => {
     expect(arrived?.state).toBe("arrived");
     const outcome = t.bonusOutcome(j.id);
     expect(outcome?.credited).toBe(true);
-    expect(outcome?.amount).toBe(EARN_JOURNEY_COMPLETE); // recorded in full
+    expect(outcome?.amount).toBe(STATION_BONUS); // recorded in full
     expect(outcome?.balance).toBe(FUEL_CAP); // balance saturated, no banking
   });
 

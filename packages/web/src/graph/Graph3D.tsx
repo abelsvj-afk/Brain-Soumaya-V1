@@ -59,6 +59,7 @@ import { makeMoneySky, MONEY_SKY_BASE } from "./moneySky.js";
 import { getMoneySky } from "../api/finance.js";
 import { makeJourneyHubs, JOURNEY_HUBS_BASE } from "./journeyHubs.js";
 import { getJourneys } from "../api/journeys.js";
+import { useWindowSize } from "../hooks/useWindowSize.js";
 import { addBloom } from "./bloom.js";
 import { resolveGraphics, getGraphics, detectTier, type ResolvedGraphics } from "./graphicsConfig.js";
 import {
@@ -89,6 +90,7 @@ import {
   sunProximityFade,
 } from "./sunProximity.js";
 import { cameraDepthFromNdc, clampLabelCenter, isPhonePortraitViewport, labelHalfExtentsPx } from "./labelFrame.js";
+import { crowdedNames, type NameBox } from "./labelCrowding.js";
 import { makeOrbitSystem } from "./orbits.js";
 import { makeVisitors, type VisitorSystem } from "./visitors.js";
 import { createGalaxyDrifters, type GalaxyDrifters } from "./galaxyDrifters.js";
@@ -254,6 +256,7 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
   }, [selectedId]);
 
   const fgRef = useRef<any>(null);
+  const viewport = useWindowSize();
   // Galaxy Performance Isolation Mode (TEMPORARY diagnostic — see perfDiag.ts). Reads
   // `?galaxyDiag=1&...` once (cached in that module), so `diag.enabled` is false and
   // every category defaults to true unless the URL explicitly turns diagnostic mode
@@ -1038,6 +1041,8 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
   // recomputed on a throttle rather than every frame.
   const labelCandidatesRef = useRef<{ id: number; d: number }[]>([]);
   const visibleLabelIdsRef = useRef<Set<number>>(new Set());
+  /** Names hidden because they would cover another (labelCrowding.ts). */
+  const crowdedNamesRef = useRef<Set<THREE.Object3D>>(new Set());
   const lastLabelCapFrameRef = useRef(-999);
   // Simultaneous full-fidelity body cap (see MAX_FIDELITY_BODIES below) — the same
   // nearest-N shape as the label cap above, recomputed in the same throttle window.
@@ -2759,6 +2764,11 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
             }
           }
 
+          if (child.userData?.isSectorTitle) {
+            child.userData.wantsShow = child.visible;
+            if (crowdedNamesRef.current.has(child)) child.visible = false;
+          }
+
           // Reviewer r4: memory labels follow the CURRENT viewport's
           // phone-portrait scale — before any skip below, so hidden/far labels
           // are already right when they come back (no-op unless it changed).
@@ -2805,7 +2815,7 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
             // visible indefinitely while the camera orbits (e.g. following Soumaya around
             // the sun swings hubs in and out of frustum continuously) — explicitly hide it
             // instead of silently skipping its update.
-            if (child.userData?.isLabel) child.visible = false;
+            if (child.userData?.isLabel) child.visible = child.userData.wantsShow = false;
             continue;
           }
 
@@ -2938,6 +2948,8 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
                 child.position.copy(child.userData.labelBasePos as THREE.Vector3);
                 delete child.userData.labelBasePos;
               }
+              child.userData.wantsShow = child.visible;
+              if (crowdedNamesRef.current.has(child)) child.visible = false;
             }
 
             if (!child.visible) continue;
@@ -2990,6 +3002,35 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
             }
           }
         });
+
+        // Names only: hide any that would cover a nearer one. Same throttle as the caps above.
+        if (frameCount % 6 === 0) {
+          const persp = camera as THREE.PerspectiveCamera;
+          const vw = window.innerWidth;
+          const vh = window.innerHeight;
+          const tanV = Math.tan((persp.fov * Math.PI) / 360);
+          const boxes: NameBox<THREE.Object3D>[] = [];
+          for (const o of graphGroup.children as any[]) {
+            if (!o.visible || o.userData?.nodeId == null) continue;
+            for (const child of o.children as any[]) {
+              if (!child.userData?.wantsShow) continue;
+              labelProjScratch.setFromMatrixPosition(child.matrixWorld);
+              const dist = camera.position.distanceTo(labelProjScratch);
+              labelProjScratch.project(camera);
+              if (labelProjScratch.z >= 1) continue;
+              const depth = cameraDepthFromNdc(dist, labelProjScratch.x, labelProjScratch.y, tanV, persp.aspect);
+              const { halfW, halfH } = labelHalfExtentsPx(child.scale.x * o.scale.x, child.scale.y * o.scale.y, depth, persp.fov, persp.aspect, vw, vh);
+              const id = o.userData.nodeId;
+              boxes.push({
+                key: child, halfW, halfH, dist,
+                x: (labelProjScratch.x * 0.5 + 0.5) * vw,
+                y: (0.5 - labelProjScratch.y * 0.5) * vh,
+                pinned: id === activeIdRef.current || id === followRef.current,
+              });
+            }
+          }
+          crowdedNamesRef.current = crowdedNames(boxes, crowdedNamesRef.current);
+        }
       }
 
       // Drive Soumaya along the live graph; spark a maintenance burst on arrival.
@@ -4463,6 +4504,10 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
   return (
     <ForceGraph3D
       ref={fgRef}
+      // Without these the library keeps the size it read at import, so a maximized or
+      // full-screened window shows black around the old canvas.
+      width={viewport.width}
+      height={viewport.height}
       graphData={data as any}
       backgroundColor={BG}
       showNavInfo={false}

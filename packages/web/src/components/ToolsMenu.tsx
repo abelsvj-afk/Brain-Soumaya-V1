@@ -39,6 +39,8 @@ export interface ToolsMenuProps {
   onFocusMode: () => void;
   focusMode: boolean;
   onHelp: () => void;
+  /** Opens "What next?": one next step in each lane. */
+  onGuide?: () => void;
   /** UX review #2: on phone screens the recenter / briefing / settings FABs
    *  fold away so the Add button can never be clipped (zoom and music stay
    *  on screen as their own buttons — owner request). These
@@ -66,6 +68,7 @@ export function ToolsMenu(p: ToolsMenuProps) {
       ]
     : [];
   const items: { icon: string; label: string; on: () => void; badge?: number | null; phoneOnly?: boolean }[] = [
+    ...(p.onGuide ? [{ icon: "i:journeys", label: "What next?", on: p.onGuide }] : []),
     { icon: "i:lenses", label: "Lenses", on: p.onLenses },
     { icon: "i:connections", label: "Connections", on: p.onConnections, badge: p.candCount },
     { icon: "i:recall", label: "Recall", on: p.onReview, badge: p.dueCount },

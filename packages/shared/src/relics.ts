@@ -391,6 +391,23 @@ export function eternityGateOpen(
   return others >= 2;
 }
 
+/**
+ * The PLAYER's gate (2026-12-26): B-01 plus one thing — one of the two other
+ * relics was found among their People. The Deep Past alone holds the Witness and
+ * three qualifying relics, so B-01 by itself let a brand-new brain reach the
+ * furthest world in ten minutes. The People world opens only on real memories
+ * about real people, so this makes the last door depend on the brain, not on
+ * hopping. NPC travelers have no memories; they keep plain B-01 above.
+ */
+export function playerEternityGateOpen(found: ReadonlySet<string> | readonly string[]): boolean {
+  return eternityGateOpen(found) && [...found].some(isPeopleRelic);
+}
+
+/** Found in the People world. */
+export function isPeopleRelic(id: string): boolean {
+  return RELIC_BY_ID.get(id)?.world === "people";
+}
+
 // ---------------------------------------------------------------------------
 // Relic vocabulary (implementation design §3) — anchor points, lore-layer
 // structures, thread records, bearing sectors. The structures shipped
@@ -1032,15 +1049,22 @@ export const WORLD_BEARING_SECTORS: Readonly<
 
 export type RelicScarcityClass = "public" | "eternity" | "private";
 export interface RelicCopyLimit { scarcityClass: RelicScarcityClass; /** null = 1 per brain, enforced by the holdings primary key. */ limit: number | null; }
+/**
+ * No shortage: every brain can find one. For the two relics that are a door's only
+ * key — the Witness (Eternity) and the Harbor Nail (the Road). Keystones are never
+ * released, so a shared limit meant the first few accounts locked everyone after
+ * them out for good.
+ */
+export const COPIES_FOR_EVERYONE = Number.MAX_SAFE_INTEGER;
 export const RELIC_COPY_LIMITS: Readonly<Record<string, RelicCopyLimit>> = {
-  "harbor-nail": { scarcityClass: "public", limit: 7 },
+  "harbor-nail": { scarcityClass: "public", limit: COPIES_FOR_EVERYONE },
   "mooring-ring": { scarcityClass: "public", limit: 7 },
   "dawn-leaf": { scarcityClass: "private", limit: null },
   "witness-seed": { scarcityClass: "private", limit: null },
   "first-light-shard": { scarcityClass: "private", limit: null },
   "basin-stone": { scarcityClass: "private", limit: null },
   "lantern-of-keeping": { scarcityClass: "private", limit: null },
-  "witness-without-a-name": { scarcityClass: "eternity", limit: 3 },
+  "witness-without-a-name": { scarcityClass: "eternity", limit: COPIES_FOR_EVERYONE },
   "hearth-ember": { scarcityClass: "private", limit: null },
   "thread-of-many": { scarcityClass: "private", limit: null },
   "star-hanger": { scarcityClass: "public", limit: 7 },
@@ -1067,7 +1091,7 @@ export const RELIC_BLESSINGS: Readonly<Record<string, RelicBlessing>> = {
   "first-light-shard": { status: "live", giftPlain: "Review earnings are 1 more.", costPlain: "The mood curve is shown with its swings a little larger — only how it looks changes, never what is stored." },
   "basin-stone": { status: "cut", giftPlain: "It lends no blessing yet.", costPlain: "No trade-off.", cutReason: "It lends no blessing yet — the app has no way to soften swings from particular memories, and a trade-off on its own would only be a cost." },
   "lantern-of-keeping": { status: "live", giftPlain: "Memories from the last 45 days can rise in the Deep Past, and a risen memory stays risen for the rest of the visit.", costPlain: "Progress increases grow more slowly (three quarters of the usual step) while you hold it." },
-  "witness-without-a-name": { status: "gate-key", giftPlain: "It is the key to Eternity's gate — with any two other relics found, the way can open.", costPlain: "No trade-off." },
+  "witness-without-a-name": { status: "gate-key", giftPlain: "It is the key to Eternity's gate — with two other relics found, one of them in the People world, the way can open.", costPlain: "No trade-off." },
   "hearth-ember": { status: "cut", giftPlain: "It lends no blessing yet.", costPlain: "No trade-off.", cutReason: "It lends no blessing yet — progress already counts for each goal and skill on its own, and there is no combined growth signal for it to feed." },
   "thread-of-many": { status: "live", giftPlain: "Link earnings pay 4 per link instead of 2.", costPlain: "Memories from only the last 20 days can rise in the Deep Past while you hold it (if it is the most recently held relic that sets the window)." },
   "star-hanger": { status: "cut", giftPlain: "It lends no blessing yet.", costPlain: "No trade-off.", cutReason: "It lends no blessing yet — there is no Alignment measure in the app for it to speed up." },

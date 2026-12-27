@@ -6,7 +6,7 @@ import { EconomyRepo, type JourneyBonusCreditor, type JourneyBonusResult } from 
 import { spaceTimezone } from "../agent/notify/policy.js";
 import { buffsForSpace } from "../relics/buffs.js";
 import {
-  EARN_JOURNEY_COMPLETE,
+  warpArrivalBonus,
   EARN_JOURNEY_DRIFT,
   ETERNITY_CHAIN_INTERMEDIATES,
   ETERNITY_CHAIN_LEGS,
@@ -81,7 +81,7 @@ export const HOME_WORLD = "home";
  *  journey simply is not admitted, and the server says what the way
  *  needs. Nothing is charged, nothing is lost, nothing is lesser. */
 export const ETERNITY_GATE_CLOSED_MESSAGE =
-  "The way to Eternity's world opens only for those carrying the Witness Without a Name and two other relics — the gate has not opened for you yet.";
+  "The way to Eternity's world opens only for those carrying the Witness Without a Name and two other relics, one of them found in the People world — the gate has not opened for you yet.";
 export const ETERNITY_CHAIN_REQUIRED_MESSAGE = `The way to Eternity's world runs through ${ETERNITY_CHAIN_INTERMEDIATES} other worlds first — travel there step by step, and the last leg opens from the far end of the chain.`;
 
 export type TravelErrorCode =
@@ -133,6 +133,7 @@ export const DRIFT_BONUS_DAILY_CAP = 2;
 
 const BONUS_REASON_TOO_SHORT =
   "That drift was quick — drift bonuses are for journeys of at least half a minute.";
+const BONUS_REASON_FREE_WARP = "That warp was free, so there is no fuel to give back.";
 const BONUS_REASON_DAILY_CAP =
   "Today's drift bonuses are done — drifting itself is still free.";
 
@@ -644,12 +645,15 @@ export class TravelRepo implements JourneyBonusCreditor {
 
   // --- journey bonuses (P2-4) ---
 
-  /** Eligibility, from the ledger alone. Warp: always pays. Drift:
+  /** Eligibility, from the ledger alone. Warp: part of what it cost. Drift:
    *  the honesty floor on server elapsed time, then the space-local
    *  daily cap. Returns the amount and, when nothing pays, the plain
    *  reason the UI may show. */
   private decideBonus(r: JourneyRow, nowMs: number): { amount: number; reason: string | null } {
-    if (r.kind === "warp") return { amount: EARN_JOURNEY_COMPLETE, reason: null };
+    if (r.kind === "warp") {
+      const amount = warpArrivalBonus(r.fuel_charged);
+      return { amount, reason: amount > 0 ? null : BONUS_REASON_FREE_WARP };
+    }
     const departedMs = r.departed_at ? Date.parse(r.departed_at) : Number.NaN;
     if (!Number.isFinite(departedMs) || nowMs - departedMs < DRIFT_BONUS_MIN_ELAPSED_MS)
       return { amount: 0, reason: BONUS_REASON_TOO_SHORT };
@@ -843,6 +847,12 @@ export class TravelRepo implements JourneyBonusCreditor {
   peopleGateOpen(): boolean {
     // Owner access: the deployment owner's brain is exempt (auth/owner.ts).
     if (isOwnerSpace(this.spaceId)) return true;
+    const p = this.peopleGateProgress();
+    return p.withEnough >= PEOPLE_GATE_MIN_PEOPLE && p.shared >= PEOPLE_GATE_MIN_SHARED_MEMORIES;
+  }
+
+  /** The counts the People gate is decided on, so the guide can show how far along a brain is with the gate's own numbers. */
+  peopleGateProgress(): { withEnough: number; shared: number } {
     const personWhere = `(kind = 'person_entity' OR type = 'person' OR type = 'relationship_reflection')`;
     // Null-safe negation: a memory node has kind NULL, and in SQLite
     // `NOT (NULL = 'person_entity')` is NULL, not true — a bare NOT
@@ -854,7 +864,7 @@ export class TravelRepo implements JourneyBonusCreditor {
         `SELECT id FROM nodes WHERE space_id = ? AND deleted_at IS NULL AND status IS NOT 'archived' AND ${personWhere}`,
       )
       .all(this.spaceId) as { id: number }[];
-    if (people.length < PEOPLE_GATE_MIN_PEOPLE) return false;
+    if (people.length === 0) return { withEnough: 0, shared: 0 };
     const personIds = new Set(people.map((p) => p.id));
     const others = this.h.sqlite
       .prepare(
@@ -892,7 +902,7 @@ export class TravelRepo implements JourneyBonusCreditor {
     for (const persons of personsByMemory.values()) {
       if (persons.size >= 2) shared++;
     }
-    return qualifying >= PEOPLE_GATE_MIN_PEOPLE && shared >= PEOPLE_GATE_MIN_SHARED_MEMORIES;
+    return { withEnough: qualifying, shared };
   }
 
   /** The append-only record for one journey (tests; future "World Changes"). */

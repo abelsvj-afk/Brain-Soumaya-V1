@@ -16,6 +16,7 @@ export type PaletteCommandId =
   | "review"
   | "connections"
   | "settings"
+  | "guide"
   | `tab:${DockTab}`;
 
 export interface PaletteCommand {
@@ -59,6 +60,7 @@ export const PALETTE_COMMANDS: PaletteCommand[] = [
   { id: "timeline", icon: "🕰️", title: "Open the Timeline", hint: "", keywords: "chronicle history life when" },
   { id: "review", icon: "🧠", title: "Review / Recall", hint: "", keywords: "recall due spaced repetition flashcards" },
   { id: "connections", icon: "🔗", title: "Open Connections", hint: "", keywords: "links suggestions candidates merge" },
+  { id: "guide", icon: "🧭", title: "What next?", hint: "", keywords: "help guide how stuck lost progress clue hint start tutorial" },
   { id: "settings", icon: "⚙️", title: "Open Settings", hint: "", keywords: "preferences profile config account" },
 ];
 

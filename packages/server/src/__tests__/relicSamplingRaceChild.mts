@@ -6,8 +6,12 @@
  * no fixed sleeps), then claims through the real sampled claim service.
  */
 import { existsSync, writeFileSync } from "node:fs";
+import { RELIC_COPY_LIMITS } from "@brain/shared";
 import { createDb } from "../db/client.js";
 import { RelicClaimService } from "../relics/claims.js";
+
+// These races are over the LAST copy, so the Nail needs its old limit here too (see scarceRelics.ts).
+RELIC_COPY_LIMITS["harbor-nail"]!.limit = 7;
 
 const [dbPath, spaceId, relicId, world, anchorJson, goFile, readyFile, claimIdArg] = process.argv.slice(2);
 const anchor = JSON.parse(anchorJson!) as [number, number, number];

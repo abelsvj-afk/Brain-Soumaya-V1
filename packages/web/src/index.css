@@ -320,6 +320,36 @@ body,
    (a11y PR) deliberately skips .tab-close so the two never stack. */
 .dock .tabs button:not(.tab-close) { min-height: 44px; }
 .dock .tabs .tab-close { min-width: 44px; min-height: 44px; }
+/* Laptop and desktop: room for a readable panel and for every tab at once.
+   The phone's sideways-scrolling row showed 4 of 12 here, and a mouse has no
+   easy way to swipe it. Tabs become an even grid, icon over name; the close
+   button holds the corner so it never wraps onto a row of its own. */
+@media (min-width: 1024px) and (min-height: 501px) {
+  :root { --dock-w: clamp(440px, 36vw, 600px); }
+  .dock { width: var(--dock-w); }
+  /* Pop-up messages sit beside an open panel, never over its tabs. */
+  .app:has(.dock) .toast-wrap {
+    left: auto;
+    right: calc(var(--dock-w) + 40px);
+    transform: none;
+    max-width: min(460px, calc(100vw - var(--dock-w) - 64px));
+  }
+  .dock .tabs {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+    overflow: visible;
+    padding: 4px 48px 4px 6px;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .dock .tabs button {
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    padding: 6px 4px;
+  }
+  .dock .tabs .tab-close { position: absolute; top: 4px; right: 4px; }
+}
 .dock-ambient-strip {
   display: flex;
   flex-direction: column;
@@ -8125,6 +8155,9 @@ body.in-world .ship-status-stack,
 body.in-world .ship-status-mini,
 body.in-world .lens-banner,
 body.in-world .object-lore { display: none; }
+/* A panel (Chat, Add, Search, the dock) is z 10, which put it BEHIND the world: it opened unseen and the rail buttons hid themselves for
+   it. In a world it sits just above the world and still under every HUD tier (30+), the same order as at home. */
+body.in-world .panel { z-index: 29; }
 /* In the warp the HUD stays but steps back, so the cinematic leads. */
 body.in-transit .fab, body.in-transit .brand, body.in-transit .fuel-gauge, body.in-transit .streak-ember,
 body.in-transit .tools-btn { opacity: 0.55; }
@@ -8488,3 +8521,26 @@ body.in-transit .perf-suggest { display: none; }
   border: 1px solid rgba(255, 233, 190, 0.6); background: rgba(255, 233, 190, 0.12); color: #fff4dc;
 }
 .fold-choice-btn:hover, .fold-choice-btn:focus-visible { background: rgba(255, 233, 190, 0.26); }
+
+/* "What next?" (GuidePanel.tsx): above a world and its HUD, below pop-ups. */
+.guide-overlay { position: fixed; inset: 0; z-index: 120; overflow-y: auto; padding: calc(16px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom)); background: rgba(8, 5, 20, 0.96); color: var(--text); outline: none; }
+.guide-inner { max-width: 1120px; margin: 0 auto; }
+.guide-head { display: flex; align-items: center; justify-content: space-between; }
+.guide-head h2 { margin: 0; font-size: 22px; }
+.guide-head .panel-close { min-width: 44px; min-height: 44px; }
+.guide-intro, .guide-what, .guide-then { color: var(--muted); font-size: 14px; line-height: 1.5; margin: 6px 0 10px; }
+.guide-then strong { color: var(--text); }
+.guide-search { width: 100%; box-sizing: border-box; min-height: 44px; padding: 10px 14px; margin-bottom: 14px; font-size: 16px; color: var(--text); background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(122, 200, 255, 0.3); border-radius: 10px; }
+.guide-lanes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 14px; align-items: start; }
+.guide-lane { padding: 14px 16px; border-radius: 14px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(122, 200, 255, 0.18); }
+.guide-lane h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 17px; }
+.guide-next p, .guide-clue p, .guide-topic p { margin: 4px 0 10px; font-size: 14px; line-height: 1.5; }
+.guide-clue { margin: 12px 0; padding: 10px 12px; border-left: 3px solid var(--accent); background: rgba(255, 255, 255, 0.03); }
+.guide-go { min-height: 44px; padding: 8px 14px; font-size: 14px; color: var(--text); background: rgba(122, 200, 255, 0.14); border: 1px solid rgba(122, 200, 255, 0.4); border-radius: 10px; cursor: pointer; }
+.guide-go:focus-visible, .guide-topic summary:focus-visible, .guide-search:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.guide-topics { margin-top: 12px; }
+.guide-topic { border-top: 1px solid rgba(255, 255, 255, 0.08); padding-bottom: 4px; }
+.guide-topic summary { min-height: 44px; display: flex; align-items: center; font-size: 14px; cursor: pointer; }
+.guide-topic summary::before { content: "+"; width: 18px; color: var(--accent); }
+.guide-topic[open] summary::before { content: "–"; }
+.guide-foot { margin-top: 18px; text-align: center; }

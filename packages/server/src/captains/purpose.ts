@@ -1339,7 +1339,7 @@ export function executeGateCheck(
     ? "Asked the gate question — the answer is open: she holds the Witness and two others, all from her own pool."
     : `Asked the gate question — unmet: missing ${missing}.`;
   const cause =
-    "The gate rule is the player's own composition rule — the Witness plus any two — computed from her holdings and nothing else.";
+    "The gate rule for captains — the Witness plus any two — computed from her holdings and nothing else.";
   const entry = exec.logAct("gate-check", act, cause, nowMs);
   if (!entry) return { blocked: "the day's act budget is spent" };
   if (check.open && !alreadyOpen) npc.markGateOpen(captainId);

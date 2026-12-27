@@ -130,7 +130,8 @@ export const STORY_TRIGGERS: readonly StoryTrigger[] = [
   { entryId: "sight.ysmerels-hum", how: "listen", world: "quiet-archive", hour: "standing", spot: { place: "^field-ground$", at: [-0.9, 0, 0], near: 0.3 } },
   { entryId: "obj.blank-line", how: "regard", world: "great-station", hour: "standing", spot: { place: "^annex-(?!model)", at: [-0.9, 0, 0], near: 1.1 } },
   { entryId: "sight.marens-winter", how: "regard", world: "growing-place", hour: "rest", spot: { origin: true, near: 90 } },
-  { entryId: "obj.orus-bead", how: "regard", world: "deep-past", hour: "first-light", spot: { place: "^glb-basin$", near: 1.2 } },
+  // 1.45, not 1.2: a tap doesn't fly the ship in the Deep Past, so Fly-to's stop (1.35 radii out) is as close as anyone gets.
+  { entryId: "obj.orus-bead", how: "regard", world: "deep-past", hour: "first-light", spot: { place: "^glb-basin$", near: 1.45 } },
   { entryId: "account.tall-tale", how: "regard", world: "people", hour: "hearths", spot: { place: "^field-ground$", at: [-0.2, 0, -0.6], near: 0.25 } },
   { entryId: "obj.sleepwalkers-cup", how: "regard", world: "great-station", hour: "first-light", spot: { place: "^witness-drydock-gantry$", near: 1.6 } },
   // The Faded Ward (S-VII): every one answers only where she is parked in the hall; Tamsin and Hesk give two after enough meetings there.

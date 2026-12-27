@@ -68,4 +68,42 @@ describe("memory de-duplication (true merge)", () => {
     expect(ids).toContain(a.id); // the older one survives
     expect(ids).not.toContain(b.id);
   });
+
+  const set = (id: number, col: string, value: string) =>
+    handle.sqlite.prepare(`UPDATE nodes SET ${col} = ? WHERE id = ?`).run(value, id);
+  const twins = async () => [await mem("trash", "take out the trash"), await mem("trash", "take out the trash")] as const;
+
+  it("never merges away a reminder that hasn't fired", async () => {
+    const [a, b] = await twins();
+    set(a.id, "remind_at", "2027-01-02T14:00:00.000Z");
+    set(b.id, "remind_at", "2027-01-09T14:00:00.000Z");
+    expect(await sweepDuplicates(ctx, "legacy")).toBe(0);
+    expect(live()).toHaveLength(2);
+    set(b.id, "reminder_fired_at", "2027-01-09T14:00:01.000Z");
+    expect(await sweepDuplicates(ctx, "legacy")).toBe(1);
+  });
+
+  it("keeps two events apart, and never merges across the archive", async () => {
+    const [a, b] = await twins();
+    set(a.id, "occurred_at", "2026-12-01T09:00:00.000Z");
+    set(b.id, "occurred_at", "2026-12-08T09:00:00.000Z");
+    expect(await sweepDuplicates(ctx, "legacy")).toBe(0);
+    set(b.id, "occurred_at", "2026-12-01T18:00:00.000Z");
+    set(a.id, "status", "archived");
+    expect(await sweepDuplicates(ctx, "legacy")).toBe(0);
+    expect(live()).toHaveLength(2);
+  });
+
+  it("carries tags, the event date and long text to the survivor", async () => {
+    const [a, b] = await twins();
+    const long = "x".repeat(20_000);
+    set(a.id, "tags", '["home"]');
+    set(b.id, "tags", '["home","weekly"]');
+    set(b.id, "occurred_at", "2026-12-08T09:00:00.000Z");
+    expect(await mergeMemories(ctx, "legacy", a.id, b.id, long)).toBe(true);
+    const kept = new NodesRepo(handle, "legacy").getById(a.id)!;
+    expect(kept.tags).toEqual(["home", "weekly"]);
+    expect(kept.occurredAt).toBe("2026-12-08T09:00:00.000Z");
+    expect(kept.content).toHaveLength(20_000);
+  });
 });

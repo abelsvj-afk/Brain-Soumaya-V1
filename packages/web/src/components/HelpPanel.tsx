@@ -7,6 +7,8 @@ import { pushToast } from "./Toasts.js";
 
 interface Props {
   onClose: () => void;
+  /** Opens "What next?" in place of the manual. */
+  onGuide?: () => void;
   installPrompt?: any;
   onInstall?: () => void;
 }
@@ -170,7 +172,7 @@ const CATEGORIES: {
     icon: "⚡",
     desc: "Manage Research Mode, fuel cells, and check the roles of your autonomous fleet.",
     items: [
-      { icon: "⛽", title: "Celestial Fuel (& how to earn it)", body: "A free energy currency earned by actively tending your brain — logging a memory (+15), each link forged (+2), adding to your Mind: a goal/person/skill/identity/idea (+6), capturing a thought (+2), clearing an agenda item (+3), your daily streak (+2) and Codex discoveries (+4). It also trickles back on its own (3.5/hour) up to a 200 tank, but real income comes from real tending. TAP the fuel gauge (or the low-fuel banner) to open '⛽ Ways to earn Fuel' — a cheat-sheet where every row is a button that takes you straight to the thing that earns it. Soumaya spends fuel on her ambitious extra work — Research Mode research, sector charting, web look-ups (2 per job) — spends pop in red on the gauge. Her core maintenance and the living galaxy always run free.", tags: ["fuel", "economy", "tending", "energy", "spend", "earn", "regen", "ways to earn", "gauge", "mind", "thought"] },
+      { icon: "⛽", title: "Celestial Fuel (& how to earn it)", body: "A free energy currency earned by actively tending your brain — logging a memory (+15), each link forged (+2), adding to your Mind: a goal/person/skill/identity/idea (+6), capturing a thought (+2), clearing an agenda item (+3), your daily streak (+2) and Codex discoveries (+4). It also trickles back on its own (3.5/hour) up to 50; filling the rest of the 200 tank takes real tending. TAP the fuel gauge (or the low-fuel banner) to open '⛽ Ways to earn Fuel' — a cheat-sheet where every row is a button that takes you straight to the thing that earns it. Soumaya spends fuel on her ambitious extra work — Research Mode research, sector charting, web look-ups (2 per job) — spends pop in red on the gauge. Her core maintenance and the living galaxy always run free.", tags: ["fuel", "economy", "tending", "energy", "spend", "earn", "regen", "ways to earn", "gauge", "mind", "thought"] },
       { icon: "🔥", title: "Daily streak & nebula shields", body: "Feed your brain a memory each day and your streak climbs — the 🔥 ember on the left edge shows it, flickering 'at risk' on days you haven't logged yet. Miss a day and it normally resets, BUT you bank NEBULA SHIELDS (🛡️, shown on the ember): each shield forgives ONE missed day so your streak survives — a broken streak is data, not punishment. You start with two and earn one back for every 7-day run. Gentle by design.", tags: ["streak", "shield", "nebula", "freeze", "daily", "forgive", "ember"] },
       { icon: "🔬", title: "Research Mode", body: "Toggle Research Mode in the Soumaya tab (🛰️), next to the fuel it spends — the same switch also lives in Settings. It's private to YOUR brain — flipping it never affects anyone else on the deployment. When active, she consumes fuel to scan the frontier of your graph, searching for isolated ideas and forging new links.", tags: ["research", "mode", "toggle", "gaps", "connections"], tryIt: { label: "🛰️ Open Soumaya", action: { kind: "tab", value: "soumaya" } } },
       { icon: "🛸", title: "Her research may ask YOU questions", body: "When Research Mode research finds gaps only you can fill, she pauses and leaves clarifying questions on the memory (a 🛸 card in its Details tab, plus an alert chip up top). Answer them and she completes the research with your context folded in.", tags: ["research", "questions", "clarify", "answer", "details"] },
@@ -248,6 +250,7 @@ const CATEGORIES: {
     icon: "🎮",
     desc: "Soumaya is a second brain first and a game second. These are the four things you can actually do inside the worlds — and what each one does to your real memories.",
     items: [
+      { icon: "⌨️", title: "Moving around with a keyboard", body: "Inside a world: arrow keys or A and D turn the view, W and S move closer and back, Shift with the up or down arrow tilts, F flies to the middle of the view, and R puts the view back.", tags: ["keyboard", "keys", "wasd", "arrows", "move", "fly", "computer", "laptop"] },
       { icon: "🎮", title: "The four verbs", body: "There are four things you can do inside the worlds. Tend a plot in Growing Place. Resurface a memory in Deep Past. Take a commission at the Station. Find a relic anywhere. Each one is a real action on your real memories — never just an animation. Do them in any order, or ignore them entirely; your brain works fine without them.", tags: ["verbs", "game", "play", "worlds", "tend", "resurface", "commission", "relic"] },
       { icon: "🌱", title: "Tend a plot", body: "In Growing Place, every plot is one of your memories and every path is a link between two. Soumaya suggests three plots that have gone quiet. Pick one and tend it: add a line, link it to another memory, or just sit with it. The plot warms and glows. Tending with an edit earns fuel like Mind work. Just visiting warms the plot but earns nothing — so looking is never farmed.", tags: ["tend", "garden", "growing place", "plot", "warm", "cooling", "fuel"], tryIt: { label: "🌱 Travel to Growing Place", action: { kind: "travel", value: "growing-place" } } },
     ]
@@ -479,7 +482,7 @@ const HELP_CSS = `
         }
 `;
 
-export function HelpPanel({ onClose, installPrompt, onInstall }: Props) {
+export function HelpPanel({ onClose, onGuide, installPrompt, onInstall }: Props) {
   const [activeTab, setActiveTab] = useState<string>("start");
   const [search, setSearch] = useState<string>("");
 
@@ -550,6 +553,14 @@ export function HelpPanel({ onClose, installPrompt, onInstall }: Props) {
       <p className="help-intro" style={{ marginBottom: "15px" }}>
         Welcome to your personal second brain. Your thoughts form a dynamic physical galaxy where semantic connections organize themselves, and stars glow hot or cool down over time.
       </p>
+
+      {onGuide && (
+        <div style={{ margin: "0 0 15px 0" }}>
+          <button className="guide-go" onClick={onGuide}>
+            Not sure what to do? See what's next for you
+          </button>
+        </div>
+      )}
 
       {installPrompt && onInstall && (
         <div className="help-install-container" style={{ margin: "0 0 15px 0" }}>

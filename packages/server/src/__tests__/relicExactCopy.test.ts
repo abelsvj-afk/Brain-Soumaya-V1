@@ -5,6 +5,9 @@ import { RelicClaimService } from "../relics/claims.js";
 import { RelicStirringService, type StirringRow } from "../relics/stirrings.js";
 import { NpcRepo } from "../npcs/repo.js";
 import { RELIC_ANCHOR_POINTS } from "@brain/shared";
+import { useScarceRelics } from "./scarceRelics.js";
+
+useScarceRelics();
 
 /**
  * Relics follow-up — the stirring's promise becomes exact (approved

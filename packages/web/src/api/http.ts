@@ -57,7 +57,8 @@ export const BOOT_TIMEOUT_MS = 12_000;
 export function afetch(path: string, init: RequestInit = {}, timeoutMs: number = DEFAULT_TIMEOUT_MS): Promise<Response> {
   const headers = new Headers(init.headers);
   const id = getSpaceId();
-  if (id) headers.set("x-space-id", id);
+  // A caller may pin the brain itself (the offline queue belongs to the one it was written in).
+  if (id && !headers.has("x-space-id")) headers.set("x-space-id", id);
   // If the caller passed its own signal, respect it; otherwise time out ourselves.
   if (init.signal) return fetch(path, { ...init, headers });
   const controller = new AbortController();

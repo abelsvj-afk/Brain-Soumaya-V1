@@ -311,10 +311,70 @@ export function runBackupAttempt(handle: DbHandle, opts: RunBackupOptions): RunB
     return fail("verify", verification.failures.join("; "));
   }
 
+  warnOnEmptiedTables(handle, id, manifest);
+
   const finishedAt = new Date().toISOString();
   sqlite
     .prepare(`UPDATE backup_attempts SET state = 'verified_local', finished_at = ? WHERE id = ?`)
     .run(finishedAt, id);
   const row = sqlite.prepare(`SELECT * FROM backup_attempts WHERE id = ?`).get(id) as AttemptDbRow;
   return { ok: true, attempt: mapRow(row), manifest };
+}
+
+/**
+ * Log tables that held rows in the previous good backup and hold none now.
+ * Often legitimate (the last pay stub was deleted), so it never fails the
+ * backup — but a wiped table should leave a trace.
+ */
+function warnOnEmptiedTables(handle: DbHandle, id: string, manifest: BackupManifest): void {
+  const previous = listBackupAttempts(handle).reverse().find((a) => a.id !== id && a.manifest && hasGoodLocalCopy(a));
+  if (!previous?.manifest) return;
+  const emptied = Object.entries(previous.manifest.tableCounts)
+    .filter(([table, n]) => n > 0 && manifest.tableCounts[table] === 0)
+    .map(([table, n]) => `${table} (had ${n})`);
+  if (emptied.length > 0) {
+    console.warn(`[backup] tables emptied since backup ${previous.id}: ${emptied.join(", ")}`);
+  }
+}
+
+/** The snapshot passed local verification — a later upload failure doesn't make the local copy bad. */
+function hasGoodLocalCopy(a: BackupAttemptRow): boolean {
+  if (a.state === "failed") {
+    return a.failureStage !== "snapshot" && a.failureStage !== "manifest" && a.failureStage !== "verify";
+  }
+  return a.state !== "created";
+}
+
+/** Good local snapshots kept on the volume, newest first. */
+export const LOCAL_SNAPSHOTS_KEPT = 2;
+
+/**
+ * Delete local snapshot files the volume no longer needs. Each one is a full
+ * copy of the database on the same disk as the live one, and nothing removed
+ * them, so the disk filled until writes failed. Off-volume objects have their
+ * own retention (retention.ts).
+ *
+ * Kept: the newest good copies, plus the newest golden. Files with no attempt
+ * row are left alone: after a restore they may be the only copy of newer data.
+ * Returns the number of files removed.
+ */
+export function pruneLocalSnapshots(handle: DbHandle, dir: string, keep = LOCAL_SNAPSHOTS_KEPT): number {
+  if (!fs.existsSync(dir)) return 0;
+  const attempts = listBackupAttempts(handle).reverse().filter((a) => a.state !== "created"); // newest first
+  const good = attempts.filter(
+    (a) => hasGoodLocalCopy(a) && fs.existsSync(nodePath.join(dir, `brain-backup-${a.id}.db`)),
+  );
+  const kept = new Set(good.slice(0, keep).map((a) => a.id));
+  const golden = good.find((a) => a.pinned);
+  if (golden) kept.add(golden.id);
+
+  let removed = 0;
+  for (const a of attempts) {
+    if (kept.has(a.id)) continue;
+    const file = nodePath.join(dir, `brain-backup-${a.id}.db`);
+    if (!fs.existsSync(file)) continue;
+    fs.rmSync(file, { force: true });
+    removed++;
+  }
+  return removed;
 }

@@ -196,34 +196,43 @@
  * production until those three were resolved — and v5 (above) IS that
  * resolution: all three explained and reclassified with causes, the
  * remaining 26 confirmed nonempty, enforcement now ON by default.
+ *
+ * v11 (2026-12-26): MUST shrinks from 26 tables to 2 — spaces and
+ * nodes. The old list described one brain's habits, not a healthy
+ * database: any brain that had never added a pay stub, a bill or a
+ * document could not be backed up at all, and deleting the last one
+ * would have stopped backups that used to work. The two that remain
+ * hold a row in every database with an account, so the wiped-DB guard
+ * still fires. A table that empties between backups is logged by
+ * service.ts (warnOnEmptiedTables) rather than blocking the backup.
  */
 export type BackupTableClass = "must-be-nonempty" | "may-be-empty" | "excluded";
 
-export const BACKUP_INVENTORY_VERSION = 10;
+export const BACKUP_INVENTORY_VERSION = 11;
 
 export const BACKUP_TABLE_INVENTORY: Readonly<Record<string, BackupTableClass>> = {
   // ── Sources & content ──────────────────────────────────────────────
-  sources: "must-be-nonempty",
-  source_chunks: "must-be-nonempty",
-  sources_fts: "must-be-nonempty",
-  knowledge_docs: "must-be-nonempty",
-  knowledge_chunks: "must-be-nonempty",
+  sources: "may-be-empty",
+  source_chunks: "may-be-empty",
+  sources_fts: "may-be-empty",
+  knowledge_docs: "may-be-empty",
+  knowledge_chunks: "may-be-empty",
   source_corrections: "may-be-empty",
   attachments: "may-be-empty",
   // ── Memory core ────────────────────────────────────────────────────
   nodes: "must-be-nonempty",
-  edges: "must-be-nonempty",
-  node_sources: "must-be-nonempty",
-  episodes: "must-be-nonempty",
+  edges: "may-be-empty",
+  node_sources: "may-be-empty",
+  episodes: "may-be-empty",
   episodes_fts: "may-be-empty", // v5 PROVISIONAL: enrichment worker unwired — 140 prod episodes pending, index empty by construction; restore MUST after the backfill
-  nodes_fts: "must-be-nonempty",
-  vec_nodes: "must-be-nonempty",
+  nodes_fts: "may-be-empty",
+  vec_nodes: "may-be-empty",
   vec_episodes: "may-be-empty", // v5 PROVISIONAL: same root cause as episodes_fts — enrichment unwired; restore MUST after the backfill
-  vec_docs: "must-be-nonempty",
-  vec_source_chunks: "must-be-nonempty",
-  vec_profiles: "must-be-nonempty",
-  user_model: "must-be-nonempty",
-  daily_logs: "must-be-nonempty",
+  vec_docs: "may-be-empty",
+  vec_source_chunks: "may-be-empty",
+  vec_profiles: "may-be-empty",
+  user_model: "may-be-empty",
+  daily_logs: "may-be-empty",
   vec_journeys: "may-be-empty",
   candidate_links: "may-be-empty",
   link_rejections: "may-be-empty",
@@ -244,7 +253,7 @@ export const BACKUP_TABLE_INVENTORY: Readonly<Record<string, BackupTableClass>> 
   intelligence_clarifications: "may-be-empty",
   inquiries: "may-be-empty",
   // ── People & relationships ─────────────────────────────────────────
-  user_persona: "must-be-nonempty",
+  user_persona: "may-be-empty",
   daily_contact: "may-be-empty",
   dismissed_names: "may-be-empty",
   interaction_preferences: "may-be-empty",
@@ -252,7 +261,7 @@ export const BACKUP_TABLE_INVENTORY: Readonly<Record<string, BackupTableClass>> 
   lenses: "may-be-empty",
   telegram_note_drafts: "may-be-empty",
   // ── Travel & economy ───────────────────────────────────────────────
-  space_meta: "must-be-nonempty",
+  space_meta: "may-be-empty",
   travel_journeys: "may-be-empty",
   travel_journey_events: "may-be-empty",
   journeys: "may-be-empty",
@@ -352,13 +361,13 @@ export const BACKUP_TABLE_INVENTORY: Readonly<Record<string, BackupTableClass>> 
   story_flavor_day: "may-be-empty", // v3
   npc_day_script: "may-be-empty", // v3
   // ── Finance (the user's real financial data — critical content) ────
-  fin_account: "must-be-nonempty",
-  fin_source: "must-be-nonempty",
+  fin_account: "may-be-empty",
+  fin_source: "may-be-empty",
   fin_expense: "may-be-empty", // v5: real expense data lives in the Money Tracker artifact store; the brain-side pipeline was fed once (income only) — zero here is legitimate
-  fin_income: "must-be-nonempty",
-  fin_bill: "must-be-nonempty",
-  fin_bill_occurrence: "must-be-nonempty",
-  fin_paystub: "must-be-nonempty",
+  fin_income: "may-be-empty",
+  fin_bill: "may-be-empty",
+  fin_bill_occurrence: "may-be-empty",
+  fin_paystub: "may-be-empty",
   fin_asset: "may-be-empty",
   fin_asset_snapshot: "may-be-empty",
   fin_allocation: "may-be-empty",
@@ -368,7 +377,7 @@ export const BACKUP_TABLE_INVENTORY: Readonly<Record<string, BackupTableClass>> 
   fin_goal_link: "may-be-empty",
   // ── Configuration ──────────────────────────────────────────────────
   spaces: "must-be-nonempty",
-  settings: "must-be-nonempty",
+  settings: "may-be-empty",
   telegram_links: "may-be-empty",
   push_subscriptions: "may-be-empty",
   // ── Delivery state (all IN per plan ruling — dedup safety) ─────────

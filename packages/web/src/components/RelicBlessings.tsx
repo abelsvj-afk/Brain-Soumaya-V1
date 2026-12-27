@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { RELIC_BY_ID, eternityGateOpen, type RelicProvenanceEventView } from "@brain/shared";
+import { RELIC_BY_ID, playerEternityGateOpen, type RelicProvenanceEventView } from "@brain/shared";
 import { useRelicBuffs } from "../hooks/useRelicBuffs.js";
 import { getRelicPreview, setRelicScarcity, type RelicPreview } from "../api/relics.js";
 import { RelicComet } from "./RelicComet.js";
@@ -70,7 +70,7 @@ export function RelicBlessings({ spaceId }: { spaceId?: string }) {
           {state.held.length >= 3 && <p style={{ fontSize: "0.8rem" }}>You can hold 3 relics at once. Set one down first to take up another.</p>}
           <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: "0.6rem" }}>
             {state.holdings.map((h) => {
-              const isGatePiece = !state.gate.open && eternityGateOpen(new Set(state.found)) && !eternityGateOpen(new Set(state.found.filter((id) => id !== h.relicId)));
+              const isGatePiece = !state.gate.open && playerEternityGateOpen(new Set(state.holdings.map((h) => h.relicId))) && !playerEternityGateOpen(new Set(state.holdings.map((o) => o.relicId).filter((id) => id !== h.relicId)));
               return (
                 <li key={h.relicId} style={{ border: "1px solid rgba(122,200,255,0.2)", borderRadius: 10, padding: "0.6rem 0.7rem" }}>
                   <strong>{h.name}</strong>{h.held ? " — held" : ""}

@@ -12,6 +12,9 @@ import { buildContext } from "../context.js";
 import { createApp } from "../api/server.js";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
+import { useScarceRelics } from "./scarceRelics.js";
+
+useScarceRelics();
 
 /**
  * Relics I-3 — gate permanence at set completion (fix (a)) and
@@ -58,7 +61,7 @@ function findSet(space: string): void {
   // (consumed on claim, so it can never be a found-set member).
   expect(store().claimFind(space, "witness-without-a-name", "deep-past").ok).toBe(true);
   expect(store().claimFind(space, "basin-stone", "deep-past").ok).toBe(true);
-  expect(store().claimFind(space, "lantern-of-keeping", "deep-past").ok).toBe(true);
+  expect(store().claimFind(space, "hearth-ember", "people").ok).toBe(true);
 }
 
 describe("fix (a) — gate permanence anchors at set completion", () => {
@@ -67,7 +70,7 @@ describe("fix (a) — gate permanence anchors at set completion", () => {
     // The record exists the moment the third find lands — before any travel.
     expect(gateRow("s1")).toBeTruthy();
     expect(store().release("s1", "basin-stone")).not.toBeNull();
-    expect(store().release("s1", "lantern-of-keeping")).not.toBeNull();
+    expect(store().release("s1", "hearth-ember")).not.toBeNull();
     expect(store().foundIds("s1")).toEqual(["witness-without-a-name"]);
     const view = store().gateView("s1");
     expect(view.open).toBe(true);
@@ -77,13 +80,13 @@ describe("fix (a) — gate permanence anchors at set completion", () => {
   });
 
   it("a set completed before this build (direct holdings, no record) records permanence inside the RELEASE transaction, before the release can endanger it", () => {
-    give("s2", "witness-without-a-name"); give("s2", "basin-stone"); give("s2", "lantern-of-keeping");
+    give("s2", "witness-without-a-name"); give("s2", "basin-stone"); give("s2", "hearth-ember");
     expect(gateRow("s2")).toBeUndefined();
     expect(refusedOf(store().release("s2", "basin-stone"))).toBeNull();
     // The recorder ran in that release's own transaction — the row exists
     // BEFORE the second release drops the found set below completion.
     expect(gateRow("s2")).toBeTruthy();
-    expect(refusedOf(store().release("s2", "lantern-of-keeping"))).toBeNull();
+    expect(refusedOf(store().release("s2", "hearth-ember"))).toBeNull();
     expect(store().foundIds("s2")).toEqual(["witness-without-a-name"]);
     expect(store().gateView("s2").open).toBe(true);
     expect(travelWith("s2").eternityGateReachable()).toBe(true);
@@ -101,7 +104,7 @@ describe("fix (a) — gate permanence anchors at set completion", () => {
   });
 
   it("two-space isolation: one space's record never opens another space's gate; the table is in the deletion census", () => {
-    give("sA", "witness-without-a-name"); give("sA", "basin-stone"); give("sA", "lantern-of-keeping");
+    give("sA", "witness-without-a-name"); give("sA", "basin-stone"); give("sA", "hearth-ember");
     expect(refusedOf(store().release("sA", "basin-stone"))).toBeNull();
     expect(gateRow("sA")).toBeTruthy();
     give("sB", "basin-stone");
@@ -109,6 +112,20 @@ describe("fix (a) — gate permanence anchors at set completion", () => {
     expect(store().gateView("sB").open).toBe(false);
     expect(travelWith("sB").eternityGateReachable()).toBe(false);
     expect(SPACE_SCOPED_TABLES).toContain("relic_gate_opened");
+  });
+});
+
+describe("the People rule (2026-12-26)", () => {
+  it("a brain that already met the old rule keeps its open gate; one that meets it later does not", () => {
+    give("old", "witness-without-a-name"); give("old", "basin-stone"); give("old", "lantern-of-keeping");
+    store().ensureMigrated();
+    expect(store().gateView("old").open).toBe(true);
+    give("new", "witness-without-a-name"); give("new", "basin-stone"); give("new", "lantern-of-keeping");
+    store().keepGatesOpenFromBeforePeopleRule(); // once per database
+    expect(store().gateView("new").open).toBe(false);
+    expect(store().gateView("new").missingPlain).toMatch(/a relic found in the People world/);
+    give("new", "hearth-ember");
+    expect(store().gateView("new").open).toBe(true);
   });
 });
 
@@ -162,7 +179,7 @@ describe("NPC gate — the mirrored pattern is untouched", () => {
     expect(npc.gateOpen("harbor-controller")).toBe(true);
     // A player's set completion in the same space writes the PLAYER record
     // only; another space's NPC gate stays closed.
-    give("s8", "witness-without-a-name"); give("s8", "basin-stone"); give("s8", "lantern-of-keeping");
+    give("s8", "witness-without-a-name"); give("s8", "basin-stone"); give("s8", "hearth-ember");
     expect(refusedOf(store().release("s8", "basin-stone"))).toBeNull();
     expect(gateRow("s8")).toBeTruthy();
     const other = new NpcRepo(handle, "s9");

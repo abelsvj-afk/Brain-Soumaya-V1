@@ -144,6 +144,11 @@ never crosses brains. Pre-existing data lives under `legacy` and is claimed by t
 
 ## Deployment
 
+**CURRENT (2026-12-26, owner-stated): the app is hosted on Railway, not Fly.** GitHub's deployment records
+show `railway-app[bot]` running `main` at `69288bc3` as "Soumaya / production", so treat a merge to `main` as a
+production deploy. Set secrets and check disk, logs and releases in the Railway dashboard. Everything below about
+Fly (`fly deploy`, `fly secrets`, `fly.toml`, the Fly volume, the billing hold) is history: do not follow it.
+
 Single container (Fly.io): `Dockerfile` builds the web app, bakes the MiniLM
 embedding model into the image, and the Express server serves both the API and the
 static web (`WEB_DIR`). SQLite persists on a Fly volume at `/data`.
@@ -213,6 +218,21 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
 
 ## Pending Validation
 
+- **Panels opened behind worlds, FIXED 2026-12-26** (index.css `body.in-world .panel`): Chat, Add, Search and the dock were
+  z 10 under the worlds layer's 25, so inside a world they opened unseen. Checked headless at 1000x700 and 412x915.
+
+- **"What next?" guide** (GuidePanel.tsx, shared/guide.ts; spec `docs/specs/what-next-guide-2026-12-26.md`), 2026-12-26:
+  checked headless at 1440x900 and 412x915. Clues followed for real in the Station, Deep Past, Quiet/Archive and Scale.
+  Not walked: the garden and People clues, The Station's lower rim, and the field spot in Quiet/Archive. When a feature's
+  rule changes, change its answer in `GUIDE_TOPICS` in the same commit: Soumaya quotes them.
+
+- **Deep-dive fixes (2026-12-26, PR #189)**, checked in headless Chromium at 1440x900 and 412x915,
+  not yet on the owner's own screens: laptop panels (all 12 tabs in a grid, pop-ups beside the panel),
+  galaxy names that hide instead of overlapping (`graph/labelCrowding.ts`), keyboard control in worlds
+  (`graph/worldKeys.ts`). Rule changes and where to tune them: Eternity also needs a People-world
+  relic (`playerEternityGateOpen`, `shared/relics.ts`), the Witness and Harbor Nail are unlimited
+  (`COPIES_FOR_EVERYONE`), passive fuel stops at `FUEL_REGEN_CEILING`, warps refund at most half
+  (`warpArrivalBonus`, `shared/economy.ts`).
 - **Fix: Cinematic Intro Trigger** (Graph3D.tsx): Relaxed the intro trigger condition.
 - **Fix: Cinematic Startup Race Condition** (Graph3D.tsx): Added `cinematicStartedRef` to prevent redundant triggers.
 - **Fix: GalaxyViews Visibility** (App.tsx): Removed the `!!selected` constraint so Views remain accessible during node selection.
@@ -919,6 +939,9 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
   must calm or pause under it — and never encode meaning in colour alone (pair it with shape/size/label).
 
 ## Muse (King) — delegation for diagnosis + usage
+
+**Active handoff (2026-12-26, owner-approved):** Muse is implementing five of the deep-dive fixes alongside Claude.
+Jobs, file boundaries and done-when checks: [`docs/MUSE_HANDOFF_2026-12-26.md`](./docs/MUSE_HANDOFF_2026-12-26.md).
 
 The user (Sajacous) also uses **Muse (King)** as his personal agent, alongside Claude.
 Muse has MORE usage available than Claude, so routing work to Muse saves Claude's

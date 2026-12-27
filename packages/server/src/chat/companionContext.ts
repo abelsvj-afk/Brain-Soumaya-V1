@@ -1,4 +1,5 @@
 import { worldsSnapshotText } from "../worlds/awareness.js";
+import { guidePrompt, guideTextFor } from "../guide.js";
 import type { DbHandle } from "../db/client.js";
 import { DEFAULT_SPACE } from "../db/schema.js";
 import { knnProfiles } from "../db/vec.js";
@@ -67,6 +68,8 @@ export interface BuildCompanionContextOptions {
    * cross-space values contribute nothing.
    */
   proactiveContext?: ProactiveContextInput | null;
+  /** The message itself, used ONLY to notice a question about the app and add that part of the guide (guide.ts). */
+  message?: string;
 }
 
 export interface CompanionContext {
@@ -87,6 +90,8 @@ export interface CompanionContext {
   persona?: string;
   /** The instruction profiles chosen for this turn (always + routed auto). */
   chosenProfiles: InstructionProfileRow[];
+  /** The guide's own words when the message asked about the app: the offline reply leads with them. */
+  guide?: string;
 }
 
 /**
@@ -334,6 +339,17 @@ Use this telemetry to guide the user! For example:
     }
   }
 
+  // "What next?" (docs/specs/what-next-guide-2026-12-26.md): only when the message asks about the app, so ordinary turns are unchanged.
+  let guide: string | undefined;
+  if (opts.message) {
+    try {
+      guide = guideTextFor(h, spaceId, opts.message) ?? undefined;
+      if (guide) systemExtra += `\n\n${guidePrompt(guide)}`;
+    } catch {
+      /* the guide is best-effort; never break chat */
+    }
+  }
+
   // Evidence-based self-insight discipline (docs/ADAPTIVE_SELF_RESEARCH.md). Soumaya's
   // draw is being "unsettlingly accurate in a good way" — that only works through real,
   // specific, checkable observations, NEVER the vague/flattering horoscope lines (the
@@ -366,5 +382,5 @@ roles, or your knowledge. When you tell the user something about THEMSELVES, add
   // "About Me" awareness (auto-derived; she's aware of who you are, never becomes you).
   const persona = refreshPersona(h, spaceId) || undefined;
 
-  return { systemExtra, persona, chosenProfiles: chosen };
+  return { systemExtra, persona, chosenProfiles: chosen, guide };
 }

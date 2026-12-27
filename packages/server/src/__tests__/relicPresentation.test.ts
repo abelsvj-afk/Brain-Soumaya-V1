@@ -3,6 +3,9 @@ import { createDb, type DbHandle } from "../db/client.js";
 import { RelicHoldingsStore } from "../relics/holdings.js";
 import { RelicStirringService } from "../relics/stirrings.js";
 import { RELIC_BY_ID, RELIC_ANCHOR_POINTS } from "@brain/shared";
+import { useScarceRelics } from "./scarceRelics.js";
+
+useScarceRelics();
 
 /**
  * Relics I-7 — the presentation read model (implementation design

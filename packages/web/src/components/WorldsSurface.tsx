@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import { TRAVEL_CANCEL_WINDOW_SECONDS, WORLDS_TRAVEL_ENABLED, RELIC_ANCHOR_POINTS, RELIC_DWELL_MS, relicCodexKey, relicsForWorld } from "@brain/shared";
+import { TRAVEL_CANCEL_WINDOW_SECONDS, WORLDS_TRAVEL_ENABLED, RELIC_DWELL_MS, relicCodexKey, relicsForWorld } from "@brain/shared";
 import { useTravel } from "../hooks/useTravel.js";
 import { recallHome } from "../api/travel.js";
 import { getJourneys, journeyLinks } from "../api/journeys.js";
@@ -120,10 +120,12 @@ import {
 } from "../graph/scaleScene.js";
 import HarborControllerPanel from "./HarborControllerPanel.js";
 import CaptainsPanel from "./CaptainsPanel.js";
+import { attachWorldKeys } from "../graph/worldKeys.js";
+import { relicAnchorNow, setRelicRestingPlaces } from "../graph/relicAssets.js";
 import { getCaptain } from "../api/captains.js";
 import { pushToast, type ToastAction } from "./Toasts.js";
 import { useStoryNotice } from "../hooks/useStoryNotice.js";
-import { inspectablesHere, locateLandmarks, makeReach } from "../graph/storySpots.js";
+import { NEAR_MISS, inspectablesHere, locateLandmarks, makeReach } from "../graph/storySpots.js";
 import { STORY_TRIGGERS, hourBand } from "@brain/shared";
 import { markRelicFound, replaceFoundRelics, useFoundRelics } from "./relicsFound.js";
 import { findRelic, sampleRelicClaimStart, type RelicsState } from "../api/relics.js";
@@ -791,6 +793,9 @@ export default function WorldsSurface({
   // Adopt the hook's view only as the FIRST load (review P2-3): a late
   // hook fetch must never overwrite a fresher claim answer's state.
   useEffect(() => { if (relicBuffs) setRelicState((prev) => prev ?? relicBuffs); }, [relicBuffs]);
+  // A relic released from the Codex panel arrives here through relicBuffs; a claim, through relicState.
+  useEffect(() => { if (relicBuffs) setRelicRestingPlaces(relicBuffs.currentAnchorByRelic ?? {}); }, [relicBuffs]);
+  useEffect(() => { if (relicState) setRelicRestingPlaces(relicState.currentAnchorByRelic ?? {}); }, [relicState]);
   const [claimNotices, setClaimNotices] = useState<Record<string, string>>({});
   const [dismissed, setDismissed] = useState(false);
   // The scene layer never takes over the screen just because the SERVER remembers where you
@@ -1087,25 +1092,27 @@ export default function WorldsSurface({
   const transitTotalMs = transitKind ? TRANSIT_MS[transitKind] : 0;
   const mode = inFlightScene ? "transit" : atWorld ? "world" : null;
   const visible = !!mode && !dismissed && engaged;
+  // The viewer for the lore's physical spots: her ship once she is out and parked (the flight worlds), or her walking in the garden. Null = no one is out there to be still.
+  const storyReach = (slack = 1) => {
+    if (!currentWorld) return null;
+    if (currentWorld === "growing-place") {
+      const w = walkRef.current;
+      return w.route.length === 0 ? makeReach(currentWorld, null, [w.pos.x, 0, w.pos.z], slack) : null;
+    }
+    if (currentWorld === "eternity") return makeReach(currentWorld, null, overviewCamRef.current.pos, slack);
+    const fl = flightRef.current;
+    const root = sceneHandleRef.current?.group;
+    if (!fl || !root || fl.phase !== "idle") return null;
+    root.updateMatrixWorld(true);
+    return makeReach(currentWorld, root, fl.pos, slack);
+  };
   // Noticing things: stay still to regard or listen; met people and found relics are reported to the Book (the server validates every find).
   const story = useStoryNotice({
     active: !!mode && mode === "world" && !dismissed && engaged,
     world: currentWorld,
     notify: (t) => pushToast(t, "✦", 6500, "normal"),
-    // The viewer for the lore's physical spots: her ship once she is out and parked (the flight worlds), or her walking in the garden. Null = no one is out there to be still.
-    reach: () => {
-      if (!currentWorld) return null;
-      if (currentWorld === "growing-place") {
-        const w = walkRef.current;
-        return w.route.length === 0 ? makeReach(currentWorld, null, [w.pos.x, 0, w.pos.z]) : null;
-      }
-      if (currentWorld === "eternity") return makeReach(currentWorld, null, overviewCamRef.current.pos);
-      const fl = flightRef.current;
-      const root = sceneHandleRef.current?.group;
-      if (!fl || !root || fl.phase !== "idle") return null;
-      root.updateMatrixWorld(true);
-      return makeReach(currentWorld, root, fl.pos);
-    },
+    reach: () => storyReach(),
+    nearby: () => storyReach(NEAR_MISS),
   });
   const storyRef = useRef(story);
   storyRef.current = story;
@@ -1995,7 +2002,7 @@ export default function WorldsSurface({
   // hunt surface (scan pulse readout, free movement) is I-7.
   const onFindRelic = async (relic: RelicDef) => {
     if (!spaceId || settlingRelic) return;
-    const anchor = RELIC_ANCHOR_POINTS[relic.id]?.[0];
+    const anchor = relicAnchorNow(relic.id);
     if (!anchor) {
       setFindError("That glimmer has no resting place yet — it cannot be claimed.");
       return;
@@ -2619,6 +2626,16 @@ export default function WorldsSurface({
     host.addEventListener("pointercancel", onLookUp);
     host.addEventListener("wheel", onWheel, { passive: false });
     host.addEventListener("dblclick", onDouble);
+    const canFly = mode === "world" && !!currentWorld && currentWorld !== "deep-past" && !!PLACE_RULES[currentWorld] && !inside; // same rule as a tap
+    const detachKeys = attachWorldKeys({
+      host,
+      allowed: () => lookAllowedRef.current,
+      getLook: () => lookRef.current,
+      setLook: (look) => { lookRef.current = look; markLooked(); },
+      fly: canFly
+        ? () => { const r = host.getBoundingClientRect(); tapFly(r.left + r.width / 2, r.top + r.height / 2); }
+        : undefined,
+    });
 
     // Deep Past: the frame loop owns the mode refs; React state mirrors
     // are synced only on transitions (never per frame).
@@ -3355,6 +3372,7 @@ export default function WorldsSurface({
       host.removeEventListener("pointercancel", onLookUp);
       host.removeEventListener("wheel", onWheel);
       host.removeEventListener("dblclick", onDouble);
+      detachKeys();
       lookAllowedRef.current = false;
       gardenSceneRef.current = null;
       deepPastSceneRef.current = null;
@@ -3602,6 +3620,7 @@ export default function WorldsSurface({
         tiles: [
           { id: "regard", icon: "i:regard", label: "Regard", name: "Stay still and regard this place", active: story.noticing === "regard", onClick: () => story.begin("regard") },
           { id: "listen", icon: "i:music", label: "Listen", name: "Stay still and listen", active: story.noticing === "listen", onClick: () => story.begin("listen") },
+          { id: "guide", icon: "i:journeys", label: "What next", name: "What can I do here?", onClick: () => window.dispatchEvent(new Event("brain-open-guide")) },
         ],
       });
     }
@@ -3857,7 +3876,7 @@ export default function WorldsSurface({
                 glimmer={r.glimmer}
                 settling={settlingRelic === r.id}
                 onLookCloser={() => onGlimmerLookCloser(r)}
-                scanPosition={RELIC_ANCHOR_POINTS[r.id]?.[0] ? [...RELIC_ANCHOR_POINTS[r.id]![0]!.position] : [0, 0, 0]}
+                scanPosition={[...(relicAnchorNow(r.id)?.position ?? [0, 0, 0])]}
                 stirring={(() => { const list = (relicState?.stirrings ?? []).filter((s) => s.relicId === r.id); return list.find((s) => s.state === "open") ?? list[list.length - 1] ?? null; })()}
                 notice={claimNotices[r.id] ?? null}
               />

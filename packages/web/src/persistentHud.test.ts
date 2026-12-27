@@ -14,6 +14,12 @@ describe("persistent HUD", () => {
     expect(z).toBeLessThan(passive);
     expect(css).toMatch(/\.worlds-surface \{ z-index: var\(--hud-z-world\)/);
   });
+  it("a panel opened inside a world is above it, not behind it", () => {
+    const world = Number(/--hud-z-world:\s*(\d+)/.exec(css)![1]);
+    const panel = Number(/body\.in-world \.panel \{ z-index: (\d+); \}/.exec(css)![1]);
+    expect(panel).toBeGreaterThan(world);
+    expect(panel).toBeLessThan(Number(/--hud-z-passive:\s*(\d+)/.exec(css)![1]));
+  });
   it("the world's context bar and dock sit under the HUD's top row", () => {
     expect(css).toMatch(/\.worlds-surface-bar \{ top: var\(--hud-top\); \}/);
     expect(css).toMatch(/\.worlds-dock \{ top: calc\(var\(--hud-top\) \+ 3\.5rem\); \}/);
