@@ -112,3 +112,21 @@ Evidence reviewed on this branch:
 - `packages/server/src/telegram/bot.ts` — direct reusable passcode linking and deletion reminder.
 
 No tests were run for this review. No production data or credentials were accessed.
+
+
+## Rate-limit configuration hardening — SB-033
+
+A focused API middleware review found a fail-open configuration edge case:
+
+- The limiter previously converted `RATE_LIMIT_MAX`, `AUTH_RATE_LIMIT_MAX`, and `LLM_RATE_LIMIT_MAX` with raw `Number(...)`.
+- A malformed nonnumeric override becomes `NaN`. Since every comparison such as `count > NaN` is false, the limiter would silently stop enforcing its ceiling.
+- This affected the general API limiter and the tighter authentication/LLM ceilings. It required a bad deployment setting to trigger; no evidence was found that the live environment currently contains one.
+
+**Fix committed:** introduced `parsePositiveInt`, which accepts only positive safe whole numbers and otherwise falls back to the boundary's established safe default. Applied it to the general limiter, auth limiter, LLM limiter, and limiter window. Added regression assertions for nonnumeric, zero, fractional, valid string, valid number, and NaN inputs.
+
+Commits:
+- `651b4ff` middleware parser and fail-safe limiter defaults
+- `5e2a967` auth/LLM environment override validation
+- `7332725` regression tests
+
+**Verification:** tests were added but not executed. No typecheck/build was run. The limiter remains process-local and therefore is not a distributed rate limiter; that separate scaling limitation remains open.
