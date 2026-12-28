@@ -73,6 +73,7 @@ describe("Smart Lenses evaluator", () => {
   it("linkedTo cannot use a foreign node or malformed cross-space edge", async () => {
     const local = await mem("space-a", "local anchor");
     const foreign = await mem("space-b", "foreign anchor");
+    handle.sqlite.exec("DROP TRIGGER IF EXISTS edges_same_space_insert_guard; DROP TRIGGER IF EXISTS edges_same_space_update_guard;");
     handle.sqlite
       .prepare(`INSERT INTO edges (space_id, source, target, relationship, weight) VALUES ('space-a', ?, ?, 'relates_to', 1)`)
       .run(local.id, foreign.id);
