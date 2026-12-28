@@ -60,6 +60,11 @@ backups stop restoring (proven live, twice).
   A2 build waits on King's event layer (v18). D5 docs PR coming
   (records: no promotion ladder exists — see RULINGS).
 - **Claude — scout:** travel, scale, screen, and map zoom all in main.
+- **Claude — backup test flake (2026-12-28, 5:12 AM):** DONE, PR #195 merged into main
+  (`390a005`) at the owner's direct request in that session. Test-only: the fresh-backup status
+  test pins its clock (try/finally) and two tests were added (catch-up due just before the 03:30
+  New York slot; latest-good over 24h reads stale). Overlapped `2f9c2b9` from PR #194; merged main
+  in and kept the superset. No backup version claimed (no new table). This lane now watches the board.
 - **ChatGPT/Codex lane:** Dec 26 repair series landing via the relay
   chat only; the Dec 26 branch itself is never merged wholesale
   (galaxy crash).
