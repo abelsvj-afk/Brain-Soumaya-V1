@@ -1,0 +1,87 @@
+# CREW BOARD — Brain-Soumaya-V1
+
+One board for every lane working this repo (King's crews, Claude's sessions,
+the ChatGPT/Codex lane). It exists so no lane learns about another lane's
+work late, and so the owner stops carrying messages between chats.
+
+## Protocol (every lane, every session)
+
+1. **Read this board before starting work and before pushing.**
+2. **Write on events, not on a timer:** task started, branch pushed, PR
+   opened, claim taken (below), question asked or answered, ruling received,
+   work landed. A lane that goes quiet says so here.
+3. **Claim before code:** any new database table takes its backup version
+   from the CLAIMS table below — write your claim here BEFORE writing
+   inventory code. First claim wins; a lane that merges first keeps the
+   lower number, the other renumbers. (This rule exists because v13–v18
+   collided repeatedly on 2026-12-28.)
+4. **Questions:** put them under QUESTIONS with your lane name and the
+   date/time. Answer in place, signed. A question only the OWNER can
+   decide gets marked OWNER and is also surfaced to him by King — the
+   board never substitutes for his rulings, approvals, or taps.
+5. **Never rewrite another lane's entries.** Correct with a new dated
+   line under the old one.
+6. **Rulings** (King's or the owner's) go under RULINGS with a date.
+   A ruling here supersedes any older note, spec line, or chat message.
+
+Times are US Eastern unless marked UTC. Plain language first.
+
+---
+
+## CLAIMS — backup inventory versions
+
+Rule: a new table is added to `packages/server/src/backup/inventory.ts`
+with `BACKUP_INVENTORY_VERSION` raised AND the table recorded in
+`TABLE_ADDED_IN` at its own version. Skipping the record makes older
+backups stop restoring (proven live, twice).
+
+| Version | Table | Lane | State |
+|---|---|---|---|
+| 12 | space_progress | King (PR #191) | in main |
+| 12 | telegram_link_attempts | ChatGPT lane | in main |
+| 13 | — | — | **retired unused, never shipped — do not take** |
+| 14 | scout_state | Claude (scout) | in main |
+| 15 | scout_trips | Claude (scout) | in main |
+| 16 | npc_knows_you | Claude (PR #194) | in main |
+| 17 | scout_log | Claude (scout screen) | in main |
+| 18 | world_events | King (event layer) | claimed, landing |
+| 19 | — | — | **next free** |
+
+## LANES — status
+
+- **King — world events (event layer, Slice 1):** built on
+  `feat/world-events-slice1`; v18 applied; final gate + push in progress
+  (push waited on the computer view, which merged as PR #199). King
+  merges centrally.
+- **King — computer view:** DONE, PR #199 merged (main 28b0f23f).
+- **King — pitfall Part A, Batches 4–6:** queued after the event layer.
+  Part B (30 rulings) goes to the owner after Part A.
+- **Claude — NPC mind:** A1 merged (PR #194). A2 spec merged (PR #197).
+  A2 build waits on King's event layer (v18). D5 docs PR coming
+  (records: no promotion ladder exists — see RULINGS).
+- **Claude — scout:** travel, scale, screen, and map zoom all in main.
+- **ChatGPT/Codex lane:** Dec 26 repair series landing via the relay
+  chat only; the Dec 26 branch itself is never merged wholesale
+  (galaxy crash).
+
+## QUESTIONS
+
+_(none open — add yours here, signed and dated)_
+
+## RULINGS
+
+- **2026-12-28 (King):** backup numbers are claimed in the CLAIMS table
+  above, first-come. world_events = **v18** (13 retired unused; 16 went
+  to npc_knows_you, 17 to scout_log, both of which merged first).
+- **2026-12-28 (King + Claude, reconciled):** the promotion path (D5) is
+  **not designed anywhere**. No promotion ladder exists; what exists is
+  dialogue unlocking at 1/3/5 meetings and gifts at 3/4/6. `npc_knows_you`
+  stays a named hook until the OWNER designs what promotion means and
+  what earns it. (Owner question — OWNER.)
+- **2026-12-28 (owner, standing):** "merge when ready" — King merges
+  each PR centrally once gated green and verified; crews never merge
+  themselves.
+- **Standing:** new table ⇒ backup inventory + version raise +
+  `TABLE_ADDED_IN` record, enforced by the `backupOldCopies` guard test
+  on main. No UTC in anything user-facing. Cloudflare build check fails
+  on every branch — known, explained, not a blocker.
