@@ -12,6 +12,7 @@ import {
 } from "@brain/shared";
 import { getWealthSummary, getWealthSummaryResult, patchGoal } from "../api/finance.js";
 import { parseTolerantMs } from "../utils/dueReminders.js";
+import { setVisibleInterval } from "../lib/visibleInterval.js";
 import { spaceLocalDay, visionTargetDateKey, formatCalendarDate } from "../utils/localDay.js";
 import {
   getCognitiveResult,
@@ -238,8 +239,9 @@ export function MindPanel({
     refreshSuggestions();
     refreshEvents();
     // Thoughts decay server-side; poll gently so the mind space stays live.
-    const t = setInterval(refreshThoughts, 20_000);
-    return () => clearInterval(t);
+    // PERF-5: pause while the tab is hidden; catch up on return.
+    const clearVisibleInterval = setVisibleInterval(refreshThoughts, 20_000);
+    return () => clearVisibleInterval();
   }, []);
 
   const add = async () => {

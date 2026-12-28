@@ -10,8 +10,11 @@ import { foresightChipText, flashbackLoreLine } from "./components/cl1a.helpers.
 import { type Graph3DHandle, type FleetStatus } from "./graph/Graph3D.js";
 // Lazy-load the 3D galaxy so three.js (~600 kB) isn't in the initial bundle — the
 // login/shell + lite mode render without it (Post-MVP Phase 11 code-split). It only
-// downloads once the galaxy actually mounts (gated by `galaxyWillMount`).
-const Graph3D = lazy(() => import("./graph/Graph3D.js").then((m) => ({ default: m.Graph3D })));
+// downloads once the galaxy actually mounts (gated by `galaxyWillMount`) — or, for
+// a returning brain, when the PERF-3 boot prefetch below starts it in parallel
+// with auth.
+const importGraph3D = () => import("./graph/Graph3D.js").then((m) => ({ default: m.Graph3D }));
+const Graph3D = lazy(importGraph3D);
 import { ErrorBoundary } from "./components/ErrorBoundary.js";
 import { makeAmbientAudio, TRACKS, type AmbientAudio } from "./graph/audio.js";
 import { setGraphicsMode, resolveGraphics, getGraphics } from "./graph/graphicsConfig.js";
@@ -56,6 +59,7 @@ import { createChirpScheduler, playRadioChirp } from "./graph/adaptiveAudio.js";
 import { deriveCoolingConcern, connectionReaction } from "./lib/coolingConcern.js";
 import { useCountUp } from "./hooks/useCountUp.js";
 import { usePolledCount } from "./hooks/usePolledCount.js";
+import { setVisibleInterval } from "./lib/visibleInterval.js";
 import { LoginScreen } from "./components/LoginScreen.js";
 import { Toasts, pushToast, cleanupNotifications, setToastsPaused, setToastsQuiet, type ToastAction } from "./components/Toasts.js";
 import { PerfHUD } from "./components/PerfHUD.js";
@@ -91,6 +95,7 @@ import { useEternityPresence } from "./hooks/useEternityPresence.js";
 import { ActionRail } from "./components/ActionRail.js";
 import {
   currentSpace,
+  getSpaceId,
   getGraph,
   getGraphWithCompletion,
   getHealth,
@@ -171,6 +176,16 @@ export default function App() {
   // newest request may update state; otherwise an older response can arrive last and
   // overwrite a just-completed ingest/edit with stale data.
   const graphRefreshSequenceRef = useRef(0);
+  // PERF-3: the boot graph request fired speculatively alongside auth (see the
+  // auth effect). Single-use: the boot refresh consumes it if it still belongs
+  // to the signed-in brain; anything else discards it.
+  const speculativeGraphRef = useRef<{ spaceId: string; promise: ReturnType<typeof getGraph> } | null>(null);
+  const takeSpeculativeGraph = (): ReturnType<typeof getGraph> | null => {
+    const s = speculativeGraphRef.current;
+    speculativeGraphRef.current = null;
+    if (!s || s.spaceId !== getSpaceId()) return null;
+    return s.promise;
+  };
   const [selected, setSelected] = useState<GraphNode | null>(null);
   const [health, setHealth] = useState<Health | null>(null);
   // True once the health check gave up (429/5xx after retries): the status
@@ -367,10 +382,11 @@ export default function App() {
       });
     };
     load();
-    const iv = window.setInterval(load, 30000);
+    // PERF-5: pause while the tab is hidden; catch up on return.
+    const clearVisibleInterval = setVisibleInterval(load, 30000);
     return () => {
       alive = false;
-      window.clearInterval(iv);
+      clearVisibleInterval();
     };
   }, [space]);
 
@@ -513,8 +529,11 @@ export default function App() {
       setActiveVisitors(next.visitors);
     };
     poll();
-    const t = setInterval(poll, 2500);
-    return () => clearInterval(t);
+    // PERF-5: 5 s instead of 2.5 s (the JSON compare already skips no-change
+    // renders; halving the cadence halves the getter+stringify work), and
+    // paused while the tab is hidden.
+    const clearVisibleInterval = setVisibleInterval(poll, 5000);
+    return () => clearVisibleInterval();
   }, [loaded]);
   // A fresh follow (visitor/fleet) re-arms its identity card after a dismiss.
   useEffect(() => {
@@ -1058,8 +1077,11 @@ export default function App() {
       // D3: when ingest returns new ids, fetch them explicitly (chunked at the
       // server's per-request cap) and complete the edge set with a single
       // id-ordered cursor stream — new memories and their links always appear.
-      // Default boot path is unchanged.
-      const g = newIds && newIds.length > 0 ? await getGraphWithCompletion(newIds) : await getGraph();
+      // PERF-3: the default path first takes the speculative boot request (the
+      // same getGraph() call, fired earlier, in parallel with auth); any other
+      // refresh falls through to a fresh request as before.
+      const speculative = takeSpeculativeGraph();
+      const g = newIds && newIds.length > 0 ? await getGraphWithCompletion(newIds) : await (speculative ?? getGraph());
       if (sequence !== graphRefreshSequenceRef.current) return;
       console.info(`[BOOT] graph received (${g.nodes.length} nodes)`);
       // Merge by node id instead of replacing wholesale (Galaxy render-stall root-cause
@@ -1183,6 +1205,22 @@ export default function App() {
   // Resolve the stored brain (if any) on first load.
   useEffect(() => {
     console.info("[BOOT] auth started");
+    // PERF-3: boot used to be a serial waterfall — auth, THEN the graph
+    // request, THEN the three.js chunk download. For a returning brain (a
+    // stored id exists), start the chunk download and the graph request NOW,
+    // in parallel with auth validation: both authenticate with the same
+    // stored id currentSpace() is about to validate, and the boot refresh
+    // only consumes the speculative response if the validated brain is that
+    // same id (see takeSpeculativeGraph). Lite mode keeps its no-galaxy
+    // promise: no chunk is fetched for it. First visits (no stored id) are
+    // unchanged — there is nothing to speculate with.
+    const storedId = getSpaceId();
+    if (storedId && !lite) {
+      void importGraph3D().catch(() => {});
+      const promise = getGraph();
+      promise.catch(() => {}); // consumed or discarded by the boot refresh — never unhandled
+      speculativeGraphRef.current = { spaceId: storedId, promise };
+    }
     currentSpace()
       .then((sp) => {
         console.info(`[BOOT] auth finished (${sp ? "brain open" : "no brain"})`);
@@ -1786,10 +1824,11 @@ export default function App() {
     };
 
     void check(true);
-    const iv = window.setInterval(() => void check(false), 60_000);
+    // PERF-5: pause while the tab is hidden; catch up on return.
+    const clearVisibleInterval = setVisibleInterval(() => void check(false), 60_000);
     return () => {
       disposed = true;
-      window.clearInterval(iv);
+      clearVisibleInterval();
     };
   }, [space, loaded]);
 

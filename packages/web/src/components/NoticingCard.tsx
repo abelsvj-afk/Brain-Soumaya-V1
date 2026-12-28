@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import { getInquiries, answerInquiry, dismissInquiry, rejectInquiry, confirmInquiry, type Inquiry } from "../api/client.js";
 import { pushToast } from "./Toasts.js";
+import { setVisibleInterval } from "../lib/visibleInterval.js";
 import { playSfx } from "../graph/sfx.js";
 import { logDiagnosticEvent } from "../diagnostics/buffer";
 import { inquiryKindLabel, inquiryAgeText } from "./cl1a.helpers.js";
@@ -62,12 +63,13 @@ export function NoticingCard({
   }).catch(() => {});
   useEffect(() => {
     refresh();
-    const t = setInterval(refresh, 30_000);
+    // PERF-5: pause while the tab is hidden; catch up on return.
+    const clearVisibleInterval = setVisibleInterval(refresh, 30_000);
     // A fresh memory can produce a noticing server-side — re-check after ingests.
     const onIngest = () => setTimeout(refresh, 800);
     window.addEventListener("brain-memory-added", onIngest);
     return () => {
-      clearInterval(t);
+      clearVisibleInterval();
       window.removeEventListener("brain-memory-added", onIngest);
     };
   }, []);

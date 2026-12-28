@@ -6,15 +6,18 @@ import { join } from "node:path";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import { buildContext, type AppContext } from "../context.js";
-import { createApp, isHashedBuildAsset } from "../api/server.js";
+import { createApp, isHashedBuildAsset, isStableMediaFile, STABLE_MEDIA_CACHE_CONTROL } from "../api/server.js";
 import { HashEmbeddingProvider } from "../embeddings/hash.js";
 import { HeuristicProvider } from "../llm/heuristic.js";
 import { EMBED_DIM } from "../db/vec.js";
 
 /**
  * Static caching policy. Content-hashed build output is immutable; the shell
- * must never be cached; un-hashed public files (the .glb models) keep their
- * names across deploys so they must stay revalidatable.
+ * must never be cached; un-hashed public MEDIA files (the .glb models, audio,
+ * images) keep their names across deploys and their bytes occasionally change
+ * under the same name, so they get a bounded long max-age with
+ * stale-while-revalidate (PERF-8) — never immutable. Code-shaped public files
+ * (.js/.wasm decoders) stay revalidatable as before.
  */
 describe("isHashedBuildAsset", () => {
   const dir = "/srv/dist";
@@ -39,6 +42,24 @@ describe("isHashedBuildAsset", () => {
   });
 });
 
+describe("isStableMediaFile (PERF-8)", () => {
+  it("matches models, audio and images by extension, case-insensitively", () => {
+    expect(isStableMediaFile("/srv/dist/space_station_3.glb")).toBe(true);
+    expect(isStableMediaFile("/srv/dist/relics/dawn-leaf.GLTF")).toBe(true);
+    expect(isStableMediaFile("/srv/dist/ambient-loop.mp3")).toBe(true);
+    expect(isStableMediaFile("/srv/dist/lore/art/eternity-reference-1.png")).toBe(true);
+    expect(isStableMediaFile("/srv/dist/milkyway-eso.jpg")).toBe(true);
+  });
+  it("never matches code-shaped or shell files", () => {
+    expect(isStableMediaFile("/srv/dist/sw.js")).toBe(false);
+    expect(isStableMediaFile("/srv/dist/index.html")).toBe(false);
+    expect(isStableMediaFile("/srv/dist/draco/draco_wasm_wrapper.js")).toBe(false);
+    expect(isStableMediaFile("/srv/dist/draco/draco_decoder.wasm")).toBe(false);
+    expect(isStableMediaFile("/srv/dist/manifest.webmanifest")).toBe(false);
+    expect(isStableMediaFile("/srv/dist/data.json")).toBe(false);
+  });
+});
+
 describe("served Cache-Control (real HTTP)", () => {
   let server: Server;
   let ctx: AppContext;
@@ -52,6 +73,8 @@ describe("served Cache-Control (real HTTP)", () => {
     writeFileSync(join(dir, "sw.js"), "// sw");
     writeFileSync(join(dir, "assets", "index-BX3EQEE3.js"), "x");
     writeFileSync(join(dir, "model.glb"), "glb");
+    writeFileSync(join(dir, "art.png"), "png");
+    writeFileSync(join(dir, "decoder.js"), "// js");
     process.env.WEB_DIR = dir;
     ctx = await buildContext({ dbPath: ":memory:", embeddings: new HashEmbeddingProvider(EMBED_DIM), llm: new HeuristicProvider() });
     await new Promise<void>((r) => {
@@ -77,6 +100,14 @@ describe("served Cache-Control (real HTTP)", () => {
   });
   it("an un-hashed model is NOT immutable — it keeps its name across deploys", async () => {
     expect(await cc("/model.glb")).not.toMatch(/immutable/);
+  });
+  it("PERF-8: an un-hashed model gets the bounded long max-age, not max-age=0", async () => {
+    expect(await cc("/model.glb")).toBe(STABLE_MEDIA_CACHE_CONTROL);
+    expect(await cc("/art.png")).toBe(STABLE_MEDIA_CACHE_CONTROL);
+  });
+  it("PERF-8: code-shaped public files stay revalidatable (no long max-age)", async () => {
+    expect(await cc("/decoder.js")).not.toMatch(/max-age=604800/);
+    expect(await cc("/decoder.js")).not.toMatch(/immutable/);
   });
 
   // The service worker's background validation of cached models (web/public/sw.js) depends on

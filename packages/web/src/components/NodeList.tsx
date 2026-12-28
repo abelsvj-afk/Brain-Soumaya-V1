@@ -12,6 +12,7 @@ import {
 } from "@brain/shared";
 import { colorForType, TYPE_COLORS } from "../graph/theme.js";
 import { getConstellations, getVisitorActivity, useProcessingNodes, type VisitedMemory } from "../api/client.js";
+import { setVisibleInterval } from "../lib/visibleInterval.js";
 import { parseTolerantMs as ms } from "../utils/dueReminders.js";
 import { fmtBrowseDate } from "../utils/browseFormat.js";
 
@@ -144,10 +145,11 @@ export function NodeList({ nodes, onFocus, initialTag, onTagChange }: Props) {
   useEffect(() => {
     cancelledRef.current = false;
     loadVisitors();
-    const iv = window.setInterval(loadVisitors, 15000);
+    // PERF-5: pause while the tab is hidden; catch up on return.
+    const clearVisibleInterval = setVisibleInterval(loadVisitors, 15000);
     return () => {
       cancelledRef.current = true;
-      window.clearInterval(iv);
+      clearVisibleInterval();
     };
   }, [loadVisitors]);
 

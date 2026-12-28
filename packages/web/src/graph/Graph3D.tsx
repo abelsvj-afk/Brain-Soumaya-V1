@@ -1038,6 +1038,9 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
   const calmMotionRef = useRef(shouldCalmMotion());
   const spatialGrid = useRef<Map<string, { isVisible: boolean }>>(new Map());
   const lastCellUpdatePos = useRef(new THREE.Vector3(Infinity, Infinity, Infinity));
+  // PERF-6 remainder: one scratch vector for the throttled spatial-grid pass —
+  // the pass used to allocate a fresh Vector3 per cell per run.
+  const cellPosScratch = useRef(new THREE.Vector3());
   // Simultaneous-label cap (see MAX_VISIBLE_LABELS below): the nearest-N eligible bodies,
   // recomputed on a throttle rather than every frame.
   const labelCandidatesRef = useRef<{ id: number; d: number }[]>([]);
@@ -2425,7 +2428,7 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
         if (frameCount % 60 === 0 || camera.position.distanceTo(lastCellUpdatePos.current) > 500) {
           spatialGrid.current.forEach((cell, key) => {
             const [cx, cy, cz] = key.split('_').map(Number);
-            const cellPos = new THREE.Vector3(cx! * 1500 + 750, cy! * 1500 + 750, cz! * 1500 + 750);
+            const cellPos = cellPosScratch.current.set(cx! * 1500 + 750, cy! * 1500 + 750, cz! * 1500 + 750);
             cell.isVisible = camera.position.distanceTo(cellPos) < 4000;
           });
           lastCellUpdatePos.current.copy(camera.position);
