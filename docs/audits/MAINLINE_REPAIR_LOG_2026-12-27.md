@@ -259,3 +259,14 @@ Confirmed behavior: the route's actorOf(req) returns guest only when the request
 The game ledger limit is clamped by GameEconomy.ledger() to 1..1000, so the route's numeric query parsing does not create an unbounded SQL result.
 
 **Status:** Static review only; no test execution and no code changes. Next: continue remaining route modules and inspect the actual guest/session flow before proposing an authorization migration.
+
+## NPC and world route batch — 2026-12-28
+
+Inspected story.ts, captains.ts, npcs.ts, missions.ts, fleetDefense.ts, society.ts, travel.ts, relics.ts, and the RelicHoldingsStore.syncLegacy helper.
+
+- Story book/progress, roads, choices, and notes use space-bound StoryRepo/RoadsRepo/ChoicesRepo. Deployment-wide lore voice overrides are intentionally public-canon configuration; the voice console's read/write endpoints are explicitly owner-space gated.
+- Captain/NPC state, chronicle, director settings, meeting reports, stop/resume/reset controls, missions, fleet defense, and society reflection pass the authenticated space into their service/repository layer.
+- TravelRepo and relic holdings operations derive the current world from server-side travel state; relic claims validate their server-derived world and do not accept a client-supplied world as authority.
+- Relic legacy-sync is a deliberate one-time migration for spaces marked eligible by the pre-ship migration. It accepts a client-provided relic ID list without proof of historical local possession, adds canonical relic holdings/codex claims, and marks the space synced. This is a trust assumption for pre-existing eligible accounts, not a cross-space bypass. The eligibility marker and one-time guard are essential and should remain covered by tests.
+
+**Status:** Static inspection only; no source edits or test execution. No new cross-space defect confirmed in this batch. Next: continue the remaining graph/search/digest/chat/lore/progress/timeline/people/garden/lens/codex routes and trace their underlying SQL/repositories.
