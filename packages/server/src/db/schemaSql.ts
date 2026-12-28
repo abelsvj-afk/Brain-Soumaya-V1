@@ -688,6 +688,32 @@ export const BOOTSTRAP_SQL = `
     -- types. One row per space; the three payloads are JSON merged with
     -- max/union semantics in repositories/progress.repo.ts. localStorage
     -- stays the client's render cache — this is the durable copy.
+    -- Soumaya's scout (docs/specs/soumaya-scout-travel-witness-2026-12-28.md): her own
+    -- whereabouts and reserve. Never the user's ship, Fuel or travel ledger.
+    CREATE TABLE IF NOT EXISTS scout_state (
+      space_id TEXT PRIMARY KEY,
+      stopped INTEGER NOT NULL DEFAULT 0,
+      reserve REAL NOT NULL DEFAULT 30,
+      reserve_at TEXT NOT NULL,
+      seen_at TEXT
+    );
+    CREATE TABLE IF NOT EXISTS scout_trips (
+      id TEXT PRIMARY KEY,
+      space_id TEXT NOT NULL,
+      destination TEXT NOT NULL,
+      reason_key TEXT NOT NULL,
+      reason TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      cost INTEGER NOT NULL DEFAULT 0,
+      departed_at TEXT NOT NULL,
+      arrives_at TEXT NOT NULL,
+      leaves_at TEXT NOT NULL,
+      ended_at TEXT,
+      outcome TEXT
+    );
+    CREATE INDEX IF NOT EXISTS scout_trips_space ON scout_trips (space_id, departed_at);
+    CREATE UNIQUE INDEX IF NOT EXISTS scout_trips_one_out ON scout_trips (space_id) WHERE ended_at IS NULL;
+
     CREATE TABLE IF NOT EXISTS space_progress (
       space_id TEXT PRIMARY KEY,
       counters TEXT NOT NULL DEFAULT '{}',

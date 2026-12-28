@@ -1,3 +1,4 @@
+import { scoutSnapshotLines } from "../soumaya/scout.js";
 import type { DbHandle } from "../db/client.js";
 import { DEFAULT_SPACE } from "../db/schema.js";
 import { TravelRepo } from "../repositories/travel.repo.js";
@@ -80,5 +81,6 @@ export function worldsSnapshotText(h: DbHandle, spaceId: string = DEFAULT_SPACE,
   }
   const harbor = npcs.recentLog("harbor-controller").find((e) => e.kind === "speak");
   if (harbor) lines.push(`- The Station's harbor controller last said (${ago(harbor.createdAt, nowMs)}): "${harbor.act}"`);
+  lines.push(...scoutSnapshotLines(h, spaceId));
   return lines.join("\n");
 }

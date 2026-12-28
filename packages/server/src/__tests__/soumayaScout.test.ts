@@ -1,0 +1,163 @@
+/** Soumaya's scout — slice 1 of docs/specs/soumaya-scout-travel-witness-2026-12-28.md. */
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createDb, type DbHandle } from "../db/client.js";
+import { INCLUDED_TABLES } from "../backup/inventory.js";
+import { SpacesRepo } from "../auth/spaces.js";
+import {
+  AWAY_AFTER_MS,
+  RESERVE_MAX,
+  purposes,
+  scoutView,
+  setScoutStopped,
+  tickScout,
+  userSeen,
+  visitedOpenWorlds,
+} from "../soumaya/scout.js";
+
+const T0 = Date.parse("2026-12-01T12:00:00Z");
+const MIN = 60_000;
+const HOUR = 60 * MIN;
+let h: DbHandle;
+
+beforeEach(() => {
+  h = createDb(":memory:");
+});
+afterEach(() => h.sqlite.close());
+
+function visit(space: string, world: string, n = 0): void {
+  const at = new Date(T0 - 1000 * HOUR + n * MIN).toISOString();
+  h.sqlite
+    .prepare(
+      `INSERT INTO travel_journeys (id, space_id, client_key, kind, origin, destination, state, fuel_charged, created_at, cancel_deadline)
+       VALUES (?, ?, ?, 'drift', 'home', ?, 'arrived', 0, ?, ?)`,
+    )
+    .run(`${space}-${world}`, space, `${space}-${world}`, world, at, at);
+}
+
+/** Every backed-up table's contents, except the two she is allowed to write. */
+function everythingElse(): string {
+  return JSON.stringify(
+    [...INCLUDED_TABLES]
+      .filter((t) => !t.startsWith("scout_") && !/fts|^vec_/.test(t))
+      .map((t) => [t, h.sqlite.prepare(`SELECT COUNT(*) AS n FROM "${t}"`).get(), h.sqlite.prepare(`SELECT * FROM "${t}" LIMIT 50`).all()]),
+  );
+}
+
+describe("when she goes", () => {
+  it("only once the user is away, and only where they have been", () => {
+    userSeen(h, "a", T0);
+    tickScout(h, "a", T0 + HOUR);
+    expect(scoutView(h, "a", T0 + HOUR).out).toBeNull(); // nowhere visited yet
+    visit("a", "deep-past");
+    tickScout(h, "a", T0 + AWAY_AFTER_MS - MIN);
+    expect(scoutView(h, "a").out).toBeNull(); // still here
+    tickScout(h, "a", T0 + AWAY_AFTER_MS);
+    const out = scoutView(h, "a", T0 + AWAY_AFTER_MS).out!;
+    expect(out.destination).toBe("deep-past");
+    expect(out.reason.length).toBeGreaterThan(0);
+    expect(out.reached).toBe(false);
+  });
+
+  it("never passes a closed gate, even to a world in the ledger", () => {
+    for (const w of ["people", "faded-ward", "eternity", "scale"]) visit("a", w);
+    expect(visitedOpenWorlds(h, "a")).toEqual(["scale"]);
+  });
+
+  it("changes nothing of the user's", () => {
+    visit("a", "deep-past");
+    visit("a", "scale", 1);
+    userSeen(h, "a", T0);
+    const before = everythingElse();
+    for (let t = T0; t < T0 + 72 * HOUR; t += 5 * MIN) tickScout(h, "a", t);
+    expect(everythingElse()).toBe(before);
+  });
+});
+
+describe("coming home", () => {
+  beforeEach(() => {
+    visit("a", "deep-past");
+    userSeen(h, "a", T0);
+  });
+
+  it("is called back when the app opens, and says where from, once", () => {
+    tickScout(h, "a", T0 + HOUR);
+    const back = userSeen(h, "a", T0 + HOUR + 2 * MIN)!;
+    expect(back.destination).toBe("deep-past");
+    expect(back.reached).toBe(false);
+    expect(scoutView(h, "a").out).toBeNull();
+    expect(userSeen(h, "a", T0 + HOUR + 5 * MIN)).toBeNull();
+  });
+
+  it("finishes on time after downtime", () => {
+    tickScout(h, "a", T0 + HOUR);
+    tickScout(h, "a", T0 + 50 * HOUR);
+    const [trip] = scoutView(h, "a").trips;
+    expect(Date.parse(trip!.endedAt!) - Date.parse(trip!.departedAt)).toBeLessThanOrEqual(100 * MIN);
+    expect(trip!.reached).toBe(true);
+  });
+
+  it("stop brings her home and keeps her there", () => {
+    tickScout(h, "a", T0 + HOUR);
+    setScoutStopped(h, "a", true, T0 + HOUR + MIN);
+    tickScout(h, "a", T0 + 40 * HOUR);
+    expect(scoutView(h, "a").out).toBeNull();
+    expect(scoutView(h, "a").trips).toHaveLength(1);
+  });
+
+  it("two ticks cannot send her twice", () => {
+    tickScout(h, "a", T0 + HOUR);
+    tickScout(h, "a", T0 + HOUR);
+    expect(h.sqlite.prepare(`SELECT COUNT(*) AS n FROM scout_trips`).get()).toEqual({ n: 1 });
+  });
+});
+
+describe("reasons and reserve", () => {
+  it("prefers an unfinished road, then rests each reason for a week", () => {
+    visit("a", "great-station");
+    h.sqlite.prepare(`INSERT INTO story_roads (space_id, road_id, state) VALUES ('a', 'road.door-closed', 'taken')`).run();
+    userSeen(h, "a", T0);
+    expect(purposes(h, "a", T0)[0]!.reason).toContain("A Door Closed");
+    tickScout(h, "a", T0 + HOUR);
+    expect(purposes(h, "a", T0 + 2 * HOUR).map((p) => p.key)).not.toContain("road:road.door-closed");
+  });
+
+  it("over 30 days away: trips stay few, reasons do not repeat within a week, reserve stays in range", () => {
+    for (const [i, w] of ["great-station", "growing-place", "deep-past", "quiet-archive", "scale"].entries()) visit("a", w, i);
+    userSeen(h, "a", T0);
+    for (let t = T0; t < T0 + 30 * 24 * HOUR; t += 5 * MIN) tickScout(h, "a", t);
+    const rows = h.sqlite.prepare(`SELECT reason_key AS k, departed_at AS at, kind FROM scout_trips ORDER BY at`).all() as {
+      k: string;
+      at: string;
+      kind: string;
+    }[];
+    const last = new Map<string, number>();
+    for (const r of rows) {
+      const at = Date.parse(r.at);
+      if (last.has(r.k)) expect(at - last.get(r.k)!).toBeGreaterThanOrEqual(7 * 24 * HOUR);
+      last.set(r.k, at);
+    }
+    console.log(`[scout sim] ${rows.length} trips in 30 days, ${rows.filter((r) => r.kind === "drift").length} drifted`);
+    expect(rows.length).toBeGreaterThan(10);
+    expect(rows.length).toBeLessThan(60);
+    const s = h.sqlite.prepare(`SELECT reserve FROM scout_state`).get() as { reserve: number };
+    expect(s.reserve).toBeGreaterThanOrEqual(0);
+    expect(s.reserve).toBeLessThanOrEqual(RESERVE_MAX);
+  });
+});
+
+describe("privacy", () => {
+  it("one brain sees only its own trips, and deleting it removes them", () => {
+    const spaces = new SpacesRepo(h);
+    const a = spaces.authOrCreate("alpha", "pass-1234")!.space.id;
+    const b = spaces.authOrCreate("bravo", "pass-1234")!.space.id;
+    visit(a, "deep-past");
+    userSeen(h, a, T0);
+    userSeen(h, b, T0);
+    tickScout(h, a, T0 + HOUR);
+    tickScout(h, b, T0 + HOUR);
+    expect(scoutView(h, b).out).toBeNull();
+    expect(scoutView(h, b).trips).toEqual([]);
+    expect(spaces.deleteSpace(a, "pass-1234", "alpha")).toBe(true);
+    expect(h.sqlite.prepare(`SELECT COUNT(*) AS n FROM scout_trips`).get()).toEqual({ n: 0 });
+  });
+});

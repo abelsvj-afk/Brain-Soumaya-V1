@@ -5,6 +5,7 @@ import { useDialogA11y } from "../hooks/useDialogA11y.js";
 import { currentSpace, updateProfile } from "../api/client.js";
 import { AccountSettings } from "./AccountSettings.js";
 import BackupPanel from "./BackupPanel.js";
+import ScoutSection from "./ScoutSection.js";
 import { isVoiceEnabled, setVoiceEnabled, isVoiceSupported } from "../voice.js";
 import { sfxEnabled, setSfxEnabled } from "../graph/sfx.js";
 import { isColorblind, setColorblind } from "../graph/theme.js";
@@ -476,6 +477,7 @@ export function SettingsPanel({
             loaded above (the same value the server checks). */}
         <OwnerAccess />
         <EternityAutonomyPanel />
+        <ScoutSection />
         <AccountSettings gamerTag={gamerTag} onBrainDeleted={onBrainDeleted} />
         {/* G0 backup status (B3): owner-only on the server; renders
             nothing for anyone else. Latest-good vs latest attempt,

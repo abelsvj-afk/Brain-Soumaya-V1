@@ -187,6 +187,22 @@ export interface TravelEvent {
 
 const TERMINAL: ReadonlySet<TravelJourneyState> = new Set(["arrived", "returned", "cancelled"]);
 
+/**
+ * B-01's chain over a traveller's arrived legs, newest first: walking back to
+ * the leg that left home, there must be enough legs through enough worlds.
+ * The caller has already checked they are neither home nor in Eternity's world.
+ */
+export function chainFromLegs(arrivedNewest: readonly { origin: string; destination: string }[]): boolean {
+  let legs = 0;
+  const intermediates = new Set<string>();
+  for (const row of arrivedNewest) {
+    legs++;
+    if (row.destination !== HOME_WORLD && row.destination !== ETERNITY_WORLD_KEY) intermediates.add(row.destination);
+    if (row.origin === HOME_WORLD) break;
+  }
+  return legs >= ETERNITY_CHAIN_LEGS - 1 && intermediates.size >= ETERNITY_CHAIN_INTERMEDIATES;
+}
+
 export class TravelRepo implements JourneyBonusCreditor {
   constructor(
     private h: DbHandle,
@@ -267,16 +283,62 @@ export class TravelRepo implements JourneyBonusCreditor {
     if (!latest) return false;
     if (this.deriveWorld(latest) === HOME_WORLD) return false;
     if (this.deriveWorld(latest) === ETERNITY_WORLD_KEY) return false;
-    const arrived = this.arrivedRowsNewest();
-    let legs = 0;
-    const intermediates = new Set<string>();
-    for (const row of arrived) {
-      legs++;
-      if (row.destination !== HOME_WORLD && row.destination !== ETERNITY_WORLD_KEY)
-        intermediates.add(row.destination);
-      if (row.origin === HOME_WORLD) break;
+    return chainFromLegs(this.arrivedRowsNewest());
+  }
+
+  /**
+   * Every gate a departure must pass, in one place so that anyone who
+   * travels this brain's worlds obeys the same rules. Where the traveller
+   * stands is theirs, so the caller supplies the Eternity chain check.
+   * Throws TravelError; writes and charges nothing.
+   */
+  assertGatesOpen(destination: string, chainOk: () => boolean): void {
+    // The People gate (P3-3, Q1) is enforced here, on the server, never
+    // by the client: a departure to People is admitted only while the
+    // brain meets the threshold. A same-key retry still returns the
+    // original journey (the F-01 replay contract above) — the gate
+    // guards creation, not replay.
+    if (destination === "people" && !this.peopleGateOpen())
+      throw new TravelError(
+        "PEOPLE_GATE_CLOSED",
+        "The People isn't open yet — it appears once your brain holds at least three people with two linked memories each, and one memory shared between two of them.",
+      );
+    // The Faded Ward is a door in the story: it opens for a traveller who has found Tamsin's Ward (checked against the Book here, never by the client).
+    if (destination === FADED_WARD_WORLD_KEY && !this.wardGateOpen())
+      throw new TravelError("WARD_GATE_CLOSED", "The Faded Ward isn't open yet — it appears once you have found the ward in the People world.");
+    // The Road to the Seam: a door in the story, opened by finding Teru's Harbor Nail.
+    if (destination === ROAD_WORLD_KEY && !this.roadGateOpen())
+      throw new TravelError("ROAD_GATE_CLOSED", "The Road isn't open yet — it appears once you have found the nail a traveller set in the harbor door.");
+    // The Folded Letter: the last room, a door in the story opened by holding the Unopened Fold. Reached only by choice — nothing leads here.
+    if (destination === FOLDED_LETTER_WORLD_KEY && !this.foldedLetterGateOpen())
+      throw new TravelError("FOLDED_LETTER_GATE_CLOSED", "That room isn't open yet — it only opens to someone who is carrying a letter they have chosen not to open.");
+    // The Long Morning: a door in the story, opened by finding the Unnumbered Fragment.
+    if (destination === LONG_MORNING_WORLD_KEY && !this.longMorningGateOpen())
+      throw new TravelError("LONG_MORNING_GATE_CLOSED", "The Long Morning isn't open yet — it appears once you have held a fragment of a record that struggles to describe what came before it.");
+    // The Unlit Hulls: a door in the story, opened by finding the Blank Nameplate.
+    if (destination === YARD_WORLD_KEY && !this.yardGateOpen())
+      throw new TravelError("YARD_GATE_CLOSED", "The Unlit Hulls isn't open yet — it appears once you have seen the plate on a certain ship's flank that carries no name.");
+    // The Siege of the First Light: a door in the story, opened by finding Oru's Bead.
+    if (destination === SIEGE_WORLD_KEY && !this.siegeGateOpen())
+      throw new TravelError("SIEGE_GATE_CLOSED", "The Siege of the First Light isn't open yet — it appears once you have been given a bead of the first morning.");
+    // The Unmade Hour: a door in the story, opened by finding the Lullaby's Hollow.
+    if (destination === UNMADE_WORLD_KEY && !this.unmadeGateOpen())
+      throw new TravelError("UNMADE_GATE_CLOSED", "The Unmade Hour isn't open yet — it appears once you have found the hollow along a certain hull.");
+    // The Village: a door in the story, opened by finding the Thread of Many.
+    if (destination === VILLAGE_WORLD_KEY && !this.villageGateOpen())
+      throw new TravelError("VILLAGE_GATE_CLOSED", "The Village isn't open yet — it appears once you have found the thread that was passed hand to hand.");
+    // B-01 (Eternity's gate): the allow-list admits the world onto
+    // the chart, but only the gate admits a traveller to it. The
+    // credential first (key + two relics, or opened before), then the
+    // chain (three legs through two intermediates). Either refusal
+    // writes nothing and charges nothing — the traveller simply stays
+    // where they are, and the server says what the way needs.
+    if (destination === ETERNITY_WORLD_KEY) {
+      if (!this.eternityGateReachable())
+        throw new TravelError("ETERNITY_GATE_CLOSED", ETERNITY_GATE_CLOSED_MESSAGE);
+      if (!chainOk())
+        throw new TravelError("ETERNITY_CHAIN_REQUIRED", ETERNITY_CHAIN_REQUIRED_MESSAGE);
     }
-    return legs >= ETERNITY_CHAIN_LEGS - 1 && intermediates.size >= ETERNITY_CHAIN_INTERMEDIATES;
   }
 
   // --- row access (all space-scoped: another space's journeys are invisible) ---
@@ -440,52 +502,7 @@ export class TravelRepo implements JourneyBonusCreditor {
         throw new TravelError("INVALID_KIND", "A journey is either a warp or a drift.");
       if (!TRAVEL_WORLD_KEYS.includes(input.destination))
         throw new TravelError("UNKNOWN_DESTINATION", "That destination isn't on the chart yet.");
-      // The People gate (P3-3, Q1) is enforced here, on the server, never
-      // by the client: a departure to People is admitted only while the
-      // brain meets the threshold. A same-key retry still returns the
-      // original journey (the F-01 replay contract above) — the gate
-      // guards creation, not replay.
-      if (input.destination === "people" && !this.peopleGateOpen())
-        throw new TravelError(
-          "PEOPLE_GATE_CLOSED",
-          "The People isn't open yet — it appears once your brain holds at least three people with two linked memories each, and one memory shared between two of them.",
-        );
-      // The Faded Ward is a door in the story: it opens for a traveller who has found Tamsin's Ward (checked against the Book here, never by the client).
-      if (input.destination === FADED_WARD_WORLD_KEY && !this.wardGateOpen())
-        throw new TravelError("WARD_GATE_CLOSED", "The Faded Ward isn't open yet — it appears once you have found the ward in the People world.");
-      // The Road to the Seam: a door in the story, opened by finding Teru's Harbor Nail.
-      if (input.destination === ROAD_WORLD_KEY && !this.roadGateOpen())
-        throw new TravelError("ROAD_GATE_CLOSED", "The Road isn't open yet — it appears once you have found the nail a traveller set in the harbor door.");
-      // The Folded Letter: the last room, a door in the story opened by holding the Unopened Fold. Reached only by choice — nothing leads here.
-      if (input.destination === FOLDED_LETTER_WORLD_KEY && !this.foldedLetterGateOpen())
-        throw new TravelError("FOLDED_LETTER_GATE_CLOSED", "That room isn't open yet — it only opens to someone who is carrying a letter they have chosen not to open.");
-      // The Long Morning: a door in the story, opened by finding the Unnumbered Fragment.
-      if (input.destination === LONG_MORNING_WORLD_KEY && !this.longMorningGateOpen())
-        throw new TravelError("LONG_MORNING_GATE_CLOSED", "The Long Morning isn't open yet — it appears once you have held a fragment of a record that struggles to describe what came before it.");
-      // The Unlit Hulls: a door in the story, opened by finding the Blank Nameplate.
-      if (input.destination === YARD_WORLD_KEY && !this.yardGateOpen())
-        throw new TravelError("YARD_GATE_CLOSED", "The Unlit Hulls isn't open yet — it appears once you have seen the plate on a certain ship's flank that carries no name.");
-      // The Siege of the First Light: a door in the story, opened by finding Oru's Bead.
-      if (input.destination === SIEGE_WORLD_KEY && !this.siegeGateOpen())
-        throw new TravelError("SIEGE_GATE_CLOSED", "The Siege of the First Light isn't open yet — it appears once you have been given a bead of the first morning.");
-      // The Unmade Hour: a door in the story, opened by finding the Lullaby's Hollow.
-      if (input.destination === UNMADE_WORLD_KEY && !this.unmadeGateOpen())
-        throw new TravelError("UNMADE_GATE_CLOSED", "The Unmade Hour isn't open yet — it appears once you have found the hollow along a certain hull.");
-      // The Village: a door in the story, opened by finding the Thread of Many.
-      if (input.destination === VILLAGE_WORLD_KEY && !this.villageGateOpen())
-        throw new TravelError("VILLAGE_GATE_CLOSED", "The Village isn't open yet — it appears once you have found the thread that was passed hand to hand.");
-      // B-01 (Eternity's gate): the allow-list admits the world onto
-      // the chart, but only the gate admits a traveller to it. The
-      // credential first (key + two relics, or opened before), then the
-      // chain (three legs through two intermediates). Either refusal
-      // writes nothing and charges nothing — the traveller simply stays
-      // where they are, and the server says what the way needs.
-      if (input.destination === ETERNITY_WORLD_KEY) {
-        if (!this.eternityGateReachable())
-          throw new TravelError("ETERNITY_GATE_CLOSED", ETERNITY_GATE_CLOSED_MESSAGE);
-        if (!this.eternityChainSatisfied())
-          throw new TravelError("ETERNITY_CHAIN_REQUIRED", ETERNITY_CHAIN_REQUIRED_MESSAGE);
-      }
+      this.assertGatesOpen(input.destination, () => this.eternityChainSatisfied());
       if (this.activeRow())
         throw new TravelError("ACTIVE_JOURNEY_EXISTS", "A journey is already in progress — finish or cancel it first.");
       const origin = this.deriveWorld(this.latestRow());
