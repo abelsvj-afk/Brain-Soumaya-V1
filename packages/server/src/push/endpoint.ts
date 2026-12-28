@@ -1,6 +1,5 @@
 import { lookup as dnsLookup } from "node:dns/promises";
-import { isIP } from "node:net";
-import type { LookupFunction } from "node:dns";
+import { isIP, type LookupFunction } from "node:net";
 import { Agent } from "node:https";
 
 export interface ResolvedPushEndpoint {
