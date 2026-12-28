@@ -171,8 +171,9 @@ export function reconstructEntityTimeline(
   const seedForResolves = [...ids];
   const resolvesRows = s
     .prepare(
-      `SELECT DISTINCT source FROM edges
-       WHERE space_id = ? AND relationship = 'resolves' AND target IN (${placeholders(seedForResolves)})`,
+      `SELECT DISTINCT e.source FROM edges e
+       JOIN nodes source ON source.id = e.source AND source.space_id = e.space_id AND source.deleted_at IS NULL
+       WHERE e.space_id = ? AND e.relationship = 'resolves' AND e.target IN (${placeholders(seedForResolves)})`,
     )
     .all(spaceId, ...seedForResolves) as { source: number }[];
   const confirmedIds = new Set<number>();
