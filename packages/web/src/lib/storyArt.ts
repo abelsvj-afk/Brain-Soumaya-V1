@@ -95,10 +95,9 @@ export const STORY_ART: Readonly<Record<string, { src: string; alt: string }>> =
   "obj.village-thread-end": { src: "/lore/obj.village-thread-end.webp", alt: "Close in evening light, an older woman's weathered hands give a short length of gold thread to a small hooded figure seen from behind; the village square's warm windows are soft behind them." },
   // Sheets 6 & 10 (2026-11-15): settled single-pass QA picks — exactly one
   // variant passed per entry (docs/lore/art/QA_SHEETS_6_AND_10.md), so no
-  // owner pick was needed for these six. The other 24 passes still await the
-  // owner's pick, and the 6 zero-pass entries await redos; never the three
-  // blocked entries (sight.siege-first-light §118, sight.siege-smile §116,
-  // sight.long-fray §141).
+  // owner pick was needed for these six. The sheets' remaining entries are
+  // wired in the Phase 2 section at the foot (recovered passes and redos,
+  // 2026-12-28).
   "sight.unmade-standing": { src: "/lore/sight.unmade-standing.webp", alt: "A pale patch of floor, worn smooth and light, with a small unlit oil lamp with a glass chimney standing at its edge; no one is there." },
   "sight.unmade-frame": { src: "/lore/sight.unmade-frame.webp", alt: "A tall bright gold frame stands with no glass in it, the same pale floor continuing darker through the opening." },
   "obj.unmade-tally": { src: "/lore/obj.unmade-tally.webp", alt: "A low curved wall cut with groups of short upright strokes, each group closed by a short crossing line, except the last group at the far right, left open." },
@@ -112,9 +111,9 @@ export const STORY_ART: Readonly<Record<string, { src: string; alt: string }>> =
   // awaiting Claude's ratification or swap. One pick was corrected on a hard
   // canon fact: sight.long-home §138 uses v1, not the QA-favoured v2 — v2
   // paints five posts and the entry is a home of four posts; v1 paints four.
-  // Never the three blocked entries (sight.siege-smile §116,
-  // sight.siege-first-light §118, sight.long-fray §141): their sets failed QA
-  // outright and await redos.
+  // The three formerly blocked entries (sight.siege-smile §116,
+  // sight.siege-first-light §118, sight.long-fray §141) are wired in the
+  // Phase 2 section below, from redo sets generated 2026-12-28.
   "sight.siege-edges": { src: "/lore/sight.siege-edges.webp", alt: "Pale crescent edges stand in rank on rank across a broad misty grey field under a dark starry sky, each tall and curved, all leaning the same way toward a thin gold horizon." },
   "obj.siege-cups": { src: "/lore/obj.siege-cups.webp", alt: "A line of grey stone cups of differing sizes stands on flat low stones along a rocky ledge, each cup holding a bright glow, under a dark cloudy sky with pale light at the horizon." },
   "sight.siege-small": { src: "/lore/sight.siege-small.webp", alt: "Hundreds of tiny pale crescent edges stand in exact rows on a sandy surface covering a large wooden table, lit by shafts of gold light falling from a dark swirling sky." },
@@ -142,6 +141,32 @@ export const STORY_ART: Readonly<Record<string, { src: string; alt: string }>> =
   "sight.long-leaf": { src: "/lore/sight.long-leaf.webp", alt: "A single large, flat, pale leaf lies spread across the centre of a warm gold cloudy field, its surface ruled with fine straight lines and veins radiating from the centre, with no writing on it." },
   "echo.long-voice": { src: "/lore/echo.long-voice.webp", alt: "Broad, undulating waves of pale gold and cream light fill the whole frame, their fine, hair-like strands flowing in smooth curves under a soft, bright, cloudy upper field." },
   "obj.long-measure": { src: "/lore/obj.long-measure.webp", alt: "A hand holds a long, pale, unmarked rule level across the frame at a slight diagonal, its smooth surface bright against a swirling field of gold light and dark smoky edges." },
+  // Phase 2 (2026-12-28): the final seventeen entries — PROVISIONAL picks,
+  // awaiting Claude's ratification, same convention as the sections above.
+  // Eight are wired from the recovered Sheet 6 & 10 originals (generated
+  // 2026-11-15, QA'd in docs/lore/art/QA_SHEETS_6_AND_10.md; the originals
+  // were recovered from an uncommitted worktree and are committed with this
+  // change): the strongest passing variant of each set. The other nine were
+  // generated fresh: redos of the three blocked sets (§116, §118, §141) and
+  // of the zero-pass sets (§106, §108, §111, §145, §150, §151), QA'd in
+  // docs/lore/art/IMAGE_QA_NOTES.md (Phase 2 section).
+  "sight.siege-smile": { src: "/lore/sight.siege-smile.webp", alt: "A taller crescent edge stands on the ground in a pale field apart from rows of crescent edges, its inner curve lit warm gold under a dawn-grey sky." },
+  "sight.siege-first-light": { src: "/lore/sight.siege-first-light.webp", alt: "A small round bead of warm light rests on a plain stone plinth, with rank on rank of tall pale crescent edges leaning toward it across a dawn-grey field." },
+  "sight.long-fray": { src: "/lore/sight.long-fray.webp", alt: "A bright curve of light hangs across a warm pearl-gold field and ends mid-air, with a fainter curve of light visible beyond its end." },
+  "sight.unmade-hollows": { src: "/lore/sight.unmade-hollows.webp", alt: "Rows of empty footstep-shaped hollows cross a pale lilac-grey floor in converging lines toward a thin cyan ring on the horizon under a dusk sky." },
+  "sight.unmade-ring": { src: "/lore/sight.unmade-ring.webp", alt: "A thin pale ring line runs diagonally across a pale lilac-grey floor at dusk, with dense rows of shallow footstep-shaped hollows crowding up to it on one side and smooth untouched floor on the other." },
+  "obj.unmade-hands": { src: "/lore/obj.unmade-hands.webp", alt: "Seven grey stone hands stand in a circle on a pale floor at dusk, palms up; six hold a small warm light and the seventh, in the foreground, holds nothing." },
+  "sight.unmade-seam": { src: "/lore/sight.unmade-seam.webp", alt: "A single low step, one hand high, crosses a wide pale floor at dusk; the grain of the floor runs toward the viewer on the near side and across on the far side." },
+  "echo.unmade-note": { src: "/lore/echo.unmade-note.webp", alt: "A column of pale light stands in a still stone hall, narrowing to a fine wisp at the top and widening where it meets the floor, with starry night showing through tall arched openings." },
+  "obj.unmade-blank-leaf": { src: "/lore/obj.unmade-blank-leaf.webp", alt: "Two hands in dark brown leather gloves hold up a soft-edged blank leaf of cream paper against a dark star-flecked sky; the paper is empty." },
+  "sight.fold-room": { src: "/lore/sight.fold-room.webp", alt: "A thick packet of cream paper folded in thirds lies closed on the stone floor of a bare room in a pool of warm light, with a wide opening onto a starry night sky." },
+  "sight.fold-chair": { src: "/lore/sight.fold-chair.webp", alt: "A plain wooden chair stands drawn back from a small round table holding a single capped pen, under a dark swirling star-flecked sky." },
+  "sight.fold-shelf": { src: "/lore/sight.fold-shelf.webp", alt: "A long dusted wooden shelf holds rows of folded letters standing upright, each with a thumb-press dent in its back, no two dents alike, and all the paper blank." },
+  "sight.fold-lamp": { src: "/lore/sight.fold-lamp.webp", alt: "A low, wide brass oil bowl with a single flame at its centre and oil level with its brim stands on a dark wooden table beside a thick packet of cream paper folded in thirds, its layered folds and worn creases lit warm against a dark, empty room." },
+  "sight.fold-door": { src: "/lore/sight.fold-door.webp", alt: "A dark wooden door in a stone wall stands open a crack, a narrow strip of starry night sky showing through the gap, with a lit lantern glowing on the wall inside." },
+  "obj.fold-seat": { src: "/lore/obj.fold-seat.webp", alt: "A low wooden bench with a smooth polished top stands by an open door, warm light across its seat and a starry night beyond the doorway." },
+  "echo.fold-paper": { src: "/lore/echo.fold-paper.webp", alt: "The shadow of a hand falls across a blank letter folded in vertical thirds on a dark surface, the finger shadows pressing along one of its folds." },
+  "obj.fold-wax": { src: "/lore/obj.fold-wax.webp", alt: "A single hand in a white cloth glove holds up a smooth, unmarked disc of pale wax against a dark sky, its face plain and empty." },
 };
 
 /**
@@ -149,11 +174,10 @@ export const STORY_ART: Readonly<Record<string, { src: string; alt: string }>> =
  * badges them in the sky and on their card and says so on first open, until
  * each is seen. An entry joins this list ONLY when it is wired with a settled
  * pick: exactly one on-brief variant passed QA (QA_SHEETS_6_AND_10.md), or the
- * owner/Claude picked one of several passes. Never a guess, and never the
- * three blocked entries (sight.siege-first-light §118, sight.siege-smile §116,
- * sight.long-fray §141). The six below are the Sheets 6 & 10 single-pass
- * settles (all v1 except the letter and reader, v2); the other 24 passes await
- * the owner's pick and the 6 zero-pass entries await redos.
+ * owner/Claude picked one of several passes. Never a guess. The six below are
+ * the Sheets 6 & 10 single-pass settles (all v1 except the letter and reader,
+ * v2). The Phase 2 picks wired 2026-12-28 are provisional and do NOT join
+ * this list until they are ratified.
  */
 export const NEW_ART_ENTRIES: readonly string[] = [
   "sight.unmade-standing",
