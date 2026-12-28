@@ -82,7 +82,17 @@ describe("graph service enrichment", () => {
          VALUES (?, ?, ?, 'relates_to', 1)`,
       )
       .run("space-b", a.id, b.id);
+    // Also model the historical web_lookup shape: the edge claims A but
+    // points at B's node. A row-level space filter alone is insufficient.
+    handle.sqlite
+      .prepare(
+        `INSERT INTO edges (space_id, source, target, relationship, weight)
+         VALUES ('space-a', ?, ?, 'relates_to', 1)`,
+      )
+      .run(a.id, b.id);
 
-    expect(new GraphService(handle, "space-a").getNode(a.id)?.degree).toBe(0);
+    const graphA = new GraphService(handle, "space-a");
+    expect(graphA.getNode(a.id)?.degree).toBe(0);
+    expect(graphA.incidentEdges([a.id], null).edges).toEqual([]);
   });
 });
