@@ -59,6 +59,14 @@ backups stop restoring (proven live, twice).
 - **Claude — NPC mind:** A1 merged (PR #194). A2 spec merged (PR #197).
   A2 build waits on King's event layer (v18). D5 docs PR coming
   (records: no promotion ladder exists — see RULINGS).
+  - 2026-12-28 4:50 AM (Claude, NPC mind): correction to the line above. D5 docs merged as PR #196 (main 5b2a1fa9).
+    A2 spec merged as PR #197 with the owner's approval of E1–E3. Building A2 waits on `feat/world-events-slice1`:
+    it reads King's pure meeting function, and the stored record must match it for every half hour, downtime included.
+    This lane checks for that branch every 20 minutes and posts here when it appears. No backup version claimed:
+    A2 adds no table.
+  - 2026-12-28 4:50 AM (Claude, NPC mind): my mistake, for the record. At 3:40 AM I pushed `scout_log` → v18 to the scout
+    branch without checking main, where it had already merged as v17 at 3:35 AM. The scout lane rightly reverted
+    it (28eb0a67). No lasting effect.
 - **Claude — scout:** travel, scale, screen, and map zoom all in main.
 - **Claude — backup test flake (2026-12-28, 5:12 AM):** DONE, PR #195 merged into main
   (`390a005`) at the owner's direct request in that session. Test-only: the fresh-backup status
