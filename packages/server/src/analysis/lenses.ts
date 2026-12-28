@@ -146,9 +146,10 @@ export function evalLensDetailed(
   if (typeof query.linkedTo === "number") {
     where.push(
       `EXISTS (SELECT 1 FROM edges e WHERE e.space_id = n.space_id
-        AND ((e.source = ? AND e.target = n.id) OR (e.target = ? AND e.source = n.id)))`,
+        AND ((e.source = ? AND e.target = n.id) OR (e.target = ? AND e.source = n.id)))
+        AND EXISTS (SELECT 1 FROM nodes linked WHERE linked.id = ? AND linked.space_id = n.space_id AND linked.deleted_at IS NULL)`,
     );
-    params.push(query.linkedTo, query.linkedTo);
+    params.push(query.linkedTo, query.linkedTo, query.linkedTo);
   }
 
   // Full-text keyword — resolve to ids via FTS, then constrain (empty match → empty lens).
