@@ -411,37 +411,51 @@ export class SpacesRepo {
       return { space: toPublic(existing), created: false };
     }
 
-    const isFirst = this.count() === 0;
-
-    // New registration validations:
-    // The space id doubles as the account's bearer credential, and this route's zod
-    // schema only floors passcode length at 4 (kept there so EXISTING accounts created
-    // under that older floor can still log in — tightening it there would lock them out
-    // with no recovery flow). A 4-character passcode is brute-forceable from a handful of
-    // IPs even under the auth rate limit, so new accounts are held to a stronger floor
-    // here, in the registration-only branch, without touching login for anyone already
-    // holding a shorter one.
-    if (passcode.length < NEW_PASSCODE_MIN_LENGTH) {
-      throw new UserFacingError("Passcode must be at least 8 characters for a new brain.");
-    }
-    // Reject if gamerTag is case-insensitively "soumaya" (unless it is the first brain)
-    if (!isFirst) {
-      if (trimmedGamerTag.toLowerCase() === "soumaya") {
-        throw new UserFacingError("The username 'Soumaya' is reserved — pick another.");
-      }
-      // Reject if name is case-insensitively "soumaya" (unless it is the first brain)
-      if (trimmedName.toLowerCase() === "soumaya") {
-        throw new UserFacingError("The Brain / Companion name 'Soumaya' is reserved — pick another.");
-      }
-    }
-    const id = randomBytes(16).toString("hex");
-    const salt = randomBytes(16).toString("hex");
-    const passcodeHash = hash(passcode, salt).toString("hex");
+    // Serialize registration before deciding which account is first. The first
+    // brain claims legacy rows, so this decision must happen under an IMMEDIATE
+    // write lock; otherwise two concurrent registrations can both observe zero
+    // spaces and both bypass the reserved-name rules.
     const tx = this.h.sqlite.transaction(() => {
+      // Recheck after acquiring the lock: another request may have registered
+      // this gamerTag after the fast-path lookup above.
+      const racedExisting = this.getByGamerTag(trimmedGamerTag);
+      if (racedExisting) {
+        if (!verifyPasscode(racedExisting, passcode)) return null;
+        return { space: toPublic(racedExisting), created: false };
+      }
+
+      const isFirst = this.count() === 0;
+
+      // New registration validations:
+      // The space id doubles as the account's bearer credential, and this route's zod
+      // schema only floors passcode length at 4 (kept there so EXISTING accounts created
+      // under that older floor can still log in — tightening it there would lock them out
+      // with no recovery flow). A 4-character passcode is brute-forceable from a handful of
+      // IPs even under the auth rate limit, so new accounts are held to a stronger floor
+      // here, in the registration-only branch, without touching login for anyone already
+      // holding a shorter one.
+      if (passcode.length < NEW_PASSCODE_MIN_LENGTH) {
+        throw new UserFacingError("Passcode must be at least 8 characters for a new brain.");
+      }
+      // Reject if gamerTag is case-insensitively "soumaya" (unless it is the first brain)
+      if (!isFirst) {
+        if (trimmedGamerTag.toLowerCase() === "soumaya") {
+          throw new UserFacingError("The username 'Soumaya' is reserved — pick another.");
+        }
+        // Reject if name is case-insensitively "soumaya" (unless it is the first brain)
+        if (trimmedName.toLowerCase() === "soumaya") {
+          throw new UserFacingError("The Brain / Companion name 'Soumaya' is reserved — pick another.");
+        }
+      }
+
+      const id = randomBytes(16).toString("hex");
+      const salt = randomBytes(16).toString("hex");
+      const passcodeHash = hash(passcode, salt).toString("hex");
       this.h.db
         .insert(spaces)
         .values({ id, name: trimmedName, gamerTag: trimmedGamerTag, passcodeHash, passcodeSalt: salt })
         .run();
+
       if (isFirst) {
         for (const t of LEGACY_CLAIM_TABLES) {
           // OR IGNORE: space_meta/user_persona/codex_claims key on space_id, so a
@@ -464,9 +478,9 @@ export class SpacesRepo {
           .prepare(`INSERT OR IGNORE INTO space_meta (space_id, research_enabled, relic_legacy_synced) VALUES (?, 'false', 1)`)
           .run(id);
       }
+      return { space: { id, name: trimmedName, gamerTag: trimmedGamerTag }, created: true };
     });
-    tx();
-    return { space: { id, name: trimmedName, gamerTag: trimmedGamerTag }, created: true };
+    return tx.immediate();
   }
 
   /**
