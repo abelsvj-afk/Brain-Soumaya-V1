@@ -785,7 +785,10 @@ export function forgetSourceByRequest(
         // links, mirroring the episodic enrichment deletion discipline.
         try { sqlite.prepare(`DELETE FROM vec_nodes WHERE node_id = ?`).run(BigInt(nodeId)); } catch { /* vec absent */ }
         sqlite.prepare(`DELETE FROM nodes_fts WHERE rowid = ?`).run(nodeId);
-        sqlite.prepare(`DELETE FROM edges WHERE space_id = ? AND (source = ? OR target = ?)`).run(spaceId, nodeId, nodeId);
+        // Node IDs are global. Remove every edge that references the erased node,
+        // including malformed legacy rows tagged to another space, or the FK
+        // would block deletion and leave a dangling cross-space relation.
+        sqlite.prepare(`DELETE FROM edges WHERE source = ? OR target = ?`).run(nodeId, nodeId);
         sqlite.prepare(`DELETE FROM node_sources WHERE space_id = ? AND node_id = ?`).run(spaceId, nodeId);
         sqlite.prepare(`DELETE FROM nodes WHERE id = ? AND space_id = ?`).run(nodeId, spaceId);
         nodesErased.push(nodeId);
