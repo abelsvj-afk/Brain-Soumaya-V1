@@ -231,6 +231,9 @@ export function checkScout(h: DbHandle, spaceId: string, nowMs: number = Date.no
   }
 }
 
+/** The trip she is on, if any: for work that follows a tick. */
+export const openTripId = (h: DbHandle, spaceId: string): string | null => openTrip(h, spaceId)?.id ?? null;
+
 /** What her reserve holds now, and whether it can pay for this trip. */
 function reserveFor(s: StateRow, destination: string, nowMs: number): { reserve: number; cost: number; tired: boolean } {
   const reserve = Math.min(
