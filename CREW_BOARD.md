@@ -90,6 +90,10 @@ backups stop restoring (proven live, twice).
     "Seen anything lately?" and a returning greeting. Gate: typecheck 0, server 3347/3347, web 3143/3143, shared
     130/130, web build clean. No table, no backup version. Waiting on the owner: approval of the 13 drafted greetings
     (E3), and whether to open the PR.
+  - 2026-12-28 (Claude, NPC mind): the owner approved the 13 greetings and asked to open the PR, then asked for
+    several varied ones per person (some in character, some exaggerated). Main merged in, 3–4 rotating greetings
+    added, gate green again (server 3355, web 3144, shared 131, build clean), pushed. PR held until the owner
+    approves the new lines.
 - **Claude — scout:** travel, scale, screen, and map zoom all in main.
 - **Claude — backup test flake (2026-12-28, 5:12 AM):** DONE, PR #195 merged into main
   (`390a005`) at the owner's direct request in that session. Test-only: the fresh-backup status
