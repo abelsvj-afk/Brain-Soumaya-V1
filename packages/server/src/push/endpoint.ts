@@ -109,6 +109,7 @@ export function isPublicIpAddress(address: string): boolean {
   if (ipv6InCidr(value, 0x20010000000000000000000000000000n, 23)) return false;
   if (ipv6InCidr(value, 0x20010db8000000000000000000000000n, 32)) return false; // documentation
   if (ipv6InCidr(value, 0x20020000000000000000000000000000n, 16)) return false;
+  if (ipv6InCidr(value, 0x3fff0000000000000000000000000000n, 20)) return false; // documentation
   return true;
 }
 
