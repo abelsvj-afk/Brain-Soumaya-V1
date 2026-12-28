@@ -374,3 +374,20 @@ Additional raw edge INSERT sites were identified in people merge, identity evide
 A code search for production shell/process execution found no child_process/shell execution in production code; child_process imports appeared in test helpers. No user-controlled sendFile path was found; the SPA fallback serves the fixed built index.html. The server-side raw fetch sites surfaced were Telegram's fixed API host and web-push's subscription endpoint; the latter remains the arbitrary outbound destination. Expected LLM SDK network use is present. No additional path-traversal or shell-injection issue confirmed in this pass.
 
 No source changes or runtime checks. Next: continue the raw SQL multi-tenant read/write audit and route-specific resource-limit review; then publish a ranked findings register distinguishing confirmed defects, conditional design flaws, and defense-in-depth. Any repair needs a clean branch based on current main and a crew-board ownership check; the existing Codex branch is 13 ahead / 86 behind and is not a safe landing branch.
+
+
+## Cross-space edge consumer trace — 2026-12-28
+
+The broader raw SQL search found more consumers of edge rows that omit tenant scope:
+
+- `graph/traversal.ts`: both multiHopNeighbors and multiHopDirected recursively traverse all edge rows; the API has no spaceId parameter. Production callers include chat GraphRAG, memorySearchTool, GraphService.neighbors, and synthesis candidate selection. The inspected production callers subsequently resolve IDs with a space-bound NodesRepo.byIds(), so foreign node content is filtered before entering the response/context. But a foreign-tagged edge can bridge a path through another tenant and cause a local node to enter the caller's candidate pool. This is cross-tenant influence/retrieval contamination, not demonstrated foreign-content disclosure. Make traversal space-aware.
+- `maintenance/agent.ts`: Sector Vibe and Calibration each compute degree from a global UNION of edge endpoints, then join the counts to the current space's nodes. Foreign-tagged edge rows can affect another tenant's job selection/calibration target.
+- `persona/derive.ts`: the per-node degree subquery omits edge space matching, so persona hub ranking/connectivity can be influenced by foreign-tagged rows touching local node IDs.
+- `lore/engine.ts` neighborLabels: neighbor node rows are filtered to the caller's space, so a foreign label is not returned, but edge rows are not filtered to that space and can influence which local neighbors appear.
+- `NodesRepo.delete()`: confirms node ownership, then deletes all edge rows touching its globally unique ID without edge space qualification. If a malformed foreign-space edge points at this local node, the delete also removes that foreign row.
+
+The analogous degree aggregate in `maintenance/researchPriority.ts` is correctly scoped by space_id in both UNION branches. GraphService degree enrichment is also correctly scoped. The guideFacts links aggregate remains unscoped and its test lacks a foreign-edge case.
+
+Repair design should therefore cover all these consumers, not just the guide count: make traversal explicitly space-aware; scope guide/persona/maintenance/lore edge queries; qualify endpoint cleanup; and enforce same-space endpoints for inserted/updated edges. A database trigger can protect raw SQL writers as well as EdgesRepo but needs a migration and preflight of existing rows. No current public edge-create route was found; graph restore remaps endpoints into the current space and inspected internal writers use same-space IDs or explicit validation. No direct public creation path for malformed cross-space edge rows is proven yet.
+
+No source edits or tests run. Next: complete the edge query/writer census, check pre-existing galaxy repair history and lane ownership, then prepare a ranked repair plan and clean main-based branch only after board coordination.
