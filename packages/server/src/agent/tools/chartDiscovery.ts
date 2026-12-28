@@ -50,7 +50,10 @@ function findDiscovery(tc: ToolContext): Candidate | null {
   const nexus = s
     .prepare(
       `SELECT n.id AS id, n.label AS label,
-        (SELECT COUNT(*) FROM edges e WHERE e.space_id = n.space_id AND (e.source = n.id OR e.target = n.id)) AS deg
+        (SELECT COUNT(*) FROM edges e
+             JOIN nodes other ON other.id = CASE WHEN e.source = n.id THEN e.target ELSE e.source END
+               AND other.space_id = e.space_id AND other.deleted_at IS NULL AND other.superseded_at IS NULL
+             WHERE e.space_id = n.space_id AND (e.source = n.id OR e.target = n.id)) AS deg
        FROM nodes n WHERE n.space_id = ? AND n.deleted_at IS NULL AND (n.kind IS NULL OR n.kind = 'memory')
        ORDER BY deg DESC LIMIT 1`,
     )
