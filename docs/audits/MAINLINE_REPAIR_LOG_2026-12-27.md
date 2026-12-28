@@ -270,3 +270,15 @@ Inspected story.ts, captains.ts, npcs.ts, missions.ts, fleetDefense.ts, society.
 - Relic legacy-sync is a deliberate one-time migration for spaces marked eligible by the pre-ship migration. It accepts a client-provided relic ID list without proof of historical local possession, adds canonical relic holdings/codex claims, and marks the space synced. This is a trust assumption for pre-existing eligible accounts, not a cross-space bypass. The eligibility marker and one-time guard are essential and should remain covered by tests.
 
 **Status:** Static inspection only; no source edits or test execution. No new cross-space defect confirmed in this batch. Next: continue the remaining graph/search/digest/chat/lore/progress/timeline/people/garden/lens/codex routes and trace their underlying SQL/repositories.
+
+## Graph, memory, search, digest, chat, lore, progress, timeline batch — 2026-12-28
+
+Inspected graph.ts, nodes.ts, search.ts, digest.ts, chat.ts, lore.ts, progress.ts, timeline.ts, GraphExportRepo, AttachmentsRepo, and rateLimit middleware.
+
+- Graph overview, incident edges, category views, and export use GraphService/GraphExportRepo constructed with the authenticated space. GraphExportRepo SQL scopes nodes, edges, sources, chunks, corrections, and provenance links by space_id.
+- Graph restore rejects an export explicitly belonging to another space, unsupported versions, a target space that is not empty, content-hash mismatches, and inconsistent derived raw text/chunk partitions. The restore helper rebuilds internal references with fresh IDs; source and chunk verification is done before writes and inside transactional restore.
+- Node attachment list/create/download/delete uses AttachmentsRepo with the authenticated space. Creation verifies the parent node belongs to that space; download checks both the attachment row's space and its node ID against the path.
+- Search, digest, chat/agent, lore, progress, and timeline handlers pass spaceOf(res) to their services/repos. Reviewed digest direct SQL includes space_id; chat's agent principal is derived from the validated space credential.
+- The per-route LLM limiters in nodes.ts, digest.ts, and finance.ts pass Number(env) to rateLimit, but rateLimit itself revalidates max through parsePositiveInt and falls back safely on NaN/invalid values. This is not a recurrence of the earlier fail-open limiter bug.
+
+**Status:** Static inspection only. No source edits or tests. No cross-space bypass found in this batch. Next: inspect remaining people/garden/lens/codex/constellation/guide routes and their repositories, then consolidate the audit matrix and classify unresolved items.
