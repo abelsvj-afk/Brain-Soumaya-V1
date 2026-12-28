@@ -26,6 +26,7 @@ import {
   commissionWarm,
 } from "../api/client.js";
 import { pushToast } from "./Toasts.js";
+import { setVisibleInterval } from "../lib/visibleInterval.js";
 import { incrementStat } from "../lib/progressSync.js";
 import { SoumayaEye } from "./SoumayaEye.js";
 import {
@@ -268,8 +269,10 @@ export function SoumayaPanel({
 
   useEffect(() => {
     fetchData();
-    const timer = setInterval(fetchData, 10000); // refresh logs every 10s
-    return () => clearInterval(timer);
+    // PERF-5: refresh logs every 10s, but pause while the tab is hidden
+    // (catch-up on return).
+    const clearVisibleInterval = setVisibleInterval(fetchData, 10000);
+    return () => clearVisibleInterval();
   }, []);
 
   // IM-72: honour the write result — flip optimistically, but on failure roll

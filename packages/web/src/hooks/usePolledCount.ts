@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
+import { setVisibleInterval } from "../lib/visibleInterval.js";
 
 /**
  * Poll a count on an interval (and optionally on a window event) while `enabled`,
  * re-polling whenever `refreshKey` changes. Extracted from App.tsx (Post-MVP D4) to
  * DRY the badge-count effects (suggested-connections, due-reviews). Behaviour matches
  * the originals exactly: load immediately, poll on the interval, refresh 1s after the
- * event, and tear everything down on unmount / dependency change.
+ * event, and tear everything down on unmount / dependency change. (PERF-5: the poll
+ * now pauses while the tab is hidden, with a catch-up load on return.)
  *
  * Batch G (REG-196): the count is `number | null` — null means UNKNOWN (no
  * successful poll yet, or the last refresh failed), never 0. A dead server used
@@ -39,11 +41,12 @@ export function usePolledCount(
     load();
     const onEvent = refreshEvent ? () => window.setTimeout(load, 1000) : undefined;
     if (refreshEvent && onEvent) window.addEventListener(refreshEvent, onEvent);
-    const iv = window.setInterval(load, intervalMs);
+    // PERF-5: the badge poll pauses while the tab is hidden (catch-up on return).
+    const clearVisibleInterval = setVisibleInterval(load, intervalMs);
     return () => {
       alive = false;
       if (refreshEvent && onEvent) window.removeEventListener(refreshEvent, onEvent);
-      window.clearInterval(iv);
+      clearVisibleInterval();
     };
     // fetchCount is intentionally omitted — it's a stable-behaviour module call, and
     // including an inline closure would re-run the poll every render.
