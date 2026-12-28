@@ -4,7 +4,7 @@ import type { AppContext } from "../../context.js";
 import { spaceOf } from "../middleware.js";
 import { getVapidConfig } from "../../push/service.js";
 import { validatePushEndpointUrl } from "../../push/endpoint.js";
-import { PushSubscriptionsRepo } from "../../repositories/pushSubscriptions.repo.js";
+import { PushEndpointOwnershipError, PushSubscriptionsRepo } from "../../repositories/pushSubscriptions.repo.js";
 
 /**
  * Web-push routes (Immersion Round 3, CL3). Mounted behind requireSpace in
@@ -61,13 +61,21 @@ export function pushRoutes(ctx: AppContext): Router {
       return;
     }
     const repo = new PushSubscriptionsRepo(ctx.handle, spaceOf(res));
-    const row = repo.upsert({
-      endpoint,
-      p256dh: keys.p256dh,
-      auth: keys.auth,
-      userAgent: userAgent ?? req.get("user-agent")?.slice(0, 512) ?? null,
-    });
-    res.status(201).json({ ok: true, id: row.id });
+    try {
+      const row = repo.upsert({
+        endpoint,
+        p256dh: keys.p256dh,
+        auth: keys.auth,
+        userAgent: userAgent ?? req.get("user-agent")?.slice(0, 512) ?? null,
+      });
+      res.status(201).json({ ok: true, id: row.id });
+    } catch (err) {
+      if (err instanceof PushEndpointOwnershipError) {
+        res.status(409).json({ error: "This push subscription is already registered to another space." });
+        return;
+      }
+      throw err;
+    }
   });
 
   // Unsubscribe: POST (fetch-friendly) and DELETE both accepted, same body.
