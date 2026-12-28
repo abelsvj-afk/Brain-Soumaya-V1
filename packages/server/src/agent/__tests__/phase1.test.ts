@@ -133,6 +133,39 @@ describe("validateArgs", () => {
     expect(nodesAfter.c).toBe(nodesBefore.c);
     expect(fuelRow).toBeUndefined();
   });
+
+  it("web_lookup rolls back Fuel and the note if edge persistence fails", async () => {
+    const targetNodeId = seedNode("local lookup target");
+    ctx.llm = Object.assign(new HeuristicProvider(), {
+      webLookup: async () => ({ text: "grounded result", sources: [] }),
+    }) as LlmProvider;
+    const nodesBefore = handle.sqlite
+      .prepare(`SELECT COUNT(*) AS c FROM nodes WHERE space_id = ?`)
+      .get(SPACE) as { c: number };
+
+    // Simulate a late DB failure after note creation but before the edge lands.
+    handle.sqlite.exec(`
+      CREATE TRIGGER reject_lookup_edge
+      BEFORE INSERT ON edges
+      WHEN NEW.relationship = 'relates_to'
+      BEGIN
+        SELECT RAISE(ABORT, 'simulated edge write failure');
+      END;
+    `);
+
+    const result = await webLookupTool.run(tc, { nodeId: targetNodeId, query: "look this up" });
+    const nodesAfter = handle.sqlite
+      .prepare(`SELECT COUNT(*) AS c FROM nodes WHERE space_id = ?`)
+      .get(SPACE) as { c: number };
+    const fuelRow = handle.sqlite
+      .prepare(`SELECT fuel FROM space_meta WHERE space_id = ?`)
+      .get(SPACE);
+
+    expect(result.ok).toBe(false);
+    expect(result.summary).toContain("no changes were kept");
+    expect(nodesAfter.c).toBe(nodesBefore.c);
+    expect(fuelRow).toBeUndefined();
+  });
 });
 
 // ---------------------------------------------------------------------------
