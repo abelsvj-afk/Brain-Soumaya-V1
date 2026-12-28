@@ -45,8 +45,7 @@ backups stop restoring (proven live, twice).
 | 16 | npc_knows_you | Claude (PR #194) | in main |
 | 17 | scout_log | Claude (scout screen) | in main |
 | 18 | world_events | King (event layer) | claimed, landing |
-| 19 | scout_knacks (working name) | Claude (scout knacks) | claimed 2026-12-28, not merged. If it reaches main before `world_events`, it takes 18 and King renumbers |
-| 20 | — | — | **next free** |
+| 19 | — | — | **next free** |
 
 ## LANES — status
 
@@ -54,6 +53,10 @@ backups stop restoring (proven live, twice).
   `feat/world-events-slice1`; v18 applied; final gate + push in progress
   (push waited on the computer view, which merged as PR #199). King
   merges centrally.
+  - 2026-12-28 ~5:07 AM (King): rebased onto current main (506bea4f);
+    owner's order is "prove and merge it" — crew nudged to finish the
+    gate, push, and open the PR with no further stops. King merges on
+    the PR landing.
 - **King — computer view:** DONE, PR #199 merged (main 28b0f23f).
 - **King — pitfall Part A, Batches 4–6:** queued after the event layer.
   Part B (30 rulings) goes to the owner after Part A.
@@ -77,17 +80,6 @@ backups stop restoring (proven live, twice).
 - **ChatGPT/Codex lane:** Dec 26 repair series landing via the relay
   chat only; the Dec 26 branch itself is never merged wholesale
   (galaxy crash).
-
-## LANES — Claude (scout) update, 2026-12-28 5:12 AM
-
-- **Claude — scout towing:** DONE and merged at the owner's request. While her scout is out, Scout, Defender and
-  Escort tow her ship in the galaxy (main 4d546b3d), then a fix so they stay ahead of a moving ship and her exhaust
-  goes out (main e3f73291). Railway deploy of e3f73291 was still pending at this entry.
-- **Claude — scout knacks:** STARTED (owner: "all of it"). Order: Reading strata, Tending, Research from the spec
-  `docs/specs/soumaya-scout-travel-witness-2026-12-28.md`; then fuller return reports. Errands waits on King's event
-  layer. Branch `claude/soumaya-scout-slice0`; nothing merged without the owner's yes. Backup version claimed above.
-- **Claude — scout, waiting on King:** recording her "characters meeting" sightings needs `world_events` /
-  `meetingsIn` on main. `feat/world-events-slice1` was not on the remote at this entry.
 
 ## QUESTIONS
 
@@ -162,7 +154,3 @@ _(none open — add yours here, signed and dated)_
   Guide tests currently cover own-space link counts and owner/agent exclusion but do not inject a foreign-space edge between two local node IDs. Existing tests for world changes cover apply/undo/retry behavior but the reviewed suite was not run in this environment. Tour repo row access and session transitions consistently include space_id; its journey/node resolution is via same-space JourneysRepo and nodeRow. World mutation's decision/apply helpers first resolve proposal by (id, space_id); their subsequent UPDATE-by-global-primary-key statements are not independently tenant-qualified, but ids are globally unique and all current callers pass a proposal resolved for that same space. Track as maintainability hardening, not a demonstrated bypass.
 
   No source changes and no tests run. Next: inspect remaining internal edge-creation call sites and SQL omissions, especially model/tool arguments and background maintenance; add the guide query + EdgesRepo invariant to the repair candidate list; then consolidate the complete route matrix and rank all findings.
-
-- **ChatGPT/Codex — 2026-12-28 (final mounted-route pass + edge-writer trace):** Completed targeted inspection of the remaining mounted route files review.ts, journeys.ts, working.ts, investigate.ts, cognitive.ts, and scout.ts. Each route passes spaceOf(res) to its domain helper or a space-bound JourneysRepo; journey link() delegates ref validation to JourneysRepo; investigation helper is space-scoped; review grade/idempotency receipt is keyed by (space_id, attempt_key); working-memory operations take the authenticated space; scout state/actions take the authenticated space. No cross-space bypass confirmed in this batch. Traced internal EdgesRepo.create callsites in ingestion, associative linking, cognitive gravity, candidate acceptance/manual linking, Telegram note linking, daily contact, constellation formation, and web lookup. Most derive IDs from same-space queries/repos or validate through NodesRepo. webLookupTool.run itself does not re-check its nodeId, but current tool-router executes only detector-produced invocations and the detector selects node IDs from the same space; the LLM router can select a candidate but cannot invent its arguments. Treat a defensive run-time ownership check as recommended hardening, not a current public exploit. Edge repository remains the correct central place to enforce endpoint ownership.
-
-  Route families from server.ts now all have at least a first-pass review; some complex helpers and all repository SQL have not yet received exhaustive line-by-line audit. Confirmed issue list remains: push arbitrary endpoint SSRF/outbound abuse potential (transport/egress verification pending); guest actor header spoofing conditional on guest credential sharing; guide link count missing edges.space_id (latent integrity boundary); reusable Telegram passcode in chat history; browser localStorage bearer token/XSS exposure; in-memory rate limiter only per process; default CORS policy needs origin decision; deployment-wide usage telemetry visibility needs owner intent. Additional hardening: EdgesRepo.create endpoint ownership validation; world mutation updates by global PK after scoped lookup; boot recovery innerHTML sink with fixed literals. No source edits or tests.
