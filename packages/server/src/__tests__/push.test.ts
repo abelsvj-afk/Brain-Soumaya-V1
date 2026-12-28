@@ -125,6 +125,10 @@ describe("push_subscriptions schema", () => {
         .prepare(`SELECT name FROM sqlite_master WHERE type='trigger' AND name='edges_same_space_insert_guard'`)
         .get();
       expect(edgeGuard).toBeDefined();
+      const authGuard = migrated!.sqlite
+        .prepare(`SELECT name FROM sqlite_master WHERE type='trigger' AND name='spaces_gamer_tag_nocase_insert_guard'`)
+        .get();
+      expect(authGuard).toBeDefined();
     } finally {
       migrated?.sqlite.close();
       rmSync(dir, { recursive: true, force: true });
