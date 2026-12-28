@@ -324,3 +324,14 @@ Compared `main` and `codex/approval-sweep-tenant-fix-2026-12-28` from merge base
 3. `packages/server/src/agent/__tests__/phase1.test.ts`: main adds the corresponding `searchSightings` tests and expects 29 approved tools; this branch adds edge-isolation/web-lookup tests and currently expects 28 tools. The two test sets need a deliberate combined reconciliation.
 
 Do not merge or rebase as-is. Before integration, port main's RelicHoldingsStore deletion cleanup and searchSightings registry/test changes into the repair branch while preserving the new auth and edge-isolation tests, then re-run the complete suite. Current compare: 149 ahead / 18 behind main, same merge base. No PR, main write, merge, deployment, or Actions.
+
+
+## 2026-12-28 — Case-insensitive username integrity
+
+- `getByGamerTag()` uses `lower(gamer_tag)`, but the schema's `UNIQUE(gamer_tag)` uses SQLite's default case-sensitive collation. `updateProfile()` previously checked for a case-insensitive collision and then updated outside a transaction, allowing two concurrent profile updates to create case-only duplicate login names.
+- Wrapped profile lookup, case-insensitive duplicate check, validation, and update in a SQLite `BEGIN IMMEDIATE` transaction.
+- Added post-migration triggers `spaces_gamer_tag_nocase_insert_guard` and `spaces_gamer_tag_nocase_update_guard` to enforce case-insensitive uniqueness for direct SQL writers as well as the repository. They are installed after `migrateSchema()`, alongside the graph guards, so legacy schemas are migrated before trigger creation.
+- Added tests for repository collision rejection, direct SQL INSERT/UPDATE rejection, and installation of the auth guard on a legacy-shaped database.
+- Registration already uses `BEGIN IMMEDIATE` from the prior chunk, serializing first-space selection and rechecking same-tag registration under the lock.
+- Existing case-only duplicates in a production database, if any, are not repaired by these triggers and require a read-only data scan before rollout. No live DB scan or tests/typecheck/lint/build have been run.
+- Current branch compare: 154 ahead / 18 behind `main`, merge base `982f9db2eb3dd87911eabfe2f0ded7571ca9000a`. No rebase, merge, PR, main write, deployment, or Actions.
