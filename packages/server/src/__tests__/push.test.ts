@@ -119,6 +119,12 @@ describe("push_subscriptions schema", () => {
         .prepare(`SELECT name FROM sqlite_master WHERE type='table' AND name='push_subscriptions'`)
         .get();
       expect(t).toBeDefined();
+      const nodeColumns = migrated!.sqlite.prepare(`PRAGMA table_info(nodes)`).all() as { name: string }[];
+      expect(nodeColumns.some((column) => column.name === "deleted_at")).toBe(true);
+      const edgeGuard = migrated!.sqlite
+        .prepare(`SELECT name FROM sqlite_master WHERE type='trigger' AND name='edges_same_space_insert_guard'`)
+        .get();
+      expect(edgeGuard).toBeDefined();
     } finally {
       migrated?.sqlite.close();
       rmSync(dir, { recursive: true, force: true });
