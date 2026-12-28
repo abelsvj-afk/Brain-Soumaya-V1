@@ -197,7 +197,7 @@ everyone: location, the pairing, and the pair's trade-or-discuss roll. Never sol
 
 Called **knacks**, because "skills" already means the user's own abilities in this app.
 
-Decided: growth shows only in what she says (no levels or bars); it comes from both of you, with things done together
+Decided: growth shows in what she says and in a visual cue (no levels or bars); it comes from both of you, with things done together
 counting more than her solo trips; anything that would change the brain is a suggestion the user approves; the first
 knack is **Reading strata**. Common rule: a knack changes what she notices or brings, never solves or unlocks.
 
@@ -215,6 +215,10 @@ Needs a visited Deep Past. On a trip there she reads one layer and brings back o
 | First | One rubbing or one memory, described plainly |
 | Next | She can say which layer it came from and what it was lying near |
 | Later | When asked, she can say which rubbings seem to belong together |
+
+**Visual cue (proposed look, owner to confirm):** small facets around her scout light, one per stage, still when
+reduced motion is on, with a few words on tap ("reads deeper now"). Told by shape and text, never colour alone. Her ship
+and the galaxy look as they do today.
 
 Connections are only offered when asked, the same as hints. Growth is stored server-side and never shown as a number.
 
