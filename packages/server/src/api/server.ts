@@ -68,6 +68,30 @@ export function isHashedBuildAsset(filePath: string, webDir: string): boolean {
   return /-[A-Za-z0-9_-]{8,}\.[A-Za-z0-9]+$/.test(rel[rel.length - 1]!);
 }
 
+/**
+ * PERF-8: stable MEDIA files (3D models, audio, images) — the ~124 MB of
+ * public assets that used to be served `max-age=0`, forcing a revalidation
+ * round trip for every file on every visit. These names are stable and their
+ * bytes change rarely, but they DO change under the same name (a re-slimmed
+ * model, a replaced lore image), so they are deliberately NOT immutable like
+ * the hashed bundles: a bounded week of hard caching plus a day of
+ * stale-while-revalidate. A replaced file reaches everyone within the week
+ * (and typically on the first visit after it, via the SWR background
+ * revalidation), while repeat visits inside the window pay no round trip at
+ * all. Code-shaped files (.js/.css/.wasm decoders under /draco and /basis)
+ * are excluded — those stay revalidatable as before.
+ */
+export const STABLE_MEDIA_CACHE_CONTROL = "public, max-age=604800, stale-while-revalidate=86400";
+const STABLE_MEDIA_EXTENSIONS = new Set([
+  ".glb", ".gltf", ".ktx2", ".hdr",
+  ".mp3", ".ogg", ".wav",
+  ".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg",
+]);
+
+export function isStableMediaFile(filePath: string): boolean {
+  return STABLE_MEDIA_EXTENSIONS.has(path.extname(filePath).toLowerCase());
+}
+
 export function createApp(ctx: AppContext): Express {
   const app = express();
   app.set("trust proxy", 1); // behind Fly's proxy — needed for correct req.ip
@@ -195,6 +219,8 @@ export function createApp(ctx: AppContext): Express {
             res.setHeader("Cache-Control", "no-cache, must-revalidate");
           } else if (isHashedBuildAsset(filePath, dir)) {
             res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+          } else if (isStableMediaFile(filePath)) {
+            res.setHeader("Cache-Control", STABLE_MEDIA_CACHE_CONTROL);
           }
         },
       }),
