@@ -289,3 +289,20 @@ The `edges` table's foreign keys prove only that `source` and `target` node IDs 
 - Added `space_id` predicates to all world-proposal status transitions (reject, defer, approve, fail, apply, undo), even though each path already scoped its initial read. Added a regression test proving another space cannot decide a private proposal.
 - Adjusted the pinned HTTPS agent callback type to use structural DNS callback types rather than relying on an unexported Node `LookupFunction` type alias; this reduces typecheck risk with the pinned Node 25 typings.
 - No tests/typecheck/lint/build were run. Current branch compare: 143 ahead / 15 behind `main`, merge base `982f9db2eb3dd87911eabfe2f0ded7571ca9000a`. No rebase, merge, PR, main write, deployment, or Actions.
+
+
+## 2026-12-28 — First-brain registration race and bootstrap exposure
+
+### Race correction
+- `SpacesRepo.authOrCreate()` previously computed `isFirst = this.count() === 0` before its SQLite transaction. Two concurrent registrations could both observe zero spaces and both take the first-brain path, bypassing reserved-name checks and racing the one-time legacy-table claim.
+- Moved the second gamerTag lookup, first-space count, new-account validation, insert, and legacy claim into a single `BEGIN IMMEDIATE` transaction (`transaction().immediate()`). Existing-account login remains a fast path; the gamerTag is rechecked after acquiring the write lock so a concurrent registration of the same tag resolves to login-or-wrong-passcode rather than duplicate insertion.
+- This makes first-brain selection and legacy claim serialization atomic. It does not require a new table or backup inventory change.
+
+### Separate unresolved bootstrap exposure
+- The first account remains publicly creatable. HTTP `POST /api/space/auth` is open (IP rate-limited), and Telegram `/link <name> <passcode>` calls the same `authOrCreate()` and creates a new brain when the name does not exist. Telegram's failed-attempt guard clears on success, so it is not a first-account/invitation gate.
+- If a migrated deployment has zero rows in `spaces` while legacy rows remain under `DEFAULT_SPACE`, any person who reaches either registration path first can create the first brain and claim the legacy data. `OWNER_SPACE_IDS` cannot protect this initial step because it requires the new space ID to already exist.
+- Owner decision required: introduce a one-time bootstrap secret / invite-only first-owner flow, or explicitly accept open first registration and the legacy-claim race-to-first-user risk. Do not invent a new secret contract or silently lock out first-run users without approval.
+
+### Verification and branch state
+- Source review confirms the HTTP route and Telegram `/link` both call `authOrCreate()`; `OWNER_SPACE_IDS` is only a progression exemption after account creation.
+- No tests/typecheck/lint/build run. Latest branch comparison: 145 ahead / 18 behind `main`, merge base `982f9db2eb3dd87911eabfe2f0ded7571ca9000a`. No rebase, merge, PR, main write, deployment, or Actions.
