@@ -189,16 +189,19 @@ export async function resolvePublicPushEndpoint(
   return { hostname, address: first.address, family: first.family as 4 | 6 };
 }
 
+type PinnedLookupAddress = { address: string; family: number };
+type PinnedLookupCallback = (
+  error: NodeJS.ErrnoException | null,
+  address: string | PinnedLookupAddress[],
+  family?: number,
+) => void;
+
 /** HTTPS agent whose DNS lookup is pinned to the address already validated. */
 export function createPinnedHttpsAgent(resolved: ResolvedPushEndpoint): Agent {
   const lookup = (
     hostname: string,
-    options: import("node:dns").LookupOptions,
-    callback: (
-      error: NodeJS.ErrnoException | null,
-      address: string | import("node:dns").LookupAddress[],
-      family?: number,
-    ) => void,
+    options: { all?: boolean },
+    callback: PinnedLookupCallback,
   ) => {
     if (normalizedHostname(hostname) !== resolved.hostname) {
       const error = Object.assign(new Error("Push endpoint DNS pin mismatch"), {
