@@ -19,6 +19,7 @@ import {
   visitedOpenWorlds,
   STAY_MS,
   checkScout,
+  scoutSnapshotLines,
   witnessTogether,
 } from "../soumaya/scout.js";
 import { chooseMemory, dismissFind, moodNow, refineMemory } from "../soumaya/knacks.js";
@@ -464,5 +465,36 @@ describe("the model's part in choosing a memory", () => {
     for (const bad of [[0, 1], [9], [-1]]) await refineMemory(h, "a", "t", async () => bad, T0);
     await refineMemory(h, "a", "t", async () => Promise.reject(new Error("down")), T0);
     expect(ref()).toBe(String(ids[0]));
+  });
+});
+
+describe("research", () => {
+  const go = (at: number) => {
+    expect(sendScout(h, "a", "quiet-archive", at)).toBeNull();
+    const there = at + scoutTravelMs("quiet-archive", false) + MIN;
+    tickScout(h, "a", there);
+    tickScout(h, "a", there + MIN);
+    tickScout(h, "a", at + 40 * HOUR);
+    return at + 48 * HOUR;
+  };
+
+  it("leaves one note with a reason you can check, and none without one", () => {
+    visit("a", "quiet-archive");
+    const add = (label: string, content: string) =>
+      h.sqlite.prepare(`INSERT INTO nodes (space_id, label, type, content, created_at) VALUES ('a', ?, 'concept', ?, ?)`).run(label, content, new Date(T0 - 100 * HOUR).toISOString());
+    add("Unrelated", "zzzz qqqq");
+    h.sqlite.prepare(`INSERT INTO story_finds (space_id, entry_id, found_at, source) VALUES ('a', 'sight.missing-stratum', ?, 'regard')`).run(new Date(T0).toISOString());
+    userSeen(h, "a", T0);
+    let at = go(T0);
+    const notes = () => scoutView(h, "a", at).finds.filter((f) => f.kind === "note");
+    expect(notes()).toEqual([]);
+    add("Old stone", "the pages of the atlas");
+    at = go(at);
+    expect(notes().map((n) => n.line)).toEqual(["The Missing Stratum · Old stone"]);
+    expect(notes()[0]!.why).toContain("“pages”");
+    add("Second", "another set of pages");
+    at = go(at);
+    expect(notes()).toHaveLength(1); // the newer replaces the older
+    expect(scoutSnapshotLines(h, "a").join("\n")).toContain("You brought back: The Missing Stratum");
   });
 });

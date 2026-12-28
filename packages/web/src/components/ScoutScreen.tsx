@@ -193,7 +193,33 @@ const FIND_NAMES = {
   memory: "Something of yours",
   plot: "A plot going cold",
   journey: "A Journey slowing",
+  note: "A note from the quiet",
 } as const;
+
+/** For a day after she is home: where she went and what came of it. */
+function Report({ view, nowMs }: { view: ScoutView; nowMs: number }) {
+  const last = view.trips[0];
+  if (!last?.endedAt || nowMs - Date.parse(last.endedAt) > 24 * 60 * 60_000) return null;
+  const brought = view.finds.filter((f) => f.tripId === last.id);
+  const seen = last.saw.length;
+  return (
+    <div className="scout-card" role="status">
+      <strong>Back from {last.destinationName}</strong>
+      <span>
+        {!last.reached
+          ? "She turned back before she got there."
+          : seen === 0
+            ? "She recorded nothing there."
+            : `She recorded ${seen} ${seen === 1 ? "thing" : "things"} there.`}
+      </span>
+      {brought.map((f) => (
+        <span key={f.tripId}>
+          {FIND_NAMES[f.kind]}: <q>{f.line}</q>
+        </span>
+      ))}
+    </div>
+  );
+}
 
 const tripLine = (t: ScoutTrip): string =>
   `${when(t.departedAt)} · ${t.destinationName}${t.reached ? "" : ` (turned back ${Math.round(t.progress * 100)}% of the way)`}`;
@@ -332,6 +358,7 @@ export default function ScoutScreen({
               {t.saw.length > 0 ? <Sightings lines={t.saw} /> : <span>Nothing yet. She records once she arrives.</span>}
             </div>
           )}
+          {!t && <Report view={view} nowMs={nowMs} />}
           {view.finds.length > 0 && (
             <div className="scout-card">
               <strong>

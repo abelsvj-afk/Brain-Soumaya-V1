@@ -43,3 +43,14 @@ describe("scout map zoom", () => {
     expect(width()).toBe(whole);
   });
 });
+
+describe("the return report", () => {
+  it("sums up a trip that ended today", () => {
+    const now = new Date().toISOString();
+    const trip = { id: "t1", destination: "quiet-archive", destinationName: "Quiet", reason: "r", departedAt: now, arrivesAt: now, leavesAt: now, homeAt: now, turnedBack: false, endedAt: now, reached: true, progress: 1, saw: ["Hesk was reading."] };
+    const finds = [{ tripId: "t1", kind: "note" as const, line: "A · B", why: "w", foundAt: now }];
+    render(<ScoutScreen view={{ ...view, trips: [trip], finds }} onView={() => {}} onClose={() => {}} onFuelSpent={() => {}} />);
+    expect(screen.getByText("Back from Quiet")).toBeTruthy();
+    expect(screen.getByText("She recorded 1 thing there.")).toBeTruthy();
+  });
+});
