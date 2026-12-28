@@ -47,6 +47,7 @@ describe("push endpoint safety", () => {
       "ff02::1",
       "2001:db8::1",
       "2002::1",
+      "3fff::1",
       "64:ff9b::a00:1",
     ]) {
       expect(isPublicIpAddress(address), address).toBe(false);
