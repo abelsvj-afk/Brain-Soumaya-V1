@@ -11,6 +11,10 @@
 import { randomUUID } from "node:crypto";
 import {
   ACTIVITY_SLOT_MS,
+  HAPPENING_SLOT_MS,
+  NPC_CAST,
+  happeningFor,
+  placeById,
   STORY_ROADS,
   scoutPhase,
   scoutTeleportCost,
@@ -21,6 +25,7 @@ import {
   type ScoutTrip,
   type ScoutView,
 } from "@brain/shared";
+import { knackFinds, readStrata, readingStage, tendPlots } from "./knacks.js";
 import { computeSociety } from "../society/society.js";
 import type { DbHandle } from "../db/client.js";
 import { EconomyRepo } from "../economy.js";
@@ -186,6 +191,14 @@ function witness(h: DbHandle, spaceId: string, source: "scout" | "together", tri
   for (const p of present) {
     add.run(spaceId, source, tripId, world, p.member.id, slot, `${p.member.name} was ${p.doing.caption}.`, iso(nowMs));
   }
+  // Who met whom: the same shared rule the world history records, so the two agree.
+  const meeting = happeningFor(world, Math.floor(nowMs / HAPPENING_SLOT_MS) * HAPPENING_SLOT_MS);
+  if (meeting) {
+    const [a, b] = meeting.actors.map((id) => NPC_CAST.find((c) => c.id === id)?.name ?? "someone");
+    const place = meeting.placeId ? placeById(meeting.placeId)?.name : undefined;
+    const what = meeting.form === "trade" ? "met to trade" : "stopped to talk";
+    add.run(spaceId, source, tripId, world, meeting.key, meeting.slotStartMs / ACTIVITY_SLOT_MS, `${a} and ${b} ${what}${place ? ` at ${place}` : ""}.`, iso(nowMs));
+  }
   // An empty world is worth one honest line per trip.
   if (present.length === 0 && source === "scout") {
     const had = h.sqlite.prepare(`SELECT 1 FROM scout_log WHERE space_id = ? AND trip_id = ?`).get(spaceId, tripId);
@@ -217,6 +230,9 @@ export function checkScout(h: DbHandle, spaceId: string, nowMs: number = Date.no
     checks.set(spaceId, { at: iso(nowMs), failed: true });
   }
 }
+
+/** The trip she is on, if any: for work that follows a tick. */
+export const openTripId = (h: DbHandle, spaceId: string): string | null => openTrip(h, spaceId)?.id ?? null;
 
 /** What her reserve holds now, and whether it can pay for this trip. */
 function reserveFor(s: StateRow, destination: string, nowMs: number): { reserve: number; cost: number; tired: boolean } {
@@ -270,6 +286,8 @@ export function tickScout(h: DbHandle, spaceId: string, nowMs: number = Date.now
         if (nowMs >= due) endTrip(h, spaceId, trip.id, due, trip.turned_at ? "recalled" : "completed");
         else if (nowMs >= Date.parse(trip.arrives_at) && !headingHome(trip, nowMs)) {
           witness(h, spaceId, "scout", trip.id, trip.destination, nowMs);
+          readStrata(h, spaceId, trip.id, trip.destination, nowMs);
+          tendPlots(h, spaceId, trip.id, trip.destination, nowMs);
         }
         return;
       }
@@ -343,6 +361,8 @@ export function scoutView(h: DbHandle, spaceId: string, nowMs: number = Date.now
     teleportCost: out ? scoutTeleportCost(out.destination, scoutPhase(out, nowMs).at) : null,
     trips: trips.filter((t) => t.ended_at).map((t) => view(t, nowMs, sawOn(h, spaceId, t.id))),
     together: together(h, spaceId),
+    finds: knackFinds(h, spaceId, nowMs),
+    reading: readingStage(h, spaceId),
     lastCheck: checks.get(spaceId) ?? null,
   };
 }

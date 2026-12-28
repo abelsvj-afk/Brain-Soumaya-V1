@@ -14,7 +14,20 @@ const view: ScoutView = {
   trips: [],
   together: [],
   lastCheck: null,
+  finds: [],
+  reading: 0,
 };
+
+describe("what she brings back", () => {
+  it("shows each find with why, and lets one be waved off", () => {
+    const finds = [{ tripId: "t1", kind: "memory" as const, line: "Gym on Monday mornings", why: "This was a good one.", foundAt: "2026-12-01T12:00:00Z" }];
+    render(<ScoutScreen view={{ ...view, finds, reading: 2 }} onView={() => {}} onClose={() => {}} onFuelSpent={() => {}} />);
+    expect(screen.getByText("Gym on Monday mornings")).toBeTruthy();
+    expect(screen.getByText("Something of yours")).toBeTruthy();
+    expect(screen.getByText("She reads deeper now.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Not this one" })).toBeTruthy();
+  });
+});
 
 describe("scout map zoom", () => {
   it("zooms in, spreading the worlds, and fits again", () => {

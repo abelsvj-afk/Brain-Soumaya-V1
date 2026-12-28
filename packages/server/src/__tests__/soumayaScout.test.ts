@@ -1,7 +1,7 @@
 /** Soumaya's scout — slice 1 of docs/specs/soumaya-scout-travel-witness-2026-12-28.md. */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createDb, type DbHandle } from "../db/client.js";
-import { durationWords, scoutPhase, scoutTravelMs } from "@brain/shared";
+import { HAPPENING_SLOT_MS, durationWords, happeningFor, scoutPhase, scoutTravelMs } from "@brain/shared";
 import { EconomyRepo } from "../economy.js";
 import { INCLUDED_TABLES } from "../backup/inventory.js";
 import { SpacesRepo } from "../auth/spaces.js";
@@ -21,6 +21,7 @@ import {
   checkScout,
   witnessTogether,
 } from "../soumaya/scout.js";
+import { chooseMemory, dismissFind, moodNow, refineMemory } from "../soumaya/knacks.js";
 
 const T0 = Date.parse("2026-12-01T12:00:00Z");
 const MIN = 60_000;
@@ -330,5 +331,138 @@ describe("sending her", () => {
     expect(listed()).toBe(scoutTravelMs("deep-past"));
     h.sqlite.prepare(`UPDATE scout_state SET reserve = 0, reserve_at = ? WHERE space_id = 'a'`).run(new Date(T0).toISOString());
     expect(listed()).toBe(scoutTravelMs("deep-past", true));
+  });
+});
+
+describe("reading strata", () => {
+  const addMemory = (space: string, label: string, valence: number | null, daysAgo: number) =>
+    Number(
+      h.sqlite
+        .prepare(`INSERT INTO nodes (space_id, label, type, content, emotional_weight, created_at) VALUES (?, ?, 'concept', ?, ?, ?)`)
+        .run(space, label, label, valence, new Date(T0 - daysAgo * 24 * HOUR).toISOString()).lastInsertRowid,
+    );
+  /** One whole trip to the Deep Past, ticked while she is there. */
+  const trip = (space: string, at: number): number => {
+    expect(sendScout(h, space, "deep-past", at)).toBeNull();
+    tickScout(h, space, at + scoutTravelMs("deep-past", false) + MIN);
+    tickScout(h, space, at + scoutTravelMs("deep-past", false) + 2 * MIN);
+    tickScout(h, space, at + 40 * HOUR);
+    return at + 48 * HOUR;
+  };
+
+  it("brings one thing per trip, turn and turn about, without touching the brain or Book", () => {
+    visit("a", "deep-past");
+    addMemory("a", "An old good one", 0.6, 60);
+    userSeen(h, "a", T0);
+    const before = everythingElse();
+    let at = trip("a", T0);
+    at = trip("a", at);
+    const finds = scoutView(h, "a", at).finds;
+    expect(finds.map((f) => f.kind).sort()).toEqual(["memory", "rubbing"]);
+    expect(finds.find((f) => f.kind === "memory")!.line).toBe("An old good one");
+    expect(finds.find((f) => f.kind === "rubbing")!.line.startsWith("…")).toBe(true);
+    expect(everythingElse()).toBe(before);
+  });
+
+  it("in a hard stretch brings only something good, and never another brain's", () => {
+    addMemory("a", "Painful", -0.8, 60);
+    addMemory("a", "Recent low one", -0.6, 2);
+    addMemory("a", "Another low one", -0.6, 3);
+    addMemory("b", "Someone else's joy", 0.9, 60);
+    expect(moodNow(h, "a", T0)).toBe("hard");
+    expect(chooseMemory(h, "a", T0)).toBeNull();
+    const good = addMemory("a", "We got through it", 0.7, 90);
+    expect(chooseMemory(h, "a", T0)!.id).toBe(good);
+  });
+
+  it("drops a memory once it is deleted or waved off", () => {
+    visit("a", "deep-past");
+    const id = addMemory("a", "Kept", 0.6, 60);
+    userSeen(h, "a", T0);
+    let at = trip("a", T0);
+    at = trip("a", at);
+    const mine = () => scoutView(h, "a", at).finds.filter((f) => f.kind === "memory");
+    expect(mine()).toHaveLength(1);
+    h.sqlite.prepare(`UPDATE nodes SET deleted_at = ? WHERE id = ?`).run(new Date(T0).toISOString(), id);
+    expect(mine()).toHaveLength(0);
+    h.sqlite.prepare(`UPDATE nodes SET deleted_at = NULL WHERE id = ?`).run(id);
+    dismissFind(h, "a", mine()[0]!.tripId);
+    expect(mine()).toHaveLength(0);
+    expect(chooseMemory(h, "a", at + 90 * 24 * HOUR)).toBeNull();
+  });
+});
+
+describe("tending", () => {
+  it("points at one cold plot per trip and tends nothing", () => {
+    visit("a", "growing-place");
+    const at = new Date(T0 - 60 * 24 * HOUR).toISOString();
+    const add = (label: string, when: string) =>
+      h.sqlite.prepare(`INSERT INTO nodes (space_id, label, type, content, created_at) VALUES ('a', ?, 'concept', ?, ?)`).run(label, label, when);
+    add("Cold one", at);
+    add("Fresh one", new Date(T0).toISOString());
+    userSeen(h, "a", T0);
+    const before = everythingElse();
+    expect(sendScout(h, "a", "growing-place", T0)).toBeNull();
+    const there = T0 + scoutTravelMs("growing-place", false) + MIN;
+    tickScout(h, "a", there);
+    tickScout(h, "a", there + MIN);
+    const finds = scoutView(h, "a", there + MIN).finds;
+    expect(finds.map((f) => [f.kind, f.line])).toEqual([["plot", "Cold one"]]);
+    expect(everythingElse()).toBe(before);
+    expect(scoutView(h, "a", there + MIN).reading).toBe(0); // tending is not reading
+    expect(scoutView(h, "b", there + MIN).finds).toEqual([]);
+  });
+});
+
+describe("meetings she sees", () => {
+  it("records the same meeting the shared world rule gives, once", () => {
+    visit("a", "great-station");
+    // The first half hour from T0 in which two characters meet there.
+    let slot = T0;
+    while (!happeningFor("great-station", slot)) slot += HAPPENING_SLOT_MS;
+    expect(witnessTogether(h, "a", "great-station", slot + MIN)).toBe(true);
+    witnessTogether(h, "a", "great-station", slot + 2 * MIN);
+    const met = h.sqlite.prepare(`SELECT line FROM scout_log WHERE space_id = 'a' AND npc_id LIKE 'meeting|%'`).all() as { line: string }[];
+    expect(met).toHaveLength(1);
+    expect(met[0]!.line).toMatch(/^.+ and .+ (met to trade|stopped to talk)( at .+)?\.$/);
+  });
+});
+
+describe("the model's part in choosing a memory", () => {
+  const setup = () => {
+    visit("a", "deep-past");
+    const ids = ["First", "Second"].map((label, i) =>
+      Number(
+        h.sqlite
+          .prepare(`INSERT INTO nodes (space_id, label, type, content, emotional_weight, created_at) VALUES ('a', ?, 'concept', 'private words', 0.6, ?)`)
+          .run(label, new Date(T0 - (60 - i) * 24 * HOUR).toISOString()).lastInsertRowid,
+      ),
+    );
+    h.sqlite
+      .prepare(`INSERT INTO scout_finds (space_id, trip_id, kind, ref, why, found_at) VALUES ('a', 't', 'memory', ?, 'w', ?)`)
+      .run(String(ids[0]), new Date(T0).toISOString());
+    return ids;
+  };
+  const ref = () => (h.sqlite.prepare(`SELECT ref FROM scout_finds WHERE trip_id = 't'`).get() as { ref: string }).ref;
+
+  it("takes one from the allowed list, sending titles only", async () => {
+    const ids = setup();
+    let sent = "";
+    await refineMemory(h, "a", "t", async (_b, c) => ((sent = JSON.stringify(c)), [1]), T0);
+    expect(ref()).toBe(String(ids[1]));
+    expect(sent).not.toContain("private words");
+  });
+
+  it("may choose none, and then nothing is shown", async () => {
+    setup();
+    await refineMemory(h, "a", "t", async () => [], T0);
+    expect(scoutView(h, "a", T0).finds).toEqual([]);
+  });
+
+  it("keeps the rules' pick on an error or a nonsense answer", async () => {
+    const ids = setup();
+    for (const bad of [[0, 1], [9], [-1]]) await refineMemory(h, "a", "t", async () => bad, T0);
+    await refineMemory(h, "a", "t", async () => Promise.reject(new Error("down")), T0);
+    expect(ref()).toBe(String(ids[0]));
   });
 });

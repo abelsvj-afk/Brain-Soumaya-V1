@@ -131,10 +131,10 @@ afterEach(() => {
 });
 
 describe("G0 B1 inventory", () => {
-  it("pins 164 named tables: 163 included + tts_audio_cache excluded", () => {
+  it("pins 165 named tables: 164 included + tts_audio_cache excluded", () => {
     const names = Object.keys(BACKUP_TABLE_INVENTORY);
-    expect(names.length).toBe(164);
-    expect(INCLUDED_TABLES.length).toBe(163);
+    expect(names.length).toBe(165);
+    expect(INCLUDED_TABLES.length).toBe(164);
     expect(INCLUDED_TABLES).not.toContain("tts_audio_cache");
     expect(BACKUP_TABLE_INVENTORY["tts_audio_cache"]).toBe("excluded");
     // v11: only what every database with an account holds.
@@ -302,7 +302,7 @@ describe("G0 B1 snapshot + manifest + local verification", () => {
     // Manifest basics (spec §1).
     expect(res.manifest.backupId).toBe(res.attempt.id);
     expect(res.manifest.appCommit).toBe("test-commit");
-    expect(res.manifest.inventoryVersion).toBe(18);
+    expect(res.manifest.inventoryVersion).toBe(19);
     expect(typeof res.manifest.schemaVersion).toBe("number");
     // SHA-256 in the manifest is the hash of the actual snapshot file.
     const fileBytes = fs.readFileSync(res.attempt.snapshotPath!);
@@ -310,8 +310,8 @@ describe("G0 B1 snapshot + manifest + local verification", () => {
     expect(res.manifest.snapshotSha256).toBe(sha);
     expect(res.manifest.snapshotBytes).toBe(fileBytes.length);
     // Per-table counts for every included table; excluded table absent.
-    // 163 included tables: world_events (v18) is the newest.
-    expect(Object.keys(res.manifest.tableCounts).length).toBe(163);
+    // 164 included tables: scout_finds (v19) is the newest.
+    expect(Object.keys(res.manifest.tableCounts).length).toBe(164);
     expect(res.manifest.tableCounts["spaces"]).toBe(1);
     expect(res.manifest.tableCounts["nodes"]).toBe(1);
     expect(res.manifest.tableCounts["travel_journeys"]).toBe(0);
@@ -331,7 +331,7 @@ describe("G0 B1 snapshot + manifest + local verification", () => {
     expect(v.ok).toBe(true);
     expect(v.integrity).toBe("ok");
     expect(v.foreignKeyViolations).toBe(0);
-    // 163 included tables: world_events (v18) is the newest.
+    // 164 included tables: scout_finds (v19) is the newest.
   });
 
   it("G0-AC-04 wiped-DB guard: an empty brain fails verification at the verify stage when enforcement is on", () => {
