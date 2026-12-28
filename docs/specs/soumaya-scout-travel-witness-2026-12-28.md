@@ -241,3 +241,16 @@ Decided: she carries **both** questions and keepsakes; an errand **can fail, fai
   3 questions each, and judge them before writing more.
 - **Checks:** a failed or successful errand changes no story, meeting or relic table; every failure reason can be
   cleared by something the user can do or by waiting at most 7 days.
+
+## No live AI text in the worlds (owner, 2026-12-28: "make sure the AI never messes up")
+
+This replaces every earlier mention of AI wording at run time, including "How AI lines are held to the lore" and
+pitfalls 11 and 12.
+
+- AI may **draft** lines ahead of time. Only approved lines, committed as fixed text, are ever shown.
+- No model call words a happening, reply, hint or clue while the game runs. No key or daily call is needed.
+- Order: draft → automatic checks (banned words, names and places that exist, length, no clue answer) → every line read
+  by a reviewer → the owner approves the batch.
+- Variety comes from more approved lines and from state (what you have found, what has happened), not from rewording.
+- A new situation with no approved line stays silent or uses a plain approved fallback.
+- Errand lines: about 30–40 per character; first batch 3 characters, played before more are written.
