@@ -413,7 +413,7 @@ export function recentPeopleSummaries(handle: DbHandle, spaceId: string, limit =
               SUM(CASE WHEN m.emotional_weight < -0.2 THEN 1 ELSE 0 END) AS neg
        FROM nodes n
        LEFT JOIN edges e ON e.target = n.id AND e.relationship = 'supports' AND e.space_id = n.space_id
-       LEFT JOIN nodes m ON m.id = e.source AND m.deleted_at IS NULL
+       LEFT JOIN nodes m ON m.id = e.source AND m.space_id = e.space_id AND m.deleted_at IS NULL
        WHERE n.space_id = ? AND n.deleted_at IS NULL AND n.kind = 'person_entity'
        GROUP BY n.id
        ORDER BY lastAt DESC
