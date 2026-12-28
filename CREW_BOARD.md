@@ -65,6 +65,18 @@ backups stop restoring (proven live, twice).
     build clean; the branch changes no web files. A2 (NPC mind) and
     the scout's "characters meeting" sightings are unblocked.
 - **King — computer view:** DONE, PR #199 merged (main 28b0f23f).
+- **King — security landing 1 (tenant isolation):** DONE, PR #202 merged
+  2026-12-28 (main e2090af5), on the owner's "gate and land the security
+  fixes now." Scope: approvals space-scoping + cross-space execution
+  refusal, web_lookup reclassified as a gated write with atomic persist,
+  same-space endpoint rules across graph/traversal/analysis. King's gate
+  caught and fixed 6 failing tests + 2 type errors from the source branch
+  (which had never been test-run); cognitive degree counting was
+  deliberately reverted to main's — the rewrite drifted from the
+  reference-equivalence test. Registry union with search_sightings
+  hand-resolved. NOT in this landing: the edges triggers and the later
+  hardening on the Codex branch (own gate, next), push-endpoint SSRF
+  policy, and the first-brain bootstrap gate (owner ruling still open).
 - **King — pitfall Part A, Batches 4–6:** queued after the event layer.
   Part B (30 rulings) goes to the owner after Part A.
 - **Claude — NPC mind:** A1 merged (PR #194). A2 spec merged (PR #197).
