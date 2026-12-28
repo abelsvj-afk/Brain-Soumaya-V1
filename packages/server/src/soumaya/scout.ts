@@ -8,15 +8,13 @@
  * travel ledger, relics, Book or memories. No model is called.
  */
 import { randomUUID } from "node:crypto";
-import { STORY_ROADS, warpCost, type ScoutTrip, type ScoutView } from "@brain/shared";
+import { STORY_ROADS, scoutTravelMs, warpCost, type ScoutTrip, type ScoutView } from "@brain/shared";
 import type { DbHandle } from "../db/client.js";
 import { TravelRepo, TravelError, HOME_WORLD } from "../repositories/travel.repo.js";
 import { worldName } from "../worlds/awareness.js";
 
 /** No sign of the open app for this long means the user is away. */
 export const AWAY_AFTER_MS = 15 * 60_000;
-export const WARP_MS = 10 * 60_000;
-export const DRIFT_MS = 40 * 60_000;
 export const STAY_MS = 60 * 60_000;
 export const REST_MS = 30 * 60_000;
 /** A reason is not used again until this long after a trip taken for it. */
@@ -171,7 +169,8 @@ export function tickScout(h: DbHandle, spaceId: string, nowMs: number = Date.now
       const price = warpCost(HOME_WORLD, next.destination);
       const kind = reserve >= price ? "warp" : "drift";
       const cost = kind === "warp" ? price : 0;
-      const arrives = nowMs + (kind === "warp" ? WARP_MS : DRIFT_MS);
+      // "drift" here means tired: her reserve could not pay, so she goes at half pace.
+      const arrives = nowMs + scoutTravelMs(next.destination, kind === "drift");
       h.sqlite
         .prepare(
           `INSERT INTO scout_trips (id, space_id, destination, reason_key, reason, kind, cost, departed_at, arrives_at, leaves_at)
@@ -186,6 +185,8 @@ export function tickScout(h: DbHandle, spaceId: string, nowMs: number = Date.now
 }
 
 function view(t: TripRow, nowMs: number): ScoutTrip {
+  const left = Date.parse(t.departed_at);
+  const progress = Math.min(1, Math.max(0, (Date.parse(t.ended_at ?? iso(nowMs)) - left) / (Date.parse(t.arrives_at) - left)));
   return {
     destination: t.destination,
     destinationName: worldName(t.destination),
@@ -193,7 +194,8 @@ function view(t: TripRow, nowMs: number): ScoutTrip {
     departedAt: t.departed_at,
     endedAt: t.ended_at,
     // Did she get there before the trip ended?
-    reached: Date.parse(t.ended_at ?? iso(nowMs)) >= Date.parse(t.arrives_at),
+    reached: progress >= 1,
+    progress,
   };
 }
 
@@ -251,6 +253,7 @@ export function scoutSnapshotLines(h: DbHandle, spaceId: string): string[] {
     .all(spaceId) as TripRow[];
   if (rows.length === 0) return [];
   return [
+    "- Without the ship you are small and slow: hours to cross what the ship warps in seconds.",
     "- Your own scouting trips (you go out from the ship while the user is away). You saw nothing you can report yet: state only these facts.",
     ...rows.map((t) => `  · ${t.departed_at.slice(0, 16)}Z to ${worldName(t.destination)}. Why: ${t.reason}`),
   ];

@@ -726,6 +726,8 @@ describe("buildBackupStatus (G0-AC-11)", () => {
   });
 
   it("a fresh latest-good is not stale, and its age is a duration", async () => {
+    // Fixed clock: with the real one, "an hour later" can cross the 03:30 New York slot.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-03-09T12:00:00.000Z") });
     process.env.BACKUP_ENCRYPTION_KEY = TEST_KEY_B64;
     const store = new InMemoryBackupStore();
     const good = await runBackupPipeline(handle, { dir, trigger: "manual", store });
@@ -737,6 +739,7 @@ describe("buildBackupStatus (G0-AC-11)", () => {
     expect(status.latestGoodStale).toBe(false);
     expect(status.latestGoodAgeMs).toBe(1 * HOUR);
     expect(status.schedule.catchUpDue).toBe(false);
+    vi.useRealTimers();
   });
 
   it("a local-only attempt shows as verified-local + not-configured, never as latest-good", async () => {
