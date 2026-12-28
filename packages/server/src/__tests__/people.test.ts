@@ -57,6 +57,7 @@ describe("people as entities (Cognitive Layer Phase 6)", () => {
         .prepare(`INSERT INTO nodes (space_id, label, type, content) VALUES ('space-b', 'PRIVATE FOREIGN MEMORY', 'daily', 'private content')`)
         .run().lastInsertRowid,
     );
+    handle.sqlite.exec("DROP TRIGGER IF EXISTS edges_same_space_insert_guard; DROP TRIGGER IF EXISTS edges_same_space_update_guard;");
     handle.sqlite
       .prepare(`INSERT INTO edges (space_id, source, target, relationship, weight) VALUES ('space-a', ?, ?, 'supports', 1)`)
       .run(foreign, person);
