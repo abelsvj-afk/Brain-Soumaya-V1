@@ -77,6 +77,9 @@ export const LEGACY_CLAIM_TABLES = [
   "scout_trips",
   "npc_knows_you",
   "scout_log",
+  // World events Slice 1: the world history carries a space_id — claimed
+  // with the rest of the brain's rows.
+  "world_events",
   "scout_finds",
   "fin_account",
   "fin_source",
@@ -182,6 +185,9 @@ export const SPACE_SCOPED_TABLES = [
   "scout_trips",
   "npc_knows_you",
   "scout_log",
+  // World events Slice 1: the world history — brain deletion must
+  // remove it too.
+  "world_events",
   "scout_finds",
   "fin_account",
   "fin_source",

@@ -11,6 +11,10 @@
 import { randomUUID } from "node:crypto";
 import {
   ACTIVITY_SLOT_MS,
+  HAPPENING_SLOT_MS,
+  NPC_CAST,
+  happeningFor,
+  placeById,
   STORY_ROADS,
   scoutPhase,
   scoutTeleportCost,
@@ -186,6 +190,14 @@ function witness(h: DbHandle, spaceId: string, source: "scout" | "together", tri
   );
   for (const p of present) {
     add.run(spaceId, source, tripId, world, p.member.id, slot, `${p.member.name} was ${p.doing.caption}.`, iso(nowMs));
+  }
+  // Who met whom: the same shared rule the world history records, so the two agree.
+  const meeting = happeningFor(world, Math.floor(nowMs / HAPPENING_SLOT_MS) * HAPPENING_SLOT_MS);
+  if (meeting) {
+    const [a, b] = meeting.actors.map((id) => NPC_CAST.find((c) => c.id === id)?.name ?? "someone");
+    const place = meeting.placeId ? placeById(meeting.placeId)?.name : undefined;
+    const what = meeting.form === "trade" ? "met to trade" : "stopped to talk";
+    add.run(spaceId, source, tripId, world, meeting.key, meeting.slotStartMs / ACTIVITY_SLOT_MS, `${a} and ${b} ${what}${place ? ` at ${place}` : ""}.`, iso(nowMs));
   }
   // An empty world is worth one honest line per trip.
   if (present.length === 0 && source === "scout") {

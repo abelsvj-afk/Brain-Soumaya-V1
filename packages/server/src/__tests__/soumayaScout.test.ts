@@ -1,7 +1,7 @@
 /** Soumaya's scout — slice 1 of docs/specs/soumaya-scout-travel-witness-2026-12-28.md. */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createDb, type DbHandle } from "../db/client.js";
-import { durationWords, scoutPhase, scoutTravelMs } from "@brain/shared";
+import { HAPPENING_SLOT_MS, durationWords, happeningFor, scoutPhase, scoutTravelMs } from "@brain/shared";
 import { EconomyRepo } from "../economy.js";
 import { INCLUDED_TABLES } from "../backup/inventory.js";
 import { SpacesRepo } from "../auth/spaces.js";
@@ -411,5 +411,19 @@ describe("tending", () => {
     expect(everythingElse()).toBe(before);
     expect(scoutView(h, "a", there + MIN).reading).toBe(0); // tending is not reading
     expect(scoutView(h, "b", there + MIN).finds).toEqual([]);
+  });
+});
+
+describe("meetings she sees", () => {
+  it("records the same meeting the shared world rule gives, once", () => {
+    visit("a", "great-station");
+    // The first half hour from T0 in which two characters meet there.
+    let slot = T0;
+    while (!happeningFor("great-station", slot)) slot += HAPPENING_SLOT_MS;
+    expect(witnessTogether(h, "a", "great-station", slot + MIN)).toBe(true);
+    witnessTogether(h, "a", "great-station", slot + 2 * MIN);
+    const met = h.sqlite.prepare(`SELECT line FROM scout_log WHERE space_id = 'a' AND npc_id LIKE 'meeting|%'`).all() as { line: string }[];
+    expect(met).toHaveLength(1);
+    expect(met[0]!.line).toMatch(/^.+ and .+ (met to trade|stopped to talk)( at .+)?\.$/);
   });
 });

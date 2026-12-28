@@ -69,13 +69,34 @@ export function topicFor(society: SocietyDay, seed: string): string {
   return list[Math.floor(hash01(`${seed}|topic`) * list.length)]!;
 }
 
-function pairOf(me: CastMember, mates: readonly CastMember[], sub: number): CastMember | null {
+export function pairOf(me: CastMember, mates: readonly CastMember[], sub: number): CastMember | null {
   if (mates.length < 2) return null;
   const order = [...mates].sort((a, b) => hash01(`${sub}|${a.id}`) - hash01(`${sub}|${b.id}`));
   const i = order.findIndex((m) => m.id === me.id);
   if (i < 0) return null;
   const j = i % 2 === 0 ? i + 1 : i - 1;
   return order[j] ?? null;
+}
+
+/**
+ * The pair-level facts of a social pairing — and ONLY the pair-level facts.
+ * Whether a pair is together this slot and whether they are trading or
+ * talking turns on cast data and slot hashes alone: it is identical for
+ * every brain and every viewer. The rest of `npcDoing` (captions, topics,
+ * solo activities) is computed from the VIEWER's society — their own
+ * memories — and must never feed anything shared between brains (the
+ * world-events history derives from this function, never from npcDoing).
+ */
+export function socialPairKind(
+  member: CastMember,
+  partner: CastMember,
+  sub: number,
+): { pairKey: string; kind: "trade" | "discuss" } | null {
+  const pairKey = [member.id, partner.id].sort().join("+") + `|${sub}`;
+  if (hash01(`${pairKey}|social`) >= 0.4) return null;
+  const ledger = member.faction === "ledger" || partner.faction === "ledger";
+  const kind: "trade" | "discuss" = hash01(`${pairKey}|kind`) < (ledger ? 0.75 : 0.2) ? "trade" : "discuss";
+  return { pairKey, kind };
 }
 
 const nameOf = (m: CastMember) => (m.name.startsWith("The ") ? m.name.toLowerCase().replace(/^the /, "the ") : m.name);
@@ -116,20 +137,17 @@ export function npcDoing(
   const partner = pairOf(member, ctx.mates, sub);
 
   // A pair that is "social" this half hour does the same thing together, so a trade is seen from both ships.
-  if (partner) {
-    const pairKey = [member.id, partner.id].sort().join("+") + `|${sub}`;
-    if (hash01(`${pairKey}|social`) < 0.4) {
-      const ledger = member.faction === "ledger" || partner.faction === "ledger";
-      const kind: ActivityKind = hash01(`${pairKey}|kind`) < (ledger ? 0.75 : 0.2) ? "trade" : "discuss";
-      const topic = topicFor(society, pairKey);
-      if (kind === "trade") {
-        const verb = member.faction === "open-hand" ? "giving supplies to" : member.faction === "wardens" ? "inspecting the cargo of" : member.faction === "ledger" ? "trading fuel with" : "bartering with";
-        return { kind, caption: `${verb} ${nameOf(partner)}`, partnerId: partner.id, topic: null };
-      }
-      const partnerFaith = npcFaith(partner.faith, partner.susceptibility, society.belief);
-      const caption = Math.abs(faith - partnerFaith) > 0.8 ? `debating Eternity with ${nameOf(partner)}` : `discussing ${topic} with ${nameOf(partner)}`;
-      return { kind, caption, partnerId: partner.id, topic };
+  const social = partner ? socialPairKind(member, partner, sub) : null;
+  if (partner && social) {
+    const { pairKey, kind } = social;
+    const topic = topicFor(society, pairKey);
+    if (kind === "trade") {
+      const verb = member.faction === "open-hand" ? "giving supplies to" : member.faction === "wardens" ? "inspecting the cargo of" : member.faction === "ledger" ? "trading fuel with" : "bartering with";
+      return { kind, caption: `${verb} ${nameOf(partner)}`, partnerId: partner.id, topic: null };
     }
+    const partnerFaith = npcFaith(partner.faith, partner.susceptibility, society.belief);
+    const caption = Math.abs(faith - partnerFaith) > 0.8 ? `debating Eternity with ${nameOf(partner)}` : `discussing ${topic} with ${nameOf(partner)}`;
+    return { kind, caption, partnerId: partner.id, topic };
   }
 
   // Otherwise their own day: routine × calling × ordinance, rolled by the slot.
