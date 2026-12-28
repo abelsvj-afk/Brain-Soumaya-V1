@@ -38,17 +38,35 @@ export default function NpcTalk({ npc, world, meetings, onClose, startMinimized 
     let visibleMs = 0;
     let last = Date.now();
     let done = false;
-    const timer = window.setInterval(() => {
-      const now = Date.now();
-      if (document.visibilityState === "visible") visibleMs += now - last;
-      last = now;
+    const check = () => {
       if (!done && visibleMs >= KNOWS_YOU_MIN_VISIBLE_MS) {
         done = true;
         reportNpcSeen(npc, { kind: "met" });
-        window.clearInterval(timer);
       }
+    };
+    // Visible time is credited only up to the moment the page hides, and counting restarts when it shows again. A
+    // browser may pause this interval while hidden, so the first tick back must never add the hidden gap (Codex on #194).
+    const onVisibility = () => {
+      const now = Date.now();
+      if (document.visibilityState === "visible") last = now;
+      else {
+        visibleMs += now - last;
+        check();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      const now = Date.now();
+      visibleMs += now - last;
+      last = now;
+      check();
+      if (done) window.clearInterval(timer);
     }, 1000);
-    return () => window.clearInterval(timer);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, [npc]);
   if (!member || !talk) return null;
 

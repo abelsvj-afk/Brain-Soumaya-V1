@@ -207,6 +207,30 @@ describe("What they learn about you (npc-mind spec)", () => {
     }
   });
 
+  it("a long hidden stretch is not counted on the first tick back", () => {
+    vi.useFakeTimers();
+    const seen = vi.spyOn(npcApi, "reportNpcSeen").mockImplementation(() => {});
+    let state: DocumentVisibilityState = "visible";
+    const vis = vi.spyOn(document, "visibilityState", "get").mockImplementation(() => state);
+    try {
+      render(<NpcTalk npc="wayfarer" world="great-station" meetings={1} onClose={() => {}} />);
+      vi.advanceTimersByTime(3_000);
+      state = "hidden";
+      document.dispatchEvent(new Event("visibilitychange"));
+      // A paused interval: the clock jumps a minute with no tick in between, then the page comes back.
+      vi.setSystemTime(Date.now() + 60_000);
+      state = "visible";
+      document.dispatchEvent(new Event("visibilitychange"));
+      vi.advanceTimersByTime(3_000);
+      expect(seen).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(6_000);
+      expect(seen).toHaveBeenCalledWith("wayfarer", { kind: "met" });
+    } finally {
+      vis.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   it("a hidden page never counts as a meeting", () => {
     vi.useFakeTimers();
     const seen = vi.spyOn(npcApi, "reportNpcSeen").mockImplementation(() => {});
