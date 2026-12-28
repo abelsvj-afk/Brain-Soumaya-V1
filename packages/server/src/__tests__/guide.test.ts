@@ -30,6 +30,7 @@ describe("guide facts", () => {
   it("does not count a link row owned by another space between local nodes", () => {
     const a = node("a", "local A");
     const b = node("a", "local B");
+    handle.sqlite.exec("DROP TRIGGER IF EXISTS edges_same_space_insert_guard; DROP TRIGGER IF EXISTS edges_same_space_update_guard;");
     link("b", a, b);
 
     expect(guideFacts(ctx.handle, "a").links).toBe(0);
