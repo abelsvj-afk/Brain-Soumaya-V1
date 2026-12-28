@@ -69,7 +69,9 @@ export function suggestHub(ctx: AppContext, spaceId: string): { name: string; me
   const hubbed = new Set(
     (ctx.handle.sqlite
       .prepare(
-        `SELECT e.target AS id FROM edges e JOIN nodes m ON m.id = e.source
+        `SELECT e.target AS id FROM edges e
+         JOIN nodes m ON m.id = e.source AND m.space_id = e.space_id
+         JOIN nodes n ON n.id = e.target AND n.space_id = e.space_id AND n.deleted_at IS NULL
          WHERE e.space_id = ? AND e.relationship = 'summarizes' AND m.kind = 'moc' AND m.deleted_at IS NULL`,
       )
       .all(spaceId) as { id: number }[]).map((r) => r.id),
