@@ -256,3 +256,26 @@ The `edges` table's foreign keys prove only that `source` and `target` node IDs 
 - Source changes reviewed via GitHub connector; tagged web-push 3.6.7 implementation inspected. The repository is not mounted in the local execution environment. No Vitest, lint, typecheck, build, database bootstrap, or live DNS/send tests have been executed.
 - Latest branch comparison: 127 ahead / 15 behind `main`, merge base `982f9db2eb3dd87911eabfe2f0ded7571ca9000a`. No rebase, merge, PR, main write, deployment, or Actions.
 - Next: final consistency review of push changes/tests, finish the raw-edge SQL census, then arrange a verified test/integration path while preserving branch governance.
+
+
+## 2026-12-28 — Final raw-edge SQL census and bootstrap-order correction
+
+### Census results
+- Re-read remaining direct SQL edge readers/writers across graph, maintenance, analysis, agent tools, API routes, repositories, and deletion paths.
+- Confirmed same-space endpoint predicates on graph degree/overview/export, recursive traversal, game sessions, entity lookup, chart discovery, guide, persona, lore, maintenance/research priority, travel, people/identity/constellation, candidates, ideas, lenses/orphan, daily contact/digest, task creation, and graph statistics.
+- Graph export selects only edge rows whose two endpoint IDs are in the caller's live node set; restore separately validates exported graph integrity.
+- People/ideas/dedup merge flows remove malformed cross-space rows touching the merged node before rewiring. `NodesRepo.delete()` and `forgetSource()` clear edges by globally unique node ID before physical deletion.
+- Added missing endpoint-space joins to the web-lookup dedup query and cognitive anchor-pruning query. Added deleted-node filtering to `EdgesRepo.exists/all/within` for consistency with paged reads.
+- No remaining confirmed cross-space read leak found in this focused SQL census. This is not a proof of all application behavior; test and runtime verification remain necessary.
+
+### Bootstrap compatibility correction
+- The edge guard initially lived inside `bootstrapSchema()`, before `migrateSchema()`. SQLite allows a trigger body to reference a missing column at creation time but fails when the trigger fires against an old table shape. Reproduced this behavior with SQLite.
+- Moved trigger creation to exported `installEdgeGuards()`, called by `createDb()` immediately AFTER `migrateSchema()`. The guard now safely references `nodes.deleted_at` and requires both endpoints to be same-space, live nodes. This supersedes the earlier log statement that the trigger was installed inside `bootstrapSchema()`.
+- Extended the pre-existing-volume migration test to assert that the `deleted_at` column exists and the insert guard is installed after startup migration.
+
+### Verification and outstanding risks
+- Source and test files reviewed through GitHub connector; SQLite trigger-order behavior reproduced independently with an in-memory SQLite database.
+- No Vitest, full suite, lint, typecheck, build, full application startup, or live DB scan has been run. The repo is not mounted in the local execution environment.
+- Legacy malformed edges are filtered by the reviewed reads and cleaned in selected merge/delete paths, but there is no deployment-wide cleanup yet.
+- Guest actor auth remains an owner decision (see prior section). Push SSRF and endpoint ownership fixes are authored but not executed.
+- Current branch comparison: 134 ahead / 15 behind `main`, merge base `982f9db2eb3dd87911eabfe2f0ded7571ca9000a`. No rebase, merge, PR, main write, deployment, or GitHub Actions.
