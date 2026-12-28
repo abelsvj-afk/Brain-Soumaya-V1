@@ -19,7 +19,7 @@ export default function ScoutSection() {
   }, []);
   if (!view) return null;
   return (
-    <section className="scout-section">
+    <section className="settings-section scout-section">
       <h3>✦ Her scouting</h3>
       <p>
         While you are away she can slip out as a small scout to a world you have visited, and come back when you do. It
