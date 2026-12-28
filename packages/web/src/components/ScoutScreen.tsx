@@ -2,7 +2,7 @@
  * Her scout, live: the route on the chart, where she is right now, and who
  * she is seeing. Spec: docs/specs/scout-screen-2026-12-28.md.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { WORLD_COORDS, durationWords, scoutPhase, type ScoutTrip, type ScoutView } from "@brain/shared";
 import { recallScout, sendScout, setScoutStopped } from "../api/scout.js";
 import { useDialogA11y } from "../hooks/useDialogA11y.js";
@@ -20,6 +20,10 @@ const STARS = Array.from({ length: 90 }, (_, i) => ({ x: ((i * 97.3) % 101) / 10
 const SHAPES = ["◆", "▲", "●", "■", "★"];
 const shapeFor = (name: string) => SHAPES[[...name].reduce((n, c) => n + c.charCodeAt(0), 0) % SHAPES.length]!;
 
+const MAX_ZOOM = 6;
+/** Zoom level and the chart point held in the middle. */
+type Zoom = { k: number; cx: number; cy: number };
+
 /** A point `at` of the way along the curved route between two chart points. */
 function along(a: Point, b: Point, at: number): Point {
   const m = { x: (a.x + b.x) / 2 + (a.y - b.y) * 0.18, y: (a.y + b.y) / 2 + (b.x - a.x) * 0.18 };
@@ -36,7 +40,44 @@ function Chart({ view, nowMs }: { view: ScoutView; nowMs: number }) {
   const minY = Math.min(...points.map((p) => p.y)) - pad;
   const width = Math.max(...points.map((p) => p.x)) + pad - minX;
   const height = Math.max(...points.map((p) => p.y)) + pad - minY;
-  const unit = Math.max(width, height) / 400; // chart units per screen pixel, near enough
+  // Zooming narrows what is shown; marks and names keep their screen size, so
+  // crowded worlds pull apart. Drag to move, pinch, wheel or the buttons to zoom.
+  const [zoom, setZoom] = useState<Zoom>({ k: 1, cx: 0, cy: 0 });
+  const fingers = useRef(new Map<number, Point>());
+  const vw = width / zoom.k;
+  const vh = height / zoom.k;
+  const clamp = (z: Zoom): Zoom => {
+    const k = Math.min(MAX_ZOOM, Math.max(1, z.k));
+    const hold = (c: number, from: number, span: number) => Math.min(from + span - span / k / 2, Math.max(from + span / k / 2, c));
+    return { k, cx: hold(z.cx, minX, width), cy: hold(z.cy, minY, height) };
+  };
+  const { cx, cy } = clamp(zoom);
+  const unit = Math.max(vw, vh) / 400; // chart units per screen pixel, near enough
+  const zoomBy = (factor: number) => setZoom((z) => clamp({ ...clamp(z), k: z.k * factor }));
+
+  const onPointerDown = (e: PointerEvent<SVGSVGElement>) => {
+    (e.target as Element).setPointerCapture?.(e.pointerId);
+    fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  };
+  const onPointerMove = (e: PointerEvent<SVGSVGElement>) => {
+    const last = fingers.current.get(e.pointerId);
+    if (!last) return;
+    const now = { x: e.clientX, y: e.clientY };
+    const other = [...fingers.current].find(([id]) => id !== e.pointerId)?.[1];
+    fingers.current.set(e.pointerId, now);
+    if (other) {
+      const before = Math.hypot(last.x - other.x, last.y - other.y);
+      if (before > 0) zoomBy(Math.hypot(now.x - other.x, now.y - other.y) / before);
+      return;
+    }
+    const box = e.currentTarget.getBoundingClientRect();
+    const perPixel = Math.max(vw / (box.width || 1), vh / (box.height || 1));
+    setZoom((z) => {
+      const c = clamp(z);
+      return clamp({ k: c.k, cx: c.cx - (now.x - last.x) * perPixel, cy: c.cy - (now.y - last.y) * perPixel });
+    });
+  };
+  const lift = (e: PointerEvent<SVGSVGElement>) => fingers.current.delete(e.pointerId);
 
   const t = view.out;
   const dest = t ? WORLD_COORDS[t.destination] : undefined;
@@ -48,7 +89,18 @@ function Chart({ view, nowMs }: { view: ScoutView; nowMs: number }) {
   const said = me && t ? scoutWords(view, nowMs) : "She is aboard with you at Home";
 
   return (
-    <svg className="scout-chart" viewBox={`${minX} ${minY} ${width} ${height}`} role="img" aria-label={said}>
+    <div className="scout-map">
+    <svg
+      className={`scout-chart${zoom.k > 1 ? " zoomed" : ""}`}
+      viewBox={`${cx - vw / 2} ${cy - vh / 2} ${vw} ${vh}`}
+      role="img"
+      aria-label={said}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={lift}
+      onPointerCancel={lift}
+      onWheel={(e) => zoomBy(e.deltaY < 0 ? 1.2 : 1 / 1.2)}
+    >
       {STARS.map((s, i) => (
         <circle key={i} className="scout-star" style={{ animationDelay: `${(i % 9) * 0.4}s` }} cx={minX + s.x * width} cy={minY + s.y * height} r={s.r * unit * 0.6} />
       ))}
@@ -82,6 +134,25 @@ function Chart({ view, nowMs }: { view: ScoutView; nowMs: number }) {
         </g>
       )}
     </svg>
+    <div className="scout-zoom">
+      <button type="button" aria-label="Zoom in" disabled={zoom.k >= MAX_ZOOM} onClick={() => zoomBy(1.6)}>
+        +
+      </button>
+      <button type="button" aria-label="Zoom out" disabled={zoom.k <= 1} onClick={() => zoomBy(1 / 1.6)}>
+        −
+      </button>
+      {zoom.k > 1 && (
+        <button type="button" onClick={() => setZoom({ k: 1, cx: 0, cy: 0 })}>
+          Fit
+        </button>
+      )}
+      {me && (
+        <button type="button" onClick={() => setZoom(clamp({ k: Math.max(zoom.k, 2.5), cx: me.x, cy: me.y }))}>
+          Find her
+        </button>
+      )}
+    </div>
+    </div>
   );
 }
 

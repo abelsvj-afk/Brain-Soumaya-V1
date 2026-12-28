@@ -8687,3 +8687,9 @@ body.in-transit .perf-suggest { display: none; }
   .scout-beacon-mark, .scout-star, .scout-trail, .scout-ping, .scout-watched, .scout-me, .scout-seen li, .scout-beacon.out .scout-beacon-mark { animation: none !important; }
   .scout-bar-track i { transition: none; }
 }
+
+.scout-map { position: relative; }
+.scout-chart { touch-action: pan-y; cursor: grab; }
+.scout-chart.zoomed { touch-action: none; }
+.scout-zoom { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 6px; }
+.scout-screen .scout-zoom button { min-width: 40px; padding: 6px 12px; background: rgba(28, 36, 72, 0.9); }
