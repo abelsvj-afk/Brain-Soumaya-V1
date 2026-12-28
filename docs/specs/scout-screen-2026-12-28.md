@@ -23,3 +23,11 @@ Scouting is gameplay, so it leaves Settings.
 
 ## Later
 Choosing where to send her.
+
+## Sending her (owner asked 2026-12-28)
+- While she is aboard, the screen lists the worlds you have visited, each with how long she would take.
+- Tapping one sends her now, free, at her own speed. Her reserve pays as for any trip; short of it, she goes at half pace
+  and the listed time already says so.
+- Same rules as her own trips: visited worlds with open gates only, one trip at a time, nothing while scouting is stopped.
+- The trip's reason is "You sent her ...". The rest period between her own trips does not apply to yours.
+- World events are not part of this: they are built in the Worlds lane, and she will record them once on `main`.

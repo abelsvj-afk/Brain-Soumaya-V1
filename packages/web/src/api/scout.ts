@@ -24,3 +24,5 @@ export interface RecallResult {
 }
 export const recallScout = (body: { mode: "fly" } | { mode: "teleport"; maxFuel: number }) =>
   call<RecallResult>("/recall", body);
+export const sendScout = (destination: string) =>
+  call<{ view: ScoutView; refused: "out" | "stopped" | "closed" | null }>("/send", { destination });

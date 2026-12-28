@@ -14,6 +14,7 @@ import {
   tickScout,
   userSeen,
   turnScoutBack,
+  sendScout,
   teleportScout,
   visitedOpenWorlds,
   STAY_MS,
@@ -296,5 +297,38 @@ describe("health line", () => {
     expect(scoutView(h, "b").lastCheck).toEqual({ at: new Date(T0).toISOString(), failed: false });
     checkScout({ ...h, sqlite: null as never }, "b", T0 + MIN);
     expect(scoutView(h, "b").lastCheck!.failed).toBe(true);
+  });
+});
+
+describe("sending her", () => {
+  it("goes where you pick, at once, without your fuel, one trip at a time", () => {
+    visit("a", "deep-past");
+    visit("a", "scale", 1);
+    userSeen(h, "a", T0);
+    const fuel = new EconomyRepo(h, "a").get();
+    expect(sendScout(h, "a", "scale", T0)).toBeNull();
+    const out = scoutView(h, "a", T0).out!;
+    expect(out.destination).toBe("scale");
+    expect(out.reason).toContain("You sent her");
+    expect(sendScout(h, "a", "deep-past", T0 + MIN)).toBe("out");
+    expect(new EconomyRepo(h, "a").get()).toBeCloseTo(fuel, 0);
+  });
+
+  it("refuses a world not visited or shut, and while stopped", () => {
+    visit("a", "people");
+    visit("a", "deep-past", 1);
+    expect(sendScout(h, "a", "scale", T0)).toBe("closed");
+    expect(sendScout(h, "a", "people", T0)).toBe("closed");
+    setScoutStopped(h, "a", true, T0);
+    expect(sendScout(h, "a", "deep-past", T0)).toBe("stopped");
+    expect(scoutView(h, "a", T0).out).toBeNull();
+  });
+
+  it("lists the time she would really take, tired or not", () => {
+    visit("a", "deep-past");
+    const listed = () => scoutView(h, "a", T0).worlds[0]!.travelMs;
+    expect(listed()).toBe(scoutTravelMs("deep-past"));
+    h.sqlite.prepare(`UPDATE scout_state SET reserve = 0, reserve_at = ? WHERE space_id = 'a'`).run(new Date(T0).toISOString());
+    expect(listed()).toBe(scoutTravelMs("deep-past", true));
   });
 });
