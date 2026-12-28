@@ -206,13 +206,13 @@ export function mergeDuplicatePeople(ctx: AppContext, spaceId: string): number {
         // both belong to this brain; otherwise soft-deleting the node would
         // leave a corrupt cross-space relation behind.
         s.prepare(
-          `DELETE FROM edges
-           WHERE (source = ? OR target = ?)
+          `DELETE FROM edges AS e
+           WHERE (e.source = ? OR e.target = ?)
              AND NOT (
-               space_id = ?
+               e.space_id = ?
                AND EXISTS (
                  SELECT 1 FROM nodes other
-                 WHERE other.id = CASE WHEN edges.source = ? THEN edges.target ELSE edges.source END
+                 WHERE other.id = CASE WHEN e.source = ? THEN e.target ELSE e.source END
                    AND other.space_id = ? AND other.deleted_at IS NULL
                )
              )`,
