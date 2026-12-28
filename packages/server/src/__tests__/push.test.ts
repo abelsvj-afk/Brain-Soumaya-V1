@@ -344,12 +344,12 @@ describe("push routes", () => {
   });
 
   /* eslint-disable @typescript-eslint/no-explicit-any */
-  async function req(method: string, path: string, body?: unknown, withSpace = true): Promise<{ status: number; body: any }> {
+  async function req(method: string, path: string, body?: unknown, withSpace = true, spaceOverride?: string): Promise<{ status: number; body: any }> {
     const res = await fetch(`${base}${path}`, {
       method,
       headers: {
         "Content-Type": "application/json",
-        ...(withSpace ? { "x-space-id": spaceId } : {}),
+        ...(withSpace ? { "x-space-id": spaceOverride ?? spaceId } : {}),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
@@ -411,12 +411,34 @@ describe("push routes", () => {
     expect((await req("POST", "/api/push/subscribe", { endpoint: "not-a-url", keys: { p256dh: "x", auth: "y" } })).status).toBe(400);
     expect((await req("POST", "/api/push/subscribe", { ...goodSub, endpoint: "http://push.example.com/x" })).status).toBe(400);
     expect((await req("POST", "/api/push/subscribe", { ...goodSub, endpoint: "https://127.0.0.1/x" })).status).toBe(400);
-    expect((await req("POST", "/api/push/subscribe", goodSub)).status).toBe(201);
-    const conflict = await req("POST", "/api/push/subscribe", { ...goodSub, keys: { p256dh: "other-key", auth: "other-auth" } }, { spaceId: idB });
-    expect(conflict.status).toBe(409);
     expect((await req("POST", "/api/push/subscribe", { endpoint: "https://push.example.com/x" })).status).toBe(400);
     expect((await req("POST", "/api/push/subscribe", { endpoint: "https://push.example.com/x", keys: { p256dh: "", auth: "y" } })).status).toBe(400);
     expect(new PushSubscriptionsRepo(ctx.handle, spaceId).listForSpace()).toHaveLength(0);
+  });
+
+  it("returns 409 and preserves the original owner when another space claims an endpoint", async () => {
+    setVapidEnv();
+    const first = await req("POST", "/api/push/subscribe", goodSub);
+    expect(first.status).toBe(201);
+
+    const auth = await fetch(`${base}/api/space/auth`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ gamerTag: "pushattacker", passcode: "secret456", name: "pushattacker" }),
+    });
+    expect(auth.status).toBe(200);
+    const otherSpace = ((await auth.json()) as { id: string }).id;
+
+    const conflict = await req(
+      "POST",
+      "/api/push/subscribe",
+      { ...goodSub, keys: { p256dh: "attacker-key", auth: "attacker-auth" } },
+      true,
+      otherSpace,
+    );
+    expect(conflict.status).toBe(409);
+    expect(new PushSubscriptionsRepo(ctx.handle, spaceId).listForSpace()[0]?.p256dh).toBe("pk");
+    expect(new PushSubscriptionsRepo(ctx.handle, otherSpace).listForSpace()).toHaveLength(0);
   });
 
   it("DELETE unsubscribe works too", async () => {
