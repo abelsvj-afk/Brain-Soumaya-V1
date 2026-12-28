@@ -79,9 +79,15 @@ export class GraphService {
     const rows = this.h.sqlite
       .prepare(
         `SELECT node_id, COUNT(*) AS deg FROM (
-           SELECT source AS node_id FROM edges WHERE space_id = ?
+           SELECT e.source AS node_id FROM edges e
+           JOIN nodes src ON src.id = e.source AND src.space_id = e.space_id AND src.deleted_at IS NULL
+           JOIN nodes dst ON dst.id = e.target AND dst.space_id = e.space_id AND dst.deleted_at IS NULL
+           WHERE e.space_id = ?
            UNION ALL
-           SELECT target AS node_id FROM edges WHERE space_id = ?
+           SELECT e.target AS node_id FROM edges e
+           JOIN nodes src ON src.id = e.source AND src.space_id = e.space_id AND src.deleted_at IS NULL
+           JOIN nodes dst ON dst.id = e.target AND dst.space_id = e.space_id AND dst.deleted_at IS NULL
+           WHERE e.space_id = ?
          ) WHERE node_id IN (${placeholders})
          GROUP BY node_id`,
       )
@@ -186,9 +192,15 @@ export class GraphService {
          FROM nodes n
          LEFT JOIN (
            SELECT node_id, COUNT(*) AS deg FROM (
-             SELECT source AS node_id FROM edges WHERE space_id = ?
+             SELECT e.source AS node_id FROM edges e
+             JOIN nodes src ON src.id = e.source AND src.space_id = e.space_id AND src.deleted_at IS NULL
+             JOIN nodes dst ON dst.id = e.target AND dst.space_id = e.space_id AND dst.deleted_at IS NULL
+             WHERE e.space_id = ?
              UNION ALL
-             SELECT target AS node_id FROM edges WHERE space_id = ?
+             SELECT e.target AS node_id FROM edges e
+             JOIN nodes src ON src.id = e.source AND src.space_id = e.space_id AND src.deleted_at IS NULL
+             JOIN nodes dst ON dst.id = e.target AND dst.space_id = e.space_id AND dst.deleted_at IS NULL
+             WHERE e.space_id = ?
            ) GROUP BY node_id
          ) d ON d.node_id = n.id
          WHERE n.space_id = ? AND n.deleted_at IS NULL
