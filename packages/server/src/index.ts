@@ -38,7 +38,7 @@ import { startBackupScheduler } from "./backup/scheduler.js";
 import { resolveBackupDir } from "./backup/runner.js";
 import { snapshotBeforeUpgrade } from "./backup/predeploy.js";
 import { notifyIfBackupsStopped } from "./backup/watch.js";
-import { tickScout } from "./soumaya/scout.js";
+import { checkScout } from "./soumaya/scout.js";
 import { ownerSpaceIds } from "./auth/owner.js";
 import { spaceTimezone, localDay } from "./agent/notify/policy.js";
 
@@ -597,11 +597,7 @@ if (process.env.AUTONOMY !== "off") {
   setInterval(() => {
     const spaces = ctx.handle.sqlite.prepare(`SELECT space_id AS id FROM scout_state`).all() as { id: string }[];
     for (const { id } of spaces) {
-      try {
-        tickScout(ctx.handle, id);
-      } catch (err) {
-        console.error("[scout] tick failed for one brain:", err);
-      }
+      checkScout(ctx.handle, id);
     }
   }, 5 * 60_000).unref();
 }

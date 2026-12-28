@@ -356,3 +356,7 @@ Her travelling without the ship shows how far apart the worlds are and how much 
 
 **Built:** 120 chart units an hour (about 1.2 to 4 hours one way), half that when her reserve is empty; the map shows the
 latest trip's progress, since opening the app calls her home.
+
+**Built (witnessing):** `scout_log`, one row per character per half hour, kept 90 days. It holds who was there and what
+they were doing; happenings and clues are not built yet. Settings shows the sightings and the last background check.
+The check time is kept in memory, so it is blank after a deploy.
