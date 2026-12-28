@@ -128,7 +128,7 @@ export async function chat(
   const ids = new Set<number>();
   for (const sid of seedIds) {
     ids.add(sid);
-    for (const hop of multiHopNeighbors(h.sqlite, sid, opts.depth)) ids.add(hop.nodeId);
+    for (const hop of multiHopNeighbors(h.sqlite, spaceId, sid, opts.depth)) ids.add(hop.nodeId);
   }
 
   // Explicit Journey-scoped candidates — additive only, never a replacement for the retrieval

@@ -144,9 +144,9 @@ export function confirmApproval(
   const changed = ctx.handle.sqlite
     .prepare(
       `UPDATE tool_approvals SET status = 'confirmed', decided_at = ?
-       WHERE id = ? AND status = 'pending'`
+       WHERE id = ? AND space_id = ? AND status = 'pending'`
     )
-    .run(new Date(now).toISOString(), approvalId);
+    .run(new Date(now).toISOString(), approvalId, spaceId);
   if (changed.changes === 0) {
     // Lost the race — re-read to report the true state.
     const current = getApproval(ctx, approvalId);
@@ -175,9 +175,9 @@ export function denyApproval(
   const changed = ctx.handle.sqlite
     .prepare(
       `UPDATE tool_approvals SET status = 'denied', decided_at = ?
-       WHERE id = ? AND status = 'pending'`
+       WHERE id = ? AND space_id = ? AND status = 'pending'`
     )
-    .run(new Date(now).toISOString(), approvalId);
+    .run(new Date(now).toISOString(), approvalId, spaceId);
   if (changed.changes === 0) {
     const current = getApproval(ctx, approvalId);
     return { ok: false, error: `approval is ${current?.status ?? "unknown"}, not pending` };
@@ -202,8 +202,8 @@ export function denyApproval(
 
 function expireApproval(ctx: AppContext, a: ApprovalRow): void {
   const changed = ctx.handle.sqlite
-    .prepare(`UPDATE tool_approvals SET status = 'expired' WHERE id = ? AND status = 'pending'`)
-    .run(a.id);
+     .prepare(`UPDATE tool_approvals SET status = 'expired' WHERE id = ? AND space_id = ? AND status = 'pending'`)
+    .run(a.id, a.space_id);
   if (changed.changes > 0) {
     audit(ctx, a.space_id, "approval:expired", `approval #${a.id} expired`, {
       approvalId: a.id,
@@ -226,6 +226,11 @@ export async function executeApproval(
   approval: ApprovalRow,
 ): Promise<{ ok: boolean; result?: ToolResult; error?: string }> {
   const ctx = tc.ctx;
+  // An approval is a capability bound to its originating brain. Never let
+  // a caller or background sweep execute it with another space's context.
+  if (approval.space_id !== tc.spaceId) {
+    return { ok: false, error: "approval belongs to a different space" };
+  }
   // confirmed -> executing (atomic; only one executor proceeds). The claim
   // stamps execution_started_at: the sweep's stale-executing predicate
   // measures from here, NOT from decided_at (confirmation time) — a row
@@ -235,9 +240,9 @@ export async function executeApproval(
       `UPDATE tool_approvals
        SET status = 'executing', execution_attempts = execution_attempts + 1,
            execution_started_at = ?
-       WHERE id = ? AND status = 'confirmed'`
+       WHERE id = ? AND space_id = ? AND status = 'confirmed'`
     )
-    .run(new Date(tc.now).toISOString(), approval.id);
+    .run(new Date(tc.now).toISOString(), approval.id, tc.spaceId);
   if (claimed.changes === 0) {
     const current = getApproval(ctx, approval.id);
     return { ok: false, error: `approval #${approval.id} is ${current?.status ?? "unknown"}; cannot execute` };
@@ -287,8 +292,8 @@ export async function executeApproval(
     }
     // Back to confirmed for a retry (sweeper or next explicit execute).
     ctx.handle.sqlite
-      .prepare(`UPDATE tool_approvals SET status = 'confirmed', last_error = ? WHERE id = ?`)
-      .run(`attempt ${attempt}: ${result.summary}`.slice(0, 200), approval.id);
+      .prepare(`UPDATE tool_approvals SET status = 'confirmed', last_error = ? WHERE id = ? AND space_id = ?`)
+      .run(`attempt ${attempt}: ${result.summary}`.slice(0, 200), approval.id, tc.spaceId);
     audit(ctx, tc.spaceId, "approval:failed", `approval #${approval.id} attempt ${attempt} failed, will retry`, {
       approvalId: approval.id,
       attempt,
@@ -306,8 +311,8 @@ export async function executeApproval(
     ok: true,
   });
   ctx.handle.sqlite
-    .prepare(`UPDATE tool_approvals SET status = 'executed', execution_log_id = ? WHERE id = ?`)
-    .run(logId, approval.id);
+    .prepare(`UPDATE tool_approvals SET status = 'executed', execution_log_id = ? WHERE id = ? AND space_id = ?`)
+    .run(logId, approval.id, tc.spaceId);
   return { ok: true, result };
 }
 
@@ -318,8 +323,8 @@ function failApproval(
   reason: string,
 ): { ok: boolean; error?: string } {
   tc.ctx.handle.sqlite
-    .prepare(`UPDATE tool_approvals SET status = 'failed', last_error = ? WHERE id = ?`)
-    .run(reason.slice(0, 200), approval.id);
+    .prepare(`UPDATE tool_approvals SET status = 'failed', last_error = ? WHERE id = ? AND space_id = ?`)
+    .run(reason.slice(0, 200), approval.id, tc.spaceId);
   audit(tc.ctx, tc.spaceId, "approval:failed", `approval #${approval.id} failed: ${reason}`.slice(0, 160), {
     approvalId: approval.id,
     attempt,
@@ -342,8 +347,8 @@ export async function sweepApprovals(
   let retried = 0;
   let failed = 0;
   const stalePending = ctx.handle.sqlite
-    .prepare(`SELECT * FROM tool_approvals WHERE status = 'pending' AND expires_at <= ?`)
-    .all(new Date(tc.now).toISOString()) as ApprovalRow[];
+    .prepare(`SELECT * FROM tool_approvals WHERE space_id = ? AND status = 'pending' AND expires_at <= ?`)
+    .all(tc.spaceId, new Date(tc.now).toISOString()) as ApprovalRow[];
   for (const a of stalePending) {
     expireApproval(ctx, a);
     expired++;
@@ -355,9 +360,9 @@ export async function sweepApprovals(
   // first execution is still running.
   const staleExecuting = ctx.handle.sqlite
     .prepare(
-      `SELECT * FROM tool_approvals WHERE status = 'executing' AND execution_started_at <= ?`
+      `SELECT * FROM tool_approvals WHERE space_id = ? AND status = 'executing' AND execution_started_at <= ?`
     )
-    .all(new Date(tc.now - STALE_EXECUTING_MS).toISOString()) as ApprovalRow[];
+    .all(tc.spaceId, new Date(tc.now - STALE_EXECUTING_MS).toISOString()) as ApprovalRow[];
   for (const a of staleExecuting) {
     if (a.execution_attempts >= MAX_EXECUTION_ATTEMPTS) {
       failApproval(tc, a, a.execution_attempts, "stale executing row; attempts exhausted");
@@ -366,8 +371,8 @@ export async function sweepApprovals(
     }
     // Back to confirmed so executeApproval can claim it again with the same id.
     ctx.handle.sqlite
-      .prepare(`UPDATE tool_approvals SET status = 'confirmed' WHERE id = ? AND status = 'executing'`)
-      .run(a.id);
+      .prepare(`UPDATE tool_approvals SET status = 'confirmed' WHERE id = ? AND space_id = ? AND status = 'executing'`)
+      .run(a.id, tc.spaceId);
     const exec = await executeApproval(tc, { ...a, status: "confirmed" });
     if (exec.ok) retried++;
     else failed++;
@@ -376,10 +381,10 @@ export async function sweepApprovals(
   ctx.handle.sqlite
     .prepare(
       `DELETE FROM tool_approvals
-       WHERE status IN ('executed','failed','denied','expired')
+       WHERE space_id = ? AND status IN ('executed','failed','denied','expired')
        AND decided_at <= ?`
     )
-    .run(new Date(tc.now - 7 * 24 * 60 * 60 * 1000).toISOString());
+    .run(tc.spaceId, new Date(tc.now - 7 * 24 * 60 * 60 * 1000).toISOString());
   return { expired, retried, failed };
 }
 

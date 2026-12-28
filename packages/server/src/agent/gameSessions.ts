@@ -239,19 +239,19 @@ export function listNeighbors(sqlite: Sqlite, spaceId: string, nodeId: number): 
       `SELECT e.relationship AS relationship, e.weight AS weight,
               n.id AS otherId, n.label AS otherLabel, n.type AS otherType
        FROM edges e JOIN nodes n ON n.id = e.target
-       WHERE e.space_id = ? AND e.source = ? AND n.deleted_at IS NULL AND n.superseded_at IS NULL
+       WHERE e.space_id = ? AND e.source = ? AND n.space_id = ? AND n.deleted_at IS NULL AND n.superseded_at IS NULL
        ORDER BY e.id ASC`,
     )
-    .all(spaceId, nodeId) as Omit<LiveNeighbor, "direction">[];
+    .all(spaceId, nodeId, spaceId) as Omit<LiveNeighbor, "direction">[];
   const inc = sqlite
     .prepare(
       `SELECT e.relationship AS relationship, e.weight AS weight,
               n.id AS otherId, n.label AS otherLabel, n.type AS otherType
        FROM edges e JOIN nodes n ON n.id = e.source
-       WHERE e.space_id = ? AND e.target = ? AND n.deleted_at IS NULL AND n.superseded_at IS NULL
+       WHERE e.space_id = ? AND e.target = ? AND n.space_id = ? AND n.deleted_at IS NULL AND n.superseded_at IS NULL
        ORDER BY e.id ASC`,
     )
-    .all(spaceId, nodeId) as Omit<LiveNeighbor, "direction">[];
+    .all(spaceId, nodeId, spaceId) as Omit<LiveNeighbor, "direction">[];
   return [
     ...out.map((n) => ({ ...n, direction: "outgoing" as const })),
     ...inc.map((n) => ({ ...n, direction: "incoming" as const })),

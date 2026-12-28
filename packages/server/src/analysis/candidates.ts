@@ -210,8 +210,8 @@ export function pruneWeakLinks(
   const rows = h.sqlite
     .prepare(
       `SELECT e.id, e.source, e.target, e.weight FROM edges e
-         JOIN nodes ns ON ns.id = e.source
-         JOIN nodes nt ON nt.id = e.target
+         JOIN nodes ns ON ns.id = e.source AND ns.space_id = e.space_id AND ns.deleted_at IS NULL
+         JOIN nodes nt ON nt.id = e.target AND nt.space_id = e.space_id AND nt.deleted_at IS NULL
        WHERE e.space_id = ? AND e.relationship = 'relates_to' AND e.weight < ?
          AND (ns.kind IS NULL OR ns.kind = 'memory')
          AND (nt.kind IS NULL OR nt.kind = 'memory')
