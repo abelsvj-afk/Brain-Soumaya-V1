@@ -48,6 +48,7 @@ export function scoutPhase(t: ScoutTrip, nowMs: number): { phase: ScoutPhase; at
 
 /** Soumaya's scout trips, as the app sees them. */
 export interface ScoutTrip {
+  id: string;
   destination: string;
   destinationName: string;
   reason: string;
@@ -76,7 +77,7 @@ export interface ScoutSighting {
 /** Something her reading of the strata brought back. */
 export interface KnackFind {
   tripId: string;
-  kind: "rubbing" | "memory" | "plot" | "journey";
+  kind: "rubbing" | "memory" | "plot" | "journey" | "note";
   /** Part of a story line, or the name of one of the user's memories. */
   line: string;
   /** Why she brought it, in her words. */

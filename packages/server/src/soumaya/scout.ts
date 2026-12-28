@@ -25,7 +25,7 @@ import {
   type ScoutTrip,
   type ScoutView,
 } from "@brain/shared";
-import { knackFinds, readStrata, readingStage, tendPlots } from "./knacks.js";
+import { knackFinds, readStrata, readingStage, research, tendPlots } from "./knacks.js";
 import { computeSociety } from "../society/society.js";
 import type { DbHandle } from "../db/client.js";
 import { EconomyRepo } from "../economy.js";
@@ -288,6 +288,7 @@ export function tickScout(h: DbHandle, spaceId: string, nowMs: number = Date.now
           witness(h, spaceId, "scout", trip.id, trip.destination, nowMs);
           readStrata(h, spaceId, trip.id, trip.destination, nowMs);
           tendPlots(h, spaceId, trip.id, trip.destination, nowMs);
+          research(h, spaceId, trip.id, trip.destination, nowMs);
         }
         return;
       }
@@ -326,6 +327,7 @@ function view(t: TripRow, nowMs: number, saw: string[]): ScoutTrip {
   const reachedTo = Math.min(...[t.ended_at ?? iso(nowMs), t.turned_at ?? iso(nowMs)].map((at) => Date.parse(at)));
   const progress = Math.min(1, Math.max(0, (reachedTo - left) / (Date.parse(t.arrives_at) - left)));
   return {
+    id: t.id,
     destination: t.destination,
     destinationName: worldName(t.destination),
     reason: t.reason,
@@ -453,6 +455,7 @@ export function scoutSnapshotLines(h: DbHandle, spaceId: string): string[] {
     .prepare(`SELECT * FROM scout_trips WHERE space_id = ? ORDER BY departed_at DESC LIMIT 3`)
     .all(spaceId) as TripRow[];
   const shared = together(h, spaceId);
+  const brought = knackFinds(h, spaceId, Date.now()).slice(0, 4);
   if (trips.length === 0 && shared.length === 0) return [];
   const lines = [
     "- Without the ship you are small and slow: hours to cross what the ship warps in seconds.",
@@ -463,6 +466,7 @@ export function scoutSnapshotLines(h: DbHandle, spaceId: string): string[] {
     lines.push(`  · Scouting alone, ${t.departed_at.slice(0, 16)}Z, to ${worldName(t.destination)}. Why: ${t.reason}`);
     lines.push(`    ${saw.length > 0 ? `You saw: ${saw.join(" ")}` : "You recorded nothing there."}`);
   }
+  for (const f of brought) lines.push(`  · You brought back: ${f.line} (${f.why})`);
   for (const s of shared) lines.push(`  · Together in ${s.worldName}, ${s.seenAt.slice(0, 16)}Z: ${s.line}`);
   return lines;
 }
