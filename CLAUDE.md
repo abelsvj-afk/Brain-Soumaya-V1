@@ -586,7 +586,7 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
   gemini-2.5-flash) through his OWN provider even when `OPENAI_API_KEY` is set (the shared provider always prefers OpenAI), metered in
   the usage ledger and stopped by the spend budget; falls back to the shared provider, then to his offline lines. A failed call is
   retried at +3, +6, +12 min before his offline lines; a wake-up being retried may finish past 11:00. The boot log prints
-  `[eternity] voice: gemini | shared | offline lines`. **Owner check:** confirm `GEMINI_API_KEY` is set on Fly (Secrets) — the key
+  `[eternity] voice: gemini | shared | offline lines`. **Owner check:** confirm `GEMINI_API_KEY` is set on Railway (Variables) — the key
   must never be pasted into chat or committed.
 - **Speed S5/S6 — one renderer for the worlds layer, sky baked once (2026-10-30) — MEASURED in a real browser** (WorldsSurface.tsx
   `rendererRef`, homeSky.ts `bakeCache`/`releaseHomeSky`): WebGL contexts after 3 world visits 4 → 2 (home + one persistent
@@ -773,7 +773,7 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
   clip is shared across brains on the volume (`/data/lore-audio`); the request names an ENTRY, never text; only a FOUND entry can be voiced; no key / monthly cap
   (`LORE_TTS_MONTHLY_CHARS`, default 200,000) / any error → 204 and the browser's own voice reads the same words; while it reads, the ambient bed ducks to 20 %.
   Setting "Read the lore to me": when I ask (default) / whenever I find something (new finds open in the Book and begin) / never. **Owner steps:** set
-  `LORE_TTS_VOICE_NARRATOR` (an ElevenLabs voice id; `LORE_TTS_API_KEY` falls back to `TELEGRAM_TTS_API_KEY`) as Fly secrets, then optionally pre-voice all 60 lines
+  `LORE_TTS_VOICE_NARRATOR` (an ElevenLabs voice id; `LORE_TTS_API_KEY` falls back to `TELEGRAM_TTS_API_KEY`) as Railway variables, then optionally pre-voice all 60 lines
   (~10.8k characters) with `npx tsx scripts/lore-narrate.ts --yes`. Look at: the narrator voice choice and the three delivery presets (`NARRATION_SETTINGS`, tuned by ear),
   whether a find opening itself in the Book feels right with "whenever I find something", and the duck depth. **Added 2026-10-30 (later):** every canon entry now has words AND a trigger
   (a test pins it; the 15 relics take their words from the shipped relic registry); **Item Reactions** (11 lines, `shared/storyReactions.ts`) — a met person remarks sideways
@@ -795,7 +795,7 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
   against the live ElevenLabs account** (server story/narration.ts `voices()`/overrides, table `lore_voices` (global, not per brain), `GET /api/story/narration/voices`, `PUT
   /narration/voice`, `POST /narration/test` — all owner-only via OWNER_SPACE_IDS; web components/VoiceConsole.tsx inside the Book; plain steps in
   `docs/specs/lore-voices-howto-2026-10-30.md`): the owner sees every voice on the ElevenLabs account (with a sample), gives one to the Narrator or to a character, tests it, and
-  clears it — a voice chosen in the app beats a Fly secret, and a role without a voice is read by the Narrator, so one choice makes everything work. The only secret needed is the API key.
+  clears it — a voice chosen in the app beats a Railway variable, and a role without a voice is read by the Narrator, so one choice makes everything work. The only secret needed is the API key.
 - **The lore lives in physical places — spots + tap-to-fly (2026-10-31, owner: "everything is tied to physical spots and locations … you need to be able to traverse around the
   area") — spot landmarks MEASURED in a real headless browser (Station, Scale, People, Quiet; Deep Past once), tap-to-fly MEASURED in a real browser 2026-10-31 (see spec §11), needs on-device
   confirmation** (shared/storyTriggers.ts `StorySpot`/`spotReach`/`pickNoticed(reaches)`, web graph/storySpots.ts, hooks/useStoryNotice.ts `reach`, WorldsSurface.tsx tap-to-fly +
@@ -933,7 +933,7 @@ tokens/context for the work only Claude can do.
 **When to route to Muse (via the user):** Muse is the right agent for:
 - **Diagnosis** — figuring out why something isn't showing/working in the live app
   (deploy state, branch state, what the code actually does vs. what the user sees).
-  Muse can check Fly, GitHub, and the code, and report back a verified diagnosis.
+  Muse can check Railway, GitHub, and the code, and report back a verified diagnosis.
 - **Usage-heavy investigation** — broad codebase exploration, checking many files,
   verifying deploy/branch/file state, and other evidence-gathering that would eat
   Claude's context.
@@ -969,10 +969,8 @@ Claude's context.
 **Live browser (real Chromium, user-watchable):**
 - Open ANY website — including ones needing login, forms, or JavaScript — and act on
   it: click, fill forms, read live state, check prices/availability/status.
-- **Fly.io dashboard:** check app status (running/suspended), machines, releases,
-  volumes, settings; change the deploy branch; enable auto-deploy; trigger deploys.
-  The user signs in via GitHub when prompted. (No flyctl token exists in Muse's
-  sandbox, so Fly work goes through the dashboard browser, not the CLI.)
+- **Railway dashboard:** check deployments, logs, variables, volumes and settings.
+  The user signs in when prompted; hosting work goes through the dashboard browser.
 - **GitHub website:** ground truth when the GitHub connector returns stale head data
   (connector reads can lag; the web UI does not).
 - The user can watch or take over a live browser session at any time.
@@ -1009,7 +1007,7 @@ Claude's context.
   on the owner's phone specifically.
 
 **Diagnosis / verification (Muse's strongest lane for this repo):**
-- Verify deploy state (Fly releases, branch settings, auto-deploy), branch state
+- Verify deploy state (Railway deployments, branch settings, auto-deploy), branch state
   (what's on `main` vs. any other branch), file presence (GLBs, code), flag values,
   code wiring (button → handler → component → render), CSS visibility (is it
   hidden, off-screen, or z-index-buried), and test expectations (what the tests
@@ -1099,7 +1097,7 @@ not connected):**
 - Cannot access the user's brain data without the space ID, which is the permanent
   login credential — it must come via secure entry, never as raw chat text.
 - Cannot run the user's phone apps or reach his phone's local files directly.
-- Cannot use flyctl (no token) or local git credentials (no auth) — those paths go
+- Cannot use a hosting command line (no token) or local git credentials (no auth) — those paths go
   through the browser dashboard and the GitHub connector respectively.
 - Cannot reach a stripped remote sandbox's local services; cannot bypass a site's
   bot block (if a site refuses AI agents, Muse says so and uses an alternative).
@@ -1231,7 +1229,7 @@ owner's screen):**
 as `OWNER_SPACE_IDS` (see Deployment). Verified over real HTTP and in the UI: owner brain with no people and
 no relics gets `peopleGateOpen`/`eternityReachable` true, 8 worlds on the board, and a direct Home→Eternity
 departure; a second brain on the same server stays refused with `ETERNITY_GATE_CLOSED`. NOT YET ACTIVE in
-production until the secret is set on Fly (dashboard → Secrets).
+production until the secret is set on Railway (dashboard → Variables).
 
 **Do NOT re-litigate:** stale deploy, missing main branch, missing GLBs, flag off — all
 verified and ruled out 2026-10-28. The problem is downstream of deploy: either runtime
