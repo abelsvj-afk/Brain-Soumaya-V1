@@ -75,12 +75,6 @@ export class PushSubscriptionsRepo {
     ).map(toRow);
   }
 
-  /**
-   * Delete by endpoint. Used both for explicit unsubscribe (space-scoped —
-   * a brain can only remove its own subscriptions) and by the send path to
-   * prune dead endpoints (404/410 from the push service), where the row's
-   * owning space is already known from listForSpace().
-   */
   /** Delete only this space's row; an endpoint may have been reassigned since it was read. */
   deleteByEndpoint(endpoint: string): boolean {
     const res = this.h.sqlite
