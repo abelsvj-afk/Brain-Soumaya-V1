@@ -232,7 +232,12 @@ function researchGapJob(ctx: AppContext, spaceId: string): AgentJob | null {
 function brainSummary(ctx: AppContext, spaceId: string): string {
   const s = ctx.handle.sqlite;
   const nodes = (s.prepare(`SELECT COUNT(*) c FROM nodes WHERE space_id = ? AND deleted_at IS NULL AND (kind IS NULL OR kind NOT IN ('action','moc'))`).get(spaceId) as { c: number }).c;
-  const edges = (s.prepare(`SELECT COUNT(*) c FROM edges WHERE space_id = ?`).get(spaceId) as { c: number }).c;
+  const edges = (s.prepare(
+    `SELECT COUNT(*) c FROM edges e
+     JOIN nodes src ON src.id = e.source AND src.space_id = e.space_id AND src.deleted_at IS NULL
+     JOIN nodes dst ON dst.id = e.target AND dst.space_id = e.space_id AND dst.deleted_at IS NULL
+     WHERE e.space_id = ?`,
+  ).get(spaceId) as { c: number }).c;
   const cold = (s.prepare(`SELECT COUNT(*) c FROM nodes WHERE space_id = ? AND deleted_at IS NULL AND last_tended_at IS NOT NULL AND julianday('now') - julianday(last_tended_at) > 14`).get(spaceId) as { c: number }).c;
   return `${nodes} memories, ${edges} connections, ${cold} cooling from neglect.`;
 }
