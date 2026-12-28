@@ -1,7 +1,7 @@
 /**
  * The Book's pictures (docs/specs/living-worlds-dialogue-2026-10-31.md S5): a painting beside an entry, shown ONLY once the entry is found. Web-sized copies (1024 px WebP, a few
  * dozen KB each) of the picks in docs/lore/art/ — the originals stay in the repo, out of the Docker image. Placement is not ratification: the Round 1-2 pictures were
- * approved by the owner/Claude's eye; the Sheet 3 section at the foot is King's provisional picks, placed under the owner's takeover directive and marked inline,
+ * approved by the owner/Claude's eye; the Sheet 3 section and the Sheets 7-9 section at the foot are King's provisional picks, placed under the owner's directives and marked inline,
  * awaiting Claude's ratification. An entry with none simply shows words. `alt` describes what is painted, never what it means.
  */
 export const STORY_ART: Readonly<Record<string, { src: string; alt: string }>> = {
@@ -105,6 +105,43 @@ export const STORY_ART: Readonly<Record<string, { src: string; alt: string }>> =
   "sight.unmade-no-mark": { src: "/lore/sight.unmade-no-mark.webp", alt: "Only the shadow of a ship crosses a pale plank floor, the grain of the planks running clear; no track is left behind it." },
   "sight.fold-letter": { src: "/lore/sight.fold-letter.webp", alt: "A much-handled letter folded in thirds lies flat, its soft creases worn, unopened, blank paper with no writing." },
   "sight.fold-reader": { src: "/lore/sight.fold-reader.webp", alt: "A square cushion faces a letter lying flat and folded in thirds, the letter unopened and blank, in a pool of warm lamplight." },
+  // Sheets 7, 8 & 9 (2026-12-28): provisional picks — these sets were
+  // generated and QA'd in October (docs/lore/art/IMAGE_QA_NOTES.md) but no
+  // canon pick was ever recorded, so the strongest QA variant of each set is
+  // placed here under the owner's order to add the rest of the lore art,
+  // awaiting Claude's ratification or swap. One pick was corrected on a hard
+  // canon fact: sight.long-home §138 uses v1, not the QA-favoured v2 — v2
+  // paints five posts and the entry is a home of four posts; v1 paints four.
+  // Never the three blocked entries (sight.siege-smile §116,
+  // sight.siege-first-light §118, sight.long-fray §141): their sets failed QA
+  // outright and await redos.
+  "sight.siege-edges": { src: "/lore/sight.siege-edges.webp", alt: "Pale crescent edges stand in rank on rank across a broad misty grey field under a dark starry sky, each tall and curved, all leaning the same way toward a thin gold horizon." },
+  "obj.siege-cups": { src: "/lore/obj.siege-cups.webp", alt: "A line of grey stone cups of differing sizes stands on flat low stones along a rocky ledge, each cup holding a bright glow, under a dark cloudy sky with pale light at the horizon." },
+  "sight.siege-small": { src: "/lore/sight.siege-small.webp", alt: "Hundreds of tiny pale crescent edges stand in exact rows on a sandy surface covering a large wooden table, lit by shafts of gold light falling from a dark swirling sky." },
+  "sight.siege-vast": { src: "/lore/sight.siege-vast.webp", alt: "Translucent pale crescent edges fill the frame in dense rows, growing smaller and fainter through blue mist toward a distant gold horizon under a dark cloudy sky." },
+  "sight.siege-blur": { src: "/lore/sight.siege-blur.webp", alt: "A soft swirling smear of pale gold light spreads across dark rocky ground in a mountain valley, one low crescent form lying at its centre, under heavy cloud and shafts of light." },
+  "obj.siege-cord": { src: "/lore/obj.siege-cord.webp", alt: "A thick golden cord stretches straight between two wooden stakes across a misty rocky field, tied with neat knots at even stretches, its knot near the right stake frayed and unravelling." },
+  "echo.siege-breath": { src: "/lore/echo.siege-breath.webp", alt: "An empty grass field stretches flat to a distant horizon under a dark starry sky, low mist hanging over brown grasses while pale and gold light falls in soft shafts." },
+  "obj.siege-empty-cup": { src: "/lore/obj.siege-empty-cup.webp", alt: "Two large dark gloved hands hold a small plain white cup at the centre of the frame, its empty interior facing upward, against a swirling dark blue and gold cloudy sky." },
+  "sight.yard-six": { src: "/lore/sight.yard-six.webp", alt: "Six long hulls lie on slips in a vast dim arched yard, their near ends finished in gold prows, pale plating, a feathered wing and round engines, and none shows a light." },
+  "sight.yard-seventh": { src: "/lore/sight.yard-seventh.webp", alt: "A huge unplated hull frame fills the foreground, its curved ribs and central spine crossed by scaffold poles and hanging cables, with six small dark hulls in mist behind it." },
+  "obj.yard-plates": { src: "/lore/obj.yard-plates.webp", alt: "Six tall brass plates hang by chains from a dark horizontal rail, each cut with groups of long and short strokes in vertical, horizontal and diagonal rows." },
+  "sight.yard-blank-plate": { src: "/lore/sight.yard-blank-plate.webp", alt: "A smooth, bright brass plate with no cut marks lies flat on a worn wooden bench, a wood-handled graver resting beside its right edge under dark blue smoke." },
+  "obj.yard-ledger": { src: "/lore/obj.yard-ledger.webp", alt: "A bare wooden desk in the foreground holds a single pen and a pale ring mark on its top, and a huge ribbed hull frame looms through mist in the opening beyond it." },
+  "obj.yard-tools": { src: "/lore/obj.yard-tools.webp", alt: "Rows of mallets, axes, augers and planes lie in a neat grid on a dark wooden board, each tool with a differently carved, twisted or wrapped grip." },
+  "sight.yard-lamps": { src: "/lore/sight.yard-lamps.webp", alt: "Eighteen dark lanterns with small white candles inside hang in three rows from a tall wooden rack, every lantern unlit, against a cloudy night sky." },
+  "sight.yard-crane": { src: "/lore/sight.yard-crane.webp", alt: "A tall lattice crane stands at left with its jib over a ribbed hull frame, and an empty hook hangs from a chain above the frame against a dark cloudy sky." },
+  "echo.yard-mallet": { src: "/lore/echo.yard-mallet.webp", alt: "A vast dark shipyard of gantries, bridges and cranes stretches into mist under a starry cloudy sky, with pale light on the far horizon and no figures in view." },
+  "obj.yard-curl": { src: "/lore/obj.yard-curl.webp", alt: "A hand pinches a thin curl of bright gold metal that spirals at the top and sweeps into a small hook at the end, set against dark blue smoke." },
+  "sight.long-record": { src: "/lore/sight.long-record.webp", alt: "A complete ring of tall, pale, pointed leaves stands in warm pearl-gold mist, each leaf ruled with fine horizontal lines and a central vein, with soft light glowing between them." },
+  "obj.long-flake": { src: "/lore/obj.long-flake.webp", alt: "A tiny, bright, translucent flake rests on a low, round, flat-topped stone stand in a warm pearl-gold haze, with fine specks of light drifting in the empty air around it." },
+  "sight.long-people": { src: "/lore/sight.long-people.webp", alt: "Tall columns of glowing cream light in varied heights rise from low mist and lean at slight angles, their soft, smoky edges fading against a dark indigo and charcoal background." },
+  "sight.long-home": { src: "/lore/sight.long-home.webp", alt: "Four rough wooden posts carry heavy beams in a warm gold haze, a lit lantern hanging from a chain beneath the front beam, the pale sand around their bases raked in broad swept arcs." },
+  "sight.long-stroke": { src: "/lore/sight.long-stroke.webp", alt: "A single straight groove cuts diagonally across a flat, pale gold plain under warm hazy light, its edges catching bright light and its line running out of sight at both ends." },
+  "sight.long-pool": { src: "/lore/sight.long-pool.webp", alt: "A vast, round, stone-rimmed pool fills most of the frame, its still, pale gold surface reflecting bright light, with soft cloud and mist swirling above and around its rocky edge." },
+  "sight.long-leaf": { src: "/lore/sight.long-leaf.webp", alt: "A single large, flat, pale leaf lies spread across the centre of a warm gold cloudy field, its surface ruled with fine straight lines and veins radiating from the centre, with no writing on it." },
+  "echo.long-voice": { src: "/lore/echo.long-voice.webp", alt: "Broad, undulating waves of pale gold and cream light fill the whole frame, their fine, hair-like strands flowing in smooth curves under a soft, bright, cloudy upper field." },
+  "obj.long-measure": { src: "/lore/obj.long-measure.webp", alt: "A hand holds a long, pale, unmarked rule level across the frame at a slight diagonal, its smooth surface bright against a swirling field of gold light and dark smoky edges." },
 };
 
 /**
