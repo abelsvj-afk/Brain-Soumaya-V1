@@ -194,3 +194,28 @@ This is source inspection only. No Vitest, typecheck, build, backup/restore, or 
 ### Remaining security design item
 The attempt ledger mitigates repeated private-chat passcode guessing but does not remove the reusable passcode from Telegram chat history. A short-lived, single-use linking code remains a separate authentication design/migration task; do not claim the passcode-exposure issue is fixed.
 
+
+
+## Route-family and browser injection checkpoint — 2026-12-28
+
+Inspected current-main route modules: notifications.ts, ingest.ts, telegram.ts, forgetRequests.ts, maintenance.ts, usage.ts, scout.ts, visitors.ts, contact.ts, and words.ts, plus the notification repository, ingestion path, maintenance execution helper, forget-source helper, usage tracker, web Markdown renderer, and boot HTML.
+
+### Tenant-scoping results
+
+- Notifications: all list/update/delete operations are scoped by the repository's spaceId; row mutations include space_id in SQL predicates.
+- Ingest: derives tenant from spaceOf(res) and passes it to action and memory capture pipelines and their repositories.
+- Words/source views: each route constructs SourcesRepo and NodesRepo with the authenticated space; source IDs from another tenant resolve as missing.
+- Scout, visitors, contact, and maintenance: operations receive spaceOf(res); reviewed direct SQL in maintenance includes tenant predicates where it mutates or reads tenant-owned rows.
+- Forget requests: routes check the request against the authenticated space before applying. The helper re-reads the approved request and verifies its source belongs to the request's space inside the erasure transaction. No cross-space bypass confirmed in this path.
+- Telegram webhook: both the secret path parameter and X-Telegram-Bot-Api-Secret-Token header must match the configured secret before processing.
+- Maintenance complete-job rechecks paid-work gates and resolves node targets through space-bound repositories; merging rechecks similarity before applying the merge.
+
+### Deployment-wide usage visibility — design confirmation needed
+
+/api/usage is explicitly deployment-wide in current code comments and architecture. Its GET endpoint returns aggregate input/output tokens, estimated USD cost, configured budget, and remaining headroom to any authenticated space. Mutations require ADMIN_TOKEN and fail closed when it is absent. This is consistent with the documented shared budget design, so it is not classified as a confirmed vulnerability. It is still an information-boundary decision: every valid tenant credential can view deployment spend telemetry. Confirm owner intent; if not intended, restrict GET to admin/owner or expose per-space usage only.
+
+### Browser HTML sink
+
+Search found one production innerHTML sink in packages/web/index.html: the boot-recovery overlay is built by concatenating a fixed HTML string and a reason parameter. Both current call sites pass fixed internal literals, so this inspection did not demonstrate attacker-controlled XSS. Replace it with DOM construction and textContent as a low-risk hardening change to prevent a future caller from introducing untrusted text. MarkdownView.tsx renders real React nodes and only parses https:// links with rel="noopener noreferrer"; no raw-HTML renderer was found in the reviewed web surface. Other innerHTML search hits were tests or documentation.
+
+**Status:** Static inspection only. No source changes, tests, typecheck, build, or runtime checks. No production data accessed. Next: continue the remaining mounted route families and raw SQL/repository paths, inspect document uploads/downloads and other file/URL handling, locate deployment configuration, and confirm the owner decision on shared usage telemetry visibility. No PR, merge, deployment, or GitHub Actions activity.
