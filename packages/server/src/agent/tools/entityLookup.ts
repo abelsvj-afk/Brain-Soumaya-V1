@@ -128,13 +128,13 @@ export const entityLookupTool: Tool = {
          WHERE e.space_id = ? AND e.target = ? AND n.space_id = ? AND n.deleted_at IS NULL
          ORDER BY e.id ASC LIMIT ?`,
       )
-      .all(tc.spaceId, node.id, MAX_EDGES_PER_DIRECTION) as EdgeRow[];
+      .all(tc.spaceId, node.id, tc.spaceId, MAX_EDGES_PER_DIRECTION) as EdgeRow[];
     const totalEdges = (
       s
         .prepare(
           `SELECT COUNT(*) AS c FROM edges e
-           JOIN nodes a ON a.id = e.source AND a.deleted_at IS NULL
-           JOIN nodes b ON b.id = e.target AND b.deleted_at IS NULL
+           JOIN nodes a ON a.id = e.source AND a.space_id = e.space_id AND a.deleted_at IS NULL
+           JOIN nodes b ON b.id = e.target AND b.space_id = e.space_id AND b.deleted_at IS NULL
            WHERE e.space_id = ? AND (e.source = ? OR e.target = ?)`,
         )
         .get(tc.spaceId, node.id, node.id) as { c: number }
