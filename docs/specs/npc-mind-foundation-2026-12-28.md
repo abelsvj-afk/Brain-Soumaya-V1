@@ -127,8 +127,8 @@ events, no talk. A small cap, still under reduced motion (shown as a count in wo
 - shared: `npcMind.ts` (types, tellable allow-list, witnessed/passed-on derivation, templates), zod for the report body
 - server: `db/client.ts` additive table, `repositories/npcKnowsYou.repo.ts`, `npcs/mind.ts` (assembles the view;
   captain mapping), route `POST /api/npcs/:id/seen` + `GET /api/npcs/:id/mind` (only the parts this brain may see)
-- table bookkeeping: `backup/inventory.ts` next free version **after** King's 13 and the scout's 14–15 (agree the number
-  before pushing; K8), `TABLE_ADDED_IN`, `auth/spaces.ts` `SPACE_SCOPED_TABLES` + `LEGACY_CLAIM_TABLES`, account delete
+- table bookkeeping: `backup/inventory.ts` v16, after the scout's 14–15. Owner ruling 2026-12-28: this lands before the
+  event layer, so `world_events` renumbers from 13 to 17 and 13 stays unused (K8); also `TABLE_ADDED_IN`, `auth/spaces.ts` `SPACE_SCOPED_TABLES` + `LEGACY_CLAIM_TABLES`, account delete
 - web: `NpcTalk.tsx` new choice + report call, `api/client.ts`
 
 ## Verification

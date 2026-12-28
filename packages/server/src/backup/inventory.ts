@@ -181,7 +181,8 @@
  * v12 (2026-12-27): add `telegram_link_attempts` (MAY-BE-EMPTY), the
  * persistent per-chat Telegram authentication throttle table. It is
  * application state and must be included in every backup.
- * v14 `scout_state`, v15 `scout_trips` (Soumaya's scout): 161 named, 160 included. v13 is reserved.
+ * v14 `scout_state`, v15 `scout_trips` (Soumaya's scout): 161 named, 160 included. v13 is unused (it was held for
+ * `world_events`, which renumbered to v17 when `npc_knows_you` landed first; owner ruling 2026-12-28).
  * v16 `npc_knows_you` (NPC mind, what an NPC knows about this brain): 162 named, 161 included.
  *
  * Totals at v12 (with `space_progress`): 159 named tables, 158 included, 2 MUST-BE-NONEMPTY,
@@ -217,7 +218,7 @@
  */
 export type BackupTableClass = "must-be-nonempty" | "may-be-empty" | "excluded";
 
-// 13 is reserved for the Worlds event history (`world_events`).
+// 13 is unused (never shipped). The Worlds event history (`world_events`) takes 17, after `npc_knows_you` at 16.
 export const BACKUP_INVENTORY_VERSION = 16;
 
 /**
