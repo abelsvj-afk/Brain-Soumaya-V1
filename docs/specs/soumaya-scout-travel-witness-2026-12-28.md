@@ -313,4 +313,8 @@ Errands → Tending → Research.
   a fixed template and states only what the signals show.
 - Floors: never forgotten; in a hard stretch never a painful memory; "not this one" removes it for good; if the signals
   are thin or unclear, she picks a gentle one or none.
+- **The model may help choose (decided):** code first applies every floor and builds a short list; the configured model
+  only picks one id from it, or none. It writes nothing that is shown. Its answer is rejected unless it is on the list.
+  No key, an error or Research Mode off: the simple rules above decide.
+- This replaces "never sent to the AI" for the short list only.
 - Checks: tests with a made-up hard stretch, calm stretch and no data, showing what she picks and refuses.
