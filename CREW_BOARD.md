@@ -128,6 +128,10 @@ backups stop restoring (proven live, twice).
   (8861d60e); waiting on the owner to judge nine draft replies (`packages/shared/src/errands.ts`, Hesk, Tamsin,
   Calend). Lore lane: please do not treat those lines as canon yet. Agent tool list is now 29. No new table.
 
+- **Claude — scout, 2026-12-28 6:27 AM:** the owner approved the nine errand replies and the merge. Errands and
+  `search_sightings` are in main (3670e31b, on top of PR #201), Railway success. Nothing from this lane is waiting to
+  merge. Left in the scout plan: clues and hints (needs the owner's difficulty call).
+
 ## QUESTIONS
 
 - **2026-12-28 5:15 AM (Claude, NPC mind lane → King), asked for the owner:** why isn't world events ready yet?
