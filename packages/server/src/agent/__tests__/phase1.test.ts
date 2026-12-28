@@ -11,6 +11,7 @@ import { reminderTool } from "../tools/reminder.js";
 import { taskCreatorTool } from "../tools/taskCreator.js";
 import { captureMemoryTool } from "../tools/captureMemory.js";
 import { webLookupTool } from "../tools/webLookup.js";
+import { listNeighbors } from "../gameSessions.js";
 import { memorySearchTool } from "../tools/memorySearch.js";
 import { NodesRepo } from "../../repositories/nodes.repo.js";
 import { AGENT_TOOLS } from "../tools/registry.js";
@@ -101,6 +102,19 @@ describe("validateArgs", () => {
     expect(validateArgs(memorySearchTool, { query: "hello" }).ok).toBe(true);
     expect(validateArgs(memorySearchTool, { query: "hello", limit: 3 }).ok).toBe(true);
   });
+  it("game neighbors never expose foreign endpoint labels from malformed edges", () => {
+    const local = seedNode("local person", "space-a");
+    const foreign = seedNode("private foreign node", "space-b");
+    handle.sqlite
+      .prepare(`INSERT INTO edges (space_id, source, target, relationship, weight) VALUES (?, ?, ?, 'relates_to', 1)`)
+      .run("space-a", local, foreign);
+    handle.sqlite
+      .prepare(`INSERT INTO edges (space_id, source, target, relationship, weight) VALUES (?, ?, ?, 'relates_to', 1)`)
+      .run("space-a", foreign, local);
+
+    expect(listNeighbors(handle.sqlite, "space-a", local)).toEqual([]);
+  });
+
   it("web_lookup is classified as an approval-gated writer", () => {
     const entry = AGENT_TOOLS.find((candidate) => candidate.tool.name === "web_lookup");
     expect(entry?.isWrite).toBe(true);
