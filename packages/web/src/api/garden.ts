@@ -46,6 +46,8 @@ export interface TendResult {
   newNodeId?: number;
   edgeId?: number;
   alreadyLinked?: boolean;
+  /** DATA-7: true when the server replayed an earlier tend with the same key. */
+  idempotentReplay?: boolean;
 }
 
 export async function getGardenSuggestions(exclude: number[]): Promise<GardenSuggestion[]> {
@@ -63,20 +65,41 @@ export async function getRecentGardenTends(days = 7): Promise<GardenTend[]> {
   return body.tends;
 }
 
+/** DATA-7: per-attempt tend keys. A key is minted per attempt and REUSED
+ *  when the same tend payload is re-sent after a failed/ambiguous attempt
+ *  (the server may still have committed), so a retry returns the original
+ *  tend instead of duplicating the memory. A successful tend clears the
+ *  key, so a genuinely separate identical tend mints a fresh one. */
+function newTendKey(): string {
+  // randomUUID exists only on secure origins; a plain-http LAN address needs the fallback.
+  return typeof crypto !== "undefined" && crypto.randomUUID
+    ? crypto.randomUUID()
+    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`;
+}
+const pendingTendKeys = new Map<string, string>();
+
 export async function tendGardenPlot(input: {
   nodeId: number;
   mode: TendMode;
   text?: string;
   targetId?: number;
   changed?: boolean;
+  idempotencyKey?: string;
 }): Promise<TendResult> {
+  const cacheKey = JSON.stringify(input);
+  let idempotencyKey = input.idempotencyKey;
+  if (!idempotencyKey) {
+    idempotencyKey = pendingTendKeys.get(cacheKey) ?? newTendKey();
+    pendingTendKeys.set(cacheKey, idempotencyKey);
+  }
   const res = await afetch(`${API}/garden/tend`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
+    body: JSON.stringify({ ...input, idempotencyKey }),
   });
   const body = (await res.json()) as TendResult & { error?: string };
   if (!res.ok) throw new Error(body.error ?? `tend failed (${res.status})`);
+  pendingTendKeys.delete(cacheKey);
   return body;
 }
 

@@ -214,7 +214,7 @@ describe("Batch F — REG-104 (DET-02 FTS half) + REG-190 via the HTTP routes", 
     return { status: res.status, body: (await res.json()) as Record<string, unknown> };
   };
 
-  it("answer-research indexes the POST-update label (and embeds label. content)", async () => {
+  it("answer-research keeps the user's label and indexes it (DATA-5)", async () => {
     const repo = new NodesRepo(ctx.handle, spaceId);
     const n = repo.create(
       { label: "Harbor ledger", type: "daily", content: "notes about the boats" } as never,
@@ -225,22 +225,24 @@ describe("Batch F — REG-104 (DET-02 FTS half) + REG-190 via the HTTP routes", 
     });
     expect(status).toBe(200);
     const stored = repo.getById(n.id);
-    expect(stored?.label).toBe("Zanzibar protocol");
-    // Indexed label == stored label: the new title matches on the BM25 path
-    // and the old title no longer matches.
+    // DATA-5: research never overwrites the user's title; the AI's
+    // suggested title is preserved as a line in the appended content.
+    expect(stored?.label).toBe("Harbor ledger");
+    const expanded = "notes about the boats\n\n--- Research Deep Dive ---\nSuggested title: Zanzibar protocol\nfindings about the strait";
+    expect(stored?.content).toBe(expanded);
+    // Indexed label == stored label: the user's title matches on the BM25
+    // path.
     const ftsLabel = (
       ctx.handle.sqlite.prepare(`SELECT label FROM nodes_fts WHERE rowid = ?`).get(n.id) as { label: string }
     ).label;
-    expect(ftsLabel).toBe("Zanzibar protocol");
-    expect(keywordSearch(ctx.handle.sqlite, spaceId, "Zanzibar", 10).map((h) => h.nodeId)).toContain(n.id);
-    expect(keywordSearch(ctx.handle.sqlite, spaceId, "Harbor", 10).map((h) => h.nodeId)).not.toContain(n.id);
+    expect(ftsLabel).toBe("Harbor ledger");
+    expect(keywordSearch(ctx.handle.sqlite, spaceId, "Harbor", 10).map((h) => h.nodeId)).toContain(n.id);
     // REG-190 on the same path: the embedding is "label. content".
-    const expanded = "notes about the boats\n\n--- Research Deep Dive ---\nfindings about the strait";
-    const expected = await embeddings.embed(`Zanzibar protocol. ${expanded}`);
+    const expected = await embeddings.embed(`Harbor ledger. ${expanded}`);
     expect(Array.from(getEmbedding(ctx.handle.sqlite, n.id)!)).toEqual(Array.from(expected));
   });
 
-  it("synthesize indexes the POST-update label too", async () => {
+  it("synthesize keeps the user's label and indexes it too (DATA-5)", async () => {
     const repo = new NodesRepo(ctx.handle, spaceId);
     const n = repo.create(
       { label: "Harbor ledger", type: "daily", content: "notes about the boats" } as never,
@@ -249,13 +251,13 @@ describe("Batch F — REG-104 (DET-02 FTS half) + REG-190 via the HTTP routes", 
     const { status } = await post(`/api/nodes/${n.id}/synthesize`, {});
     expect(status).toBe(200);
     const stored = repo.getById(n.id);
-    expect(stored?.label).toBe("Zanzibar protocol");
+    expect(stored?.label).toBe("Harbor ledger");
+    expect(stored?.content).toContain("Suggested title: Zanzibar protocol");
     const ftsLabel = (
       ctx.handle.sqlite.prepare(`SELECT label FROM nodes_fts WHERE rowid = ?`).get(n.id) as { label: string }
     ).label;
-    expect(ftsLabel).toBe("Zanzibar protocol");
-    expect(keywordSearch(ctx.handle.sqlite, spaceId, "Zanzibar", 10).map((h) => h.nodeId)).toContain(n.id);
-    expect(keywordSearch(ctx.handle.sqlite, spaceId, "Harbor", 10).map((h) => h.nodeId)).not.toContain(n.id);
+    expect(ftsLabel).toBe("Harbor ledger");
+    expect(keywordSearch(ctx.handle.sqlite, spaceId, "Harbor", 10).map((h) => h.nodeId)).toContain(n.id);
   });
 
   it("the Details edit path embeds 'label. content' (canonical reference)", async () => {

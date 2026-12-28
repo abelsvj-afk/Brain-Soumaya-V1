@@ -131,10 +131,10 @@ afterEach(() => {
 });
 
 describe("G0 B1 inventory", () => {
-  it("pins 157 named tables: 156 included + tts_audio_cache excluded", () => {
+  it("pins 158 named tables: 157 included + tts_audio_cache excluded", () => {
     const names = Object.keys(BACKUP_TABLE_INVENTORY);
-    expect(names.length).toBe(157);
-    expect(INCLUDED_TABLES.length).toBe(156);
+    expect(names.length).toBe(158);
+    expect(INCLUDED_TABLES.length).toBe(157);
     expect(INCLUDED_TABLES).not.toContain("tts_audio_cache");
     expect(BACKUP_TABLE_INVENTORY["tts_audio_cache"]).toBe("excluded");
     // v11: only what every database with an account holds.
@@ -151,6 +151,8 @@ describe("G0 B1 inventory", () => {
     }
     // This increment's own lifecycle table.
     expect(BACKUP_TABLE_INVENTORY["backup_attempts"]).toBe("may-be-empty");
+    // CONT-9 (pitfall Part A): the per-space progress record is backed up.
+    expect(BACKUP_TABLE_INVENTORY["space_progress"]).toBe("may-be-empty");
     // v4 removals (owner-authorized 2026-10-30) SUPERSEDED by v6: the
     // deploy-line relic tables existed neither on main nor in
     // production, so v4 removed them "until the relics increments land
@@ -301,10 +303,10 @@ describe("G0 B1 snapshot + manifest + local verification", () => {
     expect(res.manifest.snapshotSha256).toBe(sha);
     expect(res.manifest.snapshotBytes).toBe(fileBytes.length);
     // Per-table counts for every included table; excluded table absent.
-    // (156 = inventory v10's included count: 149 at v9 + the 7
-    // P3 tables the P3 landing added — see the census pin
+    // (157 = inventory v10's included count of 156 + space_progress,
+    // the CONT-9 per-space progress record — see the census pin
     // above.)
-    expect(Object.keys(res.manifest.tableCounts).length).toBe(156);
+    expect(Object.keys(res.manifest.tableCounts).length).toBe(157);
     expect(res.manifest.tableCounts["spaces"]).toBe(1);
     expect(res.manifest.tableCounts["nodes"]).toBe(1);
     expect(res.manifest.tableCounts["travel_journeys"]).toBe(0);
@@ -323,7 +325,7 @@ describe("G0 B1 snapshot + manifest + local verification", () => {
     expect(v.ok).toBe(true);
     expect(v.integrity).toBe("ok");
     expect(v.foreignKeyViolations).toBe(0);
-    expect(v.countsChecked).toBe(156);
+    expect(v.countsChecked).toBe(157);
   });
 
   it("G0-AC-04 wiped-DB guard: an empty brain fails verification at the verify stage when enforcement is on", () => {

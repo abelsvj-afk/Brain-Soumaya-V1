@@ -140,7 +140,10 @@ export class GraphExportRepo {
 
   /**
    * Restore a graph export into THIS repo's space. Faithful-rebuild
-   * semantics for the export -> wipe -> restore path: rows are rebuilt
+   * semantics for the export -> wipe -> restore path: the wipe is
+   * ENFORCED — a payload addressed to a different space, an unsupported
+   * payload version, or a target space that already holds nodes/sources
+   * is refused before anything is written (DATA-8). Rows are rebuilt
    * with fresh ids and every internal reference remapped (see below),
    * so a restore never collides with rows the target database holds.
    * Embeddings are NOT in the export: restored nodes/chunks get FTS
@@ -156,6 +159,43 @@ export class GraphExportRepo {
    */
   restoreGraph(payload: GraphExport): RestoreReport {
     const sqlite = this.h.sqlite;
+    // DATA-8: a restore is a faithful rebuild of an export into an EMPTY
+    // space (export -> wipe -> restore). Nothing previously enforced the
+    // wipe: restore minted fresh ids for every row, so re-running the
+    // same export (double-click, retry, operator error) silently doubled
+    // the whole graph. Refuse up front — before any verification or
+    // insert — when the payload does not belong to this target or the
+    // target already holds anything.
+    if (payload.spaceId != null && payload.spaceId !== this.spaceId) {
+      throw new Error(
+        "restore refused: this export belongs to a different space than the restore target — nothing was restored",
+      );
+    }
+    if (payload.version != null && payload.version !== 1 && payload.version !== 2) {
+      throw new Error(
+        `restore refused: unsupported export version ${payload.version} — nothing was restored`,
+      );
+    }
+    const existingNodes = (
+      sqlite
+        .prepare(`SELECT COUNT(*) AS c FROM nodes WHERE space_id = ?`)
+        .get(this.spaceId) as { c: number }
+    ).c;
+    let existingSources = 0;
+    try {
+      existingSources = (
+        sqlite
+          .prepare(`SELECT COUNT(*) AS c FROM sources WHERE space_id = ?`)
+          .get(this.spaceId) as { c: number }
+      ).c;
+    } catch {
+      // Pre-V1 volume (no sources table): nodes alone decide emptiness.
+    }
+    if (existingNodes > 0 || existingSources > 0) {
+      throw new Error(
+        `restore refused: target space is not empty (${existingNodes} node(s), ${existingSources} source(s) already present) — restore only into an empty space (export -> wipe -> restore); nothing was restored`,
+      );
+    }
     const report: RestoreReport = {
       nodesRestored: 0,
       edgesRestored: 0,

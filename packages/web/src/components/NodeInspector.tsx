@@ -91,6 +91,9 @@ export function NodeInspector({ node, graph, onFocus, onChanged, onDeleted, onIs
   const [insightSaved, setInsightSaved] = useState(false);
   const [requested, setRequested] = useState(false);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // DATA-11: the pending debounced save itself, so unmount can FLUSH it
+  // instead of discarding the user's last slider value.
+  const pendingSave = useRef<(() => void) | null>(null);
 
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [researchSubmitting, setResearchSubmitting] = useState(false);
@@ -245,11 +248,12 @@ export function NodeInspector({ node, graph, onFocus, onChanged, onDeleted, onIs
   const commitWeight = (value: number | null) => {
     if (!node) return;
     const reverted = node.importance ?? 0.4;
+    const nodeId = node.id;
     if (saveTimer.current) clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => {
-      saveTimer.current = null;
-      setImportance(node.id, value)
-        .then(() => onChanged?.(node.id))
+    pendingSave.current = () => {
+      pendingSave.current = null;
+      setImportance(nodeId, value)
+        .then(() => onChanged?.(nodeId))
         .catch(() => {
           // setImportance() throws on failure — without this the slider silently
           // kept showing the value the user dragged to, even though it was never
@@ -258,14 +262,22 @@ export function NodeInspector({ node, graph, onFocus, onChanged, onDeleted, onIs
           setWeight(reverted);
           pushToast("Couldn't save that importance — try again.", "⚠️", 3500);
         });
+    };
+    saveTimer.current = setTimeout(() => {
+      saveTimer.current = null;
+      pendingSave.current?.();
     }, 350);
   };
 
-  // The debounce timer outlives a single render — without this, navigating away
-  // mid-drag left a pending setImportance() call that could fire (and call
-  // onChanged on an unmounted inspector) well after the user moved on.
+  // DATA-11: FLUSH the pending save on unmount instead of discarding it.
+  // Clearing the timer alone threw away the user's last slider value when
+  // the panel closed within the 350 ms debounce window — the save must
+  // still go out (setImportance is a plain API call; it does not need this
+  // component to stay mounted, and onChanged targets the parent).
   useEffect(() => () => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = null;
+    pendingSave.current?.();
   }, []);
 
   // Direct connections WITH their edge semantics (IM-28): every neighbour

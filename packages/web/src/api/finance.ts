@@ -121,10 +121,46 @@ export const markOccurrencePaid = async (id: number, expenseId?: number): Promis
  *  the caller's refresh is the correct UI outcome either way. */
 export const skipOccurrence = (id: number) => send<{ ok: boolean; alreadyResolved?: boolean; budget: BudgetSummary }>(`/bills/occurrence/${id}/skip`, "POST");
 
-export interface IncomeInput { date: string; netCents: number; grossCents?: number; taxCents?: number; hours?: number; platform?: string }
-export interface ExpenseInput { date: string; amountCents: number; category: string; direction?: ExpenseDirection; merchant?: string }
-export const addIncome = (i: IncomeInput) => send<{ income: FinIncome; duplicate: boolean; budget: BudgetSummary }>("/income", "POST", i);
-export const addExpense = (e: ExpenseInput) => send<{ expense: FinExpense; duplicate: boolean; budget: BudgetSummary }>("/expense", "POST", e);
+export interface IncomeInput { date: string; netCents: number; grossCents?: number; taxCents?: number; hours?: number; platform?: string; idempotencyKey?: string }
+export interface ExpenseInput { date: string; amountCents: number; category: string; direction?: ExpenseDirection; merchant?: string; idempotencyKey?: string }
+
+/** DATA-6: per-attempt idempotency keys for income/expense creation.
+ *  A key is minted per attempt and REUSED when the same payload is
+ *  re-sent after a failed/ambiguous attempt (send() returned null — the
+ *  server may still have committed), so a retry returns the original
+ *  entry instead of posting it twice. A successful send clears the key,
+ *  so a genuinely separate identical entry mints a fresh one. */
+function newAttemptKey(): string {
+  // randomUUID exists only on secure origins; a plain-http LAN address needs the fallback.
+  return typeof crypto !== "undefined" && crypto.randomUUID
+    ? crypto.randomUUID()
+    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`;
+}
+const pendingAttemptKeys = new Map<string, string>();
+function attemptKeyFor(kind: string, payload: unknown): string {
+  const cacheKey = `${kind}:${JSON.stringify(payload)}`;
+  const existing = pendingAttemptKeys.get(cacheKey);
+  if (existing) return existing;
+  const key = newAttemptKey();
+  pendingAttemptKeys.set(cacheKey, key);
+  return key;
+}
+function clearAttemptKey(kind: string, payload: unknown): void {
+  pendingAttemptKeys.delete(`${kind}:${JSON.stringify(payload)}`);
+}
+
+export const addIncome = async (i: IncomeInput) => {
+  const idempotencyKey = i.idempotencyKey ?? attemptKeyFor("income", i);
+  const out = await send<{ income: FinIncome; duplicate: boolean; budget: BudgetSummary }>("/income", "POST", { ...i, idempotencyKey });
+  if (out) clearAttemptKey("income", i);
+  return out;
+};
+export const addExpense = async (e: ExpenseInput) => {
+  const idempotencyKey = e.idempotencyKey ?? attemptKeyFor("expense", e);
+  const out = await send<{ expense: FinExpense; duplicate: boolean; budget: BudgetSummary }>("/expense", "POST", { ...e, idempotencyKey });
+  if (out) clearAttemptKey("expense", e);
+  return out;
+};
 
 // ---- History: list + edit + delete recorded transactions ----
 export const listIncome = () => getJson<FinIncome[]>("/income");

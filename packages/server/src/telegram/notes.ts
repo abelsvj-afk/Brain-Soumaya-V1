@@ -34,13 +34,13 @@ import { linkCognitiveAnchor } from "../analysis/cognitive.js";
  * 3. When NO draft is active, this module never touches a message:
  *    handleNoteAppend returns null and the bot's normal path runs.
  *
- * Bounds & expiry:
+ * Bounds:
  * - At most NOTE_MAX_PARTS parts and NOTE_MAX_CHARS total characters per
  *   note. An append that would cross a bound is refused (draft kept open,
  *   nothing appended) with a message naming the limit.
- * - A draft idle for more than NOTE_IDLE_EXPIRY_MS (24h, elapsed time —
- *   never calendar-day math) is stale: on the next contact it is discarded
- *   and the user is warned (see expireStaleDraft).
+ * - A draft NEVER expires (PURP-5): it persists until the user sends it
+ *   with /done or explicitly discards it with /cancel. Idleness is not a
+ *   reason to throw away dictated words.
  */
 
 // ---------------------------------------------------------------------------
@@ -51,8 +51,6 @@ import { linkCognitiveAnchor } from "../analysis/cognitive.js";
 export const NOTE_MAX_PARTS = 50;
 /** Max total characters in one note (parts plus the "\n" joins). */
 export const NOTE_MAX_CHARS = 20_000;
-/** Idle expiry: a draft untouched for 24h is discarded on next contact. */
-export const NOTE_IDLE_EXPIRY_MS = 24 * 60 * 60 * 1000;
 /** Node label = first non-empty line, truncated to this many characters. */
 export const NOTE_LABEL_MAX_CHARS = 80;
 
@@ -60,42 +58,6 @@ export const NOTE_LABEL_MAX_CHARS = 80;
 const PART_SEPARATOR = "\n";
 
 const iso = (nowMs: number): string => new Date(nowMs).toISOString();
-
-function isExpired(draft: TelegramNoteDraft, nowMs: number): boolean {
-  const updated = Date.parse(draft.updatedAt);
-  if (Number.isNaN(updated)) return false; // unparseable clock: never eat a note on a guess
-  return nowMs - updated > NOTE_IDLE_EXPIRY_MS;
-}
-
-/**
- * Discard a stale (24h-idle) draft, if one exists. Returns the discarded
- * draft so the caller can warn the user; null when there was nothing stale.
- * The bot calls this on every linked update BEFORE dispatch, so the warning
- * rides the next contact whatever that contact turns out to be (a fresh
- * /note, a /done, or a normal chat message — which then flows on normally,
- * since the draft is gone).
- */
-export function expireStaleDraft(
-  handle: DbHandle,
-  spaceId: string,
-  chatId: number,
-  nowMs: number,
-): TelegramNoteDraft | null {
-  const repo = new TelegramNoteDraftsRepo(handle);
-  const draft = repo.get(spaceId, chatId);
-  if (!draft || !isExpired(draft, nowMs)) return null;
-  repo.remove(spaceId, chatId);
-  return draft;
-}
-
-/** The user-facing warning for a draft discarded by expireStaleDraft. */
-export function expiredDraftWarning(draft: TelegramNoteDraft): string {
-  return (
-    `⌛ Your unfinished note from earlier was discarded — it sat untouched for over 24 hours ` +
-    `(${draft.partCount} part${draft.partCount === 1 ? "" : "s"}, ${draft.text.length} characters). ` +
-    `Send /note to start a fresh one.`
-  );
-}
 
 // ---------------------------------------------------------------------------
 // Verbatim save
@@ -337,12 +299,9 @@ export async function handleNoteCommand(
 ): Promise<string | null> {
   if (!isNoteCommand(trimmedText)) return null;
   const repo = new TelegramNoteDraftsRepo(ctx.handle);
-  // A stale draft never answers a command as if it were live (the bot's
-  // per-update expiry pass normally discards + warns first; this keeps
-  // direct callers honest too).
-  const existing = repo.get(spaceId, chatId);
-  if (existing && isExpired(existing, nowMs)) repo.remove(spaceId, chatId);
-  const draft = existing && !isExpired(existing, nowMs) ? existing : undefined;
+  // PURP-5: a draft is live however long it has sat idle — it ends only
+  // via /done (saved) or /cancel (explicitly discarded) below.
+  const draft = repo.get(spaceId, chatId);
 
   if (trimmedText === "/cancel") {
     if (!draft) return "No note in progress — nothing to discard.";
@@ -376,7 +335,7 @@ export async function handleNoteCommand(
       `📝 A note is already in progress (${statusText(draft)}). ` +
       `Keep sending to add to it, /done to save it, /cancel to discard it. ` +
       `Typed messages only — voice notes can't join a note yet. ` +
-      `If you leave it untouched for 24 hours, the draft is discarded.`
+      `It stays open until you save or discard it — there's no time limit.`
     );
   }
   // Fix round 4 (§18.2): the initial part is the RAW text after the token
@@ -392,8 +351,8 @@ export async function handleNoteCommand(
   }
   const started = repo.insert(spaceId, chatId, initial, trimmedInitial ? 1 : 0, iso(nowMs));
   return trimmedInitial
-    ? `📝 Note started — part 1 saved (${statusText(started)}). Keep sending, /done to save, /cancel to discard. Typed messages only — voice notes can't join a note yet. If you leave the draft untouched for 24 hours, it's discarded.`
-    : "📝 Note started — send your note in as many messages as you like; I'll keep every word exactly as sent. Typed messages only — voice notes can't join a note yet. /done saves it, /cancel discards it. If you leave the draft untouched for 24 hours, it's discarded.";
+    ? `📝 Note started — part 1 saved (${statusText(started)}). Keep sending, /done to save, /cancel to discard. Typed messages only — voice notes can't join a note yet. It stays open until you save or discard it — there's no time limit.`
+    : "📝 Note started — send your note in as many messages as you like; I'll keep every word exactly as sent. Typed messages only — voice notes can't join a note yet. /done saves it, /cancel discards it. It stays open until you save or discard it — there's no time limit.";
 }
 
 // ---------------------------------------------------------------------------
@@ -424,10 +383,6 @@ export async function handleNoteAppend(
   const repo = new TelegramNoteDraftsRepo(ctx.handle);
   const draft = repo.get(spaceId, chatId);
   if (!draft) return null; // no draft: note code must not touch the message
-  if (isExpired(draft, nowMs)) {
-    repo.remove(spaceId, chatId);
-    return expiredDraftWarning(draft);
-  }
   if (draft.partCount >= NOTE_MAX_PARTS) {
     return (
       `📝 This note is full — it already has the maximum ${NOTE_MAX_PARTS} parts ` +

@@ -2260,6 +2260,31 @@ export function migrateSchema(sqlite: RawDb): void {
       sqlite.exec(`UPDATE ${table} SET balance_applied_at = created_at WHERE balance_applied_at IS NULL`);
     }
   }
+  // DATA-6: idempotency keys on manual income/expense — migrateSchema-only
+  // PRAGMA-guarded ALTERs, same v252 rule as the settlement marker above.
+  // A re-sent create carrying a key the space already used returns the
+  // original row instead of posting (and balance-adjusting) a second time.
+  // UNIQUE(space_id, idempotency_key): NULL keys never conflict in SQLite.
+  for (const table of ["fin_income", "fin_expense"] as const) {
+    const finIdemCols = sqlite.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+    if (finIdemCols.length > 0 && !finIdemCols.some((c) => c.name === "idempotency_key")) {
+      sqlite.exec(`ALTER TABLE ${table} ADD COLUMN idempotency_key TEXT`);
+    }
+    if (finIdemCols.length > 0) {
+      sqlite.exec(`CREATE UNIQUE INDEX IF NOT EXISTS ${table}_idem_idx ON ${table}(space_id, idempotency_key)`);
+    }
+  }
+  // DATA-7: idempotency key on garden tends — same migrate-only pattern.
+  // A retried tend carrying the same key returns the original tend record
+  // instead of creating a second memory / tend record / fuel claim.
+  const gardenTendCols = sqlite.prepare(`PRAGMA table_info(garden_tends)`).all() as { name: string }[];
+  if (gardenTendCols.length > 0 && !gardenTendCols.some((c) => c.name === "idempotency_key")) {
+    sqlite.exec(`ALTER TABLE garden_tends ADD COLUMN idempotency_key TEXT`);
+  }
+  if (gardenTendCols.length > 0) {
+    sqlite.exec(`CREATE UNIQUE INDEX IF NOT EXISTS garden_tends_idem_idx ON garden_tends(space_id, idempotency_key)`);
+  }
+
 
   // Verbatim-Recall V1 Source Layer (design note Rev 1-3, sections
   // 18.2-18.3). New tables via CREATE TABLE IF NOT EXISTS with DDL

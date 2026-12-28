@@ -125,21 +125,14 @@ export function stepIdeas(ctx: AppContext, spaceId: string): IdeasStep {
       // Keep the better-supported idea; fold the other into it.
       const keepId = supportCount(ctx, spaceId, idea.id) >= supportCount(ctx, spaceId, other.id) ? idea.id : other.id;
       const dropId = keepId === idea.id ? other.id : idea.id;
-      // Redirect the dropped idea's supporting memories onto the survivor.
-      const backers = s
-        .prepare(`SELECT source FROM edges WHERE space_id = ? AND target = ? AND relationship = 'supports'`)
-        .all(spaceId, dropId) as { source: number }[];
-      for (const b of backers) {
-        const dup = s
-          .prepare(`SELECT 1 FROM edges WHERE space_id = ? AND source = ? AND target = ? AND relationship = 'supports'`)
-          .get(spaceId, b.source, keepId);
-        if (!dup) {
-          s.prepare(
-            `INSERT INTO edges (space_id, source, target, relationship, weight) VALUES (?, ?, ?, 'supports', 0.7)`,
-          ).run(spaceId, b.source, keepId);
-        }
-      }
-      repo.delete(dropId); // removes the dropped idea + its now-redundant edges
+      // DATA-1: use the SAME lossless path as the manual merge — union the
+      // dropped idea's content/aliases into the survivor, re-point EVERY edge
+      // (not just incoming 'supports'), then SOFT-delete the dropped idea so
+      // its words stay recoverable. Never hard-delete here.
+      const folded = foldIdeaIntoSurvivor(s, spaceId, keepId, dropId);
+      if (!folded) continue;
+      ftsUpsert(s, keepId, folded.keepLabel, folded.mergedContent);
+      repo.softDelete(dropId, keepId);
       gone.add(dropId);
       step.merged++;
       try {
@@ -381,22 +374,30 @@ export async function splitIdeaManual(
   return { newId: branch.id, moved };
 }
 
-/** User-triggered merge of two ideas: dropId folds into keepId. See block above. */
-export async function mergeIdeasManual(
-  ctx: AppContext,
+/**
+ * The ONE lossless idea-merge path (DATA-1): fold dropId into keepId inside a
+ * single transaction — union content (dropped text appended when not already
+ * present) and aliases (dropped label kept as an alias), re-point EVERY edge
+ * touching the dropped idea at the survivor (exact duplicates skipped, never
+ * doubled; pair/self edges subsumed). The caller soft-deletes the dropped idea
+ * and refreshes search presence. Returns null when either idea is missing.
+ * Shared by the manual merge and the automatic stepIdeas merge so the two can
+ * never drift apart again.
+ */
+function foldIdeaIntoSurvivor(
+  s: AppContext["handle"]["sqlite"],
   spaceId: string,
   keepId: number,
   dropId: number,
-): Promise<boolean> {
-  if (keepId === dropId) return false;
-  const s = ctx.handle.sqlite;
+): { keepLabel: string; dropLabel: string; mergedContent: string } | null {
+  if (keepId === dropId) return null;
   const read = (nid: number) =>
     s
       .prepare(`SELECT label, content, aliases FROM nodes WHERE id = ? AND space_id = ? AND deleted_at IS NULL AND kind = 'idea'`)
       .get(nid, spaceId) as { label: string; content: string; aliases: string | null } | undefined;
   const keep = read(keepId);
   const drop = read(dropId);
-  if (!keep || !drop) return false;
+  if (!keep || !drop) return null;
 
   const parseAliases = (raw: string | null): string[] => {
     if (!raw) return [];
@@ -445,6 +446,23 @@ export async function mergeIdeasManual(
     );
   });
   tx();
+  return { keepLabel: keep.label, dropLabel: drop.label, mergedContent };
+}
+
+/** User-triggered merge of two ideas: dropId folds into keepId. See block above. */
+export async function mergeIdeasManual(
+  ctx: AppContext,
+  spaceId: string,
+  keepId: number,
+  dropId: number,
+): Promise<boolean> {
+  if (keepId === dropId) return false;
+  const s = ctx.handle.sqlite;
+  const folded = foldIdeaIntoSurvivor(s, spaceId, keepId, dropId);
+  if (!folded) return false;
+  const keep = { label: folded.keepLabel };
+  const drop = { label: folded.dropLabel };
+  const mergedContent = folded.mergedContent;
 
   // Refresh the survivor's search/vector presence for its grown content, exactly
   // like updateCognitive does after an edit (no gravity re-link — the union above

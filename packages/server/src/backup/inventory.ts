@@ -274,6 +274,10 @@ export const BACKUP_TABLE_INVENTORY: Readonly<Record<string, BackupTableClass>> 
   // ── Game progress (all MAY-BE-EMPTY: progress state, counted always) ─
   codex_discoveries: "may-be-empty",
   codex_claims: "may-be-empty",
+  // CONT-9 (pitfall Part A): the per-space server record for achievement /
+  // Codex progress counters + the earned set — INCLUDED because exclusion
+  // would silently drop the player's progress on a restore.
+  space_progress: "may-be-empty",
   // v6: the Relics program's 12 tables — all INCLUDED + MAY-BE-EMPTY
   // (see the header's v6 note). Four of them (relic_holdings,
   // relic_returns, relic_copies, relic_copy_events) are the tables v4

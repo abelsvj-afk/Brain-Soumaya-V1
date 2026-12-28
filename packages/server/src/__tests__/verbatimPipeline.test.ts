@@ -431,16 +431,25 @@ describe("ingest route wiring (action branch + document import)", () => {
     const expRes = await fetch(`${base}/api/graph/export`, { headers: { "x-space-id": spaceId } });
     const payload = (await expRes.json()) as { version?: number; sources?: unknown[] };
     expect(payload.version).toBe(2);
-    // Restore into the same space would collide on ids; use a fresh space.
-    const auth2 = await fetch(`${base}/api/space/auth`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ gamerTag: "v1restore", passcode: "secret123", name: "v1restore" }),
-    });
-    const space2 = ((await auth2.json()) as { id: string }).id;
+    // DATA-8 (pitfall Part A): restore is refused unless the target is the
+    // export's own space AND empty — the sanctioned flow is
+    // export -> wipe -> restore into the same space. Empty the shared
+    // space's graph content (FK checks off for the wipe, back on after).
+    const emptySharedSpace = () => {
+      const sqlite = actx.handle.sqlite;
+      sqlite.exec("PRAGMA foreign_keys = OFF");
+      try {
+        for (const t of ["edges", "knowledge_chunks", "sources", "nodes"]) {
+          sqlite.prepare(`DELETE FROM ${t} WHERE space_id = ?`).run(spaceId);
+        }
+      } finally {
+        sqlite.exec("PRAGMA foreign_keys = ON");
+      }
+    };
+    emptySharedSpace();
     const okRes = await fetch(`${base}/api/graph/restore`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "x-space-id": space2 },
+      headers: { "Content-Type": "application/json", "x-space-id": spaceId },
       body: JSON.stringify(payload),
     });
     expect(okRes.status).toBe(200);
@@ -449,15 +458,10 @@ describe("ingest route wiring (action branch + document import)", () => {
 
     const tampered = JSON.parse(JSON.stringify(payload));
     tampered.sources[0].rawBytesBase64 = Buffer.from("forged words").toString("base64");
-    const auth3 = await fetch(`${base}/api/space/auth`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ gamerTag: "v1restore2", passcode: "secret123", name: "v1restore2" }),
-    });
-    const space3 = ((await auth3.json()) as { id: string }).id;
+    emptySharedSpace();
     const badRes = await fetch(`${base}/api/graph/restore`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "x-space-id": space3 },
+      headers: { "Content-Type": "application/json", "x-space-id": spaceId },
       body: JSON.stringify(tampered),
     });
     expect(badRes.status).toBe(422);

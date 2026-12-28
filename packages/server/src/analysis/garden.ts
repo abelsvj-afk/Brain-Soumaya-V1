@@ -75,6 +75,10 @@ export interface TendInput {
   targetId?: number;
   /** The affirmation judgment (mode "affirm"): true = changed since. */
   changed?: boolean;
+  /** DATA-7: client-generated per-attempt key. A retry with the same key
+   *  returns the original tend's result — no second node/edge/tend record,
+   *  no second fuel claim. */
+  idempotencyKey?: string;
 }
 
 export type TendResult =
@@ -88,6 +92,9 @@ export type TendResult =
       edgeId?: number;
       /** True when the link already existed — warmed and recorded, paid 0. */
       alreadyLinked?: boolean;
+      /** DATA-7: true when this result is the replay of an earlier tend
+       *  carrying the same idempotency key (nothing was written again). */
+      idempotentReplay?: boolean;
     }
   | { ok: false; error: string };
 
@@ -268,10 +275,65 @@ function findEdgeId(h: DbHandle, spaceId: string, a: number, b: number): number 
   return row?.id ?? null;
 }
 
+interface StoredTendRow {
+  id: number;
+  nodeId: number;
+  kind: string;
+  targetNodeId: number | null;
+  edgeId: number | null;
+  changed: number | null;
+  createdAt: string;
+}
+
+/** DATA-7: the tend previously recorded under this idempotency key, if any. */
+function findTendByKey(h: DbHandle, spaceId: string, key: string): StoredTendRow | null {
+  const r = h.sqlite
+    .prepare(
+      `SELECT id, node_id AS nodeId, kind, target_node_id AS targetNodeId,
+              edge_id AS edgeId, changed, created_at AS createdAt
+         FROM garden_tends WHERE space_id = ? AND idempotency_key = ? LIMIT 1`,
+    )
+    .get(spaceId, key) as StoredTendRow | undefined;
+  return r ?? null;
+}
+
+/** DATA-7: rebuild the original tend's result for a replayed key — reads
+ *  only; fuelEarned is 0 because this call earned (and wrote) nothing. */
+function replayTendResult(h: DbHandle, spaceId: string, stored: StoredTendRow): TendResult {
+  const node = new NodesRepo(h, spaceId).getById(stored.nodeId);
+  if (!node) return { ok: false, error: "not_found" };
+  return {
+    ok: true,
+    node,
+    tend: {
+      id: stored.id,
+      nodeId: stored.nodeId,
+      kind: stored.kind as TendKind,
+      targetNodeId: stored.targetNodeId,
+      edgeId: stored.edgeId,
+      changed: stored.changed === null ? null : stored.changed !== 0,
+      createdAt: stored.createdAt,
+    },
+    fuelEarned: 0,
+    fuel: new EconomyRepo(h, spaceId).get(),
+    newNodeId: stored.kind === "line" ? (stored.targetNodeId ?? undefined) : undefined,
+    edgeId: stored.edgeId ?? undefined,
+    alreadyLinked: false,
+    idempotentReplay: true,
+  };
+}
+
 /**
  * Perform one tend. Brain change first, record second, fuel last — so a
  * tend that changes the brain is never lost to a fuel failure, and fuel
  * is never paid for a tend that didn't happen.
+ *
+ * DATA-7: the only await (the line embedding) happens BEFORE any write;
+ * every write — node, edge, warm, tend record, fuel claim + add, agent
+ * log — then runs inside ONE transaction, so a failure mid-tend leaves
+ * no partial state. With an idempotency key, the key is re-checked
+ * inside that transaction and the tend record carries it under a
+ * UNIQUE(space_id, idempotency_key) index.
  */
 export async function tendGardenPlot(
   ctx: AppContext,
@@ -283,80 +345,111 @@ export async function tendGardenPlot(
   const node = nodes.getById(input.nodeId);
   if (!node) return { ok: false, error: "not_found" };
 
-  const econ = new EconomyRepo(h, spaceId);
-  let newNodeId: number | undefined;
-  let edgeId: number | undefined;
-  let alreadyLinked = false;
-  let earns = false;
+  // DATA-7: a retry carrying an already-used key returns the original
+  // tend's result without writing anything again.
+  if (input.idempotencyKey) {
+    const prior = findTendByKey(h, spaceId, input.idempotencyKey);
+    if (prior) return replayTendResult(h, spaceId, prior);
+  }
 
+  // Phase 1 — validation and the one awaited step (embedding a line).
+  // No writes happen in this phase.
+  let lineVec: Float32Array | undefined;
+  let lineLabel: string | undefined;
+  let lineText: string | undefined;
   if (input.mode === "line") {
     const text = (input.text ?? "").trim();
     if (!text) return { ok: false, error: "text_required" };
     if (text.length > 2000) return { ok: false, error: "text_too_long" };
-    const vec = await ctx.embeddings.embed(text);
-    const label = text.split(/\s+/).slice(0, 6).join(" ") || "A line added while tending";
-    const created = nodes.create(
-      { label, type: "daily", content: text, importance: 0.5 },
-      vec,
-    );
-    newNodeId = created.id;
-    const edge = new EdgesRepo(h, spaceId).create({
-      source: created.id,
-      target: input.nodeId,
-      relationship: "relates_to",
-      weight: 0.85,
-    });
-    edgeId = edge.id;
-    earns = true;
+    lineVec = await ctx.embeddings.embed(text);
+    lineLabel = text.split(/\s+/).slice(0, 6).join(" ") || "A line added while tending";
+    lineText = text;
   } else if (input.mode === "link") {
     const targetId = input.targetId;
     if (targetId === undefined || !Number.isInteger(targetId)) return { ok: false, error: "target_required" };
     if (targetId === input.nodeId) return { ok: false, error: "same_node" };
     if (!nodes.getById(targetId)) return { ok: false, error: "target_not_found" };
-    const existing = findEdgeId(h, spaceId, input.nodeId, targetId);
-    if (existing !== null) {
-      // Already linked: the tend still warms and is recorded, but no new
-      // edge exists, so no fuel — paying for a link that changed nothing
-      // would be a relink farm.
-      edgeId = existing;
-      alreadyLinked = true;
-    } else {
+  } else if (input.mode === "affirm") {
+    if (typeof input.changed !== "boolean") return { ok: false, error: "changed_required" };
+  } else if (input.mode !== "visit") {
+    return { ok: false, error: "bad_mode" };
+  }
+
+  // Phase 2 — every write in one transaction.
+  const runWrites = h.sqlite.transaction((): TendResult => {
+    // Re-check the key inside the transaction: a same-key tend that
+    // committed since the phase-1 check replays instead of duplicating.
+    if (input.idempotencyKey) {
+      const prior = findTendByKey(h, spaceId, input.idempotencyKey);
+      if (prior) return replayTendResult(h, spaceId, prior);
+    }
+    const econ = new EconomyRepo(h, spaceId);
+    let newNodeId: number | undefined;
+    let edgeId: number | undefined;
+    let alreadyLinked = false;
+    let earns = false;
+
+    if (input.mode === "line") {
+      // Phase 1 guarantees these for mode "line" (it returns early
+      // otherwise); the guard re-states that for the compiler.
+      if (!lineVec || lineLabel === undefined || lineText === undefined) {
+        return { ok: false, error: "text_required" };
+      }
+      const created = nodes.create(
+        { label: lineLabel, type: "daily", content: lineText, importance: 0.5 },
+        lineVec,
+      );
+      newNodeId = created.id;
       const edge = new EdgesRepo(h, spaceId).create({
-        source: input.nodeId,
-        target: targetId,
+        source: created.id,
+        target: input.nodeId,
         relationship: "relates_to",
         weight: 0.85,
       });
       edgeId = edge.id;
       earns = true;
+    } else if (input.mode === "link") {
+      const targetId = input.targetId!;
+      const existing = findEdgeId(h, spaceId, input.nodeId, targetId);
+      if (existing !== null) {
+        // Already linked: the tend still warms and is recorded, but no new
+        // edge exists, so no fuel — paying for a link that changed nothing
+        // would be a relink farm.
+        edgeId = existing;
+        alreadyLinked = true;
+      } else {
+        const edge = new EdgesRepo(h, spaceId).create({
+          source: input.nodeId,
+          target: targetId,
+          relationship: "relates_to",
+          weight: 0.85,
+        });
+        edgeId = edge.id;
+        earns = true;
+      }
+    } else if (input.mode === "affirm") {
+      earns = true;
     }
-  } else if (input.mode === "affirm") {
-    if (typeof input.changed !== "boolean") return { ok: false, error: "changed_required" };
-    earns = true;
-  } else if (input.mode === "visit") {
-    earns = false;
-  } else {
-    return { ok: false, error: "bad_mode" };
-  }
 
-  // Warm the plot: the existing tend primitive (also clears a Recall
-  // nudge snooze, REG-198 — the user followed the nudge by visiting).
-  nodes.tend(input.nodeId);
+    // Warm the plot: the existing tend primitive (also clears a Recall
+    // nudge snooze, REG-198 — the user followed the nudge by visiting).
+    nodes.tend(input.nodeId);
 
-  // The durable record.
-  const inserted = h.sqlite
-    .prepare(
-      `INSERT INTO garden_tends (space_id, node_id, kind, target_node_id, edge_id, changed)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-    )
-    .run(
-      spaceId,
-      input.nodeId,
-      input.mode,
-      input.mode === "line" ? (newNodeId ?? null) : input.mode === "link" ? (input.targetId ?? null) : null,
-      edgeId ?? null,
-      input.mode === "affirm" ? (input.changed ? 1 : 0) : null,
-    );
+    // The durable record (carries the DATA-7 idempotency key when sent).
+    const inserted = h.sqlite
+      .prepare(
+        `INSERT INTO garden_tends (space_id, node_id, kind, target_node_id, edge_id, changed, idempotency_key)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        spaceId,
+        input.nodeId,
+        input.mode,
+        input.mode === "line" ? (newNodeId ?? null) : input.mode === "link" ? (input.targetId ?? null) : null,
+        edgeId ?? null,
+        input.mode === "affirm" ? (input.changed ? 1 : 0) : null,
+        input.idempotencyKey ?? null,
+      );
   const tend: GardenTendRecord = {
     id: Number(inserted.lastInsertRowid),
     nodeId: input.nodeId,
@@ -393,6 +486,8 @@ export async function tendGardenPlot(
       JSON.stringify({ nodeId: input.nodeId, kind: input.mode, newNodeId: newNodeId ?? null, edgeId: edgeId ?? null }),
     );
 
-  const updated = nodes.getById(input.nodeId) ?? node;
-  return { ok: true, node: updated, tend, fuelEarned, fuel, newNodeId, edgeId, alreadyLinked };
+    const updated = nodes.getById(input.nodeId) ?? node;
+    return { ok: true, node: updated, tend, fuelEarned, fuel, newNodeId, edgeId, alreadyLinked };
+  });
+  return runWrites();
 }

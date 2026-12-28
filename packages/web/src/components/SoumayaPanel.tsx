@@ -26,6 +26,7 @@ import {
   commissionWarm,
 } from "../api/client.js";
 import { pushToast } from "./Toasts.js";
+import { incrementStat } from "../lib/progressSync.js";
 import { SoumayaEye } from "./SoumayaEye.js";
 import {
   constellationCells,
@@ -540,8 +541,8 @@ export function SoumayaPanel({
                   pushToast(`Soumaya warmed ${r.warmed} cold memories (−${r.cost}⛽) ✦`, "🔥", 4500);
                   try {
                     const sid = localStorage.getItem("brain.spaceId") || "default";
-                    const key = `stat.commissions.${sid}`;
-                    localStorage.setItem(key, String((parseInt(localStorage.getItem(key) || "0", 10) || 0) + 1));
+                    // CONT-9: write-through increment — local cache + server record.
+                    incrementStat("commissions", sid, 1);
                   } catch { /* ignore */ }
                   window.dispatchEvent(new Event("brain-memory-added")); // refresh fuel + galaxy + achievements
                 } else {

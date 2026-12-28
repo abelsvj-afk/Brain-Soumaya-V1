@@ -338,36 +338,38 @@ describe("TG-06 command failures are answered, never silent", () => {
 });
 
 // ---------------------------------------------------------------------------
-// TG-09 — the 24-hour note-draft lifetime is disclosed up front
+// TG-09 — the note-draft lifetime is disclosed up front. PURP-5 (pitfall
+// Part A) removed the 24-hour idle expiry entirely: drafts now persist
+// until sent or discarded, and the copy discloses exactly that.
 // ---------------------------------------------------------------------------
 
 describe("TG-09 note draft lifetime disclosure", () => {
-  it("/note start message states the 24-hour lifetime", async () => {
+  it("/note start message states there is no time limit", async () => {
     await linkChat(51);
     await handleTelegramUpdate(ctx, update(51, "/note"), send);
-    expect(outbox.at(-1)!.text).toMatch(/24 hours/);
+    expect(outbox.at(-1)!.text).toMatch(/no time limit/);
   });
 
-  it("/note start with a first part also states the lifetime", async () => {
+  it("/note start with a first part also states there is no time limit", async () => {
     await linkChat(52);
     await handleTelegramUpdate(ctx, update(52, "/note first part here"), send);
-    expect(outbox.at(-1)!.text).toMatch(/24 hours/);
+    expect(outbox.at(-1)!.text).toMatch(/no time limit/);
   });
 
-  it("the already-in-progress (resume) message states the lifetime", async () => {
+  it("the already-in-progress (resume) message states there is no time limit", async () => {
     await linkChat(53);
     await handleTelegramUpdate(ctx, update(53, "/note"), send);
     await handleTelegramUpdate(ctx, update(53, "/note"), send);
     expect(outbox.at(-1)!.text).toMatch(/already in progress/i);
-    expect(outbox.at(-1)!.text).toMatch(/24 hours/);
+    expect(outbox.at(-1)!.text).toMatch(/no time limit/);
   });
 
-  it("HELP's /note line states the lifetime", async () => {
+  it("HELP's /note line states there is no time limit", async () => {
     await handleTelegramUpdate(ctx, update(54, "/help"), send);
     const help = outbox.at(-1)!.text;
     const noteLine = help.split("\n").find((l) => l.includes("/note"));
     expect(noteLine).toBeDefined();
-    expect(noteLine).toMatch(/24 hours/);
+    expect(noteLine).toMatch(/no time limit/);
   });
 });
 

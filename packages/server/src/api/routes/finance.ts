@@ -63,6 +63,9 @@ const IncomeBody = z
     taxCents: posCents.optional(),
     hours: z.number().nonnegative().max(1000).optional(),
     platform: z.string().trim().max(60).optional(),
+    // DATA-6: per-attempt idempotency key (mirrors ingest's key) — a
+    // re-send with the same key returns the original entry, unadjusted.
+    idempotencyKey: z.string().min(1).max(200).optional(),
   })
   .strict();
 
@@ -73,6 +76,7 @@ const ExpenseBody = z
     category: z.string().trim().min(1).max(40),
     direction: z.enum(["out", "in"]).optional(),
     merchant: z.string().trim().max(80).optional(),
+    idempotencyKey: z.string().min(1).max(200).optional(),
   })
   .strict();
 
@@ -286,10 +290,17 @@ export function financeRoutes(ctx: AppContext): Router {
     if (!p.success) return bad(res, "Invalid income", p.error.issues);
     const spaceId = spaceOf(res);
     const inc = new FinIncomeRepo(ctx.handle, spaceId);
+    // DATA-6: a re-send carrying an already-used key returns the original
+    // entry — no second row, no second balance adjustment.
+    if (p.data.idempotencyKey) {
+      const prior = inc.findByIdempotencyKey(p.data.idempotencyKey);
+      if (prior) return res.json({ income: prior, duplicate: true, idempotentReplay: true, budget: getBudgetSummary(ctx.handle, spaceId) });
+    }
     const duplicate = inc.findDuplicate(p.data.date, p.data.netCents);
     // ADR-019 §3.6/§4: row + marker + balance adjustment in one
     // transaction via the settlement helper (future-dated = scheduled,
     // no adjustment) — never a separate, separately-failable adjust.
+    // The helper re-checks the key inside that transaction (DATA-6).
     const income = createIncomeEntry(ctx.handle, spaceId, p.data);
     res.json({ income, duplicate: !!duplicate, budget: getBudgetSummary(ctx.handle, spaceId) });
   });
@@ -298,6 +309,11 @@ export function financeRoutes(ctx: AppContext): Router {
     if (!p.success) return bad(res, "Invalid expense", p.error.issues);
     const spaceId = spaceOf(res);
     const exp = new FinExpenseRepo(ctx.handle, spaceId);
+    // DATA-6: idempotent replay — see the income route above.
+    if (p.data.idempotencyKey) {
+      const prior = exp.findByIdempotencyKey(p.data.idempotencyKey);
+      if (prior) return res.json({ expense: prior, duplicate: true, idempotentReplay: true, budget: getBudgetSummary(ctx.handle, spaceId) });
+    }
     const duplicate = exp.findDuplicate(p.data.date, p.data.amountCents, p.data.merchant ?? null);
     const expense = createExpenseEntry(ctx.handle, spaceId, p.data);
     res.json({ expense, duplicate: !!duplicate, budget: getBudgetSummary(ctx.handle, spaceId) });

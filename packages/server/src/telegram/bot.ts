@@ -26,7 +26,7 @@ import {
   resolveReplyDeps,
   type TelegramReplyDeps,
 } from "./voiceReply.js";
-import { expireStaleDraft, expiredDraftWarning, handleNoteAppend, handleNoteCommand, stripCommandBody } from "./notes.js";
+import { handleNoteAppend, handleNoteCommand, stripCommandBody } from "./notes.js";
 import { TelegramNoteDraftsRepo } from "../repositories/telegramNoteDrafts.repo.js";
 import { chunkTelegramText } from "./chunking.js";
 import { NotificationsRepo } from "../repositories/notifications.repo.js";
@@ -286,7 +286,7 @@ const HELP =
   "Then, any time:\n" +
   "• Send me anything and I'll answer from your memories (with what I drew on).\n" +
   "• /log <thought> — save a new memory; I'll tell you what landed.\n" +
-  "• /note — start an open-ended note: keep sending, every word is kept exactly as sent; /done saves it into your brain, /cancel discards it. Typed messages only — voice notes can't join a note yet. A draft left untouched for 24 hours is discarded.\n" +
+  "• /note — start an open-ended note: keep sending, every word is kept exactly as sent; /done saves it into your brain, /cancel discards it. Typed messages only — voice notes can't join a note yet. A draft stays open until you save or discard it — there's no time limit.\n" +
   "• /digest — get today's digest now (I also send it once a day on my own).\n" +
   "• /digest 07:00 — change when the daily digest arrives.\n" +
   "• /quiet 21:00 04:30 — set quiet hours (I won't ping you then unless it's urgent).\n" +
@@ -564,13 +564,9 @@ export async function handleTelegramUpdate(
   // otherwise this binds `new DbSpeechCache(handle, spaceId)`.
   const scopedReplyDeps = resolveReplyDeps(ctx.handle, { ...replyDeps, spaceId });
 
-  // Note expiry (Phase 3): a draft idle >24h is discarded on next contact,
-  // whatever this message turns out to be — warn first, then let the message
-  // flow on normally (the draft is gone, so nothing below can append to it).
-  const staleNote = expireStaleDraft(ctx.handle, spaceId, chatId, Date.now());
-  if (staleNote) {
-    await send(chatId, expiredDraftWarning(staleNote));
-  }
+  // PURP-5: note drafts never expire — there is deliberately no idle
+  // sweep here. A draft ends only when the user sends it (/done) or
+  // explicitly discards it (/cancel).
 
   // Phase D call sites — the logic lives in voiceReply.ts.
   if (isVoiceMessage) {
