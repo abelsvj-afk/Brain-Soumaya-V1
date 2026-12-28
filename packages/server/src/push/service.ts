@@ -12,6 +12,7 @@
  */
 
 import webpush from "web-push";
+import { createPinnedHttpsAgent, resolvePublicPushEndpoint } from "./endpoint.js";
 import type { DbHandle } from "../db/client.js";
 import { PushSubscriptionsRepo, type PushSubscriptionRow } from "../repositories/pushSubscriptions.repo.js";
 
@@ -54,8 +55,17 @@ export interface PushTarget {
 export type PushSender = (target: PushTarget, payloadJson: string, config: VapidConfig) => Promise<void>;
 
 const defaultSender: PushSender = async (target, payloadJson, config) => {
-  webpush.setVapidDetails(config.subject, config.publicKey, config.privateKey);
-  await webpush.sendNotification(target, payloadJson);
+  // Resolve and reject non-public addresses at send time, then pin the
+  // validated address in the HTTPS agent to prevent DNS-rebinding between
+  // validation and connection. web-push 3.6.7 accepts a custom https.Agent.
+  const resolved = await resolvePublicPushEndpoint(target.endpoint);
+  const agent = createPinnedHttpsAgent(resolved);
+  try {
+    webpush.setVapidDetails(config.subject, config.publicKey, config.privateKey);
+    await webpush.sendNotification(target, payloadJson, { agent, timeout: 10_000 });
+  } finally {
+    agent.destroy();
+  }
 };
 
 /** HTTP status carried by a web-push failure, when there is one. */
@@ -115,7 +125,7 @@ export async function sendPushToSpace(
       if (sc === 404 || sc === 410) {
         // Gone for good — the browser unsubscribed or the subscription
         // expired. Prune so we never pay for this endpoint again.
-        repo.deleteByEndpoint(sub.endpoint, { scopedToSpace: false });
+        repo.deleteByEndpoint(sub.endpoint);
         pruned++;
       } else {
         failed++;
