@@ -15,6 +15,39 @@ treated as gone.
 `packages/server/src/backup/reconcile.ts` (tier-3 identity + ledger
 reconciliation). Tests: `packages/server/src/__tests__/g0BackupRestore.test.ts`.
 
+## Drill on Railway (written from the code and Railway's docs — not yet run)
+
+Uses a throwaway project, so production is never touched. The restore runs in the service's start command, before the
+app starts, so there is no running app to stop.
+
+**First, on the live app:** Settings → the backup panel (owner's brain only) should show a recent successful backup.
+If it shows none, fix that before drilling. Have the offline copy of `BACKUP_ENCRYPTION_KEY` to hand.
+
+1. In Cloudflare R2, create a **read-only** API token for the `soumaya-backups` bucket only.
+2. In Railway, create a **new project** with a service from this repository (branch `main`). Do **not** duplicate the
+   production service: copied Telegram variables would take over the live bot.
+3. Add a volume to the service, mounted at `/data`.
+4. Set these variables, and no others:
+   - `BACKUP_ENCRYPTION_KEY` — from the **offline copy**, not copied from production
+   - `BACKUP_R2_ENDPOINT`, `BACKUP_R2_BUCKET` — same as production
+   - `BACKUP_R2_ACCESS_KEY_ID`, `BACKUP_R2_SECRET_ACCESS_KEY` — the new read-only token
+   - `DB_PATH=/data/brain.db`, `AUTONOMY=off`, `BACKUP_SCHEDULER=off`
+   - `OWNER_SPACE_IDS` — same as production, only if you want the owner-only panels
+5. Set the service's **custom start command** (Settings → Deploy) to:
+
+   ```
+   /bin/sh -c "npx tsx packages/server/src/backup/restore-cli.ts --target /data/brain.db --operator drill && exec npx tsx packages/server/src/index.ts"
+   ```
+
+6. Deploy, and read the deploy logs. Pass = the report says `"outcome": "restored"` with all three reconciliation
+   tiers ok, followed by `[server] listening`. A `"failed"` report names the stage (table below).
+7. Generate a domain for the service, sign in with your usual brain name and passcode, and check that the galaxy and
+   your recent memories are there, and that chat answers with a citation.
+8. Record the backup id, date and result. Then delete the scratch project and revoke the read-only token.
+
+**Real loss on production:** the same start command restores into the live volume. Remove it **as soon as** the restore
+succeeds — left in place, every restart restores again and replaces anything written since.
+
 ## When to use this
 
 - **Drill** (proving the backup works): target a scratch app, never
