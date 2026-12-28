@@ -2440,6 +2440,7 @@ export default function App() {
       <Graph3D
         ref={graphRef}
         data={view}
+        shipTowed={!!scout.view?.out}
         onFirstFrame={() => {
           clearGalaxyStuck();
           setLoaded(true);

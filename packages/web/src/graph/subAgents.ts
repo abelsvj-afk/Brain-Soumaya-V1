@@ -93,7 +93,9 @@ export interface SubAgentHazard {
 
 export interface SubAgentSystem {
   group: THREE.Group;
-  update: (dt: number, nodes: any[], hazard?: SubAgentHazard, leaderPos?: THREE.Vector3 | null) => void;
+  update: (dt: number, nodes: any[], hazard?: SubAgentHazard, leaderPos?: THREE.Vector3 | null, towing?: boolean) => void;
+  /** Scout, Defender and Escort: the three that tow her ship while she is out. */
+  haulers: () => THREE.Object3D[];
   getStatus: () => SubAgentStatus[];
   /** Followable craft (visible only), the Escort first — powers the fleet focus button. */
   getCraft: () => Array<{ id: SubAgentId; object: THREE.Object3D }>;
@@ -239,12 +241,14 @@ export function makeSubAgents(): SubAgentSystem {
     return [...memories].sort((a, b) => hubWeight(b) - hubWeight(a))[0];
   };
 
-  const update = (dt: number, nodes: any[], hazard?: SubAgentHazard, leaderPos?: THREE.Vector3 | null) => {
+  let hauling = false;
+  const update = (dt: number, nodes: any[], hazard?: SubAgentHazard, leaderPos?: THREE.Vector3 | null, towing = false) => {
     try {
+      hauling = towing;
       // Escort: hold a gentle formation off Soumaya's wing (she commands it directly).
       escortActive = !!leaderPos;
       escort.visible = escortActive;
-      if (leaderPos) {
+      if (leaderPos && !towing) {
         escortAngle += dt * 0.6;
         const aim = new THREE.Vector3(
           leaderPos.x + Math.cos(escortAngle) * 26,
@@ -263,7 +267,8 @@ export function makeSubAgents(): SubAgentSystem {
         cachedCooling = [...cachedMemories].sort((a, b) => entropyOf(b) - entropyOf(a));
       }
       const memories = cachedMemories;
-      for (const u of units) {
+      // While towing, the tow rig flies these; only the tenders keep their rounds.
+      for (const u of towing ? [] : units) {
         u.retarget -= dt;
         if (u.retarget <= 0) {
           const t = chooseTarget(u.id, memories);
@@ -353,8 +358,8 @@ export function makeSubAgents(): SubAgentSystem {
   const getStatus = (): SubAgentStatus[] => {
     const base = units.map((u) => ({
       id: u.id,
-      active: u.craft.visible && u.target != null,
-      detail: u.status,
+      active: hauling || (u.craft.visible && u.target != null),
+      detail: hauling ? "Towing her ship" : u.status,
       targetLabel: u.targetLabel,
       // IM-19 fix: u.target IS the numeric id — reading `.id` off it always
       // yielded null, so fleet statuses never carried a fly-to target id.
@@ -372,7 +377,7 @@ export function makeSubAgents(): SubAgentSystem {
     base.push({
       id: "escort",
       active: escortActive,
-      detail: escortActive ? "Flying escort on Soumaya" : "Awaiting the flagship",
+      detail: hauling ? "Towing her ship" : escortActive ? "Flying escort on Soumaya" : "Awaiting the flagship",
       targetLabel: null,
       targetId: null,
     });
@@ -389,5 +394,5 @@ export function makeSubAgents(): SubAgentSystem {
     return out;
   };
 
-  return { group, update, getStatus, getCraft };
+  return { group, update, getStatus, getCraft, haulers: () => [scout, defender, escort] };
 }

@@ -98,6 +98,7 @@ import { createGalaxyDrifters, type GalaxyDrifters } from "./galaxyDrifters.js";
 import { isNodeProcessing, logVisits } from "../api/client.js";
 import { makeSatellites, type SatelliteSystem } from "./satellites.js";
 import { makeTaskSatellites, type TaskSatellites } from "./taskSatellites.js";
+import { makeTowRig, type TowParts } from "./towRig.js";
 import { makeSubAgents, type SubAgentSystem, type SubAgentHazard } from "./subAgents.js";
 import type { SceneIdentity } from "./sceneIdentity.js";
 import { BG, colorForType, EMOTION_RGB, emotionKind } from "./theme.js";
@@ -193,6 +194,8 @@ interface Props {
   bottomInset?: boolean;
   /** Show the floating "current task" label above Soumaya's ship. */
   showShipTask?: boolean;
+  /** Her scout is out: the fleet tows the ship she left. */
+  shipTowed?: boolean;
   /** Progression flight-speed multiplier for Soumaya (~1.0 → ~1.9). */
   pilotSpeed?: number;
   /** True when the initial API fetch of the real galaxy is done. */
@@ -227,6 +230,7 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
     bottomInset,
     showShipTask,
     pilotSpeed,
+    shipTowed,
     loaded,
     onFirstFrame,
     onFuelBurn,
@@ -679,6 +683,9 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
     pilotSpeedRef.current = pilotSpeed ?? 1;
     soumayaHandleRef.current?.setPilotSpeed?.(pilotSpeed ?? 1);
   }, [pilotSpeed]);
+  useEffect(() => {
+    shipTowedRef.current = !!shipTowed;
+  }, [shipTowed]);
 
   // Hangar customization states and refs
   const fig1GroupRef = useRef<THREE.Group | null>(null);
@@ -989,6 +996,7 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
   // are pending.
   const hadPendingBeaconsRef = useRef(false);
   const subAgentsRef = useRef<SubAgentSystem | null>(null);
+  const shipTowedRef = useRef(false);
   const visitorsRef = useRef<VisitorSystem | null>(null);
   const visFollowIndexRef = useRef(0);
   const fleetFollowIndexRef = useRef(0);
@@ -1327,6 +1335,7 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
   let satellites: SatelliteSystem | null = null;
   let taskSatellites: TaskSatellites | null = null; // IM-140a: completed-task satellites
   let subAgents: SubAgentSystem | null = null;
+  let towRig: ReturnType<typeof makeTowRig> | null = null;
 
   // Adaptive graphics: the central config decides how heavy we render (Graph3D
   // never decides itself). Weak devices get fewer stars, no bloom, a capped pixel
@@ -1617,6 +1626,8 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
       scene.add(taskSatellites.group);
       subAgents = makeSubAgents();
       subAgentsRef.current = subAgents;
+      towRig = makeTowRig();
+      scene.add(towRig.object);
       scene.add(subAgents.group);
       // Galaxy Performance Isolation Mode: AUXILIARY OBJECTS off — just hides the
       // already-created groups (not disposed, not removed from the scene, no data/
@@ -2244,7 +2255,7 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
           }),
         };
       }
-      subAgents?.update(dt, workNodes, subAgentHazard, soumayaPos);
+      subAgents?.update(dt, workNodes, subAgentHazard, soumayaPos, towRig?.isTowing() ?? false);
       // Drifters fear/hate the beacons: hand the visitor system the live hazard set.
       visitors?.update(
         dt,
@@ -3043,8 +3054,12 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
         const stationP = stationObjRef.current
           ? stationObjRef.current.getWorldPosition(stationWorldScratch2)
           : null;
+        const tow: TowParts | null = subAgents
+          ? { ship: soumaya.object, haulers: subAgents.haulers(), coldEngines: soumaya.setColdEngines }
+          : null;
+        const shipDt = towRig ? towRig.before(tow, dt, calmMotionRef.current) : dt;
         soumaya.update(
-          dt,
+          shipDt,
           workNodes,
           d.links as any[],
           (x: number, y: number, z: number, type: string, nodeId: number | undefined) => {
@@ -3062,6 +3077,7 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
             } else {
               burstsRef.current?.spawn(x, y, z, type);
             }
+            towRig?.errand({ x, y, z });
             // Nerve firing: when she tends a memory, pulse signal down its synapses.
             if (nodeId != null) fireAlongNode(nodeId);
           },
@@ -3077,6 +3093,7 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
           fuelRef.current,
           controls?.target,
         );
+        towRig?.after(tow, dt, shipTowedRef.current, calmMotionRef.current);
 
         // Engine audio level = focus-on-her × how fast she's moving. You hear her
         // thrusters when you're watching her fly; near-silence otherwise.
