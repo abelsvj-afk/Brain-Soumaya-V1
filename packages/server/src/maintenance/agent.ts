@@ -694,11 +694,13 @@ export async function executeJob(
       if (center) {
         const neighbors = ctx.handle.sqlite
           .prepare(
-            `SELECT n.id, n.label, n.content FROM nodes n
-             JOIN edges e ON (e.source = n.id OR e.target = n.id)
-             WHERE n.space_id = ? AND (e.source = ? OR e.target = ?) AND n.id != ? LIMIT 5`,
+            `SELECT n.id, n.label, n.content
+             FROM edges e
+             JOIN nodes n ON n.id = CASE WHEN e.source = ? THEN e.target ELSE e.source END
+               AND n.space_id = e.space_id AND n.deleted_at IS NULL AND n.superseded_at IS NULL
+             WHERE e.space_id = ? AND (e.source = ? OR e.target = ?) AND n.id != ? LIMIT 5`,
           )
-          .all(spaceId, center.id, center.id, center.id) as { id: number; label: string; content: string }[];
+          .all(center.id, spaceId, center.id, center.id, center.id) as { id: number; label: string; content: string }[];
         const vibe = await ctx.llm.summarizeSector(
           [center, ...neighbors].map((n) => ({ label: n.label, content: n.content })),
         );
