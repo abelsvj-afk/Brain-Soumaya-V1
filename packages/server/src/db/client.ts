@@ -55,6 +55,33 @@ export function installEdgeGuards(sqlite: RawDb): void {
 }
 
 /**
+ * SQLite's default UNIQUE(gamer_tag) is case-sensitive, while login is
+ * case-insensitive. These guards make the repository's login identity rule a
+ * database invariant too, including direct SQL writers.
+ */
+export function installSpaceAuthGuards(sqlite: RawDb): void {
+  sqlite.exec(`
+    CREATE TRIGGER IF NOT EXISTS spaces_gamer_tag_nocase_insert_guard
+    BEFORE INSERT ON spaces
+    WHEN EXISTS (
+      SELECT 1 FROM spaces WHERE lower(gamer_tag) = lower(NEW.gamer_tag)
+    )
+    BEGIN
+      SELECT RAISE(ABORT, 'gamer tag already exists (case-insensitive)');
+    END;
+    CREATE TRIGGER IF NOT EXISTS spaces_gamer_tag_nocase_update_guard
+    BEFORE UPDATE OF gamer_tag ON spaces
+    WHEN EXISTS (
+      SELECT 1 FROM spaces
+      WHERE id != OLD.id AND lower(gamer_tag) = lower(NEW.gamer_tag)
+    )
+    BEGIN
+      SELECT RAISE(ABORT, 'gamer tag already exists (case-insensitive)');
+    END;
+  `);
+}
+
+/**
  * W3 Design Amendment 1 §2 (owner-approved): extend the
  * user_model.invalid_reason CHECK from five values to seven, adding
  * 'stated_conflict' (decision-table cell 7) and 'evidence_forgotten'
@@ -2735,6 +2762,7 @@ export function createDb(path: string = process.env.DB_PATH ?? "./brain.db"): Db
   bootstrapSchema(sqlite);
   migrateSchema(sqlite);
   installEdgeGuards(sqlite);
+  installSpaceAuthGuards(sqlite);
   bootstrapVec(sqlite);
   bootstrapFts(sqlite);
   const db = drizzle(sqlite, { schema });
