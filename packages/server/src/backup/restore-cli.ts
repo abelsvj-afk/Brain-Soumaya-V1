@@ -4,7 +4,7 @@
  *
  * The runnable form of the §8 procedure. Run it with the target app
  * STOPPED (it swaps the database file; a running server would keep
- * the old file open). On a Fly machine, from /app:
+ * the old file open). From /app (on Railway, see the runbook's drill section):
  *
  *   npx tsx packages/server/src/backup/restore-cli.ts --preflight
  *   npx tsx packages/server/src/backup/restore-cli.ts [--backup <id>] \
