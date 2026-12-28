@@ -465,7 +465,12 @@ export function linkCognitiveAnchor(
   // Total-degree guard: if this anchor already holds MAX_ANCHOR_LINKS supporters, stop
   // auto-gathering. Prevents a slow accretion of dozens of links across autonomy runs.
   const existing = (
-    s.prepare(`SELECT COUNT(*) AS n FROM edges WHERE space_id = ? AND target = ? AND relationship = 'supports'`).get(spaceId, anchorId) as { n: number }
+    s.prepare(
+      `SELECT COUNT(*) AS n FROM edges e
+       JOIN nodes source ON source.id = e.source AND source.space_id = e.space_id AND source.deleted_at IS NULL
+       JOIN nodes target ON target.id = e.target AND target.space_id = e.space_id AND target.deleted_at IS NULL
+       WHERE e.space_id = ? AND e.target = ? AND e.relationship = 'supports'`,
+    ).get(spaceId, anchorId) as { n: number }
   ).n;
   if (existing >= MAX_ANCHOR_LINKS) return 0;
   const remaining = MAX_ANCHOR_LINKS - existing; // total this call may add across both passes
