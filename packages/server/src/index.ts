@@ -5,6 +5,7 @@ import { setTelegramWebhook, sendDailyDigests, tgSend, createTelegramSpaceSender
 import { runToolRouter } from "./agent/tools/router.js";
 import { createPolicyNotify, sweepNotifications } from "./agent/notify/boundary.js";
 import { runEternityContact } from "./npcs/eternityContact.js";
+import { runProactiveVoice } from "./proactive/proactive.js";
 import { getDayScript } from "./npcs/dailyScript.js";
 import { createEternityVoice } from "./npcs/eternityVoiceProvider.js";
 import { sweepPendingPushes } from "./push/outbox.js";
@@ -196,6 +197,14 @@ setInterval(() => {
           if (contact.sent) console.log(`[eternity] ${spaceId.slice(0, 8)}: ${contact.sent} (${contact.reason})`);
         } catch (err) {
           console.error("[eternity] contact error:", err);
+        }
+        // Soumaya's proactive voice: notices something worth sharing once per day
+        // during the morning window and sends it via Telegram.
+        try {
+          const proactive = await runProactiveVoice(ctx.handle, spaceId, ctx.llm, notify);
+          if (proactive.sent) console.log(`[proactive] ${spaceId.slice(0, 8)}: sent`);
+        } catch (err) {
+          console.error("[proactive] error:", err);
         }
         const results = await runToolRouter(ctx, spaceId, { notify });
         const acted = results.filter((r) => r.ok).length;

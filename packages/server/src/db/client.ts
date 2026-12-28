@@ -2669,6 +2669,18 @@ export function migrateSchema(sqlite: RawDb): void {
       closed_day TEXT,
       updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
     );
+    -- Soumaya's proactive voice memory: one row per brain per day.
+    -- observations = what was noticed (always set, even on SILENCE).
+    -- sent_message = the message sent via Telegram, or NULL if silent.
+    CREATE TABLE IF NOT EXISTS proactive_memory (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      space_id TEXT NOT NULL,
+      run_date TEXT NOT NULL,
+      observations TEXT NOT NULL,
+      sent_message TEXT,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE(space_id, run_date)
+    );
   `);
 }
 
