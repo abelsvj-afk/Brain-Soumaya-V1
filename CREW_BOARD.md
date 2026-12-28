@@ -85,6 +85,11 @@ backups stop restoring (proven live, twice).
     relies on scout-spec review amendment 1 ("downtime leaves no hole"). My recommendation: A2 reads the stored record
     (`listEvents`), gaps and all, so it can never tell of a meeting the record lacks; a one-paragraph spec change.
     A2 build not started; waiting on the owner.
+  - 2026-12-28 6:05 AM (Claude, NPC mind): A2 BUILT per the owner's downtime ruling, pushed to
+    `claude/happy-rubin-uffh7y` (eae6a67a); no PR yet. Reads `listEvents` as stored, visited worlds only; talk gains
+    "Seen anything lately?" and a returning greeting. Gate: typecheck 0, server 3347/3347, web 3143/3143, shared
+    130/130, web build clean. No table, no backup version. Waiting on the owner: approval of the 13 drafted greetings
+    (E3), and whether to open the PR.
 - **Claude — scout:** travel, scale, screen, and map zoom all in main.
 - **Claude — backup test flake (2026-12-28, 5:12 AM):** DONE, PR #195 merged into main
   (`390a005`) at the owner's direct request in that session. Test-only: the fresh-backup status
