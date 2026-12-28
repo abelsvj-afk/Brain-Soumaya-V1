@@ -11,6 +11,7 @@ beforeEach(() => {
   localStorage.clear();
   vi.spyOn(api, "getStoryBook").mockResolvedValue({ finds: [], links: [], notes: [] });
   vi.spyOn(api, "getStoryRoads").mockResolvedValue([]);
+  vi.spyOn(npcApi, "getNpcMind").mockResolvedValue(null);
 });
 afterEach(cleanup);
 
@@ -243,5 +244,76 @@ describe("What they learn about you (npc-mind spec)", () => {
       vis.mockRestore();
       vi.useRealTimers();
     }
+  });
+
+  describe("what they've seen and heard (npc-mind A2)", () => {
+    const now = Date.now();
+    const mind = (over: Partial<import("@brain/shared").NpcMindView> = {}): import("@brain/shared").NpcMindView => ({
+      npcId: "hesk",
+      kind: "cast",
+      intention: null,
+      witnessed: [{ text: "I ran into Wim Ostler at the Ring. We talked a while.", at: new Date(now - 60_000).toISOString(), via: [] }],
+      passedOn: [{ text: "Pell says Tamsin and the Keeper met at the Field.", at: new Date(now - 120_000).toISOString(), via: ["pell"] }],
+      knowsYou: [],
+      eventsAvailable: true,
+      ...over,
+    });
+
+    it("tells one thing per ask, newest first, in words, then says there's nothing new", async () => {
+      vi.spyOn(npcApi, "getNpcMind").mockResolvedValue(mind());
+      const { container } = render(<NpcTalk npc="hesk" world="great-station" meetings={3} onClose={() => {}} />);
+      const ask = await screen.findByText("Seen anything lately?");
+      fireEvent.click(ask);
+      expect(screen.getByText(/I ran into Wim Ostler at the Ring\. We talked a while\. That was earlier today\./)).toBeTruthy();
+      fireEvent.click(screen.getByText("Seen anything lately?"));
+      expect(screen.getByText(/Pell says Tamsin and the Keeper met at the Field\./)).toBeTruthy();
+      fireEvent.click(screen.getByText("Seen anything lately?"));
+      expect(screen.getByText(/Nothing new since we spoke\./)).toBeTruthy();
+      expect(container.textContent ?? "").not.toMatch(/\d/);
+    });
+
+    it("offers no such choice when they know nothing, or when the server can't be reached", async () => {
+      const spy = vi.spyOn(npcApi, "getNpcMind").mockResolvedValue(mind({ witnessed: [], passedOn: [] }));
+      render(<NpcTalk npc="hesk" world="great-station" meetings={3} onClose={() => {}} />);
+      await waitFor(() => expect(spy).toHaveBeenCalled());
+      expect(screen.queryByText("Seen anything lately?")).toBeNull();
+      cleanup();
+      vi.spyOn(npcApi, "getNpcMind").mockResolvedValue(null);
+      render(<NpcTalk npc="hesk" world="great-station" meetings={3} onClose={() => {}} />);
+      await waitFor(() => expect(screen.getByText("Who are you?")).toBeTruthy());
+      expect(screen.queryByText("Seen anything lately?")).toBeNull();
+    });
+
+    it("greets you as known when the server remembers an earlier day and this device doesn't", async () => {
+      const returning = NPC_TALK_BY_ID.get("hesk")!.returning[0];
+      vi.spyOn(npcApi, "getNpcMind").mockResolvedValue(mind({ knowsYou: [{ kind: "met", key: "2026-01-01", createdAt: "2026-01-01T09:00:00Z" }] }));
+      render(<NpcTalk npc="hesk" world="great-station" meetings={1} onClose={() => {}} />);
+      expect(await screen.findByText(`“${returning}”`)).toBeTruthy();
+      cleanup();
+      // A second earlier day known: the next line in the rotation.
+      vi.spyOn(npcApi, "getNpcMind").mockResolvedValue(
+        mind({ knowsYou: ["2026-01-01", "2026-01-02"].map((key) => ({ kind: "met" as const, key, createdAt: `${key}T09:00:00Z` })) }),
+      );
+      render(<NpcTalk npc="hesk" world="great-station" meetings={1} onClose={() => {}} />);
+      expect(await screen.findByText(`“${NPC_TALK_BY_ID.get("hesk")!.returning[1]}”`)).toBeTruthy();
+    });
+
+    it("keeps the first-meeting introduction when only today is known, and never interrupts a choice already made", async () => {
+      const intro = (await import("@brain/shared")).castMember("hesk")!.intro;
+      const today = new Date().toISOString().slice(0, 10);
+      const spy = vi.spyOn(npcApi, "getNpcMind").mockResolvedValue(mind({ knowsYou: [{ kind: "met", key: today, createdAt: new Date().toISOString() }] }));
+      render(<NpcTalk npc="hesk" world="great-station" meetings={1} onClose={() => {}} />);
+      await waitFor(() => expect(spy).toHaveBeenCalled());
+      expect(screen.getByText(`“${intro}”`)).toBeTruthy();
+      cleanup();
+      let release: (v: import("@brain/shared").NpcMindView) => void = () => {};
+      vi.spyOn(npcApi, "getNpcMind").mockReturnValue(new Promise((r) => (release = r)));
+      render(<NpcTalk npc="hesk" world="great-station" meetings={1} onClose={() => {}} />);
+      fireEvent.click(screen.getByText("What do you do?"));
+      const job = NPC_TALK_BY_ID.get("hesk")!.job;
+      release(mind({ knowsYou: [{ kind: "met", key: "2026-01-01", createdAt: "2026-01-01T09:00:00Z" }] }));
+      await waitFor(() => expect(screen.getByText(`“${job}”`)).toBeTruthy());
+      expect(screen.queryByText(`“${NPC_TALK_BY_ID.get("hesk")!.returning[0]}”`)).toBeNull();
+    });
   });
 });

@@ -7,7 +7,9 @@ import { HashEmbeddingProvider } from "../embeddings/hash.js";
 import { HeuristicProvider } from "../llm/heuristic.js";
 import { EMBED_DIM } from "../db/vec.js";
 import { CaptainRepo } from "../captains/repo.js";
-import { NPC_TALK_BY_ID, isAskableKey, mindKindOf, type NpcMindView } from "@brain/shared";
+import { NPC_TALK_BY_ID, isAskableKey, mindKindOf, type Happening, type NpcMindView } from "@brain/shared";
+import { npcMind } from "./mind.js";
+import { recordHappening } from "../worlds/worldEvents.js";
 
 /**
  * NPC mind, Part A1 (docs/specs/npc-mind-foundation-2026-12-28.md): the per-brain "knows you" store and the read door.
@@ -110,9 +112,55 @@ describe("NPC mind", () => {
     }
   });
 
-  it("the cast says its world lists are not known yet instead of guessing", async () => {
+  it("with no world history on record the cast knows nothing, and says the lists are real (A2)", async () => {
     const m = await mind("hesk", a);
-    expect(m).toMatchObject({ intention: null, witnessed: [], passedOn: [], eventsAvailable: false });
+    expect(m).toMatchObject({ intention: null, witnessed: [], passedOn: [], eventsAvailable: true });
+  });
+
+  describe("A2: the cast tells what the stored record holds (docs/specs/npc-mind-a2-2026-12-28.md)", () => {
+    const DAY = 24 * 60 * 60_000;
+    const T0 = Date.parse("2026-11-01T00:00:00Z");
+    const meet = (atMs: number, x: string, y: string, world = "great-station"): Happening => {
+      const actors = [x, y].sort() as [string, string];
+      return { kind: "meeting", world, slotStartMs: atMs, actors, form: "discuss", placeId: null, key: `meeting|${world}|${atMs}|${actors.join("+")}` };
+    };
+    const visit = (space: string, world: string) =>
+      ctx.handle.sqlite
+        .prepare(`INSERT INTO travel_journeys (id, space_id, client_key, kind, origin, destination, state, cancel_deadline) VALUES (?, ?, ?, 'drift', 'home', ?, 'arrived', ?)`)
+        .run(`j-${space}-${world}`, space, `k-${world}`, world, new Date(T0).toISOString());
+    let c: string;
+    const now = T0 + 9 * DAY;
+    beforeAll(async () => {
+      c = await auth("mind-c");
+      // A record start, Wim and Pell's earlier meeting (not notable), then Hesk and Wim after a long gap (notable), and Wim
+      // passing it on to Pell.
+      for (const h of [meet(T0, "keeper", "tamsin"), meet(T0 + 5 * DAY, "pell", "wim"), meet(T0 + 8 * DAY, "hesk", "wim"), meet(T0 + 8 * DAY + 1800_000, "pell", "wim")])
+        recordHappening(ctx.handle, c, h);
+    });
+
+    it("tells nothing from a world this brain has never visited", () => {
+      expect(npcMind(ctx.handle, c, "hesk", now).witnessed).toEqual([]);
+      expect(npcMind(ctx.handle, c, "pell", now).passedOn).toEqual([]);
+    });
+
+    it("once visited: who was there tells it, and who heard names the teller", () => {
+      visit(c, "great-station");
+      expect(npcMind(ctx.handle, c, "hesk", now).witnessed.map((i) => i.text)).toEqual(["I ran into Wim Ostler at the Great Station. We talked a while."]);
+      const pell = npcMind(ctx.handle, c, "pell", now).passedOn;
+      expect(pell.map((i) => [i.text, i.via])).toEqual([["Wim Ostler told me about running into Hesk at the Great Station.", ["wim"]]]);
+      expect(pell[0]!.at).toBe(new Date(T0 + 8 * DAY).toISOString());
+    });
+
+    it("the record is per brain: another brain's cast knows none of it", () => {
+      visit(b, "great-station");
+      expect(npcMind(ctx.handle, b, "hesk", now).witnessed).toEqual([]);
+    });
+
+    it("forgets a week on, and a read writes nothing", () => {
+      const before = rowCounts();
+      expect(npcMind(ctx.handle, c, "hesk", T0 + 8 * DAY + 7 * DAY).witnessed).toEqual([]);
+      expect(rowCounts()).toEqual(before);
+    });
   });
 
   it("a captain tells what she lived and was told, but never her finds", async () => {
