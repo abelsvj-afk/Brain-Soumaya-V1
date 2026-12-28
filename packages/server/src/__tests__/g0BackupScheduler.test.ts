@@ -726,17 +726,67 @@ describe("buildBackupStatus (G0-AC-11)", () => {
   });
 
   it("a fresh latest-good is not stale, and its age is a duration", async () => {
-    process.env.BACKUP_ENCRYPTION_KEY = TEST_KEY_B64;
-    const store = new InMemoryBackupStore();
-    const good = await runBackupPipeline(handle, { dir, trigger: "manual", store });
-    const promotedMs = Date.parse(good.attempt.promotedAt!);
-    const status = await buildBackupStatus(handle, {
-      store,
-      now: new Date(promotedMs + 1 * HOUR),
-    });
-    expect(status.latestGoodStale).toBe(false);
-    expect(status.latestGoodAgeMs).toBe(1 * HOUR);
-    expect(status.schedule.catchUpDue).toBe(false);
+    // Pin the wall clock (Date only — real timers/I/O keep running).
+    // On the real clock this was flaky: a backup taken 02:15–03:30 New
+    // York precedes that day's 03:30 slot, so an hour later the slot has
+    // passed uncovered and catch-up IS (correctly) due. Midday New York
+    // sits well clear of the slot, which is the case this test means.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-03-09T16:00:00.000Z")); // 12:00 EDT
+    try {
+      process.env.BACKUP_ENCRYPTION_KEY = TEST_KEY_B64;
+      const store = new InMemoryBackupStore();
+      const good = await runBackupPipeline(handle, { dir, trigger: "manual", store });
+      const promotedMs = Date.parse(good.attempt.promotedAt!);
+      const status = await buildBackupStatus(handle, {
+        store,
+        now: new Date(promotedMs + 1 * HOUR),
+      });
+      expect(status.latestGoodStale).toBe(false);
+      expect(status.latestGoodAgeMs).toBe(1 * HOUR);
+      expect(status.schedule.catchUpDue).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a latest-good taken just before the 03:30 slot makes catch-up due an hour later", async () => {
+    // The other side of the window the test above used to straddle by
+    // accident: the backup does not cover the slot that follows it.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-03-09T06:59:00.000Z")); // 02:59 EDT
+    try {
+      process.env.BACKUP_ENCRYPTION_KEY = TEST_KEY_B64;
+      const store = new InMemoryBackupStore();
+      const good = await runBackupPipeline(handle, { dir, trigger: "manual", store });
+      const promotedMs = Date.parse(good.attempt.promotedAt!);
+      const status = await buildBackupStatus(handle, {
+        store,
+        now: new Date(promotedMs + 1 * HOUR),
+      });
+      expect(status.latestGoodStale).toBe(false);
+      expect(status.schedule.catchUpDue).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a latest-good just over 24h old is stale", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-03-09T16:00:00.000Z"));
+    try {
+      process.env.BACKUP_ENCRYPTION_KEY = TEST_KEY_B64;
+      const store = new InMemoryBackupStore();
+      const good = await runBackupPipeline(handle, { dir, trigger: "manual", store });
+      const promotedMs = Date.parse(good.attempt.promotedAt!);
+      const status = await buildBackupStatus(handle, {
+        store,
+        now: new Date(promotedMs + 24 * HOUR + 1),
+      });
+      expect(status.latestGoodStale).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("a local-only attempt shows as verified-local + not-configured, never as latest-good", async () => {
