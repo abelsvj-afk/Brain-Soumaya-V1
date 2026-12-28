@@ -60,6 +60,7 @@ function pickCluster(ctx: AppContext, spaceId: string): Cluster | null {
       .prepare(
         `SELECT DISTINCT m.id FROM edges e
          JOIN nodes m ON m.id = CASE WHEN e.source = ? THEN e.target ELSE e.source END
+           AND m.space_id = e.space_id
          WHERE e.space_id = ? AND (e.source = ? OR e.target = ?)
            AND m.deleted_at IS NULL AND (m.kind IS NULL OR m.kind NOT IN ('action','moc','belief'))`,
       )
@@ -71,7 +72,7 @@ function pickCluster(ctx: AppContext, spaceId: string): Cluster | null {
     const existing = s
       .prepare(
         `SELECT b.id FROM nodes b
-         JOIN edges e ON e.source = b.id AND e.target = ?
+         JOIN edges e ON e.source = b.id AND e.target = ? AND e.space_id = b.space_id
          WHERE b.space_id = ? AND b.kind = 'belief' AND b.deleted_at IS NULL
            AND e.relationship = 'summarizes' LIMIT 1`,
       )
@@ -192,7 +193,7 @@ export async function applyBelief(
   const existing = ctx.handle.sqlite
     .prepare(
       `SELECT b.id FROM nodes b
-       JOIN edges e ON e.source = b.id AND e.target = ?
+       JOIN edges e ON e.source = b.id AND e.target = ? AND e.space_id = b.space_id
        WHERE b.space_id = ? AND b.kind = 'belief' AND b.deleted_at IS NULL
          AND b.content = ? AND e.relationship = 'summarizes' LIMIT 1`,
     )
