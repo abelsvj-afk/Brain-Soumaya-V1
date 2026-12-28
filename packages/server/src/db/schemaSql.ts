@@ -746,6 +746,26 @@ export const BOOTSTRAP_SQL = `
       updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
     );
 
+    -- World events (Slice 1, 2026-12-28): the server-authoritative world
+    -- history. Append-only by contract — the repo exposes inserts and reads
+    -- only; a correction is a new event, never a rewrite. dedupe_key makes
+    -- the autonomy-tick producer idempotent across restarts.
+    CREATE TABLE IF NOT EXISTS world_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      space_id TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      place_id TEXT,
+      world TEXT,
+      actors TEXT NOT NULL DEFAULT '[]',
+      payload TEXT NOT NULL DEFAULT '{}',
+      at_ms INTEGER NOT NULL,
+      dedupe_key TEXT,
+      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS world_events_dedupe ON world_events(space_id, dedupe_key) WHERE dedupe_key IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS world_events_space_at ON world_events(space_id, at_ms);
+    CREATE INDEX IF NOT EXISTS world_events_place ON world_events(space_id, place_id, at_ms);
+
     -- Server-backed Inbox notifications (IM-74). One row per real away-event
     -- (digest delivered, insight created, discovery charted, bill-risk warning).
     -- Retention (Q7 interim default): rows persist until the user clears them;

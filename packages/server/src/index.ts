@@ -21,6 +21,7 @@ import type { LlmJudge } from "./agent/userModel.js";
 import { stepUndertaking } from "./analysis/undertakings.js";
 import { applyCognitiveGravity } from "./analysis/cognitive.js";
 import { sweepWorldProposals } from "./worlds/mutation.js";
+import { runWorldEventsTick } from "./worlds/worldEvents.js";
 import { sweepApprovals } from "./agent/approvals.js";
 import { sweepDuplicates } from "./analysis/dedup.js";
 import { sweepWorkingMemory } from "./analysis/workingMemory.js";
@@ -303,6 +304,14 @@ if (process.env.AUTONOMY !== "off") {
           reconcileConstellations(ctx.handle, spaceId);
         } catch (e) {
           console.error("[autonomy] constellation reconcile failed:", e);
+        }
+        // World events (Slice 1): observe the current activity slot and
+        // record any derived happening. Free, deterministic, no LLM; only
+        // slots a live tick sees are ever recorded (downtime is a gap).
+        try {
+          runWorldEventsTick(ctx.handle, spaceId, Date.now());
+        } catch (e) {
+          console.error("[autonomy] world events tick failed:", e);
         }
         // Dream cycle (Level 2): once per SPACE-local day per brain, consolidate the densest
         // cluster into a durable belief. LLM when Research Mode + budget allow (counts

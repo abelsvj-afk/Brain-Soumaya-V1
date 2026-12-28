@@ -42,6 +42,7 @@ import { reviewRoutes } from "./routes/review.js";
 import { lensesRoutes } from "./routes/lenses.js";
 import { codexRoutes } from "./routes/codex.js";
 import { progressRoutes } from "./routes/progress.js";
+import { worldEventsRoutes } from "./routes/worldEvents.js";
 import { financeRoutes } from "./routes/finance.js";
 import { journeysRoutes } from "./routes/journeys.js";
 import { notificationRoutes } from "./routes/notifications.js";
@@ -196,6 +197,7 @@ export function createApp(ctx: AppContext): Express {
   app.use("/api/lenses", guard, lensesRoutes(ctx));
   app.use("/api/codex", guard, codexRoutes(ctx));
   app.use("/api/progress", guard, progressRoutes(ctx));
+  app.use("/api/world-events", guard, worldEventsRoutes(ctx));
   app.use("/api/finance", guard, financeRoutes(ctx));
   app.use("/api/journeys", guard, journeysRoutes(ctx));
   app.use("/api/investigate", guard, investigateRoutes(ctx));
