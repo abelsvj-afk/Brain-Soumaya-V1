@@ -81,13 +81,11 @@ export class PushSubscriptionsRepo {
    * prune dead endpoints (404/410 from the push service), where the row's
    * owning space is already known from listForSpace().
    */
-  deleteByEndpoint(endpoint: string, opts: { scopedToSpace?: boolean } = {}): boolean {
-    const scoped = opts.scopedToSpace ?? true;
-    const res = scoped
-      ? this.h.sqlite
-          .prepare(`DELETE FROM push_subscriptions WHERE endpoint = ? AND space_id = ?`)
-          .run(endpoint, this.spaceId)
-      : this.h.sqlite.prepare(`DELETE FROM push_subscriptions WHERE endpoint = ?`).run(endpoint);
+  /** Delete only this space's row; an endpoint may have been reassigned since it was read. */
+  deleteByEndpoint(endpoint: string): boolean {
+    const res = this.h.sqlite
+      .prepare(`DELETE FROM push_subscriptions WHERE endpoint = ? AND space_id = ?`)
+      .run(endpoint, this.spaceId);
     return res.changes > 0;
   }
 }
