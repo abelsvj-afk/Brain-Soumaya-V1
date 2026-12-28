@@ -47,7 +47,7 @@ Relevant commits:
 
 ### Remaining Telegram authentication work
 
-The direct `/link name passcode` flow still invokes `SpacesRepo.authOrCreate` from the webhook. The general API/IP limiter is not a durable per-chat/per-account failed-authentication policy. The next safe step is a persistent, transactionally updated attempt ledger with bounded retention and explicit retry-after behavior; avoid process-local Maps because the service may run multiple instances. The one-time-code replacement remains a separate design because it must coordinate web-session issuance, expiry, replay protection, and recovery.
+The direct `/link name passcode` flow still invokes `SpacesRepo.authOrCreate` from the webhook and still exposes a reusable passcode in Telegram chat history. The persistent per-private-chat attempt ledger described in the following section has since been implemented: reservations are transactionally recorded in SQLite before passcode verification, with bounded retention and retry-after behavior. This closes the per-chat failed-authentication gap, but it does not replace the reusable passcode with a one-time code. That replacement remains separate design work because it must coordinate web-session issuance, expiry, replay protection, and recovery.
 
 
 ## Persistent Telegram /link throttling — implemented, awaiting execution
