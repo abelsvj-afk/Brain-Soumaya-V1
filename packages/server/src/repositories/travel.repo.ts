@@ -892,7 +892,10 @@ export class TravelRepo implements JourneyBonusCreditor {
     const placeholders = [...personIds].map(() => "?").join(",");
     const edges = this.h.sqlite
       .prepare(
-        `SELECT source, target FROM edges WHERE space_id = ? AND (source IN (${placeholders}) OR target IN (${placeholders}))`,
+        `SELECT e.source, e.target FROM edges e
+         JOIN nodes src ON src.id = e.source AND src.space_id = e.space_id AND src.deleted_at IS NULL
+         JOIN nodes dst ON dst.id = e.target AND dst.space_id = e.space_id AND dst.deleted_at IS NULL
+         WHERE e.space_id = ? AND (e.source IN (${placeholders}) OR e.target IN (${placeholders}))`,
       )
       .all(this.spaceId, ...personIds, ...personIds) as { source: number; target: number }[];
     const memoryCounts = new Map<number, Set<number>>();
