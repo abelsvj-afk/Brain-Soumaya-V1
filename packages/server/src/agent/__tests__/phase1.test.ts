@@ -12,6 +12,7 @@ import { taskCreatorTool } from "../tools/taskCreator.js";
 import { captureMemoryTool } from "../tools/captureMemory.js";
 import { webLookupTool } from "../tools/webLookup.js";
 import { listNeighbors } from "../gameSessions.js";
+import { entityLookupTool } from "../tools/entityLookup.js";
 import { memorySearchTool } from "../tools/memorySearch.js";
 import { NodesRepo } from "../../repositories/nodes.repo.js";
 import { AGENT_TOOLS } from "../tools/registry.js";
@@ -102,6 +103,25 @@ describe("validateArgs", () => {
     expect(validateArgs(memorySearchTool, { query: "hello" }).ok).toBe(true);
     expect(validateArgs(memorySearchTool, { query: "hello", limit: 3 }).ok).toBe(true);
   });
+  it("entity_lookup never returns foreign endpoint labels from malformed edges", async () => {
+    const local = seedNode("local entity", "space-a");
+    const foreign = seedNode("PRIVATE FOREIGN ENTITY", "space-b");
+    handle.sqlite
+      .prepare(`INSERT INTO edges (space_id, source, target, relationship, weight) VALUES ('space-a', ?, ?, 'relates_to', 1)`)
+      .run(local, foreign);
+    handle.sqlite
+      .prepare(`INSERT INTO edges (space_id, source, target, relationship, weight) VALUES ('space-a', ?, ?, 'relates_to', 1)`)
+      .run(foreign, local);
+
+    const result = await entityLookupTool.run({ ...tc, spaceId: "space-a" }, { nodeId: local });
+    const message = result.message ?? "";
+    expect(result.ok).toBe(true);
+    expect(message).not.toContain("PRIVATE FOREIGN ENTITY");
+    expect(message).toContain("Outgoing connections (this node → others): none");
+    expect(message).toContain("Incoming connections (others → this node): none");
+    expect(result.summary).toContain("0 connection");
+  });
+
   it("game neighbors never expose foreign endpoint labels from malformed edges", () => {
     const local = seedNode("local person", "space-a");
     const foreign = seedNode("private foreign node", "space-b");
