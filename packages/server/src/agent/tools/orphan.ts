@@ -91,7 +91,12 @@ export const orphanTool: Tool = {
         `SELECT n.id, n.label FROM nodes n
          WHERE n.space_id = ? AND n.deleted_at IS NULL AND (n.kind IS NULL OR n.kind = 'memory')
            AND n.created_at <= ?
-           AND NOT EXISTS (SELECT 1 FROM edges e WHERE e.space_id = n.space_id AND (e.source = n.id OR e.target = n.id))
+           AND NOT EXISTS (
+                 SELECT 1 FROM edges e
+                 JOIN nodes other ON other.id = CASE WHEN e.source = n.id THEN e.target ELSE e.source END
+                   AND other.space_id = e.space_id AND other.deleted_at IS NULL AND other.superseded_at IS NULL
+                 WHERE e.space_id = n.space_id AND (e.source = n.id OR e.target = n.id)
+               )
          ORDER BY COALESCE(n.importance, 0) DESC, n.created_at ASC
          LIMIT 1`,
       )
@@ -114,7 +119,12 @@ export const orphanTool: Tool = {
           .prepare(
             `SELECT COUNT(*) AS c FROM nodes n
              WHERE n.space_id = ? AND n.deleted_at IS NULL AND (n.kind IS NULL OR n.kind = 'memory')
-               AND NOT EXISTS (SELECT 1 FROM edges e WHERE e.space_id = n.space_id AND (e.source = n.id OR e.target = n.id))`,
+               AND NOT EXISTS (
+                 SELECT 1 FROM edges e
+                 JOIN nodes other ON other.id = CASE WHEN e.source = n.id THEN e.target ELSE e.source END
+                   AND other.space_id = e.space_id AND other.deleted_at IS NULL AND other.superseded_at IS NULL
+                 WHERE e.space_id = n.space_id AND (e.source = n.id OR e.target = n.id)
+               )`,
           )
           .get(tc.spaceId) as { c: number }
       ).c;
@@ -131,7 +141,12 @@ export const orphanTool: Tool = {
           `SELECT n.id, n.label, n.created_at FROM nodes n
            WHERE n.space_id = ? AND n.deleted_at IS NULL AND (n.kind IS NULL OR n.kind = 'memory')
              AND n.created_at <= ?
-             AND NOT EXISTS (SELECT 1 FROM edges e WHERE e.space_id = n.space_id AND (e.source = n.id OR e.target = n.id))
+             AND NOT EXISTS (
+                 SELECT 1 FROM edges e
+                 JOIN nodes other ON other.id = CASE WHEN e.source = n.id THEN e.target ELSE e.source END
+                   AND other.space_id = e.space_id AND other.deleted_at IS NULL AND other.superseded_at IS NULL
+                 WHERE e.space_id = n.space_id AND (e.source = n.id OR e.target = n.id)
+               )
            ORDER BY COALESCE(n.importance, 0) DESC, n.created_at ASC
            LIMIT 1`,
         )
