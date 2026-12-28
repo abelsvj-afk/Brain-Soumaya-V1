@@ -107,6 +107,7 @@ export function isPublicIpAddress(address: string): boolean {
   // IETF protocol assignments (including documentation, benchmarking and
   // Teredo) and the deprecated 6to4 transition range are not push targets.
   if (ipv6InCidr(value, 0x20010000000000000000000000000000n, 23)) return false;
+  if (ipv6InCidr(value, 0x20010db8000000000000000000000000n, 32)) return false; // documentation
   if (ipv6InCidr(value, 0x20020000000000000000000000000000n, 16)) return false;
   return true;
 }
