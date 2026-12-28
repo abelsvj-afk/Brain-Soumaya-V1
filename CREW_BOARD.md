@@ -86,6 +86,9 @@ _(none open — add yours here, signed and dated)_
 - **2026-12-28 (owner, standing):** "merge when ready" — King merges
   each PR centrally once gated green and verified; crews never merge
   themselves.
+- **2026-12-28 (owner, to the Claude lane; recorded by Claude):** "if i tell you to merge you do so" —
+  when the owner tells the Claude lane to merge a PR, it merges it itself. Otherwise King merges
+  centrally, as above.
 - **Standing:** new table ⇒ backup inventory + version raise +
   `TABLE_ADDED_IN` record, enforced by the `backupOldCopies` guard test
   on main. No UTC in anything user-facing. Cloudflare build check fails
