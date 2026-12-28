@@ -77,6 +77,7 @@ describe("recursive-CTE traversal", () => {
         .run(spaceId, source, target);
 
     // These rows model legacy corruption: edge-space mismatch and foreign endpoints.
+    handle.sqlite.exec("DROP TRIGGER IF EXISTS edges_same_space_insert_guard; DROP TRIGGER IF EXISTS edges_same_space_update_guard;");
     insertEdge("space-a", a1, b1);
     insertEdge("space-b", a1, a2);
     insertEdge("space-b", b2, a2);
