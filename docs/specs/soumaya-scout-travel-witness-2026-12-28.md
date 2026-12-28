@@ -128,3 +128,26 @@ combat in this plan.
 
 ## Build order
 0. Happenings (visible to you when you are there) · 1. Scout travel · 2. Witness + "ask her" · later: skills, reports.
+
+## Pitfall check (2026-12-28, against the code) — these override the sections above where they differ
+
+Measured over 30 days: the share of two-hour slots with two or more speaking characters is 98% at the Great Station,
+78% Scale, 64% Quiet, 26–41% Growing Place / Deep Past / People, 8% Eternity, and **0–3% in the nine newest worlds**.
+
+| # | Pitfall | Fix |
+|---|---|---|
+| 1 | Happenings built from characters would almost never occur in the newest worlds | Two kinds: character happenings, and place happenings that need no one |
+| 2 | "Your ship stays where you left it" is false: opening the app already sends it home (`recallHome`) | Leave that as it is. The scout never touches it |
+| 3 | A world cannot answer a personal open question, so that trip reason would be hollow or invented | Questions: she goes somewhere quiet to think it over, and claims no answer. Trips that find things come from lore |
+| 4 | Character meetings are recorded on the device only, so the server cannot know who you have met | "Someone not checked on" uses her own log. Threads use roads you have taken (`story_roads`) |
+| 5 | The scout cannot advance a road, so one reason would repeat forever | A reason rests for 7 days after a trip |
+| 6 | Eternity's chain rule reads your ledger | The same rule, given her own legs. Gates re-checked through shared code; a visited world is otherwise open |
+| 7 | Looking via NPC ticks would claim relics and stir things | Witnessing calls pure functions only (`worldLife`, happenings). A test proves no other table changes |
+| 8 | Character activity depends on your recent memories, so it may not recur | Clue happenings depend only on world, time and cast |
+| 9 | The chat model could blurt an answer it was given | Answers and hints stay server-side, served by code one tier per ask; the model never receives them |
+| 10 | Clue answers in shared code would be readable in the web bundle | Clue text in shared, answers and hints in server only |
+| 11 | The daily character script carries private memory context | Happening wording is a separate small call given the facts only (one more call a day when a key is set) |
+| 12 | A check cannot catch every invented detail in AI wording | Keep the plain facts beside the words; clue lines are never AI-written |
+| 13 | Her log would grow without limit | Keep 90 days of ambient entries; keep happenings and clues |
+| 14 | Several new tables | Each gets its own backup inventory version, `TABLE_ADDED_IN`, space-scoped and legacy-claim lists |
+| 15 | Another batch is in flight and may touch the same screens | Slice 0 starts in new files; rebase before wiring into the world screens |
