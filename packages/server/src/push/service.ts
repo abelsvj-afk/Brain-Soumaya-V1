@@ -125,8 +125,7 @@ export async function sendPushToSpace(
       if (sc === 404 || sc === 410) {
         // Gone for good — the browser unsubscribed or the subscription
         // expired. Prune so we never pay for this endpoint again.
-        repo.deleteByEndpoint(sub.endpoint);
-        pruned++;
+        if (repo.deleteByEndpoint(sub.endpoint)) pruned++;
       } else {
         failed++;
       }
