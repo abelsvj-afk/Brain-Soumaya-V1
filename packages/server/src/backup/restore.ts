@@ -63,6 +63,7 @@ import {
   type SnapshotVerification,
 } from "./manifest.js";
 import type { BackupObjectStore } from "./store.js";
+import { prunePreRestoreCopies } from "./retention.js";
 import {
   digestCriticalRecords,
   ledgerSummariesEqual,
@@ -523,6 +524,16 @@ export async function runRestore(opts: RunRestoreOptions): Promise<RestoreResult
       // safety copy path (when one existed) is in the result.
     }
     return finish("failed", "install", errMsg(err));
+  }
+
+  // DATA-12: this restore just added one more .pre-restore-* safety
+  // copy — prune the accumulated set back to the newest 2 so repeated
+  // restores can't fill the data volume. Best-effort: pruning never
+  // fails a restore that already succeeded.
+  try {
+    prunePreRestoreCopies(targetPath);
+  } catch {
+    // prunePreRestoreCopies is already non-throwing; this is belt-and-braces.
   }
 
   return finish("restored", null, null);

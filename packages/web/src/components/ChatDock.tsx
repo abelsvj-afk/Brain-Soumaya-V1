@@ -282,13 +282,12 @@ export function ChatDock({
    */
   seedQuestion?: { text: string; nonce: number } | null;
 }) {
-  const [messages, setMessages] = useState<ChatMessage[]>(() => {
-    try {
-      return JSON.parse(localStorage.getItem(chatKey()) || "[]");
-    } catch {
-      return [];
-    }
-  });
+  // DATA-16: initialize through readStoredMessages() — it guards with
+  // Array.isArray, so a valid-JSON non-array value stored under the chat
+  // key (corrupt write, older build's shape) degrades to an empty
+  // conversation instead of making `messages` a non-array that the
+  // render path throws on.
+  const [messages, setMessages] = useState<ChatMessage[]>(() => readStoredMessages());
   const [input, setInput] = useState(seedQuestion?.text ?? "");
   const [busy, setBusy] = useState(false);
   const [listening, setListening] = useState(false);

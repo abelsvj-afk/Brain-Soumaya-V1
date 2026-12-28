@@ -427,6 +427,22 @@ export function migrateSchema(sqlite: RawDb): void {
   if (insightCols.length > 0 && !insightCols.some((c) => c.name === "kind")) {
     sqlite.exec(`ALTER TABLE insights ADD COLUMN kind TEXT NOT NULL DEFAULT 'synthesis'`);
   }
+  // DATA-15: upload dedupe hashes on existing volumes (additive; NULL on
+  // pre-fix rows, which simply never match a dedupe lookup).
+  const docCols = sqlite.prepare(`PRAGMA table_info(knowledge_docs)`).all() as { name: string }[];
+  if (docCols.length > 0 && !docCols.some((c) => c.name === "content_hash")) {
+    sqlite.exec(`ALTER TABLE knowledge_docs ADD COLUMN content_hash TEXT`);
+  }
+  sqlite.exec(
+    `CREATE INDEX IF NOT EXISTS knowledge_docs_space_hash_idx ON knowledge_docs(space_id, content_hash)`,
+  );
+  const attCols = sqlite.prepare(`PRAGMA table_info(attachments)`).all() as { name: string }[];
+  if (attCols.length > 0 && !attCols.some((c) => c.name === "content_hash")) {
+    sqlite.exec(`ALTER TABLE attachments ADD COLUMN content_hash TEXT`);
+  }
+  sqlite.exec(
+    `CREATE INDEX IF NOT EXISTS attachments_node_hash_idx ON attachments(node_id, content_hash)`,
+  );
   // Temporal memory: when the event happened (backdatable), a future reminder,
   // and free/curated tags. All optional, additive for existing volumes.
   if (!cols.some((c) => c.name === "occurred_at")) {

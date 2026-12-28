@@ -1082,9 +1082,20 @@ export function makeSoumaya(initialSkin = "default"): SoumayaHandle {
             // completing them against the backend would double-run real work
             // (or mutate the real brain with demo node ids).
             if (!demoMode && (currentJob.type as string) !== "replay") {
-              completeMaintenanceJob(currentJob.type, currentJob.targets).catch(() => {});
+              // DATA-10: report "Completed" only when the server confirms
+              // the job actually committed (ok:true). A 500, a network
+              // failure, or a server No-op adds NO completion entry — the
+              // work stays visibly undone and the server will offer the
+              // job again, instead of the user being told it finished.
+              const job = currentJob;
+              void completeMaintenanceJob(job.type, job.targets).then((result) => {
+                if (result.ok) {
+                  pushCompleted("maintenance", job.description || "Completed patrol", `patrol-${job.targets[0]}`);
+                }
+              });
+            } else {
+              pushCompleted("maintenance", currentJob.description || "Completed patrol", `patrol-${currentJob.targets[0]}`);
             }
-            pushCompleted("maintenance", currentJob.description || "Completed patrol", `patrol-${currentJob.targets[0]}`);
             currentJob = null;
           }
           jobsSinceDock++;

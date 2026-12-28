@@ -42,12 +42,44 @@ export class KnowledgeRepo {
     });
   }
 
-  createDoc(input: { name: string; mime: string; charCount: number }): KnowledgeDocRow {
+  createDoc(input: {
+    name: string;
+    mime: string;
+    charCount: number;
+    contentHash?: string;
+  }): KnowledgeDocRow {
     return this.h.db
       .insert(knowledgeDocs)
-      .values({ spaceId: this.spaceId, name: input.name, mime: input.mime, charCount: input.charCount })
+      .values({
+        spaceId: this.spaceId,
+        name: input.name,
+        mime: input.mime,
+        charCount: input.charCount,
+        contentHash: input.contentHash ?? null,
+      })
       .returning()
       .get();
+  }
+
+  /** DATA-15: the doc in this space whose uploaded text hashes to
+   *  `contentHash`, with its chunk count — the dedupe lookup that lets a
+   *  re-sent upload return the existing doc instead of ingesting a twin. */
+  findDocByContentHash(contentHash: string): (KnowledgeDocRow & { chunks: number }) | undefined {
+    const doc = this.h.db
+      .select()
+      .from(knowledgeDocs)
+      .where(
+        and(
+          eq(knowledgeDocs.spaceId, this.spaceId),
+          eq(knowledgeDocs.contentHash, contentHash),
+        ),
+      )
+      .get();
+    if (!doc) return undefined;
+    const c = this.h.sqlite
+      .prepare(`SELECT COUNT(*) AS c FROM knowledge_chunks WHERE doc_id = ?`)
+      .get(doc.id) as { c: number };
+    return { ...doc, chunks: c.c };
   }
 
   /** Insert all chunks of a doc + their embeddings in one transaction. */

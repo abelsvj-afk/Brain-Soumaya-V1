@@ -34,7 +34,15 @@ export async function completeMaintenanceJob(type: string, targets: number[]): P
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ type, targets }),
     });
-    return await res.json() as Promise<{ ok: boolean }>;
+    // DATA-10: an HTTP error's body is an error, not a result — and a
+    // network failure means the job never committed. Both resolve to
+    // ok:false so the caller can tell "the server did the work" apart
+    // from every way it didn't (500, offline, server No-op).
+    if (!res.ok) return { ok: false };
+    const body = (await res.json().catch(() => null)) as { ok?: unknown } | null;
+    return { ok: body?.ok === true };
+  } catch {
+    return { ok: false };
   } finally {
     setNodeProcessing(targets, false);
   }
