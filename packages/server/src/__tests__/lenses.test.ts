@@ -70,6 +70,17 @@ describe("Smart Lenses evaluator", () => {
     expect(evalLens(ctx, "legacy", { linkedTo: anchor.id })).toEqual([near.id]);
   });
 
+  it("linkedTo cannot use a foreign node or malformed cross-space edge", async () => {
+    const local = await mem("space-a", "local anchor");
+    const foreign = await mem("space-b", "foreign anchor");
+    handle.sqlite
+      .prepare(`INSERT INTO edges (space_id, source, target, relationship, weight) VALUES ('space-a', ?, ?, 'relates_to', 1)`)
+      .run(local.id, foreign.id);
+
+    expect(evalLens(ctx, "space-a", { linkedTo: foreign.id })).toEqual([]);
+    expect(evalLens(ctx, "space-a", { state: "orphan" })).toContain(local.id);
+  });
+
   it("is space-scoped — a lens never returns another brain's nodes", async () => {
     const mine = await mem("space-a", "mine");
     await mem("space-b", "theirs");
