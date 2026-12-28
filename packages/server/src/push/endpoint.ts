@@ -119,6 +119,9 @@ function normalizedHostname(hostname: string): string {
 
 /** Synchronous URL policy shared by the subscribe route and repository. */
 export function validatePushEndpointUrl(endpoint: string): URL {
+  if (endpoint.length === 0 || endpoint.length > 2048 || endpoint !== endpoint.trim()) {
+    throw new Error("Push endpoint must be a trimmed URL no longer than 2048 characters");
+  }
   let url: URL;
   try {
     url = new URL(endpoint);
