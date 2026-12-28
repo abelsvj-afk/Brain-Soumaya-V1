@@ -1,0 +1,260 @@
+/**
+ * Her scout, live: the route on the chart, where she is right now, and who
+ * she is seeing. Spec: docs/specs/scout-screen-2026-12-28.md.
+ */
+import { useEffect, useRef, useState } from "react";
+import { WORLD_COORDS, durationWords, scoutPhase, type ScoutTrip, type ScoutView } from "@brain/shared";
+import { recallScout, setScoutStopped } from "../api/scout.js";
+import { useDialogA11y } from "../hooks/useDialogA11y.js";
+import { WORLD_NODE_COLORS } from "../lib/worldMap.js";
+import { scoutWords } from "../lib/scoutWords.js";
+import { TRANSIT_MS } from "./TravelPanel.js";
+import { Icon } from "./icons/Icon.js";
+
+type Point = { x: number; y: number };
+
+const when = (iso: string): string =>
+  new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+
+const STARS = Array.from({ length: 90 }, (_, i) => ({ x: ((i * 97.3) % 101) / 101, y: ((i * 53.7) % 89) / 89, r: 1 + (i % 4) / 2 }));
+const SHAPES = ["◆", "▲", "●", "■", "★"];
+const shapeFor = (name: string) => SHAPES[[...name].reduce((n, c) => n + c.charCodeAt(0), 0) % SHAPES.length]!;
+
+/** A point `at` of the way along the curved route between two chart points. */
+function along(a: Point, b: Point, at: number): Point {
+  const m = { x: (a.x + b.x) / 2 + (a.y - b.y) * 0.18, y: (a.y + b.y) / 2 + (b.x - a.x) * 0.18 };
+  const u = 1 - at;
+  return { x: u * u * a.x + 2 * u * at * m.x + at * at * b.x, y: u * u * a.y + 2 * u * at * m.y + at * at * b.y };
+}
+
+function Chart({ view, nowMs }: { view: ScoutView; nowMs: number }) {
+  const home = WORLD_COORDS.home!;
+  const worlds = view.worlds.filter((w) => WORLD_COORDS[w.key]);
+  const points = [home, ...worlds.map((w) => WORLD_COORDS[w.key]!)];
+  const pad = 110;
+  const minX = Math.min(...points.map((p) => p.x)) - pad;
+  const minY = Math.min(...points.map((p) => p.y)) - pad;
+  const width = Math.max(...points.map((p) => p.x)) + pad - minX;
+  const height = Math.max(...points.map((p) => p.y)) + pad - minY;
+  const unit = Math.max(width, height) / 400; // chart units per screen pixel, near enough
+
+  const t = view.out;
+  const dest = t ? WORLD_COORDS[t.destination] : undefined;
+  const p = t ? scoutPhase(t, nowMs) : null;
+  const me = p && dest && p.phase !== "home" ? along(home, dest, p.at) : null;
+  // The trail lies behind her: toward Home on the way out, toward the world on the way back.
+  const behind = p?.phase === "back" ? 1 : -1;
+  const route = dest ? Array.from({ length: 33 }, (_, i) => along(home, dest, i / 32)) : [];
+  const said = me && t ? scoutWords(view, nowMs) : "She is aboard with you at Home";
+
+  return (
+    <svg className="scout-chart" viewBox={`${minX} ${minY} ${width} ${height}`} role="img" aria-label={said}>
+      {STARS.map((s, i) => (
+        <circle key={i} className="scout-star" style={{ animationDelay: `${(i % 9) * 0.4}s` }} cx={minX + s.x * width} cy={minY + s.y * height} r={s.r * unit * 0.6} />
+      ))}
+      {route.length > 0 && <polyline className="scout-route" points={route.map((q) => `${q.x},${q.y}`).join(" ")} strokeWidth={unit * 1.5} strokeDasharray={`${unit * 3} ${unit * 7}`} />}
+      {[{ key: "home", name: "Home" }, ...worlds].map((w) => {
+        const q = WORLD_COORDS[w.key]!;
+        const color = WORLD_NODE_COLORS[w.key] ?? "#cfe0ff";
+        return (
+          <g key={w.key}>
+            <circle cx={q.x} cy={q.y} r={unit * 24} fill={color} opacity={0.16} className={p?.phase === "there" && t?.destination === w.key ? "scout-watched" : undefined} />
+            <circle cx={q.x} cy={q.y} r={unit * 9} fill={color} />
+            <text x={q.x} y={q.y + unit * 28} textAnchor="middle" fontSize={unit * 13} className="scout-label">
+              {w.name.charAt(0).toUpperCase() + w.name.slice(1)}
+            </text>
+          </g>
+        );
+      })}
+      {me && dest && p && p.phase !== "there" &&
+        Array.from({ length: 16 }, (_, i) => {
+          const at = p.at + behind * (i + 1) * 0.018;
+          if (at < 0 || at > 1) return null;
+          const q = along(home, dest, at);
+          return <circle key={i} className="scout-trail" style={{ animationDelay: `${i * 0.09}s` }} cx={q.x} cy={q.y} r={unit * (5 - i * 0.25)} opacity={0.75 - i * 0.045} />;
+        })}
+      {me && (
+        <g className={p?.phase === "there" ? "scout-me orbiting" : "scout-me"} style={{ transformOrigin: `${me.x}px ${me.y}px` }}>
+          <g transform={p?.phase === "there" ? `translate(${unit * 22} 0)` : undefined}>
+            <circle className="scout-ping" cx={me.x} cy={me.y} r={unit * 14} strokeWidth={unit * 1.5} />
+            <path d={`M ${me.x} ${me.y - unit * 9} l ${unit * 8} ${unit * 9} l ${-unit * 8} ${unit * 9} l ${-unit * 8} ${-unit * 9} Z`} fill="#fff" stroke="#ffe9a8" strokeWidth={unit * 2} />
+          </g>
+        </g>
+      )}
+    </svg>
+  );
+}
+
+/** "Hesk was on a long run." → a small card. */
+function Sightings({ lines }: { lines: string[] }) {
+  return (
+    <ul className="scout-seen">
+      {lines.map((line, i) => {
+        const m = /^(.*?) was (.*)\.$/.exec(line);
+        return (
+          <li key={line} style={{ animationDelay: `${Math.min(i, 8) * 0.12}s` }}>
+            <span className="scout-who" aria-hidden="true">
+              {m ? shapeFor(m[1]!) : "·"}
+            </span>
+            {m ? (
+              <span>
+                <b>{m[1]}</b> was {m[2]}
+              </span>
+            ) : (
+              <span>{line}</span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+const tripLine = (t: ScoutTrip): string =>
+  `${when(t.departedAt)} · ${t.destinationName}${t.reached ? "" : ` (turned back ${Math.round(t.progress * 100)}% of the way)`}`;
+
+export default function ScoutScreen({
+  view,
+  onView,
+  onClose,
+  onFuelSpent,
+}: {
+  view: ScoutView | null;
+  onView: (v: ScoutView) => void;
+  onClose: () => void;
+  onFuelSpent: () => void;
+}) {
+  const ref = useRef<HTMLElement | null>(null);
+  useDialogA11y(ref, onClose);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [choosing, setChoosing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const t = view?.out ?? null;
+  const p = t ? scoutPhase(t, nowMs) : null;
+  const price = view?.teleportCost ?? 0;
+  const flyHome = t && p ? (p.phase === "back" ? p.msLeft : Math.min(nowMs, Date.parse(t.arrivesAt)) - Date.parse(t.departedAt)) : 0;
+  const headingHome = !!t && (t.turnedBack || p?.phase === "back");
+
+  const recall = async (body: { mode: "fly" } | { mode: "teleport"; maxFuel: number }) => {
+    setBusy(true);
+    setNotice(null);
+    const r = await recallScout(body);
+    setBusy(false);
+    if (!r) {
+      setNotice("That didn’t reach the server. Try again.");
+      return;
+    }
+    onView(r.view);
+    setChoosing(false);
+    if (r.refused === "fuel") setNotice(`Not enough fuel: it takes ${price}.`);
+    else if (r.refused === "price") setNotice("She has flown further, so the price changed. Check it and try again.");
+    else if (body.mode === "teleport" && !r.refused) {
+      setNotice("She is aboard.");
+      onFuelSpent();
+    }
+  };
+
+  return (
+    <section className="scout-screen" role="dialog" aria-label="Her scout" ref={ref}>
+      <header className="scout-bar">
+        <h3>Her scout</h3>
+        <button type="button" onClick={onClose}>
+          <Icon name="close" size={18} /> Close
+        </button>
+      </header>
+      {!view ? (
+        <p role="status">Looking for her…</p>
+      ) : (
+        <div className="scout-body">
+          <Chart view={view} nowMs={nowMs} />
+          <div className="scout-card">
+            <strong>{scoutWords(view, nowMs)}</strong>
+            {t && p ? (
+              <>
+                <div className="scout-bar-track" aria-hidden="true">
+                  <i style={{ width: `${(p.phase === "back" ? 1 - p.at : p.at) * 100}%` }} />
+                </div>
+                {p.phase === "out" && <span>{durationWords(p.msLeft)} to go. Your ship would take {TRANSIT_MS.warp / 1000} seconds.</span>}
+                <span>Why she went: {t.reason}</span>
+                {!choosing ? (
+                  <button type="button" onClick={() => setChoosing(true)} disabled={busy}>
+                    {headingHome ? "Bring her home now" : "Call her back"}
+                  </button>
+                ) : (
+                  <span className="scout-choices">
+                    {!headingHome && (
+                      <button type="button" disabled={busy} onClick={() => void recall({ mode: "fly" })}>
+                        Let her fly home · free · {durationWords(flyHome)}
+                      </button>
+                    )}
+                    <button type="button" disabled={busy} onClick={() => void recall({ mode: "teleport", maxFuel: price })}>
+                      Teleport her now · {price} fuel
+                    </button>
+                    <button type="button" disabled={busy} onClick={() => setChoosing(false)}>
+                      Never mind
+                    </button>
+                  </span>
+                )}
+              </>
+            ) : (
+              <span>
+                {!view.hasSomewhereToGo
+                  ? "Visit a world first; she only goes where you have been."
+                  : view.stopped
+                    ? "She stays aboard until you let her scout again."
+                    : "She slips out once the app has been closed for 15 minutes."}
+              </span>
+            )}
+            {notice && <span role="status">{notice}</span>}
+          </div>
+
+          {t && (
+            <div className="scout-card">
+              <strong>What she is seeing</strong>
+              {t.saw.length > 0 ? <Sightings lines={t.saw} /> : <span>Nothing yet. She records once she arrives.</span>}
+            </div>
+          )}
+          {view.together.length > 0 && (
+            <details className="scout-card">
+              <summary>Seen together</summary>
+              <Sightings lines={[...new Set(view.together.map((s) => s.line))]} />
+              <span>
+                {when(view.together[0]!.seenAt)} · {view.together[0]!.worldName}
+              </span>
+            </details>
+          )}
+          {view.trips.length > 0 && (
+            <div className="scout-card">
+              <strong>Past trips</strong>
+              {view.trips.map((trip) => (
+                <details key={trip.departedAt}>
+                  <summary>{tripLine(trip)}</summary>
+                  <p>{trip.reason}</p>
+                  {trip.saw.length > 0 && <Sightings lines={trip.saw} />}
+                </details>
+              ))}
+            </div>
+          )}
+          <div className="scout-card">
+            <span role={view.lastCheck?.failed ? "alert" : undefined}>
+              {!view.lastCheck
+                ? "Not checked since the app was last updated."
+                : view.lastCheck.failed
+                  ? `Her last check failed (${when(view.lastCheck.at)}).`
+                  : `Last checked ${when(view.lastCheck.at)}.`}
+            </span>
+            <button type="button" onClick={() => void setScoutStopped(!view.stopped).then((v) => v && onView(v))}>
+              {view.stopped ? "Let her scout" : "Stop her scouting"}
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

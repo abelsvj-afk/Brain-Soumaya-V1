@@ -63,6 +63,9 @@ import { setVisibleInterval } from "./lib/visibleInterval.js";
 import { LoginScreen } from "./components/LoginScreen.js";
 import { getBackupStatus } from "./api/backup.js";
 import { reportScoutSeen } from "./api/scout.js";
+import { useScout } from "./hooks/useScout.js";
+import ScoutBeacon from "./components/ScoutBeacon.js";
+import ScoutScreen from "./components/ScoutScreen.js";
 import { Toasts, pushToast, cleanupNotifications, setToastsPaused, setToastsQuiet, type ToastAction } from "./components/Toasts.js";
 import { PerfHUD } from "./components/PerfHUD.js";
 import { setFocusCalm } from "./graph/motion.js";
@@ -251,6 +254,7 @@ export default function App() {
   // The world map overlay (Rev 116) and the world it should focus the
   // travel panel on when the map hands the traveller over.
   const [showWorldMap, setShowWorldMap] = useState(false);
+  const [showScout, setShowScout] = useState(false);
   const [showSociety, setShowSociety] = useState(false);
   const [showBook, setShowBook] = useState(false);
   const [bookOpenId, setBookOpenId] = useState<string | null>(null);
@@ -407,7 +411,9 @@ export default function App() {
     };
   }, [space]);
 
-  // Tell the server the app is open, so her scout comes home (and say where from).
+  const scout = useScout(!!space);
+
+  // Tell the server the app is open; after an absence, say what her scout has been doing.
   useEffect(() => {
     if (!space) return;
     const report = () => {
@@ -415,9 +421,11 @@ export default function App() {
       void reportScoutSeen().then((r) => {
         const t = r?.returned;
         if (!t) return;
-        const what = t.reached
-          ? `While you were away she went to ${t.destinationName}.`
-          : `She was ${Math.round(t.progress * 100)}% of the way to ${t.destinationName} when you called her back.`;
+        const what = !t.endedAt
+          ? `Her scout is out: ${t.destinationName}.`
+          : t.reached
+            ? `While you were away she went to ${t.destinationName}.`
+            : `She turned back ${Math.round(t.progress * 100)}% of the way to ${t.destinationName}.`;
         pushToast(`${what} ${t.reason}${t.saw[0] ? ` ${t.saw[0]}` : ""}`, "✦", 10000);
       });
     };
@@ -2632,11 +2640,16 @@ export default function App() {
         </div>
       )}
 
+      {space && showScout && (
+        <ScoutScreen view={scout.view} onView={scout.setView} onClose={() => setShowScout(false)} onFuelSpent={retryFuel} />
+      )}
+
       <header className="brand">
         <h1>
           {space?.name ?? "Soumaya"} <span className="sep">·</span> Second Brain
         </h1>
         <div className="brand-row">
+          <ScoutBeacon view={scout.view} onOpen={() => setShowScout(true)} />
           {(health || healthUnknown || loaded) && (
             <span className="status">
               {memCountShown} {memCountShown === 1 ? "memory" : "memories"}
@@ -2998,6 +3011,7 @@ export default function App() {
               markLegendSeen();
             }}
             onWorldMap={() => setShowWorldMap(true)}
+            onScout={() => setShowScout(true)}
             onSociety={WORLDS_TRAVEL_ENABLED ? () => setShowSociety(true) : undefined}
             onBook={WORLDS_TRAVEL_ENABLED ? () => setShowBook(true) : undefined}
             onTravel={WORLDS_TRAVEL_ENABLED ? () => openTravel() : undefined}

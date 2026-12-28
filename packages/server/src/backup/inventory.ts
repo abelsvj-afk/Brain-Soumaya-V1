@@ -186,6 +186,8 @@
  * v16 `npc_knows_you` (NPC mind, what an NPC knows about this brain): 162 named, 161 included.
  * v17 `scout_log` (what she witnessed): 163 named, 162 included. `world_events` takes the next free number (18):
  * a version added below one already shipped would make restore refuse older backups.
+ * Do not renumber `scout_log`: it reached production as v17 on 2026-12-28 (merge 68e37580), so production backups
+ * already carry version 17 without `world_events`. `world_events` must be 18 or later.
  *
  * Totals at v12 (with `space_progress`): 159 named tables, 158 included, 2 MUST-BE-NONEMPTY,
  * 156 MAY-BE-EMPTY, 1 excluded.
