@@ -192,8 +192,11 @@ export function nodesRoutes(ctx: AppContext): Router {
     // Gather directly-connected memories (scoped to this brain).
     const rows = ctx.handle.sqlite
       .prepare(
-        `SELECT CASE WHEN source = ? THEN target ELSE source END AS nid
-         FROM edges WHERE space_id = ? AND (source = ? OR target = ?) LIMIT 8`,
+        `SELECT CASE WHEN e.source = ? THEN e.target ELSE e.source END AS nid
+         FROM edges e
+         JOIN nodes src ON src.id = e.source AND src.space_id = e.space_id AND src.deleted_at IS NULL
+         JOIN nodes dst ON dst.id = e.target AND dst.space_id = e.space_id AND dst.deleted_at IS NULL
+         WHERE e.space_id = ? AND (e.source = ? OR e.target = ?) LIMIT 8`,
       )
       .all(id, spaceId, id, id) as { nid: number }[];
     const neighbors = rows
