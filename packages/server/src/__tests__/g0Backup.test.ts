@@ -45,13 +45,13 @@ function seedMinimalBrain(h: DbHandle): void {
 }
 
 /**
- * A minimal WORKING brain: one honest row in every MUST-BE-NONEMPTY
- * table of inventory v5 (26 tables), each inserted through the real
- * schema (vec0 rows carry a real 384-dim embedding blob; FTS rows are
- * real index rows keyed by their entity's rowid). The three tables v5
- * reclassified to MAY-BE-EMPTY (episodes_fts, vec_episodes, fin_expense)
- * deliberately stay empty — under v5 that is a legitimate state, and
- * the enforcement tests below pin that it verifies.
+ * A realistic full-backup fixture: seed the core relational, vector,
+ * and FTS records through the real schema so snapshot and manifest
+ * verification exercise populated tables and valid cross-table IDs.
+ * The historical v5 reclassifications (episodes_fts, vec_episodes,
+ * fin_expense) deliberately remain empty; later inventory versions
+ * preserve that documented MAY-BE-EMPTY policy. Current MUST-BE-NONEMPTY
+ * enforcement is pinned separately by the inventory assertions above.
  */
 function seedFullBrain(h: DbHandle): void {
   const s = h.sqlite;
