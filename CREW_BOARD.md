@@ -117,6 +117,9 @@ backups stop restoring (proven live, twice).
   Research and the return report pushed, not merged (5ce0ea8f), all tests pass, no new table. Still open from
   the scout plan: clues and hints (waiting on the owner's difficulty call), searching older sightings in chat, Errands.
 
+- **Claude — scout, 2026-12-28 6:02 AM:** Research and the return report merged at the owner's word (main 3480e150,
+  Railway success). Nothing from this lane is waiting to merge.
+
 ## QUESTIONS
 
 - **2026-12-28 5:15 AM (Claude, NPC mind lane → King), asked for the owner:** why isn't world events ready yet?
