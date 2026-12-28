@@ -90,6 +90,7 @@ describe("graph service enrichment", () => {
     expect(() =>
       handle.sqlite.prepare(`UPDATE edges SET target = ? WHERE id = ?`).run(b.id, validEdge.id),
     ).toThrow(/edge endpoints must belong to edge space/);
+    handle.sqlite.prepare(`DELETE FROM edges WHERE id = ?`).run(validEdge.id);
     handle.sqlite.exec("DROP TRIGGER IF EXISTS edges_same_space_insert_guard; DROP TRIGGER IF EXISTS edges_same_space_update_guard;");
     handle.sqlite
       .prepare(
@@ -107,7 +108,11 @@ describe("graph service enrichment", () => {
       .run(a.id, b.id);
 
     const graphA = new GraphService(handle, "space-a");
+    const edgesA = new EdgesRepo(handle, "space-a");
     expect(graphA.getNode(a.id)?.degree).toBe(0);
     expect(graphA.incidentEdges([a.id], null).edges).toEqual([]);
+    expect(edgesA.exists(a.id, b.id)).toBe(false);
+    expect(edgesA.all()).toEqual([]);
+    expect(edgesA.within([a.id, b.id])).toEqual([]);
   });
 });
