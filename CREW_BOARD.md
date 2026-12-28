@@ -45,7 +45,7 @@ backups stop restoring (proven live, twice).
 | 16 | npc_knows_you | Claude (PR #194) | in main |
 | 17 | scout_log | Claude (scout screen) | in main |
 | 18 | world_events | King (event layer) | in main (PR #200, 2026-12-28) |
-| 19 | scout_finds | Claude (scout knacks) | per King's ruling; built and pushed, not merged |
+| 19 | scout_finds | Claude (scout knacks) | in main (4f0ea1b0) |
 | 20 | — | — | **next free** |
 
 ## LANES — status
@@ -104,6 +104,10 @@ backups stop restoring (proven live, twice).
   On `claude/soumaya-scout-slice0` (f39dbe7f), NOT merged, waiting on the owner's yes: Reading strata, Tending,
   and the scout recording meetings from the shared `happeningFor` rule. `main` merged in; `scout_finds` = v19, all
   server and web tests pass. Next: Research knack and fuller return reports.
+
+- **Claude — scout, 2026-12-28 5:46 AM:** merged at the owner's word: main 4f0ea1b0 (Reading strata, Tending, meetings
+  seen; `scout_finds` v19), Railway success. Pushed but not merged (09bd04bd): the model choosing which allowed memory
+  she brings back (no new table). Next free backup version: 20.
 
 ## QUESTIONS
 
