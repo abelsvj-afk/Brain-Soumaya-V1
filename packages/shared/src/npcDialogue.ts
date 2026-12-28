@@ -40,7 +40,7 @@ export interface NpcTalk {
   farewell: string;
   /**
    * Their opening line when they know you from an earlier day but this device has no meetings recorded (npc-mind A2,
-   * "greeted as known"). DRAFTS by Claude in each person's voice, pending the owner's approval (A2 spec E3).
+   * "greeted as known"). Written by Claude in each person's voice; approved by the owner 2026-12-28 (A2 spec E3).
    */
   returning: string;
 }
