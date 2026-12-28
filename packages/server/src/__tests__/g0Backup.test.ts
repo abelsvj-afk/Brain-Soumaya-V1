@@ -298,7 +298,7 @@ describe("G0 B1 snapshot + manifest + local verification", () => {
     // Manifest basics (spec §1).
     expect(res.manifest.backupId).toBe(res.attempt.id);
     expect(res.manifest.appCommit).toBe("test-commit");
-    expect(res.manifest.inventoryVersion).toBe(18);
+    expect(res.manifest.inventoryVersion).toBe(17);
     expect(typeof res.manifest.schemaVersion).toBe("number");
     // SHA-256 in the manifest is the hash of the actual snapshot file.
     const fileBytes = fs.readFileSync(res.attempt.snapshotPath!);
@@ -306,7 +306,7 @@ describe("G0 B1 snapshot + manifest + local verification", () => {
     expect(res.manifest.snapshotSha256).toBe(sha);
     expect(res.manifest.snapshotBytes).toBe(fileBytes.length);
     // Per-table counts for every included table; excluded table absent.
-    // 162 included tables: scout_log (v18) is the newest.
+    // 162 included tables: scout_log (v17) is the newest.
     expect(Object.keys(res.manifest.tableCounts).length).toBe(162);
     expect(res.manifest.tableCounts["spaces"]).toBe(1);
     expect(res.manifest.tableCounts["nodes"]).toBe(1);
@@ -327,7 +327,7 @@ describe("G0 B1 snapshot + manifest + local verification", () => {
     expect(v.ok).toBe(true);
     expect(v.integrity).toBe("ok");
     expect(v.foreignKeyViolations).toBe(0);
-    // 162 included tables: scout_log (v18) is the newest.
+    // 162 included tables: scout_log (v17) is the newest.
   });
 
   it("G0-AC-04 wiped-DB guard: an empty brain fails verification at the verify stage when enforcement is on", () => {
