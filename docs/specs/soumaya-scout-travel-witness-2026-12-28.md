@@ -216,9 +216,9 @@ Needs a visited Deep Past. On a trip there she reads one layer and brings back o
 | Next | She can say which layer it came from and what it was lying near |
 | Later | When asked, she can say which rubbings seem to belong together |
 
-**Visual cue (proposed look, owner to confirm):** small facets around her scout light, one per stage, still when
-reduced motion is on, with a few words on tap ("reads deeper now"). Told by shape and text, never colour alone. Her ship
-and the galaxy look as they do today.
+**Visual cue (owner-approved):** small facets around her scout light, one per stage, and a change in the shape of its
+trail (longer and more braided as she grows). Both are still when reduced motion is on, with a few words on tap ("reads deeper now"). Told by shape and text, never colour alone. The trail change is
+the scout's only: her ship, its existing trail colours and the galaxy look as they do today.
 
 Connections are only offered when asked, the same as hints. Growth is stored server-side and never shown as a number.
 
