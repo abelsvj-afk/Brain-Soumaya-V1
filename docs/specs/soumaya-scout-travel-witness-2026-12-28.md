@@ -242,15 +242,16 @@ Decided: she carries **both** questions and keepsakes; an errand **can fail, fai
 - **Checks:** a failed or successful errand changes no story, meeting or relic table; every failure reason can be
   cleared by something the user can do or by waiting at most 7 days.
 
-## No live AI text in the worlds (owner, 2026-12-28: "make sure the AI never messes up")
+## AI for variety, with no one checking sentences (owner, 2026-12-28; replaces the earlier approve-every-line reading)
 
-This replaces every earlier mention of AI wording at run time, including "How AI lines are held to the lore" and
-pitfalls 11 and 12.
+AI is there so characters never sound the same. Neither the owner nor users will fact-check its output.
 
-- AI may **draft** lines ahead of time. Only approved lines, committed as fixed text, are ever shown.
-- No model call words a happening, reply, hint or clue while the game runs. No key or daily call is needed.
-- Order: draft → automatic checks (banned words, names and places that exist, length, no clue answer) → every line read
-  by a reviewer → the owner approves the batch.
-- Variety comes from more approved lines and from state (what you have found, what has happened), not from rewording.
-- A new situation with no approved line stays silent or uses a plain approved fallback.
-- Errand lines: about 30–40 per character; first batch 3 characters, played before more are written.
+- Each reply is two parts: **the core** (the information: fixed text, shown unchanged) and **the manner** around it (a
+  short lead-in or closing gesture, AI-written in the character's voice).
+- The manner may carry no information. Automatic rules reject names, places, numbers, items, instructions, promises and
+  banned words, and cap the length. A second model check rejects anything that states or implies a fact.
+- Any rejection, doubt, error or missing key: the core is shown alone. Nothing waits for a person.
+- Recently used manners are not repeated.
+- What this guarantees: the core is never altered. What it cannot guarantee: that a lead-in is never odd in tone.
+- Applies to errand replies, happenings and hints. Clues and answers get no manner at all.
+- Before release: generate a large sample, measure how often checks reject and repeat, and tighten from the numbers.
