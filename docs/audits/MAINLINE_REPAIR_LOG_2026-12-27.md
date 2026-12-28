@@ -282,3 +282,28 @@ Inspected graph.ts, nodes.ts, search.ts, digest.ts, chat.ts, lore.ts, progress.t
 - The per-route LLM limiters in nodes.ts, digest.ts, and finance.ts pass Number(env) to rateLimit, but rateLimit itself revalidates max through parsePositiveInt and falls back safely on NaN/invalid values. This is not a recurrence of the earlier fail-open limiter bug.
 
 **Status:** Static inspection only. No source edits or tests. No cross-space bypass found in this batch. Next: inspect remaining people/garden/lens/codex/constellation/guide routes and their repositories, then consolidate the audit matrix and classify unresolved items.
+
+## People, garden, lenses, Codex, constellations, guide, tours, world changes — 2026-12-28
+
+Inspected people.ts, garden.ts, lenses.ts, codex.ts, constellations.ts, guide.ts, tours.ts, worldChanges.ts, plus people/garden/constellation helpers, lens evaluator/repository, guide facts builder, ToursRepo, world mutation helpers, and related tests.
+
+### Tenant boundaries reviewed
+
+- People suggestions and dismissals filter by space_id. Person interaction profile queries (reviewed helper) also scope nodes and edges to the same space.
+- Garden suggestions use space-bound NodesRepo/EdgesRepo; tend history and idempotency-key lookups filter by space_id. Tend validates both the target node and source plot with the caller's NodesRepo before linking; the transaction keeps node/edge/tend/fuel/log writes atomic.
+- Lens list/get/create/update/delete uses LensesRepo with space_id. The query DSL is strict and bounded; evaluation starts with n.space_id = ? and linkedTo/orphan predicates scope edges to n.space_id. Corrupt stored JSON is marked broken rather than silently becoming an empty all-matching query.
+- Codex discoveries use a space-bound repository.
+- Constellation promotion resolves member IDs through NodesRepo.byIds(spaceId), filters non-member kinds, and creates hub/edges in that space. It cannot promote another space's IDs through the route.
+- Guide facts use space-scoped counts for nodes, instructions, Telegram, journeys, finance, lenses, relics, travel, story finds, and roads.
+- ToursRepo reads tours, sessions, logs, journeys, and nodes by the constructor's space_id. Session updates also include space_id.
+- World-change proposal reads/lists/logs and effect validation scope by space. decideWorldChange/undoWorldChange first fetch the proposal by (id, space_id); subsequent updates by globally unique primary-key id are not independently tenant-qualified. Current callers pass the scoped proposal, so no bypass was demonstrated; qualify those updates in future as defense-in-depth.
+
+### Finding — guide link count missing edge tenant predicate
+
+guideFacts() calculates `links` from a CTE of the caller's live, non-agent nodes, then counts edges with both endpoints in that CTE. The edge query omits `edges.space_id = ?`. In schema.ts, edge foreign keys reference global nodes.id values but do not enforce matching space_id; EdgesRepo.create() inserts an edge with its configured space_id but does not independently verify both endpoint nodes belong to that space. Most inspected callers pre-validate endpoints and no direct public exploit was proven. However, a malformed/foreign edge row joining two IDs in the current space can inflate the guide's link count. This is a confirmed missing tenant predicate and latent integrity-boundary weakness, not yet a demonstrated data-exfiltration path.
+
+Recommended repair: add `edges.space_id = ?` to guideFacts' link count and make EdgesRepo.create() verify that both endpoint IDs belong to its space (or use a safe same-space INSERT ... SELECT guard), with a regression test that inserts an edge row tagged to another space but pointing at two local nodes. A composite tenant-aware FK is a possible later schema hardening, not an assumed quick migration.
+
+Existing guide tests cover normal same-space link counts and agent-note exclusion but do not create a foreign-space edge between local IDs. World-change tests cover apply/undo/retry cases, but tests were not executed in this environment.
+
+**Status:** Static review only. No source changes or tests. Next: inspect all remaining internal EdgesRepo.create/SQL edge writers for untrusted IDs, model/tool arguments, and maintenance inputs; then consolidate the route audit matrix and rank confirmed findings. No PR, merge, deployment, or Actions activity.
