@@ -9,6 +9,9 @@ import type { ToolContext } from "../tools/types.js";
 import { validateArgs } from "../tools/validation.js";
 import { reminderTool } from "../tools/reminder.js";
 import { taskCreatorTool } from "../tools/taskCreator.js";
+import { captureMemoryTool } from "../tools/captureMemory.js";
+import { webLookupTool } from "../tools/webLookup.js";
+import { listNeighbors } from "../gameSessions.js";
 import { memorySearchTool } from "../tools/memorySearch.js";
 import { NodesRepo } from "../../repositories/nodes.repo.js";
 import { AGENT_TOOLS } from "../tools/registry.js";
@@ -98,6 +101,84 @@ describe("validateArgs", () => {
   it("accepts valid memory_search args", () => {
     expect(validateArgs(memorySearchTool, { query: "hello" }).ok).toBe(true);
     expect(validateArgs(memorySearchTool, { query: "hello", limit: 3 }).ok).toBe(true);
+  });
+  it("game neighbors never expose foreign endpoint labels from malformed edges", () => {
+    const local = seedNode("local person", "space-a");
+    const foreign = seedNode("private foreign node", "space-b");
+    handle.sqlite
+      .prepare(`INSERT INTO edges (space_id, source, target, relationship, weight) VALUES (?, ?, ?, 'relates_to', 1)`)
+      .run("space-a", local, foreign);
+    handle.sqlite
+      .prepare(`INSERT INTO edges (space_id, source, target, relationship, weight) VALUES (?, ?, ?, 'relates_to', 1)`)
+      .run("space-a", foreign, local);
+
+    expect(listNeighbors(handle.sqlite as Parameters<typeof listNeighbors>[0], "space-a", local)).toEqual([]);
+  });
+
+  it("web_lookup is classified as an approval-gated writer", () => {
+    const entry = AGENT_TOOLS.find((candidate) => candidate.tool.name === "web_lookup");
+    expect(entry?.isWrite).toBe(true);
+  });
+
+  it("web_lookup rejects a foreign node before provider calls or persistence", async () => {
+    const foreignNodeId = seedNode("foreign lookup target", "other-tenant");
+    let providerCalls = 0;
+    ctx.llm = Object.assign(new HeuristicProvider(), {
+      webLookup: async () => {
+        providerCalls++;
+        return { text: "grounded result", sources: [] };
+      },
+    }) as LlmProvider;
+
+    const nodesBefore = handle.sqlite
+      .prepare(`SELECT COUNT(*) AS c FROM nodes WHERE space_id = ?`)
+      .get(SPACE) as { c: number };
+    const result = await webLookupTool.run(tc, { nodeId: foreignNodeId, query: "look this up" });
+    const nodesAfter = handle.sqlite
+      .prepare(`SELECT COUNT(*) AS c FROM nodes WHERE space_id = ?`)
+      .get(SPACE) as { c: number };
+    const fuelRow = handle.sqlite
+      .prepare(`SELECT fuel FROM space_meta WHERE space_id = ?`)
+      .get(SPACE);
+
+    expect(result.ok).toBe(false);
+    expect(result.summary).toContain("not found in this brain");
+    expect(providerCalls).toBe(0);
+    expect(nodesAfter.c).toBe(nodesBefore.c);
+    expect(fuelRow).toBeUndefined();
+  });
+
+  it("web_lookup rolls back Fuel and the note if edge persistence fails", async () => {
+    const targetNodeId = seedNode("local lookup target");
+    ctx.llm = Object.assign(new HeuristicProvider(), {
+      webLookup: async () => ({ text: "grounded result", sources: [] }),
+    }) as LlmProvider;
+    const nodesBefore = handle.sqlite
+      .prepare(`SELECT COUNT(*) AS c FROM nodes WHERE space_id = ?`)
+      .get(SPACE) as { c: number };
+
+    // Simulate a late DB failure after note creation but before the edge lands.
+    handle.sqlite.exec(`
+      CREATE TRIGGER reject_lookup_edge
+      BEFORE INSERT ON edges
+      WHEN NEW.relationship = 'relates_to'
+      BEGIN
+        SELECT RAISE(ABORT, 'simulated edge write failure');
+      END;
+    `);
+
+    const result = await webLookupTool.run(tc, { nodeId: targetNodeId, query: "look this up" });
+    const nodesAfter = handle.sqlite
+      .prepare(`SELECT COUNT(*) AS c FROM nodes WHERE space_id = ?`)
+      .get(SPACE) as { c: number };
+    const fuelRow = handle.sqlite
+      .prepare(`SELECT fuel FROM space_meta WHERE space_id = ?`)
+      .get(SPACE);
+
+    expect(result.ok).toBe(false);
+    expect(result.summary).toContain("no changes were kept");
+    expect(nodesAfter.c).toBe(nodesBefore.c);
+    expect(fuelRow).toBeUndefined();
   });
 });
 
@@ -281,6 +362,74 @@ describe("crash-safe execution", () => {
     expect(swept.retried).toBe(1);
     const row = handle.sqlite.prepare(`SELECT status FROM tool_approvals WHERE id = ?`).get(req.approvalId!) as { status: string };
     expect(row.status).toBe("executed");
+  });
+
+  it("approval recovery is isolated to the space being swept", async () => {
+    const spaceB = "other-tenant";
+    const tcB: ToolContext = { ...tc, spaceId: spaceB };
+    const privateText = "This private memory belongs only to tenant B and must never be copied into tenant A's brain.";
+
+    const capture = requestApproval(tcB, captureMemoryTool, { text: privateText }, "web:tenant-b");
+    const confirmed = confirmApproval(ctx, spaceB, "web:tenant-b", capture.approvalId!, NOW);
+    expect(confirmed.ok).toBe(true);
+
+    // A caller from tenant A cannot directly execute tenant B's approval.
+    const wrongSpaceExecution = await executeApproval(tc, confirmed.approval!);
+    expect(wrongSpaceExecution.ok).toBe(false);
+    expect(wrongSpaceExecution.error).toContain("different space");
+    const stillConfirmed = handle.sqlite
+      .prepare(`SELECT status FROM tool_approvals WHERE id = ? AND space_id = ?`)
+      .get(capture.approvalId!, spaceB) as { status: string };
+    expect(stillConfirmed.status).toBe("confirmed");
+
+    // Simulate a crash after tenant B's approval was claimed.
+    handle.sqlite.prepare(
+      `UPDATE tool_approvals
+       SET status = 'executing', decided_at = ?, execution_started_at = ?, execution_attempts = 1
+       WHERE id = ? AND space_id = ?`,
+    ).run(
+      new Date(NOW - 10 * 60_000).toISOString(),
+      new Date(NOW - 10 * 60_000).toISOString(),
+      capture.approvalId!,
+      spaceB,
+    );
+
+    // Also leave an expired pending approval in B. A's sweep must not
+    // expire it or include it in A's counts.
+    const pending = requestApproval(tcB, taskCreatorTool, { nodeId: 999999, label: "tenant B pending" }, "web:tenant-b");
+    handle.sqlite.prepare(
+      `UPDATE tool_approvals SET expires_at = ? WHERE id = ? AND space_id = ?`,
+    ).run(new Date(NOW - 60_000).toISOString(), pending.approvalId!, spaceB);
+
+    const sweptA = await sweepApprovals({ ...tc, now: NOW });
+    expect(sweptA).toEqual({ expired: 0, retried: 0, failed: 0 });
+
+    const captureAfterA = handle.sqlite
+      .prepare(`SELECT status FROM tool_approvals WHERE id = ? AND space_id = ?`)
+      .get(capture.approvalId!, spaceB) as { status: string };
+    const pendingAfterA = handle.sqlite
+      .prepare(`SELECT status FROM tool_approvals WHERE id = ? AND space_id = ?`)
+      .get(pending.approvalId!, spaceB) as { status: string };
+    expect(captureAfterA.status).toBe("executing");
+    expect(pendingAfterA.status).toBe("pending");
+
+    // B can recover and expire only its own approvals.
+    const sweptB = await sweepApprovals({ ...tcB, now: NOW });
+    expect(sweptB).toEqual({ expired: 1, retried: 1, failed: 0 });
+
+    const contentInA = handle.sqlite
+      .prepare(`SELECT COUNT(*) AS c FROM nodes WHERE space_id = ? AND content LIKE ?`)
+      .get(SPACE, "%private memory belongs only to tenant B%") as { c: number };
+    const contentInB = handle.sqlite
+      .prepare(`SELECT COUNT(*) AS c FROM nodes WHERE space_id = ? AND content LIKE ?`)
+      .get(spaceB, "%private memory belongs only to tenant B%") as { c: number };
+    expect(contentInA.c).toBe(0);
+    expect(contentInB.c).toBeGreaterThan(0);
+
+    const recovered = handle.sqlite
+      .prepare(`SELECT status FROM tool_approvals WHERE id = ? AND space_id = ?`)
+      .get(capture.approvalId!, spaceB) as { status: string };
+    expect(recovered.status).toBe("executed");
   });
 
   it("executeApproval stamps execution_started_at when it claims a row", async () => {
@@ -643,9 +792,9 @@ describe("agent tool set", () => {
     expect(dream).toBeDefined();
     expect(dream!.isWrite).toBe(true);
   });
-  it("write tools are exactly fire_reminder + create_task + capture_memory + dream_playback (Phase 5-C flagged)", () => {
+  it("write tools are exactly fire_reminder + create_task + capture_memory + dream_playback + web_lookup (Phase 5-C flagged; web_lookup approval-gated since the tenant fix)", () => {
     const writes = AGENT_TOOLS.filter((e) => e.isWrite).map((e) => e.tool.name).sort();
-    expect(writes).toEqual(["capture_memory", "create_task", "dream_playback", "fire_reminder"]);
+    expect(writes).toEqual(["capture_memory", "create_task", "dream_playback", "fire_reminder", "web_lookup"]);
   });
   it("argsHash is stable and order-independent", () => {
     expect(argsHash({ b: 2, a: 1 })).toBe(argsHash({ a: 1, b: 2 }));
