@@ -38,7 +38,16 @@ export function derivePersona(h: DbHandle, spaceId: string = DEFAULT_SPACE): str
   const rows = h.sqlite
     .prepare(
       `SELECT n.label, n.type, n.emotional_weight, n.importance, n.tags, n.created_at,
-        (SELECT COUNT(*) FROM edges e WHERE e.source = n.id OR e.target = n.id) AS degree
+        (SELECT COUNT(*) FROM edges e
+         WHERE e.space_id = n.space_id
+           AND (e.source = n.id OR e.target = n.id)
+           AND EXISTS (
+             SELECT 1 FROM nodes other
+             WHERE other.id = CASE WHEN e.source = n.id THEN e.target ELSE e.source END
+               AND other.space_id = n.space_id
+               AND other.deleted_at IS NULL
+               AND other.superseded_at IS NULL
+           )) AS degree
        FROM nodes n
        WHERE n.space_id = ? AND n.deleted_at IS NULL AND (n.kind IS NULL OR n.kind != 'action')`,
     )
