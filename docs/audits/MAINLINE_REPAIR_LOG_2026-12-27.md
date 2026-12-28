@@ -12,13 +12,11 @@ A fresh repair branch was created from current `main` to avoid carrying the 108-
 
 **Status:** source and test committed; test has NOT been executed. This is not a verified fix.
 
-## Security work deliberately not rushed
+## Initial security review — subsequent implementation
 
-The Telegram private-chat restriction is not a safe one-line change: the existing link table has no chat-type column, and proactive digests enumerate every stored link. Rejecting group updates alone would not stop scheduled messages from being sent to pre-existing group links. A safe repair needs a coordinated migration/review of existing links and digest recipients.
+This section records the original review decision, not the final implementation status. The Telegram private-chat boundary and persistent per-chat `/link` throttling were subsequently implemented on this repair line and are described below. The durable throttle uses SQLite rather than a process-local counter. The one-time web-to-Telegram linking-code flow and broader browser-session redesign remain separate, unimplemented security work because they require expiry, replay protection, recovery, and compatibility design.
 
-Likewise, replacing direct passcode authentication with durable rate limiting or one-time link codes requires a cross-instance design, expiry, replay protection, recovery, and abuse tests. These are retained as security work, not patched with process-local counters.
-
-The older repair branch remains separate and is not merged into this mainline repair branch.
+The December 26 repair branch remains separate; its `Graph3D.tsx` changes were not brought into this repair line.
 
 
 ## Telegram private-chat isolation — implemented, awaiting execution
@@ -29,13 +27,13 @@ Changes on this branch:
 
 - Telegram update handling now fails closed unless `message.chat.type === "private"`. Group, supergroup, channel, and missing-type updates are ignored without replying or linking.
 - `telegram_links` now records `chat_type`; fresh schema defaults to `unknown`.
-- Existing installations receive an additive migration that marks all pre-existing links `unknown`. They are not presumed private.
+- Existing installations receive an additive migration that classifies positive Telegram chat IDs as `private` and zero/negative IDs as `unknown`. The migration repeats this reconciliation on every startup, including for rows previously marked `unknown` by an earlier migration.
 - Telegram link reads and digest enumeration include only rows explicitly marked `private`. Thus legacy group destinations cannot receive future proactive digests.
 - New links are only written as `private` after the handler has validated Telegram's chat type.
 - Regression coverage added for group/supergroup rejection, missing chat type, legacy migration, exclusion of unknown links from lookup/digests, and successful private linking.
 - Existing Telegram test fixtures were updated to model Telegram's private-chat type.
 
-**Important user impact:** Existing Telegram links will need to be re-linked by sending `/link` in a direct private conversation with the bot. Their old links are intentionally not trusted. The underlying brain data is not changed or deleted.
+**Important user impact:** Existing links with positive chat IDs remain usable as private chats. Zero/negative IDs remain `unknown` and are excluded from link reads and proactive digests; those users must establish a new link from a direct private conversation with the bot. The underlying brain data is not changed or deleted.
 
 **Not yet verified:** No test runner, typecheck, or production migration has been executed in this session. The migration is additive and idempotent by column-presence check, but it still requires test execution and a backup-backed staging verification before deployment.
 
@@ -157,7 +155,7 @@ Work was paused on new audit findings to correct four issues identified during r
 2. **Legacy Telegram link migration:** existing positive `chat_id` values are classified as `private`; zero/negative IDs remain `unknown`. The reconciliation runs on every startup and rewrites every row from its ID: positive IDs become `private`; zero/negative IDs become `unknown`. This also repairs databases that already ran the earlier fail-closed migration and corrects any incorrectly classified non-positive row. Regression coverage checks positive, zero, negative, and previously migrated rows.
 3. **Rate-limit test syntax:** replaced literal escaped `\\n` sequences in `healthRateLimit.test.ts` with actual source line breaks.
 4. **Telegram test fixtures:** updated valid Telegram test updates to include `chat.type: "private"`, and updated every direct `TelegramLinksRepo.link()` test call to pass `"private"`. The two intentional negative security fixtures remain negative: one sends a group/supergroup type, and one omits `chat.type` to verify fail-closed behavior.
-5. **Backup regression assertions:** updated the backup inventory test for 158 named / 157 included tables and inventory version 12, asserted that `telegram_link_attempts` is in the manifest with a zero-row count, and updated the verifier's expected checked-table count to 157. Corrected the inventory header and current totals while preserving historical v10 totals.
+5. **Backup regression assertions:** updated the backup inventory test for 159 named / 158 included tables and inventory version 12, asserted that `telegram_link_attempts` is in the manifest with a zero-row count, and updated the verifier's expected checked-table count to 158. Corrected the inventory header and current totals while preserving historical v10 totals.
 
 The December 26 repair branch was not merged or cherry-picked. In particular, no `Graph3D.tsx` changes were brought across; the reported hook-order violation remains excluded from this branch.
 
