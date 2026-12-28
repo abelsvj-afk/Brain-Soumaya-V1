@@ -189,19 +189,25 @@ export function listCognitive(
        LEFT JOIN (
          SELECT endpoint AS node_id, COUNT(*) AS degree
          FROM (
-           SELECT source AS endpoint, id AS edge_id FROM edges
-           WHERE space_id = ? AND source IN (SELECT id FROM page)
+           SELECT e.source AS endpoint, e.id AS edge_id FROM edges e
+           JOIN nodes src ON src.id = e.source AND src.space_id = e.space_id AND src.deleted_at IS NULL
+           JOIN nodes dst ON dst.id = e.target AND dst.space_id = e.space_id AND dst.deleted_at IS NULL
+           WHERE e.space_id = ? AND e.source IN (SELECT id FROM page)
            UNION
-           SELECT target AS endpoint, id AS edge_id FROM edges
-           WHERE space_id = ? AND target IN (SELECT id FROM page)
+           SELECT e.target AS endpoint, e.id AS edge_id FROM edges e
+           JOIN nodes src ON src.id = e.source AND src.space_id = e.space_id AND src.deleted_at IS NULL
+           JOIN nodes dst ON dst.id = e.target AND dst.space_id = e.space_id AND dst.deleted_at IS NULL
+           WHERE e.space_id = ? AND e.target IN (SELECT id FROM page)
          )
          GROUP BY endpoint
        ) d ON d.node_id = p.id
        LEFT JOIN (
-         SELECT target AS node_id, COUNT(*) AS supports
-         FROM edges
-         WHERE space_id = ? AND target IN (SELECT id FROM page) AND relationship = 'supports'
-         GROUP BY target
+         SELECT e.target AS node_id, COUNT(*) AS supports
+         FROM edges e
+         JOIN nodes src ON src.id = e.source AND src.space_id = e.space_id AND src.deleted_at IS NULL
+         JOIN nodes dst ON dst.id = e.target AND dst.space_id = e.space_id AND dst.deleted_at IS NULL
+         WHERE e.space_id = ? AND e.target IN (SELECT id FROM page) AND e.relationship = 'supports'
+         GROUP BY e.target
        ) s ON s.node_id = p.id
        ORDER BY p.id DESC`,
     )
