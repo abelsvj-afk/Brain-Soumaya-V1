@@ -906,7 +906,7 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
   unit/route/component-tested, NOT seen in a browser:** the cast tell meetings they were at or heard of (up to two hops,
   seven days), read from the stored world-events record as it is (owner ruling: downtime stays a gap), only for worlds
   this brain has visited; the lines are shown, not voiced. Each person has 3–4 rotating `returning` greetings in
-  `npcDialogue.ts` (the first approved by the owner; the added ones await approval). Look at: the extra choice in the talk panel at phone width, and the wording.
+  `npcDialogue.ts` (all approved by the owner, 2026-12-28). Look at: the extra choice in the talk panel at phone width, and the wording.
 - **Her scouting (2026-12-28, scout travel slice 1):** new Settings section (trips + stop button) and a "while you were
   away" notice. Checked headless at 1280×800 and 412×915; needs a look on the owner's phone.
   Scale (same day): the World map shows her latest trip as a tiny diamond and dashed line at the point she reached, and
