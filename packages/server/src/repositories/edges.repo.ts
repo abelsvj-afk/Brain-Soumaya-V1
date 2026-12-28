@@ -173,6 +173,8 @@ export class EdgesRepo {
                 e.relationship AS relationship, e.weight AS weight,
                 e.created_at AS createdAt
          FROM edges e
+         JOIN nodes src ON src.id = e.source AND src.space_id = e.space_id AND src.deleted_at IS NULL
+         JOIN nodes dst ON dst.id = e.target AND dst.space_id = e.space_id AND dst.deleted_at IS NULL
          WHERE e.space_id = ? AND e.id > ? ${predicate}
          ORDER BY e.id ASC
          LIMIT ${MAX_EDGES_PER_RESPONSE + 1}`,
