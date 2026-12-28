@@ -423,13 +423,13 @@ function foldIdeaIntoSurvivor(
   const tx = s.transaction(() => {
     // Union every edge touching the dropped idea onto the survivor.
     s.prepare(
-      `DELETE FROM edges
-       WHERE (source = ? OR target = ?)
+      `DELETE FROM edges AS e
+       WHERE (e.source = ? OR e.target = ?)
          AND NOT (
-           space_id = ?
+           e.space_id = ?
            AND EXISTS (
              SELECT 1 FROM nodes other
-             WHERE other.id = CASE WHEN edges.source = ? THEN edges.target ELSE edges.source END
+             WHERE other.id = CASE WHEN e.source = ? THEN e.target ELSE e.source END
                AND other.space_id = ? AND other.deleted_at IS NULL
            )
          )`,
