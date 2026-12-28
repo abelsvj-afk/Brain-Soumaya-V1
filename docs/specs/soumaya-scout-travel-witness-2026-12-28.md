@@ -192,3 +192,31 @@ Not yet checked against code (nothing pushed).
 `calling` and `ordinance`, which come from the viewer's memories. Shared events must use only what is the same for
 everyone: location, the pairing, and the pair's trade-or-discuss roll. Never solo activity, caption or topic.
 
+
+## World skills (planned with the owner 2026-12-28; built after travel and witnessing)
+
+Called **knacks**, because "skills" already means the user's own abilities in this app.
+
+Decided: growth shows only in what she says (no levels or bars); it comes from both of you, with things done together
+counting more than her solo trips; anything that would change the brain is a suggestion the user approves; the first
+knack is **Reading strata**. Common rule: a knack changes what she notices or brings, never solves or unlocks.
+
+Others, later: Tending (Growing Place), Errands (Great Station), Research (Quiet).
+
+### Reading strata (first)
+Needs a visited Deep Past. On a trip there she reads one layer and brings back one of:
+- **A rubbing:** part of a line from a lore entry you have not found. It is not a find and lights nothing; you still
+  have to go and look.
+- **Something of yours:** a memory of yours resting in that layer, offered as a gentle prompt to recall it. Read on the
+  server, never sent to the AI. (The Deep Past has only 7 lore finds, so this is what keeps the knack alive.)
+
+| Stage (never named to the user) | What changes |
+|---|---|
+| First | One rubbing or one memory, described plainly |
+| Next | She can say which layer it came from and what it was lying near |
+| Later | When asked, she can say which rubbings seem to belong together |
+
+Connections are only offered when asked, the same as hints. Growth is stored server-side and never shown as a number.
+
+Checks: a rubbing never writes to the Book; nothing changes in the brain; no forgotten memory is ever surfaced; the
+same memory is not offered again for 30 days.
