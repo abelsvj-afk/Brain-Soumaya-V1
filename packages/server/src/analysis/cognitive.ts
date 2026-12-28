@@ -331,8 +331,10 @@ export function pruneAnchorLinks(ctx: AppContext, spaceId: string, anchorId: num
   const rels = nameOnly ? "('supports','relates_to')" : "('supports')";
   const edgeRows = s
     .prepare(
-      `SELECT id, source, target, relationship FROM edges
-       WHERE space_id = ? AND (source = ? OR target = ?) AND relationship IN ${rels}`,
+      `SELECT e.id, e.source, e.target, e.relationship FROM edges e
+       JOIN nodes src ON src.id = e.source AND src.space_id = e.space_id AND src.deleted_at IS NULL
+       JOIN nodes dst ON dst.id = e.target AND dst.space_id = e.space_id AND dst.deleted_at IS NULL
+       WHERE e.space_id = ? AND (e.source = ? OR e.target = ?) AND e.relationship IN ${rels}`,
     )
     .all(spaceId, anchorId, anchorId) as { source: number; target: number }[];
   let pruned = 0;
