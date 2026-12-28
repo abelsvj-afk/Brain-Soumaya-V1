@@ -177,7 +177,7 @@ export function denyApproval(
       `UPDATE tool_approvals SET status = 'denied', decided_at = ?
        WHERE id = ? AND space_id = ? AND status = 'pending'`
     )
-    .run(new Date(now).toISOString(), approvalId);
+    .run(new Date(now).toISOString(), approvalId, spaceId);
   if (changed.changes === 0) {
     const current = getApproval(ctx, approvalId);
     return { ok: false, error: `approval is ${current?.status ?? "unknown"}, not pending` };
