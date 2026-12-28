@@ -401,7 +401,10 @@ function selectJobInner(ctx: AppContext, spaceId: string): AgentJob | null {
 
   // 3. Pruning — a weak associative link.
   const weakEdge = ctx.handle.sqlite
-    .prepare(`SELECT id, source, target FROM edges WHERE space_id = ? AND weight < 0.25 ORDER BY weight ASC LIMIT 1`)
+    .prepare(`SELECT e.id, e.source, e.target FROM edges e
+       JOIN nodes src ON src.id = e.source AND src.space_id = e.space_id AND src.deleted_at IS NULL
+       JOIN nodes dst ON dst.id = e.target AND dst.space_id = e.space_id AND dst.deleted_at IS NULL
+       WHERE e.space_id = ? AND e.weight < 0.25 ORDER BY e.weight ASC LIMIT 1`)
     .get(spaceId) as { id: number; source: number; target: number } | undefined;
   if (weakEdge) {
     return mkJob(
@@ -420,10 +423,13 @@ function selectJobInner(ctx: AppContext, spaceId: string): AgentJob | null {
        JOIN (
          SELECT e.node_id, AVG(nb.emotional_weight) AS cluster_avg
          FROM (
-           SELECT source AS node_id, target AS other FROM edges
-           UNION ALL SELECT target AS node_id, source AS other FROM edges
+           SELECT source AS node_id, target AS other, space_id FROM edges WHERE space_id = ?
+           UNION ALL
+           SELECT target AS node_id, source AS other, space_id FROM edges WHERE space_id = ?
          ) e
-         JOIN nodes nb ON nb.id = e.other AND nb.emotional_weight IS NOT NULL
+         JOIN nodes owner ON owner.id = e.node_id AND owner.space_id = e.space_id AND owner.deleted_at IS NULL
+         JOIN nodes nb ON nb.id = e.other AND nb.space_id = e.space_id
+           AND nb.deleted_at IS NULL AND nb.emotional_weight IS NOT NULL
          GROUP BY e.node_id
        ) c ON c.node_id = n.id
        WHERE n.space_id = ? AND n.deleted_at IS NULL AND n.emotional_weight IS NOT NULL
@@ -439,15 +445,21 @@ function selectJobInner(ctx: AppContext, spaceId: string): AgentJob | null {
     .prepare(
       `SELECT n.id FROM nodes n
        JOIN (
-         SELECT node_id, COUNT(*) as deg
-         FROM (SELECT source as node_id FROM edges UNION ALL SELECT target as node_id FROM edges)
-         GROUP BY node_id
+         SELECT e.node_id, COUNT(*) AS deg
+         FROM (
+           SELECT source AS node_id, target AS other, space_id FROM edges WHERE space_id = ?
+           UNION ALL
+           SELECT target AS node_id, source AS other, space_id FROM edges WHERE space_id = ?
+         ) e
+         JOIN nodes owner ON owner.id = e.node_id AND owner.space_id = e.space_id AND owner.deleted_at IS NULL
+         JOIN nodes other ON other.id = e.other AND other.space_id = e.space_id AND other.deleted_at IS NULL
+         GROUP BY e.node_id
        ) d ON d.node_id = n.id
        WHERE n.space_id = ? AND n.deleted_at IS NULL
        AND n.content NOT LIKE '%--- Sector Vibe ---%' AND d.deg >= 3
        ORDER BY RANDOM() LIMIT 1`,
     )
-    .get(spaceId) as { id: number } | undefined;
+    .get(spaceId, spaceId, spaceId) as { id: number } | undefined;
   if (expansionOn && cluster) {
     return mkJob(ctx, spaceId, "sector_vibe", [cluster.id], "Atmospheric scan: Charting the vibe of a local memory sector.");
   }
@@ -457,14 +469,20 @@ function selectJobInner(ctx: AppContext, spaceId: string): AgentJob | null {
     .prepare(
       `SELECT n.id FROM nodes n
        JOIN (
-         SELECT node_id, COUNT(*) as deg
-         FROM (SELECT source as node_id FROM edges UNION ALL SELECT target as node_id FROM edges)
-         GROUP BY node_id
+         SELECT e.node_id, COUNT(*) AS deg
+         FROM (
+           SELECT source AS node_id, target AS other, space_id FROM edges WHERE space_id = ?
+           UNION ALL
+           SELECT target AS node_id, source AS other, space_id FROM edges WHERE space_id = ?
+         ) e
+         JOIN nodes owner ON owner.id = e.node_id AND owner.space_id = e.space_id AND owner.deleted_at IS NULL
+         JOIN nodes other ON other.id = e.other AND other.space_id = e.space_id AND other.deleted_at IS NULL
+         GROUP BY e.node_id
        ) d ON d.node_id = n.id
        WHERE n.space_id = ? AND n.deleted_at IS NULL AND n.importance < 0.5 AND d.deg > 5
        ORDER BY d.deg DESC LIMIT 1`,
     )
-    .get(spaceId) as { id: number } | undefined;
+    .get(spaceId, spaceId, spaceId) as { id: number } | undefined;
   if (hub) {
     return mkJob(ctx, spaceId, "calibration", [hub.id], "Recalibrating gravitational mass for highly-connected memory hub.");
   }
