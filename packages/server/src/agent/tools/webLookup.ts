@@ -69,8 +69,11 @@ export const webLookupTool: Tool = {
       // Dedup: skip if a lookup result already derives from this memory.
       const already = tc.ctx.handle.sqlite
         .prepare(
-          `SELECT 1 FROM edges e JOIN nodes a ON a.id = e.source
-           WHERE e.space_id = ? AND e.target = ? AND e.relationship = 'relates_to' AND a.origin = 'agent' AND a.label LIKE 'Looked up:%'`,
+          `SELECT 1 FROM edges e
+           JOIN nodes a ON a.id = e.source AND a.space_id = e.space_id AND a.deleted_at IS NULL
+           JOIN nodes target ON target.id = e.target AND target.space_id = e.space_id AND target.deleted_at IS NULL
+           WHERE e.space_id = ? AND e.target = ? AND e.relationship = 'relates_to'
+             AND a.origin = 'agent' AND a.label LIKE 'Looked up:%'`,
         )
         .get(tc.spaceId, m.id);
       if (already) continue;
