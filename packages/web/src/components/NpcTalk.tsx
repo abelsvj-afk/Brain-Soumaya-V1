@@ -1,6 +1,7 @@
-import { useMemo, useRef, useState } from "react";
-import { castMember, NPC_TALK_BY_ID, openSteps, pointerFor, STORY_ROADS, roadView, rumourFor } from "@brain/shared";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { castMember, KNOWS_YOU_LOOK_FOR, KNOWS_YOU_MIN_VISIBLE_MS, NPC_TALK_BY_ID, openSteps, pointerFor, STORY_ROADS, roadView, rumourFor } from "@brain/shared";
 import { getSpaceId } from "../api/http.js";
+import { reportNpcSeen } from "../api/npcs.js";
 import { useDialogA11y } from "../hooks/useDialogA11y.js";
 import { useStoryBook } from "../hooks/useStoryBook.js";
 import { useStoryRoads } from "../hooks/useStoryRoads.js";
@@ -30,6 +31,25 @@ export default function NpcTalk({ npc, world, meetings, onClose, startMinimized 
   const { states: roadStates, set: setRoad } = useStoryRoads(true);
   /** The road being spoken of, if any: offered, or already taken and waiting at a line. */
   const [roadId, setRoadId] = useState<string | null>(null);
+  // A meeting counts once the talk has been on screen, page visible, for KNOWS_YOU_MIN_VISIBLE_MS (npc-mind spec). Hidden
+  // time doesn't count, so a backgrounded tab never records a meeting.
+  useEffect(() => {
+    if (!NPC_TALK_BY_ID.has(npc)) return;
+    let visibleMs = 0;
+    let last = Date.now();
+    let done = false;
+    const timer = window.setInterval(() => {
+      const now = Date.now();
+      if (document.visibilityState === "visible") visibleMs += now - last;
+      last = now;
+      if (!done && visibleMs >= KNOWS_YOU_MIN_VISIBLE_MS) {
+        done = true;
+        reportNpcSeen(npc, { kind: "met" });
+        window.clearInterval(timer);
+      }
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [npc]);
   if (!member || !talk) return null;
 
   const atHome = world === member.home;
@@ -68,11 +88,19 @@ export default function NpcTalk({ npc, world, meetings, onClose, startMinimized 
       run: () => {
         say(s.say, `step:${s.id}`);
         setHeard(markHeard(getSpaceId(), npc, s.id));
+        reportNpcSeen(npc, { kind: "asked", key: s.id });
       },
     })),
     ...(road ? [{ id: "road", label: "Is there something I can do for you?", run: talkRoad }] : []),
     ...(rumour ? [{ id: "rumour", label: "Heard anything lately?", run: () => say(rumour.line, "rumour") }] : []),
-    { id: "look", label: "Is there something I should look for?", run: () => say(point ? point.say : talk.allFound, point ? `point:${point.entryId}` : "allfound") },
+    {
+      id: "look",
+      label: "Is there something I should look for?",
+      run: () => {
+        say(point ? point.say : talk.allFound, point ? `point:${point.entryId}` : "allfound");
+        reportNpcSeen(npc, { kind: "asked", key: KNOWS_YOU_LOOK_FOR });
+      },
+    },
   ];
 
   return (

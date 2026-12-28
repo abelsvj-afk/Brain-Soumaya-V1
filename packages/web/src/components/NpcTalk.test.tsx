@@ -4,6 +4,7 @@ import { NPC_TALK_BY_ID } from "@brain/shared";
 import NpcTalk from "./NpcTalk.js";
 import * as api from "../api/story.js";
 import * as narration from "../lib/narration.js";
+import * as npcApi from "../api/npcs.js";
 
 beforeEach(() => {
   vi.restoreAllMocks();
@@ -183,5 +184,40 @@ describe("the minimized talk panel (Item 3)", () => {
     render(<NpcTalk npc="wayfarer" world="great-station" meetings={1} onClose={() => {}} />);
     expect(screen.getByText("Who are you?")).toBeTruthy();
     expect(screen.getByText("Minimize")).toBeTruthy();
+  });
+});
+
+describe("What they learn about you (npc-mind spec)", () => {
+  it("records a meeting only after ten visible seconds, once, and asks by step id only", () => {
+    vi.useFakeTimers();
+    const seen = vi.spyOn(npcApi, "reportNpcSeen").mockImplementation(() => {});
+    try {
+      render(<NpcTalk npc="wayfarer" world="great-station" meetings={4} onClose={() => {}} />);
+      vi.advanceTimersByTime(9_000);
+      expect(seen).not.toHaveBeenCalledWith("wayfarer", { kind: "met" });
+      vi.advanceTimersByTime(2_000);
+      vi.advanceTimersByTime(30_000);
+      expect(seen.mock.calls.filter((c) => c[1].kind === "met")).toHaveLength(1);
+      fireEvent.click(screen.getByText("Where are you always going?"));
+      expect(seen).toHaveBeenCalledWith("wayfarer", { kind: "asked", key: "calend.arrived" });
+      fireEvent.click(screen.getByText("Is there something I should look for?"));
+      expect(seen).toHaveBeenCalledWith("wayfarer", { kind: "asked", key: "look-for" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a hidden page never counts as a meeting", () => {
+    vi.useFakeTimers();
+    const seen = vi.spyOn(npcApi, "reportNpcSeen").mockImplementation(() => {});
+    const vis = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    try {
+      render(<NpcTalk npc="wayfarer" world="great-station" meetings={1} onClose={() => {}} />);
+      vi.advanceTimersByTime(60_000);
+      expect(seen).not.toHaveBeenCalled();
+    } finally {
+      vis.mockRestore();
+      vi.useRealTimers();
+    }
   });
 });

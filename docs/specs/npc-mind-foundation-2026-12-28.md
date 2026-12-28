@@ -1,6 +1,6 @@
 # NPC mind: one state model for what they know and what they're trying to do
 
-**Status:** draft for the owner, 2026-12-28. Nothing is built until this is approved (Rule #1).
+**Status:** D1–D4 approved by the owner 2026-12-28 (the recommendations below). D5 is open. Part A1 is built (see "A1 as built").
 **Depends on:** King's event layer (`world_events`, Slice 1), which is not pushed yet. The knowledge part reads from it, so
 that part waits for its merge. The parts that don't read events can be specified and tested now.
 **Related:** `docs/specs/soumaya-scout-travel-witness-2026-12-28.md` (on `claude/soumaya-scout-slice0`). Its review
@@ -82,7 +82,7 @@ and insert-or-ignore.
 |---|---|---|
 | `met` | The app reports a talk opened with this person, page visible ≥ 10 s (same rule as scout amendment 2) | new report endpoint; replaces nothing (meetings stay on the device for thread gating) |
 | `asked` | You chose a thread step or "something I should look for?" | same report; stores the step id, never free text |
-| `traded` | A commission or trade involving this NPC completes | existing captain commission ledger; for the cast, the Broker's trades if a cast trade path exists (not checked; otherwise none yet) |
+| ~~`traded`~~ | Dropped when building A1 | Checked: captain commissions run on her own simulated board (`purpose.ts` C5), not with you, and the cast has no trade path. Nothing true to record, so it gets its own design if wanted (like promises) |
 
 `facts_json` holds ids and the world key only. Never memory text, Book answers or relic positions.
 
@@ -139,3 +139,19 @@ events, no talk. A small cap, still under reduced motion (shown as a count in wo
   success rate per week), plus a test that slots before the cut-over derive exactly as today.
 - Server suite, `backupOldCopies` guard, typecheck, build. Then a real-browser check of the new talk choice at phone width.
 - Backend requirements table from the scout spec applies unchanged (restarts, double reports, privacy, load).
+
+## A1 as built (2026-12-28)
+
+What needs no world events, on `claude/happy-rubin-uffh7y`:
+- `shared/npcMind.ts`: the view types, the report schema, who has a mind (the talkable cast + captains), askable keys.
+- `npc_knows_you` (backup v16, space-scoped, legacy-claimed, deleted with the brain): `met` once per UTC day, `asked`
+  by step id or `look-for`. Insert-or-ignore on the key.
+- `GET /api/npcs/:id/mind`, `POST /api/npcs/:id/seen`. The talk panel reports a meeting after 10 visible seconds and each ask.
+- Captains: intention = active plan goal; witnessed / passed on = their memory stream split by `experienced`.
+  **Outcomes, milestones and summaries are never told:** a find is an outcome, drawn from a fixed relic order per world,
+  so telling it would say where a relic lies. A test fails if that filter is removed.
+- Cast: lists empty with `eventsAvailable: false` until King's `world_events` lands. Nothing is shown in the UI yet.
+- A told captain memory carries no teller name in her store, so `via` stays empty for now rather than guessing.
+
+Next (A2, after `world_events` merges): the cast's witnessed / passed-on derivation, the "Seen anything lately?" choice,
+and greeting you as known.
