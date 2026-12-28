@@ -19,6 +19,8 @@ describe("push endpoint safety", () => {
       "https://user:pass@push.example.com/",
       "https://push.example.com:8443/",
       "https://push.example.com/path#fragment",
+      " https://push.example.com/path",
+      `https://push.example.com/${"a".repeat(2048)}`,
     ]) {
       expect(() => validatePushEndpointUrl(endpoint)).toThrow();
     }
