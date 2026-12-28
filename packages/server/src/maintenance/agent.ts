@@ -622,12 +622,14 @@ export async function executeJob(
       ctx.handle.sqlite
         .prepare(
           `UPDATE nodes SET emotional_weight = (
-             SELECT AVG(n2.emotional_weight) FROM nodes n2
-             JOIN edges e ON (e.source = n2.id OR e.target = n2.id)
-             WHERE (e.source = ? OR e.target = ?)
+             SELECT AVG(n2.emotional_weight)
+             FROM edges e
+             JOIN nodes n2 ON n2.id = CASE WHEN e.source = ? THEN e.target ELSE e.source END
+               AND n2.space_id = e.space_id AND n2.deleted_at IS NULL AND n2.superseded_at IS NULL
+             WHERE e.space_id = ? AND (e.source = ? OR e.target = ?)
            ) WHERE id = ? AND space_id = ?`,
         )
-        .run(t0, t0, t0, spaceId);
+        .run(t0, spaceId, t0, t0, t0, spaceId);
       description = `Harmonized emotional resonance for "${graph.getNode(t0)?.label || t0}".`;
     } else if (type === "research" && targets.length === 1) {
       const original = nodesRepo.getById(t0);
