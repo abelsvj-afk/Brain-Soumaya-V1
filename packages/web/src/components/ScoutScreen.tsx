@@ -188,6 +188,13 @@ function Sightings({ lines }: { lines: string[] }) {
   );
 }
 
+const FIND_NAMES = {
+  rubbing: "A rubbing",
+  memory: "Something of yours",
+  plot: "A plot going cold",
+  journey: "A Journey slowing",
+} as const;
+
 const tripLine = (t: ScoutTrip): string =>
   `${when(t.departedAt)} · ${t.destinationName}${t.reached ? "" : ` (turned back ${Math.round(t.progress * 100)}% of the way)`}`;
 
@@ -334,7 +341,7 @@ export default function ScoutScreen({
               <ul className="scout-finds">
                 {view.finds.map((f) => (
                   <li key={f.tripId}>
-                    <b>{f.kind === "rubbing" ? "A rubbing" : "Something of yours"}</b>
+                    <b>{FIND_NAMES[f.kind]}</b>
                     <q>{f.line}</q>
                     <span>{[f.why, f.layer, f.belongs].filter(Boolean).join(" ")}</span>
                     <button type="button" onClick={() => void dismissScoutFind(f.tripId).then((v) => v && onView(v))}>

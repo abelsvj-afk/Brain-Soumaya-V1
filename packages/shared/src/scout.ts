@@ -76,7 +76,7 @@ export interface ScoutSighting {
 /** Something her reading of the strata brought back. */
 export interface KnackFind {
   tripId: string;
-  kind: "rubbing" | "memory";
+  kind: "rubbing" | "memory" | "plot" | "journey";
   /** Part of a story line, or the name of one of the user's memories. */
   line: string;
   /** Why she brought it, in her words. */

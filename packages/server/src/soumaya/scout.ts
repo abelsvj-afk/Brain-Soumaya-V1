@@ -21,7 +21,7 @@ import {
   type ScoutTrip,
   type ScoutView,
 } from "@brain/shared";
-import { knackFinds, readStrata, readingStage } from "./knacks.js";
+import { knackFinds, readStrata, readingStage, tendPlots } from "./knacks.js";
 import { computeSociety } from "../society/society.js";
 import type { DbHandle } from "../db/client.js";
 import { EconomyRepo } from "../economy.js";
@@ -272,6 +272,7 @@ export function tickScout(h: DbHandle, spaceId: string, nowMs: number = Date.now
         else if (nowMs >= Date.parse(trip.arrives_at) && !headingHome(trip, nowMs)) {
           witness(h, spaceId, "scout", trip.id, trip.destination, nowMs);
           readStrata(h, spaceId, trip.id, trip.destination, nowMs);
+          tendPlots(h, spaceId, trip.id, trip.destination, nowMs);
         }
         return;
       }

@@ -1,7 +1,7 @@
 /**
- * Reading strata, her first knack: on a trip to the Deep Past she brings back a
- * rubbing from a story not yet found, or one of the user's own memories worth
- * revisiting. Spec: docs/specs/soumaya-scout-travel-witness-2026-12-28.md.
+ * Her knacks. Reading strata (Deep Past): a rubbing from a story not yet found,
+ * or one of the user's memories worth revisiting. Tending (Growing Place): she
+ * points at a plot going cold, or later a Journey slowing; the user does the tending. Spec: docs/specs/soumaya-scout-travel-witness-2026-12-28.md.
  *
  * She writes only scout_finds: no Book find, memory or review schedule changes.
  * A memory is stored as its id alone and re-checked against the floors on every
@@ -9,6 +9,10 @@
  */
 import { STORY_EDGES, STORY_ENTRIES, STORY_ENTRY_BY_ID, STORY_TRIGGERS, type KnackFind } from "@brain/shared";
 import type { DbHandle } from "../db/client.js";
+import { EdgesRepo } from "../repositories/edges.repo.js";
+import { NodesRepo } from "../repositories/nodes.repo.js";
+import { suggestGardenPlots } from "../analysis/garden.js";
+import { DORMANT_DAYS } from "../analysis/dormant.js";
 import { LifeSeasonsRepo } from "../repositories/lifeSeasons.repo.js";
 
 const DAY = 24 * 60 * 60_000;
@@ -17,7 +21,7 @@ const iso = (ms: number): string => new Date(ms).toISOString();
 
 interface FindRow {
   trip_id: string;
-  kind: "rubbing" | "memory";
+  kind: "rubbing" | "memory" | "plot" | "journey";
   ref: string;
   why: string;
   found_at: string;
@@ -93,7 +97,7 @@ const rows = (h: DbHandle, spaceId: string): FindRow[] =>
 export function readStrata(h: DbHandle, spaceId: string, tripId: string, world: string, nowMs: number): void {
   if (world !== "deep-past") return;
   if (h.sqlite.prepare(`SELECT 1 FROM scout_finds WHERE space_id = ? AND trip_id = ?`).get(spaceId, tripId)) return;
-  const had = rows(h, spaceId);
+  const had = rows(h, spaceId).filter((f) => f.kind === "rubbing" || f.kind === "memory");
   const known = new Set([
     ...had.filter((f) => f.kind === "rubbing").map((f) => f.ref),
     ...(h.sqlite.prepare(`SELECT entry_id FROM story_finds WHERE space_id = ?`).all(spaceId) as { entry_id: string }[]).map((r) => r.entry_id),
@@ -112,15 +116,52 @@ export function readStrata(h: DbHandle, spaceId: string, tripId: string, world: 
     .run(spaceId, tripId, next.kind, next.ref, next.why, iso(nowMs));
 }
 
+type Stage = 0 | 1 | 2 | 3;
+
 /** 0 before her first; grows with trips, and faster with time there together. */
-export function readingStage(h: DbHandle, spaceId: string): 0 | 1 | 2 | 3 {
-  const solo = (h.sqlite.prepare(`SELECT COUNT(*) AS n FROM scout_finds WHERE space_id = ?`).get(spaceId) as { n: number }).n;
+function stageFor(h: DbHandle, spaceId: string, world: string, kinds: readonly FindRow["kind"][]): Stage {
+  const solo = rows(h, spaceId).filter((f) => kinds.includes(f.kind)).length;
   if (solo === 0) return 0;
   const together = (h.sqlite
-    .prepare(`SELECT COUNT(DISTINCT substr(seen_at, 1, 10)) AS n FROM scout_log WHERE space_id = ? AND source = 'together' AND world = 'deep-past'`)
-    .get(spaceId) as { n: number }).n;
+    .prepare(`SELECT COUNT(DISTINCT substr(seen_at, 1, 10)) AS n FROM scout_log WHERE space_id = ? AND source = 'together' AND world = ?`)
+    .get(spaceId, world) as { n: number }).n;
   const points = solo + 2 * together;
   return points >= 9 ? 3 : points >= 4 ? 2 : 1;
+}
+
+export const readingStage = (h: DbHandle, spaceId: string): Stage => stageFor(h, spaceId, "deep-past", ["rubbing", "memory"]);
+
+/** A Journey this quiet is slowing, short of the app's own 30-day "inactive". */
+const SLOWING_DAYS = 20;
+
+/** One thing to tend, by the garden's own suggestion rules; nothing is tended for the user. */
+export function tendPlots(h: DbHandle, spaceId: string, tripId: string, world: string, nowMs: number): void {
+  if (world !== "growing-place") return;
+  if (h.sqlite.prepare(`SELECT 1 FROM scout_finds WHERE space_id = ? AND trip_id = ?`).get(spaceId, tripId)) return;
+  const since = iso(nowMs - MEMORY_RESTS_MS);
+  const done = h.sqlite
+    .prepare(`SELECT kind, ref FROM scout_finds WHERE space_id = ? AND (dismissed = 1 OR found_at >= ?)`)
+    .all(spaceId, since) as { kind: string; ref: string }[];
+  const skip = (kind: string) => new Set(done.filter((d) => d.kind === kind).map((d) => Number(d.ref)));
+  const stage = stageFor(h, spaceId, "growing-place", ["plot", "journey"]);
+  let next: { kind: "plot" | "journey"; ref: string; why: string } | null = null;
+  if (stage >= 3) {
+    const skipped = skip("journey");
+    const slow = (h.sqlite
+      .prepare(`SELECT id FROM journeys WHERE space_id = ? AND status = 'active' AND updated_at < ? ORDER BY updated_at, id`)
+      .all(spaceId, iso(nowMs - SLOWING_DAYS * DAY)) as { id: number }[]).find((j) => !skipped.has(j.id));
+    if (slow) next = { kind: "journey", ref: String(slow.id), why: "It has been slowing." };
+  }
+  if (!next) {
+    const live = new Set((h.sqlite.prepare(`SELECT id FROM nodes WHERE ${LIVE}`).all({ space: spaceId, now: iso(nowMs) }) as { id: number }[]).map((r) => r.id));
+    const nodes = new NodesRepo(h, spaceId).all().filter((n) => live.has(n.id));
+    const plot = suggestGardenPlots(nodes, new EdgesRepo(h, spaceId).all(), nowMs, [...skip("plot")]).find((p) => p.quietDays >= DORMANT_DAYS);
+    if (plot) next = { kind: "plot", ref: String(plot.nodeId), why: stage >= 2 ? `It has ${plot.why.startsWith("gone") ? plot.why : "gone quiet"}.` : "She led you to it." };
+  }
+  if (!next) return;
+  h.sqlite
+    .prepare(`INSERT OR IGNORE INTO scout_finds (space_id, trip_id, kind, ref, why, found_at) VALUES (?, ?, ?, ?, ?, ?)`)
+    .run(spaceId, tripId, next.kind, next.ref, next.why, iso(nowMs));
 }
 
 /** What she has brought back and the user has not waved off, newest first. */
@@ -133,7 +174,12 @@ export function knackFinds(h: DbHandle, spaceId: string, nowMs: number): KnackFi
   const out: KnackFind[] = [];
   for (const f of all) {
     const base = { tripId: f.trip_id, kind: f.kind, why: f.why, foundAt: f.found_at };
-    if (f.kind === "memory") {
+    if (f.kind === "journey") {
+      const journey = h.sqlite.prepare(`SELECT title FROM journeys WHERE space_id = ? AND id = ? AND status = 'active'`).get(spaceId, Number(f.ref)) as { title: string } | undefined;
+      if (journey) out.push({ ...base, line: journey.title });
+      continue;
+    }
+    if (f.kind === "memory" || f.kind === "plot") {
       const node = h.sqlite
         .prepare(`SELECT id, label FROM nodes WHERE ${LIVE} AND id = @id`)
         .get({ space: spaceId, now: iso(nowMs), id: Number(f.ref) }) as { id: number; label: string } | undefined;

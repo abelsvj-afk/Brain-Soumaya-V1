@@ -391,3 +391,25 @@ describe("reading strata", () => {
     expect(chooseMemory(h, "a", at + 90 * 24 * HOUR)).toBeNull();
   });
 });
+
+describe("tending", () => {
+  it("points at one cold plot per trip and tends nothing", () => {
+    visit("a", "growing-place");
+    const at = new Date(T0 - 60 * 24 * HOUR).toISOString();
+    const add = (label: string, when: string) =>
+      h.sqlite.prepare(`INSERT INTO nodes (space_id, label, type, content, created_at) VALUES ('a', ?, 'concept', ?, ?)`).run(label, label, when);
+    add("Cold one", at);
+    add("Fresh one", new Date(T0).toISOString());
+    userSeen(h, "a", T0);
+    const before = everythingElse();
+    expect(sendScout(h, "a", "growing-place", T0)).toBeNull();
+    const there = T0 + scoutTravelMs("growing-place", false) + MIN;
+    tickScout(h, "a", there);
+    tickScout(h, "a", there + MIN);
+    const finds = scoutView(h, "a", there + MIN).finds;
+    expect(finds.map((f) => [f.kind, f.line])).toEqual([["plot", "Cold one"]]);
+    expect(everythingElse()).toBe(before);
+    expect(scoutView(h, "a", there + MIN).reading).toBe(0); // tending is not reading
+    expect(scoutView(h, "b", there + MIN).finds).toEqual([]);
+  });
+});
