@@ -1,7 +1,7 @@
 # Clue threads — draft 1 (questions and clues only)
 
 For judging difficulty. Answers and hints are in `CLUE_THREADS_ANSWERS.md`; read it only after trying.
-Lines marked *new* are proposals. Lines marked *existing* are already in the app.
+Lines marked *new* were approved by the owner on 2026-12-28; difficulty is still untested in the app. Lines marked *existing* are already in the app.
 
 ## A. One more than the table (meant to be the easiest)
 *What belongs together here?*
