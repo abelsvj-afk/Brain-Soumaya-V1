@@ -283,3 +283,22 @@ waiting on a desk in Quiet and as an answer when you ask.
 
 **All four knacks are now planned.** Build order: King's event layer → scout travel → witnessing → Reading strata →
 Errands → Tending → Research.
+
+## Review amendments (2026-12-28) — these override earlier sections where they differ
+
+1. **World events are derived, her log is stored.** A shared event is a pure function of the clock (location, pairing,
+   trade-or-talk roll), so any past slot can be recomputed; King's store is a record of it, not the only source, and
+   downtime leaves no hole in world history. Her witness log does keep gaps: she only records what she was there for,
+   never backfilled. Each witness entry and clue stores its own copy of the facts, because a later change to the cast or
+   rules would change what the past derives to. *This differs from King's "no backfill" note and needs King's agreement
+   before Slice 1.*
+2. **"We were there", not "we saw".** Recorded only when the app reports that world on screen, the page visible, for at
+   least 10 seconds during the event. An open or background app records nothing. Replaces pitfalls 16 and 17 for this
+   purpose; "away" for the scout stays 15 minutes without any report.
+3. **Gate refactor is its own step, before the scout.** First pin your current `depart` behaviour with tests for every
+   gate and refusal, then move the checks, with those tests unchanged. Her code calls it only after that lands.
+4. **Simulate her itinerary for 30 days** before fixing her reserve numbers. A reason is chosen only at departure (there
+   is no queue) and cannot change mid-trip. Report trips per day, time resting, and repeated reasons.
+5. **Errands start thin.** The list comes from her log, including moments you shared, so it fills as you visit. Judge
+   the knack only after the log has a couple of weeks in it.
+6. **Which of your memories she may bring back:** open, the owner decides.
