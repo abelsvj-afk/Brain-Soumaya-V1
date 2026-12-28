@@ -53,7 +53,9 @@ export async function formIdentityConstellation(
     (
       s
         .prepare(
-          `SELECT e.target AS id FROM edges e JOIN nodes h ON h.id = e.source AND h.space_id = e.space_id
+          `SELECT e.target AS id FROM edges e
+            JOIN nodes h ON h.id = e.source AND h.space_id = e.space_id
+            JOIN nodes member ON member.id = e.target AND member.space_id = e.space_id AND member.deleted_at IS NULL
             WHERE e.space_id = ? AND e.relationship = 'summarizes' AND h.kind = 'moc' AND h.deleted_at IS NULL`,
         )
         .all(spaceId) as { id: number }[]
