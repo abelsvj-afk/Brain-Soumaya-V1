@@ -73,16 +73,38 @@
           o.id = "boot-recovery";
           o.style.cssText =
             "position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:#080514;color:#eaf0ff;font-family:system-ui,sans-serif;padding:24px;text-align:center";
-          o.innerHTML =
-            '<div style="max-width:360px"><div style="font-size:40px;margin-bottom:8px">🛰️</div>' +
-            '<h2 style="margin:0 0 8px;font-size:18px">This is taking too long to load</h2>' +
-            '<p style="margin:0 0 18px;opacity:.8;font-size:14px;line-height:1.5">It\'s almost always an old cached version stuck on your device. Resetting clears it — your brain is safe on the server.</p>' +
-            '<button id="br-reset" style="display:block;width:100%;margin:0 0 8px;padding:13px;border-radius:11px;border:1px solid #9686ff;background:#9686ff40;color:#fff;font-size:15px;font-weight:600;cursor:pointer">↻ Reset app (clear cache)</button>' +
-            '<button id="br-reload" style="display:block;width:100%;padding:13px;border-radius:11px;border:1px solid #ffffff2a;background:#ffffff10;color:#eaf4ff;font-size:15px;cursor:pointer">Just reload</button>' +
-            '<p style="margin:14px 0 0;opacity:.45;font-size:11px">' + (reason || "") + "</p></div>";
+          var panel = document.createElement("div");
+          panel.style.cssText = "max-width:360px";
+          var icon = document.createElement("div");
+          icon.style.cssText = "font-size:40px;margin-bottom:8px";
+          icon.textContent = "🛰️";
+          var heading = document.createElement("h2");
+          heading.style.cssText = "margin:0 0 8px;font-size:18px";
+          heading.textContent = "This is taking too long to load";
+          var message = document.createElement("p");
+          message.style.cssText = "margin:0 0 18px;opacity:.8;font-size:14px;line-height:1.5";
+          message.textContent = "It's almost always an old cached version stuck on your device. Resetting clears it — your brain is safe on the server.";
+          var reset = document.createElement("button");
+          reset.id = "br-reset";
+          reset.style.cssText = "display:block;width:100%;margin:0 0 8px;padding:13px;border-radius:11px;border:1px solid #9686ff;background:#9686ff40;color:#fff;font-size:15px;font-weight:600;cursor:pointer";
+          reset.textContent = "↻ Reset app (clear cache)";
+          var reload = document.createElement("button");
+          reload.id = "br-reload";
+          reload.style.cssText = "display:block;width:100%;padding:13px;border-radius:11px;border:1px solid #ffffff2a;background:#ffffff10;color:#eaf4ff;font-size:15px;cursor:pointer";
+          reload.textContent = "Just reload";
+          var detail = document.createElement("p");
+          detail.style.cssText = "margin:14px 0 0;opacity:.45;font-size:11px";
+          detail.textContent = reason || "";
+          panel.appendChild(icon);
+          panel.appendChild(heading);
+          panel.appendChild(message);
+          panel.appendChild(reset);
+          panel.appendChild(reload);
+          panel.appendChild(detail);
+          o.appendChild(panel);
           document.body.appendChild(o);
-          document.getElementById("br-reload").onclick = function () { location.reload(); };
-          document.getElementById("br-reset").onclick = hardReset;
+          reload.onclick = function () { location.reload(); };
+          reset.onclick = hardReset;
         }
         // Boot watchdog: if the app hasn't booted in ~12s, OFFER manual recovery.
         // It never auto-clears caches or reloads on its own — an automatic reset on a
