@@ -32,7 +32,9 @@ export function digestRoutes(ctx: AppContext): Router {
     const rows = ctx.handle.sqlite
       .prepare(
         `SELECT n.id, n.content, n.created_at AS createdAt,
-           (SELECT COUNT(*) FROM edges e WHERE e.space_id = n.space_id AND e.source = n.id AND e.relationship = 'summarizes') AS evidence
+           (SELECT COUNT(*) FROM edges e
+           JOIN nodes target ON target.id = e.target AND target.space_id = e.space_id AND target.deleted_at IS NULL
+           WHERE e.space_id = n.space_id AND e.source = n.id AND e.relationship = 'summarizes') AS evidence
          FROM nodes n
          WHERE n.space_id = ? AND n.kind = 'belief' AND n.deleted_at IS NULL
          ORDER BY n.id DESC LIMIT 12`,
