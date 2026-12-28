@@ -104,7 +104,7 @@ export const webLookupTool: Tool = {
     const economy = new EconomyRepo(tc.ctx.handle, tc.spaceId);
     const edges = new EdgesRepo(tc.ctx.handle, tc.spaceId);
     let failure: "target" | "fuel" = "target";
-    let note;
+    let note: ReturnType<NodesRepo["create"]> | null = null;
     try {
       // Revalidate after the network/embedding awaits, then debit Fuel and
       // persist the note+edge atomically. If either write fails, the debit
