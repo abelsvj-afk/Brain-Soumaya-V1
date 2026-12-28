@@ -27,7 +27,10 @@ const MOTIVATION_TARGET = 6;
 
 function supportCount(ctx: AppContext, spaceId: string, id: number): number {
   return (ctx.handle.sqlite
-    .prepare(`SELECT COUNT(*) AS c FROM edges WHERE space_id = ? AND target = ? AND relationship = 'supports'`)
+    .prepare(`SELECT COUNT(*) AS c FROM edges e
+       JOIN nodes source ON source.id = e.source AND source.space_id = e.space_id AND source.deleted_at IS NULL
+       JOIN nodes target ON target.id = e.target AND target.space_id = e.space_id AND target.deleted_at IS NULL
+       WHERE e.space_id = ? AND e.target = ? AND e.relationship = 'supports'`)
     .get(spaceId, id) as { c: number }).c;
 }
 function ageDays(ctx: AppContext, spaceId: string, id: number): number {
