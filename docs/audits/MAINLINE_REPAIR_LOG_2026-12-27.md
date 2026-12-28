@@ -219,3 +219,31 @@ Inspected current-main route modules: notifications.ts, ingest.ts, telegram.ts, 
 Search found one production innerHTML sink in packages/web/index.html: the boot-recovery overlay is built by concatenating a fixed HTML string and a reason parameter. Both current call sites pass fixed internal literals, so this inspection did not demonstrate attacker-controlled XSS. Replace it with DOM construction and textContent as a low-risk hardening change to prevent a future caller from introducing untrusted text. MarkdownView.tsx renders real React nodes and only parses https:// links with rel="noopener noreferrer"; no raw-HTML renderer was found in the reviewed web surface. Other innerHTML search hits were tests or documentation.
 
 **Status:** Static inspection only. No source changes, tests, typecheck, build, or runtime checks. No production data accessed. Next: continue the remaining mounted route families and raw SQL/repository paths, inspect document uploads/downloads and other file/URL handling, locate deployment configuration, and confirm the owner decision on shared usage telemetry visibility. No PR, merge, deployment, or GitHub Actions activity.
+
+## Push endpoint and deployment configuration checkpoint — 2026-12-28
+
+Reviewed documents.ts, push.ts, backup.ts, space.ts, persona.ts, instructions.ts, candidates.ts, push/service.ts, push/outbox.ts, PushSubscriptionsRepo, pushClient.ts, Dockerfile, and fly.toml.
+
+### File and route boundaries
+
+- Document uploads are text-only, bounded to 3.5 million characters, and passed to ingestDocument with the authenticated space. Rename/delete/list use a space-bound KnowledgeRepo.
+- Instruction profiles use a space-bound repository; embedding updates/deletes are keyed to rows found through that repository.
+- Backup status/run endpoints have an explicit owner-space gate in addition to the central space guard.
+- Space profile/preferences/passcode/delete routes validate the selected credential; passcode rotation requires the current passcode and brain deletion requires passcode plus exact username confirmation.
+- Candidate routes pass the authenticated space into their service functions; deeper SQL review remains pending.
+
+### Potential SSRF / outbound request abuse in web push
+
+POST /api/push/subscribe accepts endpoint with z.string().url().max(2048), then stores it. The send path later passes the stored endpoint directly to web-push.sendNotification. No https-only, hostname allowlist, IP-literal block, private/reserved-address rejection, or DNS-resolution policy is visible in the route or repository. Any authenticated tenant can register a URL; when VAPID is configured and that tenant's push path is triggered, the server attempts an outbound request to it. This is a **potential SSRF / outbound-request abuse surface**, not yet a proven internal-network compromise: exact behavior of the pinned web-push 3.6.7 transport and Fly network reachability must be verified before assigning final severity. Do not rely on browser-originated PushSubscription values as server-side validation, because the API accepts direct requests.
+
+Additional trust boundary: push_subscriptions.endpoint is globally UNIQUE. An upsert conflict overwrites space_id and encryption keys, so a caller who knows another tenant's endpoint can transfer its ownership and break or redirect subsequent delivery. Endpoint secrecy reduces exploitability, but the database design makes endpoint possession authoritative across tenants. Confirm whether cross-account transfer is intentional; otherwise reject an endpoint already owned by another space instead of updating its owner.
+
+### Deployment configuration
+
+fly.toml (read from current main commit) sets primary_region=iad, force_https=true, auto_stop_machines=off, auto_start_machines=true, min_machines_running=1, and one VM shape with 1 shared CPU / 2 GB. Dockerfile uses Node 22, serves the built web app, and stores SQLite at /data/brain.db. The application sets trust proxy to one hop and calls cors() with defaults. The config supports the current one-machine assumption but min_machines_running=1 is not a maximum-machine limit; actual machine count and deployment settings still need confirmation. No assumption that CORS is allowlisted.
+
+### Documentation process correction
+
+A docs-only update to this repair log was briefly committed to main by mistake, then immediately reverted with a follow-up commit. The checkpoint has been appended to the active codex repair branch instead. No source code, production data, PR, merge, or deployment was changed by that correction.
+
+**Status:** Static inspection only. No code changes or tests. Next: continue the remaining route families and inspect service/repository raw SQL scoping; verify the pinned web-push transport and deployment egress before classifying SSRF severity; inspect push ownership transfer semantics and test coverage. No PR, merge, deployment, or GitHub Actions activity.
