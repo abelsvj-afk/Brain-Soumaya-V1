@@ -226,3 +226,33 @@ The `edges` table's foreign keys prove only that `source` and `target` node IDs 
 1. Finish a last raw-edge SQL census for any remaining readers/writers outside the reviewed modules.
 2. Continue the separate push-subscription outbound URL/SSRF assessment and guest-role authorization review.
 3. Run focused regression tests, full Jest suite, lint, typecheck, and build when a verified execution environment is available. Preserve no-Actions policy.
+
+
+## 2026-12-28 — Push SSRF hardening, subscription ownership, and guest-role finding
+
+### Push endpoint SSRF hardening
+- Confirmed `web-push@3.6.7` is pinned in `package-lock.json`. Inspected its tagged `src/web-push-lib.js`: `sendNotification` constructs a Node HTTPS request, passes the supplied `https.Agent`, and does not implement redirect following.
+- Added `packages/server/src/push/endpoint.ts`:
+  - Require HTTPS and standard port 443; reject credentials, fragments, IP literals, and local/special-use hostname suffixes.
+  - Resolve all A/AAAA answers; reject if any answer is not a public address or its reported family disagrees with `isIP`.
+  - Reject private, loopback, link-local, carrier-grade NAT, multicast, reserved, benchmarking, and documentation IPv4 ranges; reject non-global IPv6 and special-use/documentation/transition ranges.
+  - Pin the HTTPS Agent's DNS lookup to one vetted address while preserving hostname-based TLS verification; refuse any lookup for a different hostname.
+- `push/service.ts` now validates/resolves/pins at send time (not just subscription time), passes the pinned Agent to web-push, and uses a 10-second socket timeout. This closes the time-of-check/time-of-use DNS-rebinding gap.
+- `push/routes.ts` and `PushSubscriptionsRepo.upsert` also enforce the synchronous URL policy, so unsafe endpoints cannot be stored through the public route or repository API.
+- Added `push/endpoint.test.ts` coverage for URL policy, reserved/private IPs, mixed DNS answer rejection, and DNS pinning; expanded push route/service tests for private-IP rejection.
+
+### Cross-space push endpoint ownership
+- The endpoint column is globally unique, but prior `ON CONFLICT(endpoint)` behavior allowed any authenticated space that knew another space's endpoint to replace its keys and transfer ownership.
+- Changed the conflict update to apply only when `push_subscriptions.space_id = excluded.space_id`. Cross-space attempts now throw `PushEndpointOwnershipError`; the route maps this to HTTP 409 without exposing endpoint-owner details.
+- Removed the repository's unscoped delete option. Dead-endpoint cleanup deletes only when both endpoint and current space match. It increments the prune count only if the row was actually deleted, protecting against reassignment races and avoiding false prune counts.
+- Added repository and route regression tests for ownership conflict and preservation of the original owner's keys. Updated the send-race test to simulate a trusted concurrent reassignment directly in the test database and prove scoped cleanup leaves the new owner's row intact.
+
+### Guest actor authorization — unresolved owner decision
+- Repository search confirms `x-actor-kind` is consumed only by `packages/server/src/api/routes/gameEconomy.ts`; no server-issued guest credential, guest-session, invitation, or share-token issuance path was found.
+- `requireSpace` authenticates only the `x-space-id` bearer token. A holder of that token can omit or change `x-actor-kind` and is treated as owner. Therefore the current guest read-only check is not an authorization boundary.
+- Do not implement a speculative guest-token design without a product contract. Owner decision required: (A) add server-issued, revocable, scoped, expiring guest sessions with explicit issuance UX and tests; or (B) define that anyone possessing the space bearer token is owner-equivalent and remove the guest read-only promise.
+
+### Verification and integration limits
+- Source changes reviewed via GitHub connector; tagged web-push 3.6.7 implementation inspected. The repository is not mounted in the local execution environment. No Vitest, lint, typecheck, build, database bootstrap, or live DNS/send tests have been executed.
+- Latest branch comparison: 127 ahead / 15 behind `main`, merge base `982f9db2eb3dd87911eabfe2f0ded7571ca9000a`. No rebase, merge, PR, main write, deployment, or Actions.
+- Next: final consistency review of push changes/tests, finish the raw-edge SQL census, then arrange a verified test/integration path while preserving branch governance.
