@@ -106,6 +106,7 @@ describe("validateArgs", () => {
   it("entity_lookup never returns foreign endpoint labels from malformed edges", async () => {
     const local = seedNode("local entity", "space-a");
     const foreign = seedNode("PRIVATE FOREIGN ENTITY", "space-b");
+    handle.sqlite.exec("DROP TRIGGER IF EXISTS edges_same_space_insert_guard; DROP TRIGGER IF EXISTS edges_same_space_update_guard;");
     handle.sqlite
       .prepare(`INSERT INTO edges (space_id, source, target, relationship, weight) VALUES ('space-a', ?, ?, 'relates_to', 1)`)
       .run(local, foreign);
