@@ -880,3 +880,34 @@ Sheet rules (from PROMPT_SHEET_9_THE_LONG_MORNING.md): same style, identity card
 
 ### Sheet 9 status (2026-10-31)
 All 10 sets generated and QA'd: 39 originals (§143 has 3 — one call failed, not retried). Open calls for Claude: §141's dark-field tonal miss (accept or redo in the gold); §137 v2/v3's mineral columns vs the sheet's "soft"; §139's groove depth in v1/v3; §140's basin scale. Everything else clean; no rule violations on the sheet (no faces, no figures beyond the §144 hand, no readable text anywhere).
+
+---
+
+## Phase 2 — the final seventeen entries (2026-12-28)
+
+Phase 2 wired the last 17 artless entries. All picks are PROVISIONAL, awaiting Claude's ratification. Two sources:
+
+**Recovered originals.** The Sheet 6 & 10 originals and QA_SHEETS_6_AND_10.md — generated 2026-11-15 but never committed — were recovered from the uncommitted worktree `wt-lore-art-s6-s10` (found by a full-filesystem hunt; the file was never in any git ref's history). All 80 PNGs + the QA file are committed with Phase 2, closing the gap. Eight entries are wired from the recovered sets' passing variants (verdicts in QA_SHEETS_6_AND_10.md; each pick re-viewed and confirmed against its recorded verdict before wiring):
+
+- §105 sight.unmade-hollows → sight-unmade-hollows-v3.png (PASS: hollows in converging rows toward a thin cyan ring). v4 also passed.
+- §112 echo.unmade-note → echo-unmade-note-v3.png (PASS: column thinnest at the top as a fine wisp). All four passed.
+- §114 obj.unmade-blank-leaf → obj-unmade-blank-leaf-v1.png (PASS: dark brown leather gloves, hands only). v2/v4 also passed.
+- §148 sight.fold-chair → sight-fold-chair-v1.png (PASS). All four passed; the chair design is consistent across the set.
+- §149 sight.fold-shelf → sight-fold-shelf-v1.png (PASS, with the QA's own note: one press renders oddly like a small footprint — still a press, not text). v2/v3 also passed.
+- §152 obj.fold-seat → obj-fold-seat-v1.png (PASS). v2 also passed.
+- §153 echo.fold-paper → echo-fold-paper-v1.png (PASS: vertical thirds, hand shadow only). v3/v4 also passed.
+- §154 obj.fold-wax → obj-fold-wax-v1.png (PASS: white cloth glove, disc smooth and unmarked). v2/v4 also passed.
+
+**Fresh generation (2026-12-28).** The remaining nine entries had no passing original: three blocked sets (§116, §118, §141) and six zero-pass sets (§106, §108, §111, §145, §150, §151). Each was regenerated with the defect named and excluded in the prompt, the sheet's style block and never-list carried into every prompt. Verdicts below; full per-variant QA was kept with the run's logs.
+
+- §116 sight.siege-smile (redo v5–v8; v1–v4 drifted into the sky): v5 PASS, v6 DEFECT (single crescent dark, not faintly warm-lit; ranks as full U-crescents), v7 PASS, v8 minor DEFECT (storm-dark sky breaks dawn-grey). **Pick: v7** — the smiling edge stands on the ground in the field, taller than the ranks, warm-gold inner curve, empty dawn-grey sky.
+- §118 sight.siege-first-light (redo v5–v8; v1–v4 broke the no-figure rule): v5 PASS, v6 PASS (bead reads flame-small at distance), v7 minor DEFECT (bead a bare dot; plinth tiered, not plain), v8 PASS. **Pick: v5** — the bead is a clear round bead on the plainest plinth.
+- §141 sight.long-fray (redo v5–v8; v1–v4 went dark indigo/charcoal): v5 PASS, v6 PASS, v7 weak PASS, v8 DEFECT (no distinct light beyond the end). **Pick: v5** — warm pearl-gold field throughout; curve ends mid-air with a fainter curve beyond.
+- §106 sight.unmade-ring (new v1–v4; originals 0/4, thick gold torus): all four PASS. **Pick: v3** — diagonal thin line, footstep-shaped hollows stopping at it, untouched interior. NOTE for ratification: the recovered §105 passes fix the ring as cyan; the §106 redo's ring reads pale to warm-gold depending on variant (v2 explicitly gold). The original QA left ring colour as an open owner question (cyan recommended); the v3 pick's ring is pale. Settle one colour at ratification if the two entries must match exactly.
+- §108 obj.unmade-hands (new v1–v4; originals 0/4, contact sheets): v1 PASS (counted: 7 hands, 6 lights, 1 empty), v2 PASS (note: empty hand tilted), v3 DEFECT (hands in a row, palms forward — breaks "in a circle, palms up"), v4 PASS. **Pick: v1.**
+- §111 sight.unmade-seam (new v1–v4; originals 0/4, literal hands painted): v1/v2 PASS (grain reversal subtle), v3 PASS (clearest reversal), v4 DEFECT (no legible opposing grain beyond the step). No literal hand appears in any new variant. **Pick: v3.**
+- §145 sight.fold-room (new v1–v4, then redo v5–v8; originals 0/4 on the letter's fold): the first new round repeated the old failure — the letter lay flat and open in all four (v1 additionally showed three spread panels). The redo round passed the canonical letter (sight-fold-letter-v2.png) as a reference image and described it as a closed packet: v5 PASS (no extra objects), v6/v7/v8 PASS with note (a small lamp/lantern appears in the room, unbriefed). **Pick: v5** — bare room, letter closed and folded in thirds on the floor in a pool of warm light.
+- §150 sight.fold-lamp (new v1–v4, then redo v5–v8; originals 0/4: four different lamp designs + letter wrong): the first new round's letter again lay open flat (all four). The redo round used the canonical-letter reference and one lamp design (low wide brass oil bowl, brim-full): all four PASS on every trait. **Pick: v6** — letter closest to the canonical reference; brim-full oil clearest.
+- §151 sight.fold-door (new v1–v4; originals 0/4, gaps too wide): v1 DEFECT (double doors parted too wide), v2 PASS, v3 PASS, v4 DEFECT (too wide; carved sunburst roundel noted). **Pick: v3** — true hand's-breadth gap, starry night in the slit.
+
+With Phase 2 the Book stands at 137 of 137 entries wired. The six Sheets 6 & 10 single-pass settles in NEW_ART_ENTRIES are unchanged; no Phase 2 pick joins that list until ratified.

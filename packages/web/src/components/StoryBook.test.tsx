@@ -101,7 +101,7 @@ describe("The Book's pictures", () => {
     fireEvent.click(screen.getByLabelText(/The Blank Nameplate/));
     expect(container.querySelector(".book-art")).toBeTruthy();
     fireEvent.click(screen.getByLabelText(/The One That Smiles/));
-    expect(container.querySelector(".book-art")).toBeNull(); // no approved picture for it: just words
+    expect(container.querySelector(".book-art")).toBeTruthy(); // §116's redo picture is wired now (Lore Art Phase 2): found, it shows like any other
   });
   it("never shows a picture for an entry that has not been found", async () => {
     vi.spyOn(api, "getStoryBook").mockResolvedValue({ finds: [], links: [], notes: [] });
