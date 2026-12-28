@@ -202,4 +202,16 @@ describe("telegram /link — unexpected throw is sanitized, curated still verbat
     await handleTelegramUpdate(ctx, update(9001, "/link tgNewBrain short"), send);
     expect(outbox.at(-1)!.text).toBe("Passcode must be at least 8 characters for a new brain.");
   });
+
+  it("Telegram /link cannot bypass the HTTP username length limit", async () => {
+    const { outbox, send, update } = harness();
+    await handleTelegramUpdate(ctx, update(9003, `/link ${"x".repeat(41)} passcode123`), send);
+    expect(outbox.at(-1)!.text).toBe("Username must be 2–40 characters.");
+  });
+
+  it("Telegram /link cannot bypass the HTTP passcode maximum", async () => {
+    const { outbox, send, update } = harness();
+    await handleTelegramUpdate(ctx, update(9004, `/link tgLongPass ${"p".repeat(101)}`), send);
+    expect(outbox.at(-1)!.text).toBe("Passcode must be 4–100 characters.");
+  });
 });
