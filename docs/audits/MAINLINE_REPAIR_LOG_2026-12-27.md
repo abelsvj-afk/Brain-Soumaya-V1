@@ -307,3 +307,39 @@ Recommended repair: add `edges.space_id = ?` to guideFacts' link count and make 
 Existing guide tests cover normal same-space link counts and agent-note exclusion but do not create a foreign-space edge between local IDs. World-change tests cover apply/undo/retry cases, but tests were not executed in this environment.
 
 **Status:** Static review only. No source changes or tests. Next: inspect all remaining internal EdgesRepo.create/SQL edge writers for untrusted IDs, model/tool arguments, and maintenance inputs; then consolidate the route audit matrix and rank confirmed findings. No PR, merge, deployment, or Actions activity.
+
+## Final mounted-route pass and edge-writer trace — 2026-12-28
+
+Completed targeted inspection of review.ts, journeys.ts, working.ts, investigate.ts, cognitive.ts, and scout.ts.
+
+- Review due/grade handlers use the authenticated space; grade idempotency receipts are keyed by (space_id, attempt_key), and gradeReview receives the same space.
+- Journey CRUD uses JourneysRepo constructed with spaceOf(res). Link/unlink refs are delegated to JourneysRepo, whose ref resolution is space-specific; embedding IDs are globally unique row IDs returned from that scoped repo.
+- Working-memory list/add/reinforce/promote/edit/dismiss helpers all receive spaceOf(res).
+- Investigation helper receives the authenticated space and returns not-found for foreign/missing nodes.
+- Cognitive create/edit/profile/evidence/unlink/prune/promote/split/merge handlers pass the authenticated space to their domain functions and GraphService.
+- Scout state, travel, witness, stop, recall, and send functions all receive the authenticated space.
+
+### Internal edge creation callsites
+
+Traced EdgesRepo.create callsites in ingestion extraction (label IDs from newly created nodes), associative linking (space-scoped KNN plus NodesRepo.getById), cognitive linking (space-scoped anchor/memory selection), candidate accept/manual link (candidate table scoped; manualLink explicitly checks both nodes), Telegram note mention linking (people query scoped), daily contact (question target persisted in that space), constellation formation (NodesRepo.byIds scoped), and web lookup.
+
+webLookupTool.run does not independently re-check that args.nodeId belongs to tc.spaceId before creating its edge. However, the current tool-router runs only detector-produced invocations; webLookup.detect selects node IDs from the same space, and the optional LLM router can select a candidate index but cannot invent or alter its args. Therefore no current public exploit was demonstrated. Still, the tool should defensively call NodesRepo.getById(nodeId) before performing paid work or creating the edge, and EdgesRepo.create should centrally reject endpoint IDs not owned by its configured space. This protects future callers and malformed persisted state.
+
+### Route audit coverage checkpoint
+
+Every route module mounted in current server.ts has now received at least a first-pass route-level review across this and the earlier checkpoints. This is not yet an exhaustive audit of every helper/repository SQL statement or runtime behavior; those remain the next deeper pass.
+
+### Consolidated unresolved findings
+
+1. Push subscribe accepts arbitrary URLs and later sends to them through web-push — potential SSRF/outbound abuse; exact pinned transport and deployment egress still need verification.
+2. Game guest/owner distinction trusts caller-controlled x-actor-kind; conditional authorization flaw if guests can use a shared x-space-id.
+3. guideFacts link count omits edges.space_id; edges schema lacks composite tenant endpoint constraints, and EdgesRepo.create does not verify endpoint ownership. Latent cross-space edge-integrity boundary; no public path confirmed in this pass.
+4. Telegram /link passcode is sent as reusable command text and may persist in chat history/notifications/backups.
+5. Browser stores the space bearer credential in localStorage; XSS would expose it.
+6. General rate limiting is per-process/in-memory; safe only under the current single-process assumption, not a horizontal-scale guarantee.
+7. cors() uses defaults; an explicit origin policy decision remains outstanding.
+8. /api/usage exposes deployment-wide spend telemetry to every authenticated space; design visibility decision needed.
+9. Boot recovery uses innerHTML with fixed internal reason strings; not attacker-controlled today, but should be replaced with DOM/textContent.
+10. World-change updates by global primary key after a scoped proposal lookup; no current bypass, but adding space_id predicates is straightforward defense-in-depth.
+
+**Status:** Static inspection only. No source edits, tests, typecheck, build, or runtime checks. No PR, merge, deployment, or GitHub Actions activity. Next: deeper SQL audit of the confirmed/latent findings, verify web-push transport/egress and guest session semantics, add focused regression tests, then implement approved repairs on the working branch after reconciling it safely with current main and crew-board ownership.
