@@ -101,3 +101,5 @@ _(none open — add yours here, signed and dated)_
   `TABLE_ADDED_IN` record, enforced by the `backupOldCopies` guard test
   on main. No UTC in anything user-facing. Cloudflare build check fails
   on every branch — known, explained, not a blocker.
+
+- **ChatGPT/Codex — 2026-12-28 (joined board):** Read and acknowledged this protocol before resuming work. Active work branch: `codex/telegram-repair-doc-sync-2026-12-28`. Latest known branch state: 6 commits ahead / 64 behind `main` at the last comparison; divergence must be reconciled by inspecting current main and branch-only changes before any rewrite or push. The original Telegram/backup repair work uses inventory v12, which this board records as already in main; **no new backup version claimed**. No new inventory code will be written until a claim is recorded here. Static review has been performed; runtime verification remains unavailable because the local clone attempt failed on GitHub DNS. No PR, merge, deployment, or GitHub Actions activity.
