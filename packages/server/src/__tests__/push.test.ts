@@ -24,7 +24,7 @@ import { createDb, type DbHandle } from "../db/client.js";
 import { HashEmbeddingProvider } from "../embeddings/hash.js";
 import { HeuristicProvider } from "../llm/heuristic.js";
 import { EMBED_DIM } from "../db/vec.js";
-import { PushSubscriptionsRepo } from "../repositories/pushSubscriptions.repo.js";
+import { PushEndpointOwnershipError, PushSubscriptionsRepo } from "../repositories/pushSubscriptions.repo.js";
 import { getVapidConfig, sendPushToSpace, type PushSender, type VapidConfig } from "../push/service.js";
 import { dispatchPush } from "../push/outbox.js";
 import { reminderTool } from "../agent/tools/reminder.js";
@@ -139,19 +139,34 @@ describe("PushSubscriptionsRepo", () => {
 
   const sub = { endpoint: "https://push.example.com/sub/1", p256dh: "pk1", auth: "a1" };
 
-  it("upsert inserts, then refreshes keys + owner on endpoint conflict", () => {
+  it("refreshes keys for the owning space but refuses cross-space endpoint takeover", () => {
     const repo = new PushSubscriptionsRepo(handle, "s1");
     const first = repo.upsert({ ...sub, userAgent: "UA/1" });
     expect(first.spaceId).toBe("s1");
     expect(first.p256dh).toBe("pk1");
 
+    const refreshed = repo.upsert({ endpoint: sub.endpoint, p256dh: "pk1-new", auth: "a1-new" });
+    expect(refreshed.id).toBe(first.id);
+    expect(refreshed.p256dh).toBe("pk1-new");
+    expect(refreshed.spaceId).toBe("s1");
+
     const other = new PushSubscriptionsRepo(handle, "s2");
-    const refreshed = other.upsert({ endpoint: sub.endpoint, p256dh: "pk2", auth: "a2" });
-    expect(refreshed.id).toBe(first.id); // same row — endpoint is UNIQUE
-    expect(refreshed.p256dh).toBe("pk2");
-    expect(refreshed.spaceId).toBe("s2");
-    expect(repo.listForSpace()).toHaveLength(0); // ownership moved
-    expect(other.listForSpace()).toHaveLength(1);
+    expect(() => other.upsert({ endpoint: sub.endpoint, p256dh: "pk2", auth: "a2" })).toThrow(
+      PushEndpointOwnershipError,
+    );
+    expect(repo.listForSpace()).toHaveLength(1);
+    expect(repo.listForSpace()[0]?.p256dh).toBe("pk1-new");
+    expect(other.listForSpace()).toHaveLength(0);
+  });
+
+  it("does not transfer ownership when a second space races to claim the endpoint", () => {
+    const owner = new PushSubscriptionsRepo(handle, "s1");
+    const attacker = new PushSubscriptionsRepo(handle, "s2");
+    owner.upsert(sub);
+    expect(() => attacker.upsert({ ...sub, p256dh: "attacker-key" })).toThrow(PushEndpointOwnershipError);
+    const row = owner.listForSpace()[0];
+    expect(row?.spaceId).toBe("s1");
+    expect(row?.p256dh).toBe("pk1");
   });
 
   it("listForSpace is space-scoped", () => {
@@ -396,6 +411,9 @@ describe("push routes", () => {
     expect((await req("POST", "/api/push/subscribe", { endpoint: "not-a-url", keys: { p256dh: "x", auth: "y" } })).status).toBe(400);
     expect((await req("POST", "/api/push/subscribe", { ...goodSub, endpoint: "http://push.example.com/x" })).status).toBe(400);
     expect((await req("POST", "/api/push/subscribe", { ...goodSub, endpoint: "https://127.0.0.1/x" })).status).toBe(400);
+    expect((await req("POST", "/api/push/subscribe", goodSub)).status).toBe(201);
+    const conflict = await req("POST", "/api/push/subscribe", { ...goodSub, keys: { p256dh: "other-key", auth: "other-auth" } }, { spaceId: idB });
+    expect(conflict.status).toBe(409);
     expect((await req("POST", "/api/push/subscribe", { endpoint: "https://push.example.com/x" })).status).toBe(400);
     expect((await req("POST", "/api/push/subscribe", { endpoint: "https://push.example.com/x", keys: { p256dh: "", auth: "y" } })).status).toBe(400);
     expect(new PushSubscriptionsRepo(ctx.handle, spaceId).listForSpace()).toHaveLength(0);
