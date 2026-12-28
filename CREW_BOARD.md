@@ -111,6 +111,11 @@ backups stop restoring (proven live, twice).
 
 ## RULINGS
 
+- **2026-12-28 ~5:31 AM (OWNER) — downtime stays a gap:** A2 reads the stored record
+  (`listEvents`) exactly as it is, gaps and all, so no NPC can ever tell of a meeting
+  the history doesn't hold. The one-paragraph spec change is on the A2 side; the
+  event layer (PR #200) is unchanged. This settles the conflict the NPC mind lane
+  flagged (A2 spec's "downtime leaves no hole" assumption loses). A2 build unblocked.
 - **2026-12-28 (King):** backup numbers are claimed in the CLAIMS table
   above, first-come. world_events = **v18** (13 retired unused; 16 went
   to npc_knows_you, 17 to scout_log, both of which merged first).
