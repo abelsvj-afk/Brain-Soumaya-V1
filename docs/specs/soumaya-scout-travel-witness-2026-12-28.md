@@ -255,3 +255,14 @@ AI is there so characters never sound the same. Neither the owner nor users will
 - What this guarantees: the core is never altered. What it cannot guarantee: that a lead-in is never odd in tone.
 - Applies to errand replies, happenings and hints. Clues and answers get no manner at all.
 - Before release: generate a large sample, measure how often checks reject and repeat, and tighten from the numbers.
+
+### Tending (third knack, planned 2026-12-28)
+
+Decided: she **spots and points**, you do the tending; a stalled Journey comes up **only when you visit or ask**.
+
+- Builds on `analysis/garden.ts` `suggestGardenPlots` (cold, untended) and the 30-day Journey inactivity rule
+  (`analysis/temporal.ts`). No second detector.
+- As it grows: she leads you to a plot; then says why it is going cold; later notices a Journey slowing before 30 days.
+- She never tends, writes to a memory or Journey, or sends a notification. Revisiting stays your act.
+- She reads only on the server; nothing from a memory goes to the AI (the manner around a line carries no information).
+- Checks: a visit by her changes no memory, review schedule or Journey.
