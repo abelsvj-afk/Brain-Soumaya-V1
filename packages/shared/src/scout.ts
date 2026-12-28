@@ -47,8 +47,18 @@ export function scoutPhase(t: ScoutTrip, nowMs: number): { phase: ScoutPhase; at
 }
 
 /** Soumaya's scout trips, as the app sees them. */
+/** What came of an errand. Both null until she is home. */
+export interface ErrandResult {
+  question: string;
+  npcName: string;
+  reply: string | null;
+  /** Why it failed, in words. */
+  failed: string | null;
+}
+
 export interface ScoutTrip {
   id: string;
+  errand?: ErrandResult;
   destination: string;
   destinationName: string;
   reason: string;
@@ -89,6 +99,8 @@ export interface KnackFind {
 }
 
 export interface ScoutView {
+  /** Questions she can carry now. destinationName is null when the character is somewhere you have not been. */
+  errands: { id: string; npcName: string; question: string; destinationName: string | null }[];
   finds: KnackFind[];
   /** How practised her reading is: 0 before the first. Shown as shape and words, never a number. */
   reading: 0 | 1 | 2 | 3;

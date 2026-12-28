@@ -12,6 +12,7 @@ import { financeFreshnessTool } from "./financeFreshness.js";
 import { goalFundingTrendTool } from "./goalFundingTrend.js";
 import { memorySearchTool } from "./memorySearch.js";
 import { searchMyWordsTool } from "./searchMyWords.js";
+import { searchSightingsTool } from "./searchSightings.js";
 import { brainStatsTool } from "./brainStats.js";
 import { peopleLookupTool } from "./peopleLookup.js";
 import { entityLookupTool } from "./entityLookup.js";
@@ -50,6 +51,7 @@ export const TOOLS: Tool[] = [
   goalFundingTrendTool,
   memorySearchTool,
   searchMyWordsTool,
+  searchSightingsTool,
   brainStatsTool,
   peopleLookupTool,
   entityLookupTool,
@@ -82,6 +84,8 @@ export const AGENT_TOOLS: AgentToolEntry[] = [
   // Verbatim-Recall V2: the user's own preserved words (sources), the
   // quotable counterpart to memory_search's derived nodes. Read-only.
   { tool: searchMyWordsTool, isWrite: false },
+  // Her own log of the worlds (world facts only). Read-only.
+  { tool: searchSightingsTool, isWrite: false },
   { tool: webLookupTool, isWrite: false },
   { tool: checkinTool, isWrite: false },
   // Telegram Parity Phase 1 (owner decision): exact-answer READ tools — the

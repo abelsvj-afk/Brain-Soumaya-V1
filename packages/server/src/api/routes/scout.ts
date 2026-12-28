@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { AppContext } from "../../context.js";
 import { spaceOf } from "../middleware.js";
 import { dismissFind } from "../../soumaya/knacks.js";
-import { scoutView, sendScout, setScoutStopped, teleportScout, turnScoutBack, userSeen, witnessTogether } from "../../soumaya/scout.js";
+import { scoutView, sendErrand, sendScout, setScoutStopped, teleportScout, turnScoutBack, userSeen, witnessTogether } from "../../soumaya/scout.js";
 
 const StopBody = z.object({ stopped: z.boolean() });
 const RecallBody = z.discriminatedUnion("mode", [
@@ -13,6 +13,7 @@ const RecallBody = z.discriminatedUnion("mode", [
 ]);
 const SendBody = z.object({ destination: z.string().min(1).max(40) });
 const DismissBody = z.object({ tripId: z.string().min(1).max(64) });
+const ErrandBody = z.object({ id: z.string().min(1).max(40) });
 const HereBody = z.object({ world: z.string().min(1).max(40) });
 
 export function scoutRoutes(ctx: AppContext): Router {
@@ -48,6 +49,16 @@ export function scoutRoutes(ctx: AppContext): Router {
       return;
     }
     const refused = sendScout(ctx.handle, spaceOf(res), parsed.data.destination);
+    res.json({ view: scoutView(ctx.handle, spaceOf(res)), refused });
+  });
+
+  r.post("/errand", (req, res) => {
+    const parsed = ErrandBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Body must be { id: string }" });
+      return;
+    }
+    const refused = sendErrand(ctx.handle, spaceOf(res), parsed.data.id);
     res.json({ view: scoutView(ctx.handle, spaceOf(res)), refused });
   });
 
