@@ -18,11 +18,12 @@
  * gates on the owner's own brain only.
  */
 export function isOwnerSpace(spaceId: string): boolean {
-  const raw = process.env.OWNER_SPACE_IDS;
-  if (!raw || !spaceId) return false;
-  return raw
+  return Boolean(spaceId) && ownerSpaceIds().includes(spaceId);
+}
+
+export function ownerSpaceIds(): string[] {
+  return (process.env.OWNER_SPACE_IDS ?? "")
     .split(",")
     .map((s) => s.trim())
-    .filter(Boolean)
-    .includes(spaceId);
+    .filter(Boolean);
 }

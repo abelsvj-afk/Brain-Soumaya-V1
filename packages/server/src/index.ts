@@ -36,10 +36,19 @@ import { DEFAULT_SPACE } from "./db/schema.js";
 import { EconomyRepo } from "./economy.js";
 import { startBackupScheduler } from "./backup/scheduler.js";
 import { resolveBackupDir } from "./backup/runner.js";
+import { snapshotBeforeUpgrade } from "./backup/predeploy.js";
+import { notifyIfBackupsStopped } from "./backup/watch.js";
+import { ownerSpaceIds } from "./auth/owner.js";
 import { spaceTimezone, localDay } from "./agent/notify/policy.js";
 
 const PORT = Number(process.env.PORT ?? 3001);
 
+// Before buildContext: opening the database runs the migrations.
+snapshotBeforeUpgrade(
+  process.env.DB_PATH ?? "./brain.db",
+  resolveBackupDir(),
+  process.env.RAILWAY_GIT_COMMIT_SHA ?? process.env.GIT_COMMIT,
+);
 const ctx = await buildContext();
 const app = createApp(ctx);
 // Eternity's own voice: the free Gemini key when one is configured, else the shared provider, else none (his own lines).
@@ -580,6 +589,30 @@ if (process.env.BACKUP_SCHEDULER !== "off") {
   if (backupScheduler) {
     console.log("[backup] scheduler ON (daily 03:30 America/New_York + catch-up)");
   }
+}
+
+// Backup watch: hourly, tell the owner (linked Telegram) when backups stop.
+if (process.env.BACKUP_SCHEDULER !== "off") {
+  const notifyOwner = createPolicyNotify({
+    sqlite: ctx.handle.sqlite,
+    handle: ctx.handle,
+    send: tgToken
+      ? createTelegramSpaceSender(ctx.handle, tgToken)
+      : async (): Promise<TelegramSpaceSendReport> => ({ attempted: [] }),
+    audit: (spaceId, action, detail) => {
+      try {
+        ctx.handle.sqlite
+          .prepare(`INSERT INTO agent_logs (space_id, action, description, targets) VALUES (?, ?, ?, '[]')`)
+          .run(spaceId, action, detail);
+      } catch { /* audit must never break delivery */ }
+    },
+    workerId: `backup-watch-${process.pid}`,
+  });
+  setInterval(() => {
+    void notifyIfBackupsStopped(ctx.handle, ownerSpaceIds(), notifyOwner).catch((err) =>
+      console.error("[backup] watch error:", err),
+    );
+  }, 60 * 60_000).unref();
 }
 
 // Proactive nudges (Phase B): once per UTC day, push each linked chat its brain's

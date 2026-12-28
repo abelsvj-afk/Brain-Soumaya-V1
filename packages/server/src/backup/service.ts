@@ -153,6 +153,20 @@ export function latestBackupAttemptCreatedMs(handle: DbHandle): number | null {
   return row.newest === null ? null : Date.parse(row.newest);
 }
 
+/**
+ * An attempt that did its whole job: promoted off-volume (possibly pruned
+ * since), or verified locally where no off-volume store is configured.
+ */
+export const GOOD_ATTEMPT_SQL = `(state IN ('promoted','pruned') OR (state = 'verified_local' AND offvolume_outcome = 'not_configured'))`;
+
+/** Attempts created at or after `sinceMs`, and whether any was good. */
+export function slotAttemptFacts(handle: DbHandle, sinceMs: number): { attempts: number; good: boolean } {
+  const row = handle.sqlite
+    .prepare(`SELECT COUNT(*) AS n, SUM(${GOOD_ATTEMPT_SQL}) AS good FROM backup_attempts WHERE created_at >= ?`)
+    .get(new Date(sinceMs).toISOString()) as { n: number; good: number | null };
+  return { attempts: row.n, good: (row.good ?? 0) > 0 };
+}
+
 /** Backups = attempts that passed local verification. Failures never appear here. */
 export function listVerifiedBackups(handle: DbHandle): BackupAttemptRow[] {
   return listBackupAttempts(handle).filter((a) => a.state === "verified_local");
@@ -345,6 +359,20 @@ function hasGoodLocalCopy(a: BackupAttemptRow): boolean {
   return a.state !== "created";
 }
 
+function isCompleteSnapshot(path: string): boolean {
+  try {
+    const db = openSnapshotRaw(path);
+    try {
+      const hasBrain = db.prepare(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'nodes'`).get();
+      return Boolean(hasBrain) && db.pragma("quick_check", { simple: true }) === "ok";
+    } finally {
+      db.close();
+    }
+  } catch {
+    return false;
+  }
+}
+
 /** Good local snapshots kept on the volume, newest first. */
 export const LOCAL_SNAPSHOTS_KEPT = 2;
 
@@ -369,6 +397,16 @@ export function pruneLocalSnapshots(handle: DbHandle, dir: string, keep = LOCAL_
   if (golden) kept.add(golden.id);
 
   let removed = 0;
+  // An attempt still 'created' was cut off (backups are synchronous up to
+  // verification). Remove its half-written file, but never a complete
+  // database: a restored brain records its own source as 'created'.
+  for (const a of listBackupAttempts(handle).filter((x) => x.state === "created")) {
+    const file = nodePath.join(dir, `brain-backup-${a.id}.db`);
+    if (!fs.existsSync(file) || isCompleteSnapshot(file)) continue;
+    fs.rmSync(file, { force: true });
+    fs.rmSync(`${file}-journal`, { force: true });
+    removed++;
+  }
   for (const a of attempts) {
     if (kept.has(a.id)) continue;
     const file = nodePath.join(dir, `brain-backup-${a.id}.db`);

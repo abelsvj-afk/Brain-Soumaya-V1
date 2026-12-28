@@ -61,6 +61,7 @@ import { useCountUp } from "./hooks/useCountUp.js";
 import { usePolledCount } from "./hooks/usePolledCount.js";
 import { setVisibleInterval } from "./lib/visibleInterval.js";
 import { LoginScreen } from "./components/LoginScreen.js";
+import { getBackupStatus } from "./api/backup.js";
 import { Toasts, pushToast, cleanupNotifications, setToastsPaused, setToastsQuiet, type ToastAction } from "./components/Toasts.js";
 import { PerfHUD } from "./components/PerfHUD.js";
 import { setFocusCalm } from "./graph/motion.js";
@@ -387,6 +388,21 @@ export default function App() {
     return () => {
       alive = false;
       clearVisibleInterval();
+    };
+  }, [space]);
+
+  // The owner is told on opening the app when backups have stopped. Everyone
+  // else gets null from this route.
+  useEffect(() => {
+    if (!space) return;
+    let alive = true;
+    void getBackupStatus().then((s) => {
+      if (alive && s?.latestGoodStale) {
+        pushToast("Backups are out of date. Open Settings → Backups and tap “Back up now”.", "⚠️", 12000, "high");
+      }
+    });
+    return () => {
+      alive = false;
     };
   }, [space]);
 

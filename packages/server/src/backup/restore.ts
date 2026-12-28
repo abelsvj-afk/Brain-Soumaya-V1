@@ -448,18 +448,28 @@ export async function runRestore(opts: RunRestoreOptions): Promise<RestoreResult
   const targetExists = fs.existsSync(targetPath);
   const stamp = startedAt.replace(/[:.]/g, "-");
   safetyCopyPath = targetExists ? `${targetPath}.pre-restore-${stamp}` : null;
+  // What the swap has actually done so far: rollback may only undo that.
+  // Deleting by path alone destroyed the original when a move failed.
+  const moved: string[] = [];
+  let installed = false;
+  const setAside = (suffix: string): void => {
+    if (!fs.existsSync(`${targetPath}${suffix}`)) return;
+    fs.renameSync(`${targetPath}${suffix}`, `${safetyCopyPath}${suffix}`);
+    moved.push(suffix);
+  };
   try {
     if (targetExists) {
       // Spec §7: the pre-restore database is preserved before any
       // production restore — here, for every restore with a target.
-      moveAside(targetPath, safetyCopyPath!);
-      moveAside(`${targetPath}-wal`, `${safetyCopyPath}-wal`);
-      moveAside(`${targetPath}-shm`, `${safetyCopyPath}-shm`);
+      setAside("");
+      setAside("-wal");
+      setAside("-shm");
     } else {
       removeIfExists(`${targetPath}-wal`);
       removeIfExists(`${targetPath}-shm`);
     }
     fs.renameSync(stagingPath, targetPath);
+    installed = true;
     stagingPath = null; // consumed by the swap
     fsyncFile(targetPath);
     fsyncDir(targetDir);
@@ -511,14 +521,12 @@ export async function runRestore(opts: RunRestoreOptions): Promise<RestoreResult
   } catch (err) {
     // Roll back: the target returns to exactly what it was.
     try {
-      removeIfExists(targetPath);
-      removeIfExists(`${targetPath}-wal`);
-      removeIfExists(`${targetPath}-shm`);
-      if (safetyCopyPath && fs.existsSync(safetyCopyPath)) {
-        fs.renameSync(safetyCopyPath, targetPath);
-        moveAside(`${safetyCopyPath}-wal`, `${targetPath}-wal`);
-        moveAside(`${safetyCopyPath}-shm`, `${targetPath}-shm`);
+      if (installed) {
+        removeIfExists(targetPath);
+        removeIfExists(`${targetPath}-wal`);
+        removeIfExists(`${targetPath}-shm`);
       }
+      for (const suffix of moved) moveAside(`${safetyCopyPath}${suffix}`, `${targetPath}${suffix}`);
     } catch {
       // Best effort — the failure detail below is the record; the
       // safety copy path (when one existed) is in the result.
