@@ -1,0 +1,46 @@
+{
+  "agent_name": "Soumaya Daily Digest",
+  "problem": "Get a daily digest of new thoughts, connections, and maintenance actions from the Soumaya Second Brain — deeper than the app's built-in 2–3 sentence Captain's Log, with no existing delivery mechanism.",
+  "v0": {
+    "model": "claude-opus-5-6",
+    "delivery": "file output — markdown written to /mnt/session/outputs/",
+    "schedule": "daily, morning (exact HH:MM + IANA timezone TBD at launch)",
+    "data_source": {
+      "base_url": "https://soumaya-production.up.railway.app",
+      "auth": "x-space-id header (SOUMAYA_SPACE_ID vault credential)",
+      "endpoints": [
+        "GET /api/maintenance/daily-log",
+        "GET /api/digest",
+        "GET /api/maintenance/logs",
+        "GET /api/graph?limit=300"
+      ],
+      "mutating_endpoints_to_never_call": [
+        "POST /api/ingest",
+        "POST /api/maintenance/complete-job"
+      ]
+    },
+    "primitives": {
+      "environment": "cloud, networking egress allowlist: soumaya-production.up.railway.app",
+      "vault": "SOUMAYA_SPACE_ID (x-space-id bearer key, from Settings → Copy my brain key)",
+      "connectors": "none",
+      "memory_store": "none",
+      "skills": "none"
+    },
+    "outcome_rubric": [
+      "Cites ≥3 specific named nodes/insights from the API responses",
+      "Covers all three areas: new thoughts, maintenance actions, emerging themes",
+      "Output saved as digest-<date>.md in /mnt/session/outputs/",
+      "Written as readable prose, not a JSON/data dump",
+      "Makes zero POST/mutating calls to the Soumaya API"
+    ]
+  },
+  "eval": {
+    "case_1": "today's live run against soumaya-production.up.railway.app",
+    "held_back": "none yet — first verified output becomes case-01/expected.md"
+  },
+  "next_directions": {
+    "v1": "real email delivery via Gmail MCP connector (connector already available in this session)",
+    "v2": "memory store to track themes across days (avoid daily repetition, surface trends)",
+    "v3": "Curation Librarian agent — second-opinion safety check on Soumaya's merge/prune candidates"
+  }
+}

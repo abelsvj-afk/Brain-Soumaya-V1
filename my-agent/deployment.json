@@ -1,0 +1,24 @@
+{
+  "_note": "Fill in AGENT_ID, ENV_ID, VAULT_ID from IDS.env before running. Confirm deployment endpoint shape at platform.claude.com/docs/en/managed-agents before creating. Only create after first on-demand run passes grading.",
+  "_step": "Phase 4 — confirm exact HH:MM + IANA timezone with founder first",
+  "agent_id": "$AGENT_ID",
+  "environment_id": "$ENV_ID",
+  "vault_ids": ["$VAULT_ID"],
+  "schedule": {
+    "type": "cron",
+    "expression": "0 7 * * *",
+    "_expression_note": "7:00 AM UTC — adjust to founder's local timezone before deploying",
+    "timezone": "CONFIRM_WITH_FOUNDER"
+  },
+  "initial_events": [
+    {
+      "type": "user.define_outcome",
+      "description": "<contents of first_prompt.txt — relative dates only, never hardcoded>",
+      "rubric": {
+        "type": "text",
+        "content": "<contents of outcome.md>"
+      },
+      "max_iterations": 3
+    }
+  ]
+}

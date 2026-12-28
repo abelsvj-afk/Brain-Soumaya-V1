@@ -1,0 +1,11 @@
+{
+  "name": "soumaya-digest-env",
+  "config": {
+    "type": "cloud",
+    "networking": {
+      "type": "limited",
+      "allowed_hosts": ["soumaya-production.up.railway.app"],
+      "allow_package_managers": true
+    }
+  }
+}

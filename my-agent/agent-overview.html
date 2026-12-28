@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Soumaya Daily Digest — Agent Overview</title>
+<style>
+  :root {
+    --bg: #09090f;
+    --panel: #12131e;
+    --border: #1f2035;
+    --accent: #7c6df0;
+    --accent2: #4fc3f7;
+    --gold: #ffd54f;
+    --text: #e8e9f0;
+    --muted: #767899;
+    --pass: #4caf50;
+    --ghost: #1a1b2e;
+    --dashed: #2a2b45;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, sans-serif; font-size: 14px; line-height: 1.5; }
+
+  /* ── top bar ── */
+  .topbar {
+    display: flex; align-items: center; gap: 12px;
+    padding: 14px 24px; border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; background: var(--bg); z-index: 10;
+  }
+  .status-dot { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--muted); flex-shrink: 0; }
+  .status-dot.launched { background: var(--pass); border-color: var(--pass); box-shadow: 0 0 6px var(--pass); }
+  .agent-name { font-size: 16px; font-weight: 600; }
+  .model-slug { background: var(--panel); border: 1px solid var(--border); border-radius: 4px; padding: 2px 8px; font-size: 12px; color: var(--accent); font-family: monospace; }
+  .status-label { margin-left: auto; font-size: 12px; color: var(--muted); }
+  .id-chip { font-family: monospace; font-size: 11px; color: var(--muted); background: var(--panel); border: 1px solid var(--border); border-radius: 4px; padding: 1px 6px; }
+
+  /* ── pipeline ── */
+  .pipeline { display: flex; align-items: flex-start; gap: 0; padding: 32px 24px; overflow-x: auto; }
+  .arrow { align-self: center; color: var(--muted); font-size: 20px; padding: 0 8px; flex-shrink: 0; margin-top: -32px; }
+
+  /* ── nodes ── */
+  .node { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px; min-width: 200px; max-width: 240px; flex-shrink: 0; }
+  .node.ghost { background: var(--ghost); border: 1px dashed var(--dashed); }
+  .node-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 8px; }
+  .node-title { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+  .node-sub { font-size: 12px; color: var(--muted); }
+  .tag { display: inline-block; font-size: 11px; border-radius: 4px; padding: 2px 6px; margin: 3px 3px 0 0; }
+  .tag.tool { background: #1a2535; border: 1px solid #2a3a55; color: var(--accent2); }
+  .tag.vault { background: #221a35; border: 1px solid #3a2a55; color: #ce93d8; }
+  .tag.env { background: #1a2520; border: 1px solid #2a3a30; color: #81c784; }
+  .tag.ghost { background: var(--ghost); border: 1px dashed var(--dashed); color: var(--muted); }
+  .field-label { font-size: 10px; color: var(--muted); font-family: monospace; display: block; margin-top: 8px; }
+  .worker-frame { border: 2px solid var(--border); border-radius: 12px; padding: 12px; margin-top: 12px; }
+  .worker-frame-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 8px; }
+
+  /* ── rubric ── */
+  .rubric-list { list-style: none; }
+  .rubric-list li { font-size: 12px; padding: 4px 0; border-bottom: 1px solid var(--border); display: flex; gap: 6px; }
+  .rubric-list li:last-child { border-bottom: none; }
+  .rubric-num { color: var(--muted); flex-shrink: 0; }
+
+  /* ── version rail ── */
+  .rail-section { padding: 0 24px 32px; }
+  .rail-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 16px; }
+  .rail { display: flex; align-items: center; gap: 0; overflow-x: auto; padding-bottom: 4px; }
+  .rail-node { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; min-width: 140px; flex-shrink: 0; }
+  .rail-node.active { border-color: var(--accent); background: #15132a; }
+  .rail-node .v-label { font-size: 10px; color: var(--accent); font-weight: 700; margin-bottom: 4px; }
+  .rail-node.ghost-rail { background: var(--ghost); border: 1px dashed var(--dashed); }
+  .rail-node.ghost-rail .v-label { color: var(--muted); }
+  .rail-node p { font-size: 12px; color: var(--muted); }
+  .rail-arrow { color: var(--muted); padding: 0 8px; font-size: 16px; }
+
+  /* ── run log ── */
+  .run-section { padding: 0 24px 32px; }
+  .run-entry { display: flex; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 12px; }
+  .run-entry:last-child { border-bottom: none; }
+  .run-status { width: 12px; height: 12px; border-radius: 50%; margin-top: 2px; flex-shrink: 0; }
+  .run-status.pending { border: 2px solid var(--muted); }
+  .run-meta { color: var(--muted); flex-shrink: 0; }
+  .empty-log { color: var(--muted); font-size: 12px; padding: 8px 0; }
+
+  /* ── ids block ── */
+  .ids-section { padding: 0 24px 48px; }
+  .ids-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+  .id-row { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; }
+  .id-row span { display: block; font-size: 10px; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
+  .id-row code { font-family: monospace; font-size: 12px; color: var(--muted); }
+
+  h2 { font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.06em; }
+</style>
+</head>
+<body>
+
+<!-- ── Top bar ── -->
+<div class="topbar">
+  <div class="status-dot" title="○ Planned — not yet launched"></div>
+  <span class="agent-name">🤖 Soumaya Daily Digest</span>
+  <span class="model-slug">claude-opus-5-6</span>
+  <span class="id-chip">agent: —</span>
+  <span class="id-chip">session: —</span>
+  <span class="status-label">○ Planned</span>
+</div>
+
+<!-- ── Pipeline ── -->
+<div class="pipeline">
+
+  <!-- Trigger -->
+  <div class="node">
+    <div class="node-label">Trigger</div>
+    <div class="node-title">🗓️ Daily schedule</div>
+    <div class="node-sub">Morning · time TBD</div>
+    <span class="field-label">schedule.expression · schedule.timezone</span>
+    <div style="margin-top:10px; font-size:12px; color:var(--muted);">Also: ▶️ on-demand via launch.sh</div>
+  </div>
+
+  <div class="arrow">→</div>
+
+  <!-- Worker -->
+  <div class="node" style="max-width: 290px;">
+    <div class="node-label">Worker</div>
+    <div class="worker-frame">
+      <div class="worker-frame-label">📦 Environment · <span style="font-family:monospace; font-size:10px;">env_—</span></div>
+      <div>
+        <span class="tag env">soumaya-production.up.railway.app</span>
+      </div>
+      <span class="field-label">config.networking.allowed_hosts</span>
+    </div>
+    <div style="margin-top:12px;">
+      <div class="node-title" style="font-size:13px;">🤖 Agent · <span style="font-family:monospace; font-size:11px; color:var(--muted);">agent_—</span></div>
+      <div class="node-sub">claude-opus-5-6 · v1</div>
+      <span class="field-label">model · version</span>
+      <div style="margin-top:8px;">
+        <span class="tag tool">🛠️ agent_toolset_20260401</span>
+        <span class="field-label">tools[]</span>
+      </div>
+      <div style="margin-top:8px;">
+        <span class="tag vault">🔐 SOUMAYA_SPACE_ID</span>
+        <span class="field-label">vault_ids[] → auth.secret_name</span>
+      </div>
+      <div style="margin-top:8px;">
+        <span class="tag ghost">🧠 memory store — v2</span>
+        <span class="tag ghost">🔌 Gmail — v1</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="arrow">→</div>
+
+  <!-- Output + grading -->
+  <div class="node" style="max-width: 240px;">
+    <div class="node-label">Output &amp; Grading</div>
+    <div class="node-title">📤 digest-&lt;date&gt;.md</div>
+    <div class="node-sub">/mnt/session/outputs/</div>
+    <span class="field-label">system → "write outputs to …"</span>
+    <div style="margin-top: 12px;">
+      <div class="node-title" style="font-size:12px;">🎯 Outcome rubric</div>
+      <ul class="rubric-list" style="margin-top:6px;">
+        <li><span class="rubric-num">1</span> ≥3 named nodes/insights cited</li>
+        <li><span class="rubric-num">2</span> 3-section coverage</li>
+        <li><span class="rubric-num">3</span> file saved to outputs/</li>
+        <li><span class="rubric-num">4</span> prose, not JSON dump</li>
+        <li><span class="rubric-num">5</span> zero mutating calls</li>
+      </ul>
+      <span class="field-label">user.define_outcome → rubric.content · max_iterations: 3</span>
+    </div>
+    <div style="margin-top: 10px;">
+      <div class="node-title" style="font-size:12px;">🧪 Evals</div>
+      <div class="node-sub" style="margin-top:4px;">case-01: today's live run → expected.md after first pass</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ── Version rail ── -->
+<div class="rail-section">
+  <h2>Roadmap</h2>
+  <div class="rail">
+    <div class="rail-node active">
+      <div class="v-label">v0 · Now</div>
+      <p>File output<br>No delivery</p>
+    </div>
+    <div class="rail-arrow">→</div>
+    <div class="rail-node ghost-rail">
+      <div class="v-label">v1</div>
+      <p>Real delivery<br>Gmail / Slack</p>
+    </div>
+    <div class="rail-arrow">→</div>
+    <div class="rail-node ghost-rail">
+      <div class="v-label">v2</div>
+      <p>Memory store<br>Theme tracking</p>
+    </div>
+    <div class="rail-arrow">→</div>
+    <div class="rail-node ghost-rail">
+      <div class="v-label">v3</div>
+      <p>Curation Librarian<br>Merge/prune guardian</p>
+    </div>
+  </div>
+</div>
+
+<!-- ── Run log ── -->
+<div class="run-section">
+  <h2>Run log</h2>
+  <div class="run-entry">
+    <div class="run-status pending"></div>
+    <span class="run-meta">—</span>
+    <span>Waiting for first run — launch with <code style="font-family:monospace; background:var(--panel); padding:0 4px; border-radius:3px;">bash launch.sh</code></span>
+  </div>
+</div>
+
+<!-- ── IDs ── -->
+<div class="ids-section">
+  <h2>Primitive IDs</h2>
+  <div class="ids-grid">
+    <div class="id-row"><span>🔐 Vault</span><code>vlt_— (see IDS.env after launch)</code></div>
+    <div class="id-row"><span>📦 Environment</span><code>env_— (see IDS.env)</code></div>
+    <div class="id-row"><span>🤖 Agent</span><code>agent_— (see IDS.env)</code></div>
+    <div class="id-row"><span>▶️ Session (last)</span><code>session_— (see IDS.env)</code></div>
+    <div class="id-row"><span>🗓️ Deployment</span><code>deploy_— (Phase 4)</code></div>
+  </div>
+  <p style="margin-top:12px; font-size:12px; color:var(--muted);">Console: <a href="https://platform.claude.com/workspaces/default/agents" style="color:var(--accent);">platform.claude.com → Managed Agents</a></p>
+</div>
+
+</body>
+</html>

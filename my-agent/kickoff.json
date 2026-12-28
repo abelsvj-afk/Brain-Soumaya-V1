@@ -1,0 +1,14 @@
+{
+  "_note": "Template — launch.sh assembles the real payload from first_prompt.txt + outcome.md",
+  "events": [
+    {
+      "type": "user.define_outcome",
+      "description": "<contents of first_prompt.txt>",
+      "rubric": {
+        "type": "text",
+        "content": "<contents of outcome.md>"
+      },
+      "max_iterations": 3
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+Run the daily digest for today's date.
+
+Call the four read endpoints on the Soumaya Second Brain API (using your SOUMAYA_SPACE_ID environment variable for the x-space-id header), synthesize the results into a deep analytical digest covering new thoughts, Soumaya's maintenance work, and emerging themes or anomalies, then save it to /mnt/session/outputs/digest-{today's date}.md.
+
+"Today" is the last 24 hours from when you run. Use `date +%Y-%m-%d` for the ISO date in the filename. Do not hardcode any date.
