@@ -171,3 +171,33 @@ Relevant repair commits include:
 - `df4866a`, `3c2a33e` rate-limit test line-break repair
 - `21d85c1`, `b6d0ec2`, `0242d3e`, `22687b6` migration regression coverage
 - `839d257`, `718ca3e`, `43c3978`, `2299ad7`, `ba5f489`, `6d6d38f`, `5ef0c8a` Telegram test fixture corrections
+
+
+## Approval recovery tenant-isolation repair — 2026-12-28
+
+Implemented on `codex/approval-sweep-tenant-fix-2026-12-28` from main base `982f9db2eb3dd87911eabfe2f0ded7571ca9000a`.
+
+- `1570fcc` — scope approval recovery to its originating space.
+- `01b323b` — bind denial transition to the approval's space.
+- `e914992` — add two-space recovery regression test.
+
+The sweeper now filters stale pending and stale executing rows by `tc.spaceId`; terminal-row pruning is space-local. `executeApproval` rejects an approval whose `space_id` differs from the supplied ToolContext before claiming it. Claim, retry, success, failure, confirm, deny, expiry, and sweep-recovery state updates include space predicates. The regression test creates a stale capture_memory approval and an expired pending approval in tenant B, verifies tenant A's sweep cannot execute or expire either one, then verifies tenant B can recover and expire its own rows without copying the private text into A.
+
+Static diff review completed, including SQL placeholder/argument alignment. **No tests, typecheck, or build were executed** because no executable local clone/runtime was available. Do not mark verified or gate-green. Main advanced four commits to `4f0ea1b029cd8639ef8c6d565387b4b324f19d2f` after this branch was created; compare shows no overlapping paths with the two changed files. Branch is 3 ahead / 4 behind; no rebase/merge attempted. No PR, merge, deployment, Actions, or backup inventory changes.
+
+Next: separately address web_lookup's read/write misclassification and target ownership check, then complete the edge-query scoping and push SSRF repairs. Reread crew board and compare main before the next branch update.
+
+
+## Web lookup approval and edge write-boundary repair — 2026-12-28
+
+Implemented on `codex/approval-sweep-tenant-fix-2026-12-28`:
+
+- `af377b7` — EdgesRepo.create() now requires positive safe-integer IDs and verifies both live endpoints belong to the repository space before inserting.
+- `5f1516a` — celestial regression now asserts repository rejection, then injects a deliberately malformed legacy row via raw SQL to retain the graph-read isolation test.
+- `6096f04` — conversational AGENT_TOOLS marks `web_lookup` as a write, so the agent loop requests owner approval. The background detector/router path is unchanged for explicit lookup memories.
+- `8752229` / `9b77e3c` — webLookupTool validates a positive safe-integer node ID and verifies target ownership before the provider call; revalidates after network/embedding awaits; debits Fuel and writes note+edge in one SQLite transaction; returns a controlled failure if persistence rolls back.
+- `decd519` / `5198953` — tests cover write classification, foreign target rejection before provider/Fuel/DB work, and rollback of Fuel/note if edge persistence fails.
+
+Static diff reviewed. All inspected production EdgesRepo callers use same-space IDs or explicit validation; the only intentionally malformed repository fixture was moved to raw SQL. **No tests, typecheck, or build executed** because there is no executable local clone/runtime available in this session. Do not mark gate-green. Current main is `4f0ea1b029cd8639ef8c6d565387b4b324f19d2f`; its four commits since our branch base modify scout/auth/backup files and do not overlap the seven changed paths. Branch is 11 ahead / 4 behind; no rebase/merge attempted. No PR/merge/deploy/main/Actions/backup change.
+
+Next: scope all remaining edge consumers (multi-hop traversal, guide, persona, maintenance, lore, endpoint cleanup) and then finish push SSRF hardening. Reread board and compare refs before any further update.

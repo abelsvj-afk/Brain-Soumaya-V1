@@ -27,6 +27,14 @@ describe("guide facts", () => {
     expect(guideFacts(ctx.handle, "a")).toMatchObject({ memories: 0, links: 0, moneyEntries: 0, relics: 0, telegram: false, currentWorld: "home", visited: [], peopleOpen: false, people: { withEnough: 0, shared: 0 }, finds: [], answeredToday: [], roads: [] });
   });
 
+  it("does not count a link row owned by another space between local nodes", () => {
+    const a = node("a", "local A");
+    const b = node("a", "local B");
+    link("b", a, b);
+
+    expect(guideFacts(ctx.handle, "a").links).toBe(0);
+  });
+
   it("counts only this brain's live rows", () => {
     node("a", "one");
     node("a", "gone", false, true);

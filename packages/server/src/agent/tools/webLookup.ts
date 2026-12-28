@@ -33,7 +33,15 @@ export const webLookupTool: Tool = {
   name: "web_lookup",
   description:
     "When a memory explicitly asks to look something up, search the live web and attach a concise cited answer. Requires Research Mode + budget + Fuel.",
-  parameters: { type: "object", properties: { nodeId: { type: "number" }, query: { type: "string" } }, required: ["nodeId", "query"] },
+  parameters: {
+    type: "object",
+    properties: {
+      nodeId: { type: "integer", minimum: 1 },
+      query: { type: "string", minLength: 1 },
+    },
+    required: ["nodeId", "query"],
+    additionalProperties: false,
+  },
 
   guard(tc: ToolContext): boolean {
     // Opt-in, budgeted, fuelled — the same gates as any expansion job.
@@ -74,23 +82,55 @@ export const webLookupTool: Tool = {
   async run(tc: ToolContext, args: Record<string, unknown>): Promise<ToolResult> {
     const nodeId = Number(args.nodeId);
     const query = String(args.query ?? "").trim();
+    if (!Number.isSafeInteger(nodeId) || nodeId <= 0) {
+      return { ok: false, summary: "lookup target must be a valid memory ID" };
+    }
     if (!query || !tc.ctx.llm.webLookup) return { ok: false, summary: "web lookup unavailable" };
+
+    // The conversational path is model-callable, so never trust its nodeId.
+    // Reject a foreign/deleted target before spending provider budget or Fuel.
+    const nodes = new NodesRepo(tc.ctx.handle, tc.spaceId);
+    if (!nodes.getById(nodeId)) {
+      return { ok: false, summary: "lookup target was not found in this brain" };
+    }
 
     const result = await tc.ctx.llm.webLookup(query);
     if (!result) return { ok: false, summary: "web lookup returned nothing (offline/blocked)" };
-
-    // Charge Fuel like any expansion job now that real work happened.
-    new EconomyRepo(tc.ctx.handle, tc.spaceId).spend(FUEL_JOB_COST);
 
     const short = query.replace(/\s+/g, " ").slice(0, 48);
     const label = `Looked up: ${short}`;
     const body = result.sources.length ? `${result.text}\n\nSources:\n${result.sources.map((s) => `• ${s}`).join("\n")}` : result.text;
     const vec = await tc.ctx.embeddings.embed(`${label}. ${result.text}`);
-    const note = new NodesRepo(tc.ctx.handle, tc.spaceId).create(
-      { label, type: "knowledge", content: body, importance: 0.3, origin: "agent", agent: "soumaya" } as never,
-      vec,
-    );
-    new EdgesRepo(tc.ctx.handle, tc.spaceId).create({ source: note.id, target: nodeId, relationship: "relates_to", weight: 0.7 });
+    const economy = new EconomyRepo(tc.ctx.handle, tc.spaceId);
+    const edges = new EdgesRepo(tc.ctx.handle, tc.spaceId);
+    const failureState: { kind: "target" | "fuel" } = { kind: "target" };
+    let note: ReturnType<NodesRepo["create"]> | null = null;
+    try {
+      // Revalidate after the network/embedding awaits, then debit Fuel and
+      // persist the note+edge atomically. If either write fails, the debit
+      // and node insert roll back together.
+      note = tc.ctx.handle.sqlite.transaction(() => {
+        if (!nodes.getById(nodeId)) return null;
+        if (!economy.spend(FUEL_JOB_COST)) {
+          failureState.kind = "fuel";
+          return null;
+        }
+        const created = nodes.create(
+          { label, type: "knowledge", content: body, importance: 0.3, origin: "agent", agent: "soumaya" } as never,
+          vec,
+        );
+        edges.create({ source: created.id, target: nodeId, relationship: "relates_to", weight: 0.7 });
+        return created;
+      })();
+    } catch {
+      return { ok: false, summary: "the lookup result could not be saved; no changes were kept" };
+    }
+    if (!note) {
+      return {
+        ok: false,
+        summary: failureState.kind === "fuel" ? "not enough Fuel to save this lookup" : "lookup target is no longer available in this brain",
+      };
+    }
 
     const msg = `🔎 I looked that up: ${result.text.slice(0, 240)}${result.text.length > 240 ? "…" : ""}`;
     let delivered = false;

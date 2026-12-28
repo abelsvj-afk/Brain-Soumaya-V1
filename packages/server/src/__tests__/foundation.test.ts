@@ -35,7 +35,7 @@ describe("recursive-CTE traversal", () => {
   });
 
   it("reaches a depth-3 node along the chain with the correct path", () => {
-    const hops = multiHopNeighbors(handle.sqlite, ids.a, 3);
+    const hops = multiHopNeighbors(handle.sqlite, "legacy", ids.a, 3);
     const dNode = hops.find((h) => h.nodeId === ids.d);
     expect(dNode).toBeDefined();
     expect(dNode!.depth).toBe(3);
@@ -44,13 +44,13 @@ describe("recursive-CTE traversal", () => {
   });
 
   it("respects maxDepth (does not reach beyond the limit)", () => {
-    const hops = multiHopNeighbors(handle.sqlite, ids.a, 2);
+    const hops = multiHopNeighbors(handle.sqlite, "legacy", ids.a, 2);
     expect(hops.find((h) => h.nodeId === ids.d)).toBeUndefined();
     expect(hops.find((h) => h.nodeId === ids.c)).toBeDefined();
   });
 
   it("terminates on a cycle and never revisits within a path", () => {
-    const hops = multiHopNeighbors(handle.sqlite, ids.x, 10);
+    const hops = multiHopNeighbors(handle.sqlite, "legacy", ids.x, 10);
     // Bounded result (no infinite loop).
     expect(hops.length).toBeLessThan(50);
     // No path contains the same node id twice.
@@ -60,15 +60,44 @@ describe("recursive-CTE traversal", () => {
     }
   });
 
+  it("multi-hop traversal never crosses spaces or malformed endpoints", () => {
+    const insertNode = (spaceId: string, label: string) =>
+      Number(
+        handle.sqlite
+          .prepare(`INSERT INTO nodes (space_id, label, type, content) VALUES (?, ?, 'daily', ?)`)
+          .run(spaceId, label, label).lastInsertRowid,
+      );
+    const a1 = insertNode("space-a", "A1");
+    const a2 = insertNode("space-a", "A2");
+    const b1 = insertNode("space-b", "B1");
+    const b2 = insertNode("space-b", "B2");
+    const insertEdge = (spaceId: string, source: number, target: number) =>
+      handle.sqlite
+        .prepare(`INSERT INTO edges (space_id, source, target, relationship, weight) VALUES (?, ?, ?, 'relates_to', 1)`)
+        .run(spaceId, source, target);
+
+    // These rows model legacy corruption: edge-space mismatch and foreign endpoints.
+    insertEdge("space-a", a1, b1);
+    insertEdge("space-b", a1, a2);
+    insertEdge("space-b", b2, a2);
+    // A valid B edge remains traversable within B.
+    insertEdge("space-b", b1, b2);
+
+    expect(multiHopNeighbors(handle.sqlite, "space-a", a1, 5)).toEqual([]);
+    expect(multiHopDirected(handle.sqlite, "space-a", a1, 5)).toEqual([]);
+    expect(multiHopNeighbors(handle.sqlite, "space-b", b1, 5).map((hop) => hop.nodeId)).toContain(b2);
+    expect(multiHopNeighbors(handle.sqlite, "space-b", b1, 5).map((hop) => hop.nodeId)).not.toContain(a2);
+  });
+
   it("directed traversal does not reach upstream ancestors; undirected does", () => {
     // From C (directed) we should reach D but NOT A or B.
-    const directed = multiHopDirected(handle.sqlite, ids.c, 5).map((h) => h.nodeId);
+    const directed = multiHopDirected(handle.sqlite, "legacy", ids.c, 5).map((h) => h.nodeId);
     expect(directed).toContain(ids.d);
     expect(directed).not.toContain(ids.a);
     expect(directed).not.toContain(ids.b);
 
     // Undirected from C reaches the upstream ancestors.
-    const undirected = multiHopNeighbors(handle.sqlite, ids.c, 5).map((h) => h.nodeId);
+    const undirected = multiHopNeighbors(handle.sqlite, "legacy", ids.c, 5).map((h) => h.nodeId);
     expect(undirected).toContain(ids.a);
     expect(undirected).toContain(ids.b);
   });
@@ -114,7 +143,7 @@ describe("latency (<100ms on ~500 nodes)", () => {
     expect(knnMs).toBeLessThan(100);
 
     t = performance.now();
-    const hops = multiHopNeighbors(handle.sqlite, ids[0]!, 3);
+    const hops = multiHopNeighbors(handle.sqlite, "legacy", ids[0]!, 3);
     const traverseMs = performance.now() - t;
     expect(hops.length).toBeGreaterThan(0);
     expect(traverseMs).toBeLessThan(100);

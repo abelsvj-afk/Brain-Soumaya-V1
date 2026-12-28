@@ -63,7 +63,7 @@ export const memorySearchTool: Tool = {
     const ids = new Set<number>();
     for (const sid of seedIds) {
       ids.add(sid);
-      for (const hop of multiHopNeighbors(s, sid, 1)) ids.add(hop.nodeId);
+      for (const hop of multiHopNeighbors(s, tc.spaceId, sid, 1)) ids.add(hop.nodeId);
       if (ids.size >= limit * 2) break;
     }
 
