@@ -21,7 +21,12 @@ export function buildSelfReview(h: DbHandle, spaceId: string = DEFAULT_SPACE): S
     h,
     `SELECT COUNT(*) c FROM nodes n
      WHERE n.space_id = ? AND n.deleted_at IS NULL AND (n.kind IS NULL OR n.kind NOT IN ('action','moc'))
-     AND NOT EXISTS (SELECT 1 FROM edges e WHERE e.space_id = n.space_id AND (e.source = n.id OR e.target = n.id))`,
+     AND NOT EXISTS (
+       SELECT 1 FROM edges e
+       JOIN nodes other ON other.id = CASE WHEN e.source = n.id THEN e.target ELSE e.source END
+         AND other.space_id = e.space_id AND other.deleted_at IS NULL
+       WHERE e.space_id = n.space_id AND (e.source = n.id OR e.target = n.id)
+     )`,
     spaceId,
   );
   if (drifting > 0) {
@@ -38,8 +43,15 @@ export function buildSelfReview(h: DbHandle, spaceId: string = DEFAULT_SPACE): S
     `SELECT COUNT(*) c FROM nodes n
      LEFT JOIN (
        SELECT node_id, COUNT(*) deg FROM (
-         SELECT source node_id FROM edges WHERE space_id = ?
-         UNION ALL SELECT target node_id FROM edges WHERE space_id = ?
+         SELECT e.source AS node_id FROM edges e
+         JOIN nodes src ON src.id = e.source AND src.space_id = e.space_id AND src.deleted_at IS NULL
+         JOIN nodes dst ON dst.id = e.target AND dst.space_id = e.space_id AND dst.deleted_at IS NULL
+         WHERE e.space_id = ?
+         UNION ALL
+         SELECT e.target AS node_id FROM edges e
+         JOIN nodes src ON src.id = e.source AND src.space_id = e.space_id AND src.deleted_at IS NULL
+         JOIN nodes dst ON dst.id = e.target AND dst.space_id = e.space_id AND dst.deleted_at IS NULL
+         WHERE e.space_id = ?
        ) GROUP BY node_id
      ) d ON d.node_id = n.id
      WHERE n.space_id = ? AND n.deleted_at IS NULL AND n.importance >= 0.6
