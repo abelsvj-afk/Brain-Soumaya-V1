@@ -18,3 +18,9 @@ export const getScout = () => call<ScoutView>("");
 export const reportScoutSeen = () => call<{ returned: ScoutTrip | null }>("/seen", {});
 export const setScoutStopped = (stopped: boolean) => call<ScoutView>("/stop", { stopped });
 export const reportScoutHere = (world: string) => call<{ recorded: boolean }>("/here", { world });
+export interface RecallResult {
+  view: ScoutView;
+  refused: "aboard" | "price" | "fuel" | null;
+}
+export const recallScout = (body: { mode: "fly" } | { mode: "teleport"; maxFuel: number }) =>
+  call<RecallResult>("/recall", body);

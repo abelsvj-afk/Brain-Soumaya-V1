@@ -709,7 +709,8 @@ export const BOOTSTRAP_SQL = `
       arrives_at TEXT NOT NULL,
       leaves_at TEXT NOT NULL,
       ended_at TEXT,
-      outcome TEXT
+      outcome TEXT,
+      turned_at TEXT                        -- called back to fly home on her own from this moment
     );
     CREATE INDEX IF NOT EXISTS scout_trips_space ON scout_trips (space_id, departed_at);
     CREATE UNIQUE INDEX IF NOT EXISTS scout_trips_one_out ON scout_trips (space_id) WHERE ended_at IS NULL;

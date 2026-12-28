@@ -4,13 +4,16 @@
  * Spec: docs/specs/soumaya-scout-travel-witness-2026-12-28.md.
  *
  * Everything is timestamps, so a restart or a missed tick just catches up.
- * She writes only scout_state and scout_trips: never the user's Fuel,
- * travel ledger, relics, Book or memories. No model is called.
+ * She writes only her own tables. The user's Fuel is spent in exactly one
+ * case, when they tap to teleport her home; never on its own. The travel
+ * ledger, relics, Book and memories are never written. No model is called.
  */
 import { randomUUID } from "node:crypto";
 import {
   ACTIVITY_SLOT_MS,
   STORY_ROADS,
+  scoutPhase,
+  scoutTeleportCost,
   scoutTravelMs,
   warpCost,
   worldLife,
@@ -20,6 +23,7 @@ import {
 } from "@brain/shared";
 import { computeSociety } from "../society/society.js";
 import type { DbHandle } from "../db/client.js";
+import { EconomyRepo } from "../economy.js";
 import { TravelRepo, TravelError, HOME_WORLD } from "../repositories/travel.repo.js";
 import { worldName } from "../worlds/awareness.js";
 
@@ -52,6 +56,7 @@ interface TripRow {
   leaves_at: string;
   ended_at: string | null;
   outcome: "completed" | "recalled" | null;
+  turned_at: string | null;
 }
 
 export interface Purpose {
@@ -76,6 +81,18 @@ function openTrip(h: DbHandle, spaceId: string): TripRow | undefined {
     .prepare(`SELECT * FROM scout_trips WHERE space_id = ? AND ended_at IS NULL`)
     .get(spaceId) as TripRow | undefined;
 }
+
+/** The way back takes as long as the way out did, however far she had got. */
+function homeAtMs(t: TripRow): number {
+  const left = Date.parse(t.departed_at);
+  const arrive = Date.parse(t.arrives_at);
+  if (!t.turned_at) return Date.parse(t.leaves_at) + (arrive - left);
+  const turned = Date.parse(t.turned_at);
+  return turned + (Math.min(turned, arrive) - left);
+}
+
+/** Flying home: called back, or done looking. */
+const headingHome = (t: TripRow, nowMs: number): boolean => t.turned_at !== null || nowMs >= Date.parse(t.leaves_at);
 
 /** Worlds the user has arrived in and whose gates are open to them today. */
 export function visitedOpenWorlds(h: DbHandle, spaceId: string): string[] {
@@ -180,6 +197,8 @@ function witness(h: DbHandle, spaceId: string, source: "scout" | "together", tri
 /** The app says this world is on screen: she was aboard, so she saw it too. */
 export function witnessTogether(h: DbHandle, spaceId: string, world: string, nowMs: number = Date.now()): boolean {
   // Only the world the ledger agrees the ship is in.
+  // Out scouting means she is not aboard.
+  if (openTrip(h, spaceId)) return false;
   if (world === HOME_WORLD || new TravelRepo(h, spaceId).currentWorld(nowMs) !== world) return false;
   witness(h, spaceId, "together", "", world, nowMs);
   return true;
@@ -206,9 +225,11 @@ export function tickScout(h: DbHandle, spaceId: string, nowMs: number = Date.now
       const s = state(h, spaceId, nowMs);
       const trip = openTrip(h, spaceId);
       if (trip) {
-        const due = Date.parse(trip.leaves_at);
-        if (nowMs >= due) endTrip(h, spaceId, trip.id, due, "completed");
-        else if (nowMs >= Date.parse(trip.arrives_at)) witness(h, spaceId, "scout", trip.id, trip.destination, nowMs);
+        const due = homeAtMs(trip);
+        if (nowMs >= due) endTrip(h, spaceId, trip.id, due, trip.turned_at ? "recalled" : "completed");
+        else if (nowMs >= Date.parse(trip.arrives_at) && !headingHome(trip, nowMs)) {
+          witness(h, spaceId, "scout", trip.id, trip.destination, nowMs);
+        }
         return;
       }
       // Never opened the app since this shipped, stopped, or still here: stay.
@@ -259,12 +280,18 @@ function together(h: DbHandle, spaceId: string): ScoutSighting[] {
 
 function view(t: TripRow, nowMs: number, saw: string[]): ScoutTrip {
   const left = Date.parse(t.departed_at);
-  const progress = Math.min(1, Math.max(0, (Date.parse(t.ended_at ?? iso(nowMs)) - left) / (Date.parse(t.arrives_at) - left)));
+  // Furthest she got on the way out.
+  const reachedTo = Math.min(...[t.ended_at ?? iso(nowMs), t.turned_at ?? iso(nowMs)].map((at) => Date.parse(at)));
+  const progress = Math.min(1, Math.max(0, (reachedTo - left) / (Date.parse(t.arrives_at) - left)));
   return {
     destination: t.destination,
     destinationName: worldName(t.destination),
     reason: t.reason,
     departedAt: t.departed_at,
+    arrivesAt: t.arrives_at,
+    leavesAt: t.leaves_at,
+    homeAt: iso(homeAtMs(t)),
+    turnedBack: t.turned_at !== null,
     endedAt: t.ended_at,
     // Did she get there before the trip ended?
     reached: progress >= 1,
@@ -275,51 +302,101 @@ function view(t: TripRow, nowMs: number, saw: string[]): ScoutTrip {
 
 export function scoutView(h: DbHandle, spaceId: string, nowMs: number = Date.now()): ScoutView {
   const s = state(h, spaceId, nowMs);
+  const visited = visitedOpenWorlds(h, spaceId);
   const trips = h.sqlite
     .prepare(`SELECT * FROM scout_trips WHERE space_id = ? ORDER BY departed_at DESC LIMIT 10`)
     .all(spaceId) as TripRow[];
+  const out = trips[0] && !trips[0].ended_at ? view(trips[0], nowMs, sawOn(h, spaceId, trips[0].id)) : null;
   return {
     stopped: s.stopped === 1,
-    hasSomewhereToGo: visitedOpenWorlds(h, spaceId).length > 0,
-    out: trips[0] && !trips[0].ended_at ? view(trips[0], nowMs, sawOn(h, spaceId, trips[0].id)) : null,
+    hasSomewhereToGo: visited.length > 0,
+    worlds: visited.map((key) => ({ key, name: worldName(key) })),
+    out,
+    teleportCost: out ? scoutTeleportCost(out.destination, scoutPhase(out, nowMs).at) : null,
     trips: trips.filter((t) => t.ended_at).map((t) => view(t, nowMs, sawOn(h, spaceId, t.id))),
     together: together(h, spaceId),
     lastCheck: checks.get(spaceId) ?? null,
   };
 }
 
-/** The open app reporting in: she comes back, and we say where from. */
+/** A trip whose time is up is over, whether or not the loop has ticked. */
+function closeIfHome(h: DbHandle, spaceId: string, nowMs: number): TripRow | undefined {
+  const trip = openTrip(h, spaceId);
+  if (!trip) return undefined;
+  const due = homeAtMs(trip);
+  if (nowMs < due) return trip;
+  endTrip(h, spaceId, trip.id, due, trip.turned_at ? "recalled" : "completed");
+  return undefined;
+}
+
+/** Turn her around: she flies home at her own speed, for nothing. */
+export function turnScoutBack(h: DbHandle, spaceId: string, nowMs: number = Date.now()): void {
+  h.sqlite
+    .transaction(() => {
+      const trip = closeIfHome(h, spaceId, nowMs);
+      if (!trip || headingHome(trip, nowMs)) return;
+      h.sqlite
+        .prepare(`UPDATE scout_trips SET turned_at = ? WHERE id = ? AND space_id = ?`)
+        .run(iso(nowMs), trip.id, spaceId);
+    })
+    .immediate();
+}
+
+/**
+ * Spend the user's Fuel to have her aboard now. `maxFuel` is the price they
+ * were shown: if it has risen since, nothing happens and they are asked again.
+ * Charge and arrival commit together, so a double tap pays once.
+ */
+export function teleportScout(
+  h: DbHandle,
+  spaceId: string,
+  maxFuel: number,
+  nowMs: number = Date.now(),
+): { ok: true; cost: number } | { ok: false; why: "aboard" | "price" | "fuel" } {
+  return h.sqlite
+    .transaction((): { ok: true; cost: number } | { ok: false; why: "aboard" | "price" | "fuel" } => {
+      const trip = closeIfHome(h, spaceId, nowMs);
+      if (!trip) return { ok: false, why: "aboard" };
+      const cost = scoutTeleportCost(trip.destination, scoutPhase(view(trip, nowMs, []), nowMs).at);
+      if (cost > maxFuel) return { ok: false, why: "price" };
+      if (!new EconomyRepo(h, spaceId).spend(cost)) return { ok: false, why: "fuel" };
+      endTrip(h, spaceId, trip.id, nowMs, "recalled");
+      return { ok: true, cost };
+    })
+    .immediate();
+}
+
+/**
+ * The open app reporting in. She keeps flying; after an absence we say what
+ * she has been doing: the trip she is on, or the latest one that finished.
+ */
 export function userSeen(h: DbHandle, spaceId: string, nowMs: number = Date.now()): ScoutTrip | null {
   return h.sqlite
     .transaction((): ScoutTrip | null => {
       const s = state(h, spaceId, nowMs);
       const wasAway = !s.seen_at || nowMs - Date.parse(s.seen_at) >= AWAY_AFTER_MS;
-      const trip = openTrip(h, spaceId);
-      if (trip) {
-        const due = Date.parse(trip.leaves_at);
-        endTrip(h, spaceId, trip.id, Math.min(nowMs, due), nowMs >= due ? "completed" : "recalled");
-      }
+      closeIfHome(h, spaceId, nowMs);
       h.sqlite.prepare(`UPDATE scout_state SET seen_at = ? WHERE space_id = ?`).run(iso(nowMs), spaceId);
       if (!wasAway) return null;
-      // The latest trip that ran while the user was gone.
-      const latest = h.sqlite
-        .prepare(`SELECT * FROM scout_trips WHERE space_id = ? AND ended_at > ? ORDER BY ended_at DESC LIMIT 1`)
-        .get(spaceId, s.seen_at ?? iso(0)) as TripRow | undefined;
+      const latest =
+        openTrip(h, spaceId) ??
+        (h.sqlite
+          .prepare(`SELECT * FROM scout_trips WHERE space_id = ? AND ended_at > ? ORDER BY ended_at DESC LIMIT 1`)
+          .get(spaceId, s.seen_at ?? iso(0)) as TripRow | undefined);
       return latest ? view(latest, nowMs, sawOn(h, spaceId, latest.id)) : null;
     })
     .immediate();
 }
 
-/** The kill switch. Stopping brings her straight home. */
+/** The kill switch. Stopping turns her round and she does not leave again. */
 export function setScoutStopped(h: DbHandle, spaceId: string, stopped: boolean, nowMs: number = Date.now()): void {
   h.sqlite
     .transaction(() => {
       state(h, spaceId, nowMs);
       h.sqlite.prepare(`UPDATE scout_state SET stopped = ? WHERE space_id = ?`).run(stopped ? 1 : 0, spaceId);
-      const trip = openTrip(h, spaceId);
-      if (stopped && trip) endTrip(h, spaceId, trip.id, nowMs, "recalled");
     })
     .immediate();
+  if (stopped) turnScoutBack(h, spaceId, nowMs);
 }
 
 /** Plain facts for chat, so "what did you see?" is answered from the record. */

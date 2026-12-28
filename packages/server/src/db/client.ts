@@ -363,6 +363,10 @@ export function migrateTtsAudioCacheOwned(sqlite: RawDb): { migrated: boolean } 
  * columns, so we patch them in idempotently.
  */
 export function migrateSchema(sqlite: RawDb): void {
+  const scoutCols = sqlite.prepare(`PRAGMA table_info(scout_trips)`).all() as { name: string }[];
+  if (scoutCols.length > 0 && !scoutCols.some((c) => c.name === "turned_at")) {
+    sqlite.exec(`ALTER TABLE scout_trips ADD COLUMN turned_at TEXT`);
+  }
   // Telegram privacy boundary: only chats whose Telegram update explicitly
   // identified them as private may receive brain data or proactive digests.
   // Existing rows are deliberately classified as unknown, never assumed private.

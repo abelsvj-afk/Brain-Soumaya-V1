@@ -1,4 +1,5 @@
 import { Router, type Response } from "express";
+import { turnScoutBack } from "../../soumaya/scout.js";
 import type { AppContext } from "../../context.js";
 import { EconomyRepo } from "../../economy.js";
 import { TravelRepo, TravelError } from "../../repositories/travel.repo.js";
@@ -49,6 +50,8 @@ export function travelRoutes(ctx: AppContext): Router {
         kind: req.body?.kind,
         destination: String(req.body?.destination ?? ""),
       });
+      // You are setting off: her scout turns for home.
+      turnScoutBack(ctx.handle, spaceOf(res));
       res.json({ journey });
     } catch (e) {
       fail(res, e);

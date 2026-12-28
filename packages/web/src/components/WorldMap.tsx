@@ -1,4 +1,4 @@
-import { durationWords, scoutTravelMs, type ScoutTrip } from "@brain/shared";
+import { durationWords, scoutPhase, scoutTravelMs, type ScoutTrip } from "@brain/shared";
 import { getScout } from "../api/scout.js";
 import { TRANSIT_MS } from "./TravelPanel.js";
 import { useMemo, useRef, useState, type PointerEvent, useEffect } from "react";
@@ -80,15 +80,11 @@ export default function WorldMap({
     });
   }, [travel.state]);
 
-  // Her latest scouting trip, if it was in the last day: opening the app calls
-  // her home, so the map shows how far she got.
+  // Where her scout is right now, if she is out.
   const [scouted, setScouted] = useState<ScoutTrip | null>(null);
   useEffect(() => {
     let alive = true;
-    void getScout().then((v) => {
-      const t = v?.out ?? v?.trips[0];
-      if (alive && t && Date.now() - Date.parse(t.departedAt) < 24 * 3_600_000) setScouted(t);
-    });
+    void getScout().then((v) => alive && setScouted(v?.out ?? null));
     return () => {
       alive = false;
     };
@@ -215,11 +211,14 @@ export default function WorldMap({
                 const from = nodeByKey.get("home");
                 const to = scouted ? nodeByKey.get(scouted.destination) : undefined;
                 if (!scouted || !from || !to) return null;
-                const x = from.x + (to.x - from.x) * scouted.progress;
-                const y = from.y + (to.y - from.y) * scouted.progress;
-                const said = scouted.reached
-                  ? `Her scout reached ${scouted.destinationName}`
-                  : `Her scout got ${Math.round(scouted.progress * 100)}% of the way`;
+                const where = scoutPhase(scouted, Date.now());
+                if (where.phase === "home") return null;
+                const x = from.x + (to.x - from.x) * where.at;
+                const y = from.y + (to.y - from.y) * where.at;
+                const said =
+                  where.phase === "there"
+                    ? `Her scout is at ${scouted.destinationName}`
+                    : `Her scout is ${Math.round(where.at * 100)}% of the way out${where.phase === "back" ? ", heading home" : ""}`;
                 return (
                   <g role="img" aria-label={said} pointerEvents="none">
                     <line x1={from.x} y1={from.y} x2={x} y2={y} stroke="#ffe9a8" strokeWidth={1.5} strokeDasharray="2 6" />

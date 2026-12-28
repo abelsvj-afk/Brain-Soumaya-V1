@@ -3,9 +3,13 @@ import { Router } from "express";
 import { z } from "zod";
 import type { AppContext } from "../../context.js";
 import { spaceOf } from "../middleware.js";
-import { scoutView, setScoutStopped, userSeen, witnessTogether } from "../../soumaya/scout.js";
+import { scoutView, setScoutStopped, teleportScout, turnScoutBack, userSeen, witnessTogether } from "../../soumaya/scout.js";
 
 const StopBody = z.object({ stopped: z.boolean() });
+const RecallBody = z.discriminatedUnion("mode", [
+  z.object({ mode: z.literal("fly") }),
+  z.object({ mode: z.literal("teleport"), maxFuel: z.number().int().min(0).max(1000) }),
+]);
 const HereBody = z.object({ world: z.string().min(1).max(40) });
 
 export function scoutRoutes(ctx: AppContext): Router {
@@ -17,6 +21,21 @@ export function scoutRoutes(ctx: AppContext): Router {
 
   r.post("/seen", (_req, res) => {
     res.json({ returned: userSeen(ctx.handle, spaceOf(res)) });
+  });
+
+  r.post("/recall", (req, res) => {
+    const parsed = RecallBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Body must be { mode: "fly" } or { mode: "teleport", maxFuel }' });
+      return;
+    }
+    let refused: "aboard" | "price" | "fuel" | null = null;
+    if (parsed.data.mode === "fly") turnScoutBack(ctx.handle, spaceOf(res));
+    else {
+      const done = teleportScout(ctx.handle, spaceOf(res), parsed.data.maxFuel);
+      if (!done.ok) refused = done.why;
+    }
+    res.json({ view: scoutView(ctx.handle, spaceOf(res)), refused });
   });
 
   r.post("/here", (req, res) => {
