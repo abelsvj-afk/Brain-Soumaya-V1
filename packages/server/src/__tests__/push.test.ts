@@ -161,7 +161,7 @@ describe("PushSubscriptionsRepo", () => {
     expect(new PushSubscriptionsRepo(handle, "s2").listForSpace()).toHaveLength(1);
   });
 
-  it("deleteByEndpoint is space-scoped by default and reports removal", () => {
+  it("deleteByEndpoint is always space-scoped and reports removal", () => {
     const s1 = new PushSubscriptionsRepo(handle, "s1");
     const s2 = new PushSubscriptionsRepo(handle, "s2");
     s1.upsert(sub);
