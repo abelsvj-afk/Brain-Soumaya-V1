@@ -414,7 +414,11 @@ export default function App() {
       if (document.visibilityState === "hidden") return;
       void reportScoutSeen().then((r) => {
         const t = r?.returned;
-        if (t) pushToast(`While you were away she went to ${t.destinationName}. ${t.reason}`, "✦", 10000);
+        if (!t) return;
+        const what = t.reached
+          ? `While you were away she went to ${t.destinationName}.`
+          : `She was ${Math.round(t.progress * 100)}% of the way to ${t.destinationName} when you called her back.`;
+        pushToast(`${what} ${t.reason}`, "✦", 10000);
       });
     };
     report();

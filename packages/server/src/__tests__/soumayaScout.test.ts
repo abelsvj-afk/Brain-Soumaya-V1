@@ -1,6 +1,7 @@
 /** Soumaya's scout — slice 1 of docs/specs/soumaya-scout-travel-witness-2026-12-28.md. */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createDb, type DbHandle } from "../db/client.js";
+import { durationWords, scoutTravelMs } from "@brain/shared";
 import { INCLUDED_TABLES } from "../backup/inventory.js";
 import { SpacesRepo } from "../auth/spaces.js";
 import {
@@ -92,7 +93,7 @@ describe("coming home", () => {
     tickScout(h, "a", T0 + HOUR);
     tickScout(h, "a", T0 + 50 * HOUR);
     const [trip] = scoutView(h, "a").trips;
-    expect(Date.parse(trip!.endedAt!) - Date.parse(trip!.departedAt)).toBeLessThanOrEqual(100 * MIN);
+    expect(Date.parse(trip!.endedAt!) - Date.parse(trip!.departedAt)).toBeLessThanOrEqual(scoutTravelMs("deep-past") + HOUR);
     expect(trip!.reached).toBe(true);
   });
 
@@ -108,6 +109,25 @@ describe("coming home", () => {
     tickScout(h, "a", T0 + HOUR);
     tickScout(h, "a", T0 + HOUR);
     expect(h.sqlite.prepare(`SELECT COUNT(*) AS n FROM scout_trips`).get()).toEqual({ n: 1 });
+  });
+});
+
+describe("scale", () => {
+  it("takes longer the farther it is, hours not seconds, and twice as long when tired", () => {
+    expect(scoutTravelMs("the-yard")).toBeLessThan(scoutTravelMs("people"));
+    expect(scoutTravelMs("the-yard")).toBeGreaterThan(HOUR);
+    expect(scoutTravelMs("quiet-archive")).toBeLessThan(4 * HOUR);
+    expect(scoutTravelMs("people", true)).toBeCloseTo(scoutTravelMs("people") * 2, -1);
+    expect(durationWords(145 * MIN)).toBe("2 h 25 min");
+  });
+
+  it("reports how far she got when called back", () => {
+    visit("a", "deep-past");
+    userSeen(h, "a", T0);
+    tickScout(h, "a", T0 + HOUR);
+    const back = userSeen(h, "a", T0 + HOUR + scoutTravelMs("deep-past") / 2)!;
+    expect(back.progress).toBeCloseTo(0.5, 2);
+    expect(back.reached).toBe(false);
   });
 });
 

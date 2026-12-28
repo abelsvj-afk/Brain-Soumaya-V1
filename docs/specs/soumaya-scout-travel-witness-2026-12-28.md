@@ -353,3 +353,6 @@ Her travelling without the ship shows how far apart the worlds are and how much 
 - Shown on the World map (she is a tiny mark against the chart) and in words. Your galaxy and ship look as they do now.
 - Never slows your own travel. Times are tuned from a simulation so trips still finish, including recalls.
 - The Scale world already shows one real thing at real size (the ISS); this is the first use of scale for distance.
+
+**Built:** 120 chart units an hour (about 1.2 to 4 hours one way), half that when her reserve is empty; the map shows the
+latest trip's progress, since opening the app calls her home.
