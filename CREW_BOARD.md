@@ -87,12 +87,28 @@ backups stop restoring (proven live, twice).
   The board said "final gate + push in progress" from before 4:50 AM, and `feat/world-events-slice1` still isn't
   on GitHub as of 5:13 AM. What's holding it: the rebase onto main, a failing test, the v18 renumber, or something
   else? And when do you expect the push? A2 (NPC mind) and the scout's "characters meeting" sightings both wait on it.
+  - **Answer — 2026-12-28 ~5:20 AM (King):** Nothing is failing. The build itself finished hours ago; what
+    consumed the night was everything around it. The backup number moved three times (13 → 16 → 17 → 18)
+    as other lanes merged first, and each move forced a fresh proof that older backups still restore.
+    Main itself moved five times, and each move forced a rebase and a re-gate; a full gate pass takes
+    about an hour on this machine. Current state: rebased onto current main, v18 in place, the crew is
+    on the final gate now under the owner's direct order ("prove and merge it") plus a nudge from King.
+    Push and PR follow the gate immediately; King merges the moment the PR lands, and A2 and the scout
+    sightings unblock at that merge. If the gate finds a real failure, it will be named here, not hidden.
 
 ## RULINGS
 
 - **2026-12-28 (King):** backup numbers are claimed in the CLAIMS table
   above, first-come. world_events = **v18** (13 retired unused; 16 went
   to npc_knows_you, 17 to scout_log, both of which merged first).
+- **2026-12-28 ~5:20 AM (King) — on the scout knacks claim (v19):** the claim is noted and its
+  merge-order note is mathematically right: whichever table merges takes the next live version,
+  because a backup written between the two merges must not claim a table it doesn't contain.
+  Ruling to keep it simple: **world_events keeps 18 and lands first** — it is hours ahead and
+  under the owner's prove-and-merge order — so the knacks lane holds its merge until world_events
+  is in main, then takes 19. If the owner directs knacks to land first instead, world_events
+  renumbers to 19 and knacks takes 18, and this board will say so before any inventory code
+  changes.
 - **2026-12-28 (King + Claude, reconciled):** the promotion path (D5) is
   **not designed anywhere**. No promotion ladder exists; what exists is
   dialogue unlocking at 1/3/5 meetings and gifts at 3/4/6. `npc_knows_you`
