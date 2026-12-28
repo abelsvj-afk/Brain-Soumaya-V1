@@ -192,6 +192,19 @@
  * Totals at v12 (with `space_progress`): 159 named tables, 158 included, 2 MUST-BE-NONEMPTY,
  * 156 MAY-BE-EMPTY, 1 excluded.
  *
+ * v18 (2026-12-28): add `world_events` (MAY-BE-EMPTY), the
+ * server-authoritative world history (world-events Slice 1). INCLUDED
+ * because exclusion would silently drop the world's recorded history
+ * from every backup; MAY-BE-EMPTY because a fresh brain legitimately
+ * holds zero events. The table enters at v18 — NOT at the v13 slot
+ * once reserved for it: that slot was retired unused (King's
+ * 2026-12-28 ruling), because recording the table at any version a
+ * shipped backup already carries would make restore refuse those
+ * backups — production writes v17 backups (scout_log) that do not
+ * contain it. At 18 every older backup is excused correctly.
+ * Totals at v18: 164 named tables, 163 included, 2 MUST-BE-NONEMPTY,
+ * 161 MAY-BE-EMPTY, 1 excluded.
+ *
  * Classes (spec §2): "must-be-nonempty" — zero rows in a snapshot means a
  * wiped/corrupt snapshot, reject; "may-be-empty" — count is recorded in
  * the manifest and compared, zero is legitimate; "excluded" — not counted
@@ -222,14 +235,16 @@
  */
 export type BackupTableClass = "must-be-nonempty" | "may-be-empty" | "excluded";
 
-// 13 is unused (never shipped). The Worlds event history (`world_events`) takes the next free number.
-export const BACKUP_INVENTORY_VERSION = 17;
+// 13 is unused (never shipped). `world_events` (the Worlds event
+// history) takes the next free number, 18 — production already writes
+// v17 backups (scout_log) that do not contain it.
+export const BACKUP_INVENTORY_VERSION = 18;
 
 /**
  * The inventory version each table first appeared in, for tables added since restore began honouring it. A backup made
  * before then cannot contain the table, and must still restore; the app creates it empty at the next start.
  */
-export const TABLE_ADDED_IN: Readonly<Record<string, number>> = { space_progress: 12, telegram_link_attempts: 12, scout_state: 14, scout_trips: 15, npc_knows_you: 16, scout_log: 17 };
+export const TABLE_ADDED_IN: Readonly<Record<string, number>> = { space_progress: 12, telegram_link_attempts: 12, scout_state: 14, scout_trips: 15, npc_knows_you: 16, scout_log: 17, world_events: 18 };
 
 export const BACKUP_TABLE_INVENTORY: Readonly<Record<string, BackupTableClass>> = {
   // ── Sources & content ──────────────────────────────────────────────
@@ -303,6 +318,11 @@ export const BACKUP_TABLE_INVENTORY: Readonly<Record<string, BackupTableClass>> 
   scout_trips: "may-be-empty",
   npc_knows_you: "may-be-empty",
   scout_log: "may-be-empty",
+  // World events Slice 1 (entered at v18; the v13 slot once reserved
+  // for it was retired unused): the server-authoritative world
+  // history — INCLUDED because exclusion would silently drop every
+  // recorded event from a restore.
+  world_events: "may-be-empty",
   // v6: the Relics program's 12 tables — all INCLUDED + MAY-BE-EMPTY
   // (see the header's v6 note). Four of them (relic_holdings,
   // relic_returns, relic_copies, relic_copy_events) are the tables v4
