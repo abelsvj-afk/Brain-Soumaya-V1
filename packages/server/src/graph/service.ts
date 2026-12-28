@@ -68,7 +68,7 @@ export class GraphService {
   }
 
   /**
-   * Attach celestial physics to nodes: global connection degree, derived mass,
+   * Attach celestial physics to nodes: same-space connection degree, derived mass,
    * a size hint (`val`), and a body class. Done on read so it always reflects
    * the current edge set without denormalizing into the nodes table.
    */
@@ -100,14 +100,17 @@ export class GraphService {
     // and insights are space-scoped, so this never crosses brains.)
     const insightRows = this.h.sqlite
       .prepare(
-        `SELECT node_id, COUNT(*) AS cnt FROM (
-           SELECT node_a AS node_id FROM insights WHERE space_id = ?
+        `SELECT i.node_id, COUNT(*) AS cnt FROM (
+           SELECT node_a AS node_id, node_b AS other FROM insights WHERE space_id = ?
            UNION ALL
-           SELECT node_b AS node_id FROM insights WHERE space_id = ?
-         ) WHERE node_id IN (${placeholders})
-         GROUP BY node_id`,
+           SELECT node_b AS node_id, node_a AS other FROM insights WHERE space_id = ?
+         ) i
+         JOIN nodes other ON other.id = i.other AND other.space_id = ?
+           AND other.deleted_at IS NULL AND other.superseded_at IS NULL
+         WHERE i.node_id IN (${placeholders})
+         GROUP BY i.node_id`,
       )
-      .all(this.spaceId, this.spaceId, ...ids) as { node_id: number; cnt: number }[];
+      .all(this.spaceId, this.spaceId, this.spaceId, ...ids) as { node_id: number; cnt: number }[];
     const insightById = new Map(insightRows.map((r) => [r.node_id, r.cnt]));
 
     // Spaced-repetition strength: needs each memory's last-reviewed + interval so the
@@ -239,8 +242,8 @@ export class GraphService {
 
   /** Multi-hop neighborhood subgraph around a node (lazy expansion). */
   neighborhood(startId: number, depth = 2): GraphData {
-    // Only traverse from a node this space actually owns (edges never cross
-    // spaces, but this guards a forged start id from peeking elsewhere).
+    // Only traverse from a live node this space owns; traversal also validates
+    // both endpoints of every legacy edge before following it.
     if (!this.nodes.getById(startId)) return { nodes: [], links: [] };
     const hops = multiHopNeighbors(this.h.sqlite, this.spaceId, startId, depth);
     const ids = Array.from(new Set([startId, ...hops.map((hp) => hp.nodeId)]));
