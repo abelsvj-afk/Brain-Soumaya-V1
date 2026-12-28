@@ -96,6 +96,7 @@ function bridgeCandidate(ctx: AppContext, spaceId: string, seen: Set<string>): C
       .prepare(
         `SELECT DISTINCT other.id AS id, other.label AS label, other.kind AS kind FROM edges e
          JOIN nodes other ON other.id = CASE WHEN e.source = ? THEN e.target ELSE e.source END
+           AND other.space_id = e.space_id
          WHERE e.space_id = ? AND (e.source = ? OR e.target = ?)
            AND other.deleted_at IS NULL`,
       )
@@ -234,10 +235,13 @@ function themeCandidate(ctx: AppContext, spaceId: string, seen: Set<string>): Ca
 function neighboursOf(s: AppContext["handle"]["sqlite"], spaceId: string, id: number): Set<number> {
   const rows = s
     .prepare(
-      `SELECT CASE WHEN source = ? THEN target ELSE source END AS n FROM edges
-       WHERE space_id = ? AND (source = ? OR target = ?)`,
+      `SELECT CASE WHEN e.source = ? THEN e.target ELSE e.source END AS n
+       FROM edges e
+       JOIN nodes other ON other.id = CASE WHEN e.source = ? THEN e.target ELSE e.source END
+         AND other.space_id = e.space_id AND other.deleted_at IS NULL
+       WHERE e.space_id = ? AND (e.source = ? OR e.target = ?)`,
     )
-    .all(id, spaceId, id, id) as { n: number }[];
+    .all(id, id, spaceId, id, id) as { n: number }[];
   return new Set(rows.map((r) => r.n));
 }
 
@@ -380,7 +384,12 @@ const LENS_SPECS: Record<
         .prepare(
           `SELECT COUNT(*) AS c FROM nodes n WHERE n.space_id = ? AND n.deleted_at IS NULL AND n.status != 'archived'
              AND (n.kind IS NULL OR n.kind = 'memory')
-             AND NOT EXISTS (SELECT 1 FROM edges e WHERE e.space_id = n.space_id AND (e.source = n.id OR e.target = n.id))`,
+             AND NOT EXISTS (
+          SELECT 1 FROM edges e
+          JOIN nodes other ON other.id = CASE WHEN e.source = n.id THEN e.target ELSE e.source END
+            AND other.space_id = e.space_id AND other.deleted_at IS NULL AND other.superseded_at IS NULL
+          WHERE e.space_id = n.space_id AND (e.source = n.id OR e.target = n.id)
+        )`,
         )
         .get(spaceId) as { c: number }).c,
     ask: (n) => `${n} of your memories are drifting with no connections. Want a standing "Loose threads" lens to weave them in over time?`,
