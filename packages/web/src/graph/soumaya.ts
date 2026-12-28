@@ -87,6 +87,8 @@ export interface SoumayaHandle {
   getTasks: (nodes: any[]) => { id: string; type: string; label: string; status: "doing" | "planned" | "done" }[];
   reorderTasks: (newOrder: { id: string; type: string; status?: "doing" | "planned" | "done" }[]) => void;
   setShipSkin?: (skin: string) => void;
+  /** Engines and plume off while the scouts tow her ship. */
+  setColdEngines: (cold: boolean) => void;
   setTrailColor?: (color: string) => void;
   /** Progression speed multiplier (~1.0 new pilot → ~1.9 seasoned). Scales every
    *  travel/ferry/delete velocity so she gets faster the more you use the brain. */
@@ -1667,6 +1669,10 @@ export function makeSoumaya(initialSkin = "default"): SoumayaHandle {
     taskLabel: taskLabel.sprite,
     speechBubble: speechBubble.sprite,
     say,
+    setColdEngines: (cold: boolean) => {
+      glow.visible = !cold;
+      plume.visible = !cold;
+    },
     setTaskVisible,
     setPilotSpeed,
     hail,

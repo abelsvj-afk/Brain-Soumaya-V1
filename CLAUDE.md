@@ -911,6 +911,9 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
   Scout screen (same day): scouting left Settings. A ◆ beacon under the title and Tools → Her scout open a live
   chart; she keeps flying while the app is open; call back = fly home free or teleport for Fuel
   (`docs/specs/scout-screen-2026-12-28.md`). Checked headless at 412×915; confirm the motion reads well on a phone.
+  Tow (same day): while her scout is out, Scout/Defender/Escort tow her ship (`graph/towRig.ts`,
+  `docs/specs/scout-tow-2026-12-28.md`). Checked headless with software rendering only; confirm smoothness, spacing and
+  beam thickness on a phone, near the Sun and zoomed out.
 - **Fly billing hold, ongoing since 2026-08-29:** most of the above (and everything shipped since)
   still hasn't been visually verified on a real device via this app's own deploy pipeline. On
   2026-09-03 the owner sent real on-device screenshots of two screens (Observatory, the galaxy
