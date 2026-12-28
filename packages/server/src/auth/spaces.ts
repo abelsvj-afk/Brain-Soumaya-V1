@@ -405,6 +405,18 @@ export class SpacesRepo {
     const trimmedGamerTag = gamerTag.trim();
     const trimmedName = (name ?? gamerTag).trim();
 
+    // Keep repository-level validation aligned with the HTTP schema because
+    // Telegram /link calls this method directly and must not bypass its bounds.
+    if (trimmedGamerTag.length < 2 || trimmedGamerTag.length > 40) {
+      throw new UserFacingError("Username must be 2–40 characters.");
+    }
+    if (trimmedName.length < 2 || trimmedName.length > 40) {
+      throw new UserFacingError("Brain name must be 2–40 characters.");
+    }
+    if (passcode.length < 4 || passcode.length > 100) {
+      throw new UserFacingError("Passcode must be 4–100 characters.");
+    }
+
     const existing = this.getByGamerTag(trimmedGamerTag);
     if (existing) {
       if (!verifyPasscode(existing, passcode)) return null;
