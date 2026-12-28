@@ -82,7 +82,10 @@ export const AGENT_TOOLS: AgentToolEntry[] = [
   // Verbatim-Recall V2: the user's own preserved words (sources), the
   // quotable counterpart to memory_search's derived nodes. Read-only.
   { tool: searchMyWordsTool, isWrite: false },
-  { tool: webLookupTool, isWrite: false },
+  // Web lookup persists a knowledge node+edge and spends Fuel. The background
+  // detector/router retains its explicit-memory automation path, but a direct
+  // conversational model call must be owner-approved before those writes.
+  { tool: webLookupTool, isWrite: true },
   { tool: checkinTool, isWrite: false },
   // Telegram Parity Phase 1 (owner decision): exact-answer READ tools — the
   // loop previously had no way to count, list people, or look up an entity,
