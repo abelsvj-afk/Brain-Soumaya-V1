@@ -113,8 +113,8 @@ Step 1: PWA Cache Busting
    - Ensure the shell file `index.html` is served with `Cache-Control: no-cache` to prevent devices from caching stale static indexes.
 
 Step 2: Remote Container Builds
-   - Build assets using Fly.io remote builders to avoid overloading local Termux resource bounds:
-     `fly deploy --remote-only`
+   - Let Railway build the image from `main`; do not build it locally under Termux resource bounds:
+     merge to `main`
    - Verify that the SQLite storage volume mounts correctly and that migrations run automatically on startup.
 
 Step 3: Verification Check

@@ -42,29 +42,14 @@ Copy `.env.example` to `.env` and add `GEMINI_API_KEY` to enable LLM extraction.
 Everything — ingest, embeddings, the API, and the 3D galaxy — runs **without any
 API key** (a heuristic provider stands in for the LLM until a key is set).
 
-## Deploy (Fly.io)
+## Deploy (Railway)
 
-Single container: the Express server serves the API and the built web app; SQLite
-lives on a persistent volume; the embedding model is baked into the image.
+Single container: the Express server serves the API and the built web app; SQLite lives on a persistent volume; the
+embedding model is baked into the image. Railway builds the root `Dockerfile` and deploys every merge to `main`.
 
-```bash
-fly launch --no-deploy --copy-config   # or set `app` in fly.toml to your app name
-fly volumes create brain_data --size 1 --region iad
-fly secrets set GEMINI_API_KEY=...      # optional; omit to run in heuristic mode
-fly deploy
-```
-
-`fly.toml` + `Dockerfile` are at the repo root. The build downloads the MiniLM
-model into the image (`warm.ts`), so the container starts fast and works offline.
-
-### Auto-deploy
-
-Fly's GitHub integration builds the `Dockerfile` and deploys on every push to the
-deploy branch — no terminal or `flyctl` needed (committing from the phone/web is
-enough). See [DEPLOYMENT.md](./DEPLOYMENT.md) for the full flow, the "Suspended"
-recovery tap, and how to add a GitHub Actions CI check later. (The old
-`fly-deploy.yml` workflow was removed: this account's Actions runners don't
-provision, so it only produced red noise and never deployed anything.)
+To set up a service from scratch: create it from this repository, mount a volume at `/data`, and add any keys as
+service variables (`GEMINI_API_KEY` is optional; without it the app runs in heuristic mode). See
+[DEPLOYMENT.md](./DEPLOYMENT.md) for the checklist.
 
 
 ## Project Performance

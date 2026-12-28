@@ -549,7 +549,7 @@ describe("HttpDeployGateClient", () => {
 
 describe("deploy-gate-cli parseDeployGateArgs", () => {
   it("defaults to the production origin; --base-url and --json parse", () => {
-    expect(parseDeployGateArgs([], {})).toEqual({ baseUrl: "https://brain-soumaya-v1.fly.dev", json: false });
+    expect(parseDeployGateArgs([], {})).toEqual({ baseUrl: "https://soumaya-production.up.railway.app", json: false });
     expect(parseDeployGateArgs(["--base-url", "https://x.test/", "--json"], {})).toEqual({
       baseUrl: "https://x.test/",
       json: true,

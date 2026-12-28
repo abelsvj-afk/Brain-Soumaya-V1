@@ -306,7 +306,7 @@ Web `POST /api/chat/agent`; Telegram free-text routed through the loop.
 > For current state, see **[CLAUDE.md](./CLAUDE.md)**'s top-of-file STATUS line and
 > **[GEMINI_CHANGES.md](./GEMINI_CHANGES.md)** (newest-first change log, both kept live).
 
-**Current Phase:** Feature growth + hardening on a shipped product (Soumaya · Second Brain is live on Fly.io).
+**Current Phase:** Feature growth + hardening on a shipped product (Soumaya · Second Brain is live on Railway).
 
 **Current Sprint (2026-06-30):** Hardening pass — full-project bug/pitfall sweep fixed (server
 multi-tenant/auth/provider holes + web VRAM/state/SW bugs), the black-hole "Singularity" prestige

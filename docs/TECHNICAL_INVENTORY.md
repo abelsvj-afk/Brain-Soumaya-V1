@@ -439,7 +439,7 @@ LoreEntry, EmotionalTone/Mood, zod ExtractionResult schemas, celestial mechanics
 - **Notifications:** in-app toasts + persistent Inbox log (localStorage) + NotificationsBar
   alert chips; Telegram proactive daily digest (carries her daily question). Web push:
   **NOT implemented.**
-- **Backups:** SQLite persists on a Fly volume (`/data`); user-facing Markdown export (single
+- **Backups:** SQLite persists on a Railway volume (`/data`); user-facing Markdown export (single
   note / folder / whole brain) in the Browse "Folders" view. Automated DB backup/restore:
   **NOT implemented.**
 - **Analytics:** LLM USD usage/budget meter (`usage.ts`, per-token pricing incl. Gemini +
@@ -523,7 +523,7 @@ LoreEntry, EmotionalTone/Mood, zod ExtractionResult schemas, celestial mechanics
 - **Backend:** Node (ESM) + Express 5, run via `tsx` (no build step for server); `zod` 4
   validation; `drizzle-orm` 0.45 (+ drizzle-kit for migration generation).
 - **Database:** SQLite via `better-sqlite3` 12 + `sqlite-vec` 0.1.9 (vec0 virtual tables) +
-  FTS5. Persisted on a Fly volume at `/data`.
+  FTS5. Persisted on a Railway volume at `/data`.
 - **Rendering engine:** Three.js (WebGL) through react-force-graph-3d; UnrealBloomPass; DRACO
   decoder (`public/draco`) for GLBs.
 - **AI models:** Embeddings `Xenova/all-MiniLM-L6-v2` (384-dim, transformers.js) → hash
@@ -535,9 +535,8 @@ LoreEntry, EmotionalTone/Mood, zod ExtractionResult schemas, celestial mechanics
 - **Authentication:** lightweight per-space name + gamer-tag + passcode; scrypt-hashed;
   the random space id is the client bearer key (`x-space-id` header), `requireSpace`
   middleware; optional `ADMIN_TOKEN` for budget mutation (fail-closed); auth rate-limited.
-- **Deployment:** single Fly.io container (`Dockerfile` builds web, bakes the MiniLM model,
-  Express serves API + static web via `WEB_DIR`). GitHub Actions blocked on the account;
-  the working path is a manual `fly deploy --remote-only`. Env: `LLM_PROVIDER`/`GEMINI_API_KEY`
+- **Deployment:** single Railway container (`Dockerfile` builds web, bakes the MiniLM model,
+  Express serves API + static web via `WEB_DIR`). Merging to `main` deploys. Env: `LLM_PROVIDER`/`GEMINI_API_KEY`
   /`OPENAI_API_KEY`, `ADMIN_TOKEN`, `TELEGRAM_BOT_TOKEN`/`TELEGRAM_WEBHOOK_SECRET`/`PUBLIC_URL`,
   `AUTONOMY`, `RESEARCH`/budget, `EMBED_DIM`/`EMBED_MODEL`.
 
@@ -604,14 +603,14 @@ CLAUDE.md · GEMINI_CHANGES.md · AGENTS.md · WORKFLOW.md · TASKS.md · Docker
   live in localStorage → re-lock on a new device; codex "seen" + achievements largely local.
 - **3D assets:** `defense-ship.glb`, `visitor-*.glb` not provided (procedural placeholders).
 - **CI:** no working pipeline (GitHub Actions blocked on account).
-- **Backups/restore:** relies on the Fly volume; only user Markdown export exists.
+- **Backups/restore:** relies on the Railway volume; only user Markdown export exists.
 - **Product analytics:** none (only the LLM $ usage meter).
 - **Collaboration / sharing / cross-device sync:** none (single DB, single user per brain).
 - **User graph manipulation:** no node-drag, multi-select, marquee, or context menus.
 - **Instance rendering:** density rewrite is spec-only; very large galaxies may strain mobile.
 - **`AppContext` had a dead `graph` field (removed); `merged_into` written but no recover-merge
   UI. Heuristic chat ignores conversation history (offline is a simpler fallback).**
-- **Deploy is manual** (`fly deploy --remote-only`); pushing does not ship.
+- **Merging to `main` deploys** (Railway).
 
 ---
 
@@ -660,7 +659,7 @@ modules (`analysis/*`) are deterministic + offline-safe.
 
 **To add a feature safely:** (1) if it's a data table, add it to BOTH the `db/client.ts`
 bootstrap AND `migrateSchema` (additive/idempotent — a deploy must never crash boot on a
-populated Fly volume; covered by `migration.test.ts`), scope it by `space_id`, and mirror it
+populated Railway volume; covered by `migration.test.ts`), scope it by `space_id`, and mirror it
 in `db/schema.ts` if you want typed access; (2) new node embeddings must call
 `upsertEmbedding` + `ftsUpsert` at every create/content-update site; (3) new colors that both
 server and web use go in `shared` (`SPECIAL_COLORS`/`EMOTION_COLORS`) so the Legend can't
@@ -669,8 +668,8 @@ the gate green; (6) LLM-backed work must gate on Research Mode + budget and coun
 per-tick paid ceiling.
 
 **Gotchas.** `EdgesRepo.exists` is directional. Hash-embedding cosines run low → thresholds
-that must work offline are provider-aware. Deploy is manual (`fly deploy --remote-only` via
-the user's Fly token — this sandbox has no flyctl); pushing does not ship. Set `ADMIN_TOKEN`
+that must work offline are provider-aware. Merging to `main`
+deploys (Railway). Set `ADMIN_TOKEN`
 and the three Telegram env vars in production or those features stay off. Gamification stats
 in localStorage re-lock on new devices (known debt). Procedural craft render until user GLBs
 are supplied.

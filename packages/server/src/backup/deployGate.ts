@@ -545,7 +545,7 @@ export function formatDeployGateVerdict(verdict: DeployGateVerdict): string {
 
 /** fetch-based client against the production B3 backup routes. */
 export interface DeployGateHttpOptions {
-  /** App origin, e.g. https://brain-soumaya-v1.fly.dev (trailing slashes trimmed). */
+  /** App origin, e.g. https://soumaya-production.up.railway.app (trailing slashes trimmed). */
   baseUrl: string;
   /** The operator's owner space id — the routes are owner-gated; this is a credential and is never logged. */
   spaceId: string;

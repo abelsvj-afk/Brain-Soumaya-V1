@@ -1,6 +1,6 @@
 # Telegram Deployment Guide — Phase 1 Agent Loop
 
-> **Status: DOCUMENTED, NOT CONFIGURED.** Telegram is not live on Fly. Do not
+> **Status: DOCUMENTED, NOT CONFIGURED.** Telegram is not verified on Railway. Do not
 > claim it works until the smoke test below passes against production.
 
 ## What exists in code (branch `phase-1-agent-loop`)
@@ -29,15 +29,13 @@ Neither is optional. The webhook route returns 403 when either is unset.
 1. **Create the bot:** message @BotFather on Telegram → `/newbot` → name it
    (e.g. `SoumayaSecondBrainBot`) → copy the token.
 2. **Generate the webhook secret:** `openssl rand -hex 32` (any CSPRNG).
-3. **Set Fly secrets** (never in source, never in chat):
-   ```
-   fly secrets set TELEGRAM_BOT_TOKEN=<token> TELEGRAM_WEBHOOK_SECRET=<secret> -a brain-soumaya-v1
-   ```
+3. **Set Railway variables** (never in source, never in chat):
+   `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET` on the production service.
 4. **Deploy** the branch (after merge approval — NOT YET AUTHORIZED).
 5. **Register the webhook.** On boot, `setTelegramWebhook(token, url, secret)`
    runs when both vars are configured. The URL is:
    ```
-   https://brain-soumaya-v1.fly.dev/api/telegram/webhook/<TELEGRAM_WEBHOOK_SECRET>
+   https://soumaya-production.up.railway.app/api/telegram/webhook/<TELEGRAM_WEBHOOK_SECRET>
    ```
    Verify registration: `curl https://api.telegram.org/bot<TOKEN>/getWebhookInfo`
    → `url` must match, `pending_update_count` should be 0.
@@ -54,7 +52,7 @@ Neither is optional. The webhook route returns 403 when either is unset.
 3. `/log test from telegram` → expect "Logged … link … formed".
 4. Trigger a write tool via chat ("remind me to …") → expect a confirmation
    question → reply "yes" → expect execution.
-5. Check Fly logs for `[telegram]` errors.
+5. Check Railway logs for `[telegram]` errors.
 
 ## What "not configured" means
 

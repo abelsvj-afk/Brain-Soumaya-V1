@@ -2,8 +2,8 @@
  * G0 backup — deploy gate operator CLI (increment B5; spec §10).
  *
  * The runnable form of the deploy gate (deployGate.ts). Run it
- * BEFORE merging to `main` (or before a manual `fly deploy`): the
- * merge is what ships — Fly's native auto-deploy picks `main` up on
+ * BEFORE merging to `main`: the
+ * merge is what ships — Railway deploys `main` on
  * its own — so this check is the last point where a deploy can
  * honestly be refused. DEPLOYMENT.md's deploy checklist makes it
  * step zero; a REFUSED verdict means the deploy does not proceed.
@@ -16,7 +16,7 @@
  * owner-gated and the space id is the credential (see the runbook);
  * it is read from the environment, never passed on the command line,
  * and never printed. DEPLOY_GATE_BASE_URL overrides the target app
- * origin (default https://brain-soumaya-v1.fly.dev).
+ * origin (default https://soumaya-production.up.railway.app).
  *
  * Exit codes: 0 = PASS (the deploy may proceed), 1 = REFUSED (a
  * named condition failed — including an unreadable status endpoint:
@@ -27,7 +27,7 @@ import * as nodePath from "node:path";
 import { pathToFileURL } from "node:url";
 import { HttpDeployGateClient, formatDeployGateVerdict, runDeployGate } from "./deployGate.js";
 
-const DEFAULT_BASE_URL = "https://brain-soumaya-v1.fly.dev";
+const DEFAULT_BASE_URL = "https://soumaya-production.up.railway.app";
 const USAGE =
   "usage: deploy-gate-cli [--base-url <app-origin>] [--json]  (env: DEPLOY_GATE_SPACE_ID required, DEPLOY_GATE_BASE_URL optional)";
 

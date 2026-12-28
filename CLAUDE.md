@@ -90,7 +90,7 @@ Always run `npm test` and `npm run typecheck` before committing. The web app mus
   compose repos; routes are thin and only validate + delegate.
 - **Vectors** live in the `vec_nodes` vec0 table (`db/vec.ts`), joined on node id.
   Relational schema is in `db/schema.ts`; raw bootstrap + additive migrations are
-  in `db/client.ts` (`migrateSchema` — use it for new columns so existing Fly
+  in `db/client.ts` (`migrateSchema` — use it for new columns so existing production
   volumes upgrade in place).
 - **zod schemas** in `shared/schema.ts` are reused as Gemini `responseSchema` —
   keep them flat (deep schemas are fragile with the API).
@@ -136,7 +136,7 @@ never crosses brains. Pre-existing data lives under `legacy` and is claimed by t
 
 - `api/middleware.ts`: `securityHeaders` (nosniff / DENY framing / no-referrer)
   and a dependency-free in-memory `rateLimit` on `/api` (`RATE_LIMIT_MAX`, default
-  120/min). `trust proxy` is set for correct client IPs behind Fly.
+  120/min). `trust proxy` is set for correct client IPs behind the host's proxy.
 - `express.json({ limit: "1mb" })` caps body size.
 - Every route validates its body with zod and returns 400 on bad input.
 - Central error handler in `api/server.ts` catches async rejections (Express 5).
@@ -144,45 +144,28 @@ never crosses brains. Pre-existing data lives under `legacy` and is claimed by t
 
 ## Deployment
 
-**CURRENT (2026-12-26, owner-stated): the app is hosted on Railway, not Fly.** GitHub's deployment records
-show `railway-app[bot]` running `main` at `69288bc3` as "Soumaya / production", so treat a merge to `main` as a
-production deploy. Set secrets and check disk, logs and releases in the Railway dashboard. Everything below about
-Fly (`fly deploy`, `fly secrets`, `fly.toml`, the Fly volume, the billing hold) is history: do not follow it.
+**The app is hosted on Railway.** Merging to `main` is the production deploy: Railway builds the `Dockerfile` and
+ships it (service URL `https://soumaya-production.up.railway.app`). Set secrets and check disk, logs and releases in the Railway dashboard.
+Fly was retired on 2026-12-28; older notes that mention it (`fly deploy`, `fly secrets`, a Fly volume, the billing
+hold) are history, not instructions.
 
-Single container (Fly.io): `Dockerfile` builds the web app, bakes the MiniLM
-embedding model into the image, and the Express server serves both the API and the
-static web (`WEB_DIR`). SQLite persists on a Fly volume at `/data`.
-
-**How deploys actually happen (verified 2026-06-20):** GitHub Actions is **blocked on
-this account** — runs `startup_failure` with 0 jobs (private-repo Actions minutes/
-runner unavailable), so `.github/workflows/fly-deploy.yml` never ships anything. The
-working path is a **manual `fly deploy --remote-only`** (this sandbox has no flyctl
-token or Fly network; Fly work goes through the dashboard browser). The durable fix is to
-reconnect **Fly's native GitHub auto-deploy** (Fly dashboard → app → GitHub), which
-builds the Dockerfile on push without Actions. Either way: pushing alone does NOT deploy
-right now — trigger a `fly deploy` after pushing branch changes you
-want live. Migrations must be additive + idempotent so a deploy can never crash boot on
-the existing volume (`migrateSchema`; covered by `migration.test.ts`).
-
-**Update 2026-10-28 (verified):** Fly's native GitHub auto-deploy is now ON and the deploy
-branch is `main` (created 2026-10-28 from the old deploy branch tip `7262265a`). Pushing to
-`main` now deploys automatically; latest release v273 (2026-10-28 5:09 PM EDT) is from `main`.
-The old deploy branch `claude/soumaya-second-brain-v1-m4z4hc` is no longer the mainline. The
-manual `fly deploy` path above is now a fallback, not the primary path.
+Single container: `Dockerfile` builds the web app, bakes the MiniLM embedding model into the image, and the Express
+server serves both the API and the static web (`WEB_DIR`). SQLite persists on a volume that must be mounted at
+`/data`. Migrations must be additive + idempotent so a deploy can never crash boot on the existing volume
+(`migrateSchema`; covered by `migration.test.ts`).
 
 **Owner access (2026-10-28).** The deployment owner's brain skips the worlds' progression gates (People,
 Eternity's relic gate and its three-leg chain). It is a server secret, `OWNER_SPACE_IDS` (comma-separated
-space ids; `fly secrets set OWNER_SPACE_IDS=<id>`), read per call in `auth/owner.ts`. Keyed on the space id,
+space ids; set as a Railway variable), read per call in `auth/owner.ts`. Keyed on the space id,
 NOT the gamer tag — a tag can be re-registered once its account is deleted; an id is an unguessable bearer
 key that must already exist. Unset/empty = nobody exempt (the default). Fuel is NOT waived (warp still
 costs; drift is free). Settings → Owner access shows the server's verdict and has "Copy my brain key" to
 get the id. Never commit an id; it is a credential.
 
-LLM is optional — without a key the app runs in heuristic mode. To use a key:
-`fly secrets set LLM_PROVIDER=gemini GEMINI_API_KEY=...` or
-`fly secrets set LLM_PROVIDER=openai OPENAI_API_KEY=...` (defaults to the cheap
-`gpt-4o-mini`; override with `OPENAI_MODEL`). Cloud providers degrade to the
-heuristic automatically on credit/quota errors (see ResilientLlmProvider).
+LLM is optional — without a key the app runs in heuristic mode. To use a key, set Railway variables:
+`LLM_PROVIDER=gemini` with `GEMINI_API_KEY`, or `LLM_PROVIDER=openai` with `OPENAI_API_KEY` (defaults to the cheap
+`gpt-4o-mini`; override with `OPENAI_MODEL`). Cloud providers degrade to the heuristic automatically on
+credit/quota errors (see ResilientLlmProvider).
 
 ## Agent team (current)
 
@@ -191,13 +174,13 @@ Claude is the architect/lead and the only one who signs off "Verified". The othe
 **Keep for Claude (do NOT delegate):** Red-Zone work — `packages/shared/*` types/zod, `db/*` schema + migrations, `graph/orbits.ts`, `web/src/api/client.ts`, the token/USD/Fuel guards, `space_id` multi-tenancy scoping, route contracts — plus architecture decisions, ambiguous/underspecified features, security/data-integrity, and the **final audit + "Verified by Claude" checkmark**.
 
 **BRANCH RULE (2026-10-29): every change — and every pull request's BASE — must be `main`.** On 2026-10-28 PR #125
-(Station interior) was merged into the OLD branch, not main, so it never reached Fly: GitHub's default branch
+(Station interior) was merged into the OLD branch, not main, so it was never deployed: GitHub's default branch
 setting was still `claude/soumaya-second-brain-v1-m4z4hc`, and a PR opened without choosing a base targets the
 default. (Reconciled into `main` 2026-10-29 as `3574c1b`; the old branch is now fully contained in `main`.)
 **Owner action still needed:** GitHub → Settings → Branches → default branch → `main`. Until then, ALWAYS pass
 `base: main` explicitly when opening a PR, and never merge into the old branch.
 
-The mainline branch is **`main`** (created 2026-10-28 from `7262265a`); the old deploy branch `claude/soumaya-second-brain-v1-m4z4hc` is retained but no longer the mainline. Fly deploys from `main` with auto-deploy on (see Deployment update 2026-10-28 above). The shared gate and the historical change log (`GEMINI_CHANGES.md`) still apply.
+The mainline branch is **`main`** (created 2026-10-28 from `7262265a`); the old deploy branch `claude/soumaya-second-brain-v1-m4z4hc` is retained but no longer the mainline. Railway deploys from `main` (see Deployment above). The shared gate and the historical change log (`GEMINI_CHANGES.md`) still apply.
 
 ## Verify before you build (and before you claim it works)
 
@@ -212,8 +195,8 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
    add a unit test. Decide the fix from the measured output, not from reading the code. State the
    measurement in your summary.
 2. **Rule out delivery (stale deploy / PWA service-worker / cache) before re-editing correct code.** When
-   "it didn't change," first confirm the new build is what's actually rendering (Actions is blocked → a
-   `fly deploy` must run; the service worker can serve old cached JS even on a fresh server). Never "fix"
+   "it didn't change," first confirm the new build is what's actually rendering (a Railway deploy
+   must have finished; the service worker can serve old cached JS even on a fresh server). Never "fix"
    code that measurement shows is already correct to chase a deploy/cache problem.
 
 ## Pending Validation
@@ -603,7 +586,7 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
   gemini-2.5-flash) through his OWN provider even when `OPENAI_API_KEY` is set (the shared provider always prefers OpenAI), metered in
   the usage ledger and stopped by the spend budget; falls back to the shared provider, then to his offline lines. A failed call is
   retried at +3, +6, +12 min before his offline lines; a wake-up being retried may finish past 11:00. The boot log prints
-  `[eternity] voice: gemini | shared | offline lines`. **Owner check:** confirm `GEMINI_API_KEY` is set on Fly (Secrets) — the key
+  `[eternity] voice: gemini | shared | offline lines`. **Owner check:** confirm `GEMINI_API_KEY` is set on Railway (Variables) — the key
   must never be pasted into chat or committed.
 - **Speed S5/S6 — one renderer for the worlds layer, sky baked once (2026-10-30) — MEASURED in a real browser** (WorldsSurface.tsx
   `rendererRef`, homeSky.ts `bakeCache`/`releaseHomeSky`): WebGL contexts after 3 world visits 4 → 2 (home + one persistent
@@ -790,7 +773,7 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
   clip is shared across brains on the volume (`/data/lore-audio`); the request names an ENTRY, never text; only a FOUND entry can be voiced; no key / monthly cap
   (`LORE_TTS_MONTHLY_CHARS`, default 200,000) / any error → 204 and the browser's own voice reads the same words; while it reads, the ambient bed ducks to 20 %.
   Setting "Read the lore to me": when I ask (default) / whenever I find something (new finds open in the Book and begin) / never. **Owner steps:** set
-  `LORE_TTS_VOICE_NARRATOR` (an ElevenLabs voice id; `LORE_TTS_API_KEY` falls back to `TELEGRAM_TTS_API_KEY`) as Fly secrets, then optionally pre-voice all 60 lines
+  `LORE_TTS_VOICE_NARRATOR` (an ElevenLabs voice id; `LORE_TTS_API_KEY` falls back to `TELEGRAM_TTS_API_KEY`) as Railway variables, then optionally pre-voice all 60 lines
   (~10.8k characters) with `npx tsx scripts/lore-narrate.ts --yes`. Look at: the narrator voice choice and the three delivery presets (`NARRATION_SETTINGS`, tuned by ear),
   whether a find opening itself in the Book feels right with "whenever I find something", and the duck depth. **Added 2026-10-30 (later):** every canon entry now has words AND a trigger
   (a test pins it; the 15 relics take their words from the shipped relic registry); **Item Reactions** (11 lines, `shared/storyReactions.ts`) — a met person remarks sideways
@@ -812,7 +795,7 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
   against the live ElevenLabs account** (server story/narration.ts `voices()`/overrides, table `lore_voices` (global, not per brain), `GET /api/story/narration/voices`, `PUT
   /narration/voice`, `POST /narration/test` — all owner-only via OWNER_SPACE_IDS; web components/VoiceConsole.tsx inside the Book; plain steps in
   `docs/specs/lore-voices-howto-2026-10-30.md`): the owner sees every voice on the ElevenLabs account (with a sample), gives one to the Narrator or to a character, tests it, and
-  clears it — a voice chosen in the app beats a Fly secret, and a role without a voice is read by the Narrator, so one choice makes everything work. The only secret needed is the API key.
+  clears it — a voice chosen in the app beats a Railway variable, and a role without a voice is read by the Narrator, so one choice makes everything work. The only secret needed is the API key.
 - **The lore lives in physical places — spots + tap-to-fly (2026-10-31, owner: "everything is tied to physical spots and locations … you need to be able to traverse around the
   area") — spot landmarks MEASURED in a real headless browser (Station, Scale, People, Quiet; Deep Past once), tap-to-fly MEASURED in a real browser 2026-10-31 (see spec §11), needs on-device
   confirmation** (shared/storyTriggers.ts `StorySpot`/`spotReach`/`pickNoticed(reaches)`, web graph/storySpots.ts, hooks/useStoryNotice.ts `reach`, WorldsSurface.tsx tap-to-fly +
@@ -950,7 +933,7 @@ tokens/context for the work only Claude can do.
 **When to route to Muse (via the user):** Muse is the right agent for:
 - **Diagnosis** — figuring out why something isn't showing/working in the live app
   (deploy state, branch state, what the code actually does vs. what the user sees).
-  Muse can check Fly, GitHub, and the code, and report back a verified diagnosis.
+  Muse can check Railway, GitHub, and the code, and report back a verified diagnosis.
 - **Usage-heavy investigation** — broad codebase exploration, checking many files,
   verifying deploy/branch/file state, and other evidence-gathering that would eat
   Claude's context.
@@ -986,10 +969,8 @@ Claude's context.
 **Live browser (real Chromium, user-watchable):**
 - Open ANY website — including ones needing login, forms, or JavaScript — and act on
   it: click, fill forms, read live state, check prices/availability/status.
-- **Fly.io dashboard:** check app status (running/suspended), machines, releases,
-  volumes, settings; change the deploy branch; enable auto-deploy; trigger deploys.
-  The user signs in via GitHub when prompted. (No flyctl token exists in Muse's
-  sandbox, so Fly work goes through the dashboard browser, not the CLI.)
+- **Railway dashboard:** check deployments, logs, variables, volumes and settings.
+  The user signs in when prompted; hosting work goes through the dashboard browser.
 - **GitHub website:** ground truth when the GitHub connector returns stale head data
   (connector reads can lag; the web UI does not).
 - The user can watch or take over a live browser session at any time.
@@ -1026,7 +1007,7 @@ Claude's context.
   on the owner's phone specifically.
 
 **Diagnosis / verification (Muse's strongest lane for this repo):**
-- Verify deploy state (Fly releases, branch settings, auto-deploy), branch state
+- Verify deploy state (Railway deployments, branch settings, auto-deploy), branch state
   (what's on `main` vs. any other branch), file presence (GLBs, code), flag values,
   code wiring (button → handler → component → render), CSS visibility (is it
   hidden, off-screen, or z-index-buried), and test expectations (what the tests
@@ -1116,7 +1097,7 @@ not connected):**
 - Cannot access the user's brain data without the space ID, which is the permanent
   login credential — it must come via secure entry, never as raw chat text.
 - Cannot run the user's phone apps or reach his phone's local files directly.
-- Cannot use flyctl (no token) or local git credentials (no auth) — those paths go
+- Cannot use a hosting command line (no token) or local git credentials (no auth) — those paths go
   through the browser dashboard and the GitHub connector respectively.
 - Cannot reach a stripped remote sandbox's local services; cannot bypass a site's
   bot block (if a site refuses AI agents, Muse says so and uses an alternative).
@@ -1248,7 +1229,7 @@ owner's screen):**
 as `OWNER_SPACE_IDS` (see Deployment). Verified over real HTTP and in the UI: owner brain with no people and
 no relics gets `peopleGateOpen`/`eternityReachable` true, 8 worlds on the board, and a direct Home→Eternity
 departure; a second brain on the same server stays refused with `ETERNITY_GATE_CLOSED`. NOT YET ACTIVE in
-production until the secret is set on Fly (dashboard → Secrets).
+production until the secret is set on Railway (dashboard → Variables).
 
 **Do NOT re-litigate:** stale deploy, missing main branch, missing GLBs, flag off — all
 verified and ruled out 2026-10-28. The problem is downstream of deploy: either runtime

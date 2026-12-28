@@ -1,9 +1,14 @@
 # G0 — Backup Restore Runbook (increment B4)
 
 The written form of spec §8, matching the procedure the B4 drill
-actually ran end to end against a scratch Fly app. A backup is proven
-only when this procedure has been run from the off-volume copy with
-the Fly volume treated as gone.
+actually ran end to end. A backup is proven only when this procedure
+has been run from the off-volume copy with the production volume
+treated as gone.
+
+> **Not yet drilled on Railway.** The drill ran on the previous host
+> (Fly). The app now runs on Railway, so by G0-AC-15 backups are not
+> proven again until this procedure is run there. In particular, how to
+> run the restore command on Railway with the app stopped is untested.
 
 **Code:** `packages/server/src/backup/restore.ts` (the procedure),
 `packages/server/src/backup/restore-cli.ts` (the runnable form),
@@ -21,7 +26,7 @@ reconciliation). Tests: `packages/server/src/__tests__/g0BackupRestore.test.ts`.
 
 ## What you need before starting
 
-Access to: `flyctl` signed in to the owner's Fly account; the
+Access to: the owner's Railway project; the
 Cloudflare account that holds the R2 bucket `soumaya-backups`.
 
 ### Secrets — by NAME only (G0-AC-14)
@@ -32,15 +37,15 @@ authoritative store and is re-supplied from there during a restore.
 
 | Name | What it is | Authoritative copy | Re-supply during restore |
 |---|---|---|---|
-| `BACKUP_ENCRYPTION_KEY` | 32-byte AES-256-GCM key for the off-volume copies | (1) Fly secret on `brain-soumaya-v1`; (2) **the owner's offline copy** (password vault) | The owner sets it on the target app from the offline copy: `flyctl secrets set BACKUP_ENCRYPTION_KEY -a <target-app>` (value pasted by the owner, never through an assistant or a log). The drill tests THIS path — a backup whose key is lost is a failed backup, discovered in the drill, not during a real loss (spec §6). |
-| `BACKUP_R2_ENDPOINT` | R2 S3 endpoint URL | Fly secret on `brain-soumaya-v1`; also derivable from the Cloudflare account id on the R2 dashboard | `flyctl secrets set` on the target app. |
-| `BACKUP_R2_BUCKET` | Bucket name (`soumaya-backups`) | Fly secret on `brain-soumaya-v1`; R2 dashboard | Same. |
-| `BACKUP_R2_ACCESS_KEY_ID` | S3 access key id of the bucket-scoped R2 API token | Fly secret on `brain-soumaya-v1`; the token's id on the Cloudflare R2 dashboard | Same. For a **drill**, create a SEPARATE bucket-scoped **read-only** token instead (least privilege) and use its id/secret on the scratch app only. |
-| `BACKUP_R2_SECRET_ACCESS_KEY` | S3 secret for that token | Shown **once** when the token is created; afterwards only as the Fly secret | Set it on the target app in the same sitting as its creation — it cannot be read back from Fly or Cloudflare later. |
+| `BACKUP_ENCRYPTION_KEY` | 32-byte AES-256-GCM key for the off-volume copies | (1) Railway variable on the production service; (2) **the owner's offline copy** (password vault) | The owner sets it as a variable on the target service from the offline copy (value pasted by the owner, never through an assistant or a log). The drill tests THIS path — a backup whose key is lost is a failed backup, discovered in the drill, not during a real loss (spec §6). |
+| `BACKUP_R2_ENDPOINT` | R2 S3 endpoint URL | Railway variable on the production service; also derivable from the Cloudflare account id on the R2 dashboard | Add it as a variable on the target service. |
+| `BACKUP_R2_BUCKET` | Bucket name (`soumaya-backups`) | Railway variable on the production service; R2 dashboard | Same. |
+| `BACKUP_R2_ACCESS_KEY_ID` | S3 access key id of the bucket-scoped R2 API token | Railway variable on the production service; the token's id on the Cloudflare R2 dashboard | Same. For a **drill**, create a SEPARATE bucket-scoped **read-only** token instead (least privilege) and use its id/secret on the scratch app only. |
+| `BACKUP_R2_SECRET_ACCESS_KEY` | S3 secret for that token | Shown **once** when the token is created; afterwards only as the Railway variable | Set it on the target app in the same sitting as its creation — it cannot be read back from Cloudflare later. |
 
 The restored app also needs its ordinary runtime configuration to
-boot (compare `flyctl secrets list -a brain-soumaya-v1` — names only —
-against the target app and re-supply anything missing from its own
+boot (compare the production service's variable names — names only —
+against the target service and re-supply anything missing from its own
 authoritative store; e.g. `OWNER_SPACE_IDS` names the owner's space).
 Non-secret env for a scratch target: `DB_PATH=/data/brain.db`,
 `AUTONOMY=off`, and `BACKUP_SCHEDULER=off` — a restored brain on a
@@ -52,12 +57,10 @@ drill anyway, so an attempted promotion fails loudly and locally).
 
 All CLI commands run **from `/app` on the target machine, with the
 app process stopped** — the restore swaps the database file, and a
-running server would keep the old file open. On Fly the drill ran
-them as a one-shot machine command against the app volume (see the
-drill record in the B4 PR body for the exact invocations used).
+running server would keep the old file open.
 
 1. **Freeze writes / pick the target.** Real loss: stop the
-   production machines. Drill: create the scratch app
+   production service. Drill: create the scratch app
    (`brain-soumaya-restore-drill`) with its OWN empty volume.
 2. **Preflight — recover the index from the store alone.**
    `npx tsx packages/server/src/backup/restore-cli.ts --preflight`
@@ -107,7 +110,7 @@ drill record in the B4 PR body for the exact invocations used).
    local record file with the drill report. A restore with no record
    counts as unproven.
 8. **Clean up (drill only).** Destroy the scratch app
-   (`flyctl apps destroy brain-soumaya-restore-drill`) once the
+   (delete the scratch service and its volume) once the
    evidence is captured. The `.pre-restore-*` safety copy on a real
    target is the operator's to remove, after the restored app has
    run clean — the procedure never deletes it.

@@ -7,8 +7,8 @@ Status: **BUILT (v1 complete)** · Owner: Claude · Branch: `claude/soumaya-seco
 > (Gemini grounding, gated). The router is two-phase — every tool DETECTS deterministic candidates
 > (offline-safe), and when Research Mode is on + a working `llm.route` exists, Soumaya CURATES which
 > candidates to execute (she can only pick from validated candidates, never invent one). Runs on the
-> 60s interval; delivery → Telegram if linked, always logged to `agent_logs`. **Needs a `fly deploy`
-> to go live.**
+> 60s interval; delivery → Telegram if linked, always logged to `agent_logs`. **Goes live when
+> merged to `main`.**
 
 ## Why
 
