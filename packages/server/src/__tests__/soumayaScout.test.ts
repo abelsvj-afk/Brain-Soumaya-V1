@@ -1,6 +1,8 @@
 /** Soumaya's scout — slice 1 of docs/specs/soumaya-scout-travel-witness-2026-12-28.md. */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createDb, type DbHandle } from "../db/client.js";
+import { durationWords, scoutPhase, scoutTravelMs } from "@brain/shared";
+import { EconomyRepo } from "../economy.js";
 import { INCLUDED_TABLES } from "../backup/inventory.js";
 import { SpacesRepo } from "../auth/spaces.js";
 import {
@@ -11,7 +13,12 @@ import {
   setScoutStopped,
   tickScout,
   userSeen,
+  turnScoutBack,
+  teleportScout,
   visitedOpenWorlds,
+  STAY_MS,
+  checkScout,
+  witnessTogether,
 } from "../soumaya/scout.js";
 
 const T0 = Date.parse("2026-12-01T12:00:00Z");
@@ -79,12 +86,12 @@ describe("coming home", () => {
     userSeen(h, "a", T0);
   });
 
-  it("is called back when the app opens, and says where from, once", () => {
+  it("keeps flying when the app opens, and says where she is, once", () => {
     tickScout(h, "a", T0 + HOUR);
-    const back = userSeen(h, "a", T0 + HOUR + 2 * MIN)!;
-    expect(back.destination).toBe("deep-past");
-    expect(back.reached).toBe(false);
-    expect(scoutView(h, "a").out).toBeNull();
+    const seen = userSeen(h, "a", T0 + HOUR + 2 * MIN)!;
+    expect(seen.destination).toBe("deep-past");
+    expect(seen.endedAt).toBeNull();
+    expect(scoutView(h, "a", T0 + HOUR + 2 * MIN).out).not.toBeNull();
     expect(userSeen(h, "a", T0 + HOUR + 5 * MIN)).toBeNull();
   });
 
@@ -92,11 +99,11 @@ describe("coming home", () => {
     tickScout(h, "a", T0 + HOUR);
     tickScout(h, "a", T0 + 50 * HOUR);
     const [trip] = scoutView(h, "a").trips;
-    expect(Date.parse(trip!.endedAt!) - Date.parse(trip!.departedAt)).toBeLessThanOrEqual(100 * MIN);
+    expect(Date.parse(trip!.endedAt!) - Date.parse(trip!.departedAt)).toBe(2 * scoutTravelMs("deep-past") + STAY_MS);
     expect(trip!.reached).toBe(true);
   });
 
-  it("stop brings her home and keeps her there", () => {
+  it("stop turns her round, and she does not leave again", () => {
     tickScout(h, "a", T0 + HOUR);
     setScoutStopped(h, "a", true, T0 + HOUR + MIN);
     tickScout(h, "a", T0 + 40 * HOUR);
@@ -108,6 +115,67 @@ describe("coming home", () => {
     tickScout(h, "a", T0 + HOUR);
     tickScout(h, "a", T0 + HOUR);
     expect(h.sqlite.prepare(`SELECT COUNT(*) AS n FROM scout_trips`).get()).toEqual({ n: 1 });
+  });
+});
+
+describe("scale", () => {
+  it("takes longer the farther it is, hours not seconds, and twice as long when tired", () => {
+    expect(scoutTravelMs("the-yard")).toBeLessThan(scoutTravelMs("people"));
+    expect(scoutTravelMs("the-yard")).toBeGreaterThan(HOUR);
+    expect(scoutTravelMs("quiet-archive")).toBeLessThan(4 * HOUR);
+    expect(scoutTravelMs("people", true)).toBeCloseTo(scoutTravelMs("people") * 2, -1);
+    expect(durationWords(145 * MIN)).toBe("2 h 25 min");
+  });
+
+});
+
+describe("calling her back", () => {
+  const travel = scoutTravelMs("deep-past");
+  const left = T0 + HOUR;
+  const half = left + travel / 2;
+  const fuel = () => new EconomyRepo(h, "a").get();
+
+  beforeEach(() => {
+    visit("a", "deep-past");
+    userSeen(h, "a", T0);
+    tickScout(h, "a", left);
+  });
+
+  it("flying home takes as long as she had flown, costs nothing and sees nothing", () => {
+    const before = fuel();
+    turnScoutBack(h, "a", half);
+    const out = scoutView(h, "a", half).out!;
+    expect(out.turnedBack).toBe(true);
+    expect(Date.parse(out.homeAt) - half).toBeCloseTo(travel / 2, -1);
+    expect(scoutPhase(out, half + travel / 4).at).toBeCloseTo(0.25, 2);
+    turnScoutBack(h, "a", half + MIN); // a second tap changes nothing
+    expect(scoutView(h, "a", half).out!.homeAt).toBe(out.homeAt);
+    tickScout(h, "a", half + travel / 2);
+    const [trip] = scoutView(h, "a").trips;
+    expect(trip!.progress).toBeCloseTo(0.5, 2);
+    expect(trip!.reached).toBe(false);
+    expect(trip!.saw).toEqual([]);
+    expect(fuel()).toBe(before);
+  });
+
+  it("teleporting spends the shown fuel once and has her aboard", () => {
+    const price = scoutView(h, "a", half).teleportCost!;
+    const before = fuel();
+    expect(teleportScout(h, "a", price, half)).toEqual({ ok: true, cost: price });
+    expect(teleportScout(h, "a", price, half)).toEqual({ ok: false, why: "aboard" });
+    expect(fuel()).toBeCloseTo(before - price, 0);
+    expect(scoutView(h, "a", half).out).toBeNull();
+  });
+
+  it("refuses a price that has risen, and an empty tank, leaving her out", () => {
+    const early = scoutView(h, "a", left + MIN).teleportCost!;
+    const later = scoutView(h, "a", left + travel).teleportCost!;
+    expect(later).toBeGreaterThan(early);
+    expect(teleportScout(h, "a", early, left + travel)).toEqual({ ok: false, why: "price" });
+    new EconomyRepo(h, "a").spend(fuel());
+    expect(teleportScout(h, "a", later, left + travel)).toEqual({ ok: false, why: "fuel" });
+    expect(scoutView(h, "a", left + travel).out).not.toBeNull();
+    expect(fuel()).toBeLessThan(1);
   });
 });
 
@@ -159,5 +227,74 @@ describe("privacy", () => {
     expect(scoutView(h, b).trips).toEqual([]);
     expect(spaces.deleteSpace(a, "pass-1234", "alpha")).toBe(true);
     expect(h.sqlite.prepare(`SELECT COUNT(*) AS n FROM scout_trips`).get()).toEqual({ n: 0 });
+  });
+});
+
+describe("witnessing", () => {
+  /** Away from T0, ticking every five minutes. */
+  function run(hours: number): void {
+    for (let t = T0; t < T0 + hours * HOUR; t += 5 * MIN) tickScout(h, "a", t);
+  }
+
+  it("records only once she has arrived, and only what was there", () => {
+    visit("a", "great-station");
+    userSeen(h, "a", T0);
+    run(1);
+    expect(scoutView(h, "a").out!.saw).toEqual([]); // still on the way
+    run(12);
+    const [trip] = scoutView(h, "a").trips;
+    expect(trip!.saw.length).toBeGreaterThan(0);
+    for (const line of trip!.saw) expect(line).toMatch(/ was .+\.$|No one was there\./);
+    const early = h.sqlite
+      .prepare(`SELECT COUNT(*) AS n FROM scout_log l JOIN scout_trips t ON t.id = l.trip_id WHERE l.seen_at < t.arrives_at OR l.seen_at >= t.leaves_at`)
+      .get();
+    expect(early).toEqual({ n: 0 });
+  });
+
+  it("leaves a gap for downtime instead of filling it in", () => {
+    visit("a", "great-station");
+    userSeen(h, "a", T0);
+    tickScout(h, "a", T0 + HOUR);
+    tickScout(h, "a", T0 + 40 * HOUR);
+    expect(scoutView(h, "a").trips[0]!.saw).toEqual([]);
+  });
+
+  it("a repeated tick adds nothing, and nothing of the user's changes", () => {
+    visit("a", "great-station");
+    userSeen(h, "a", T0);
+    const before = everythingElse();
+    run(8);
+    const count = () => (h.sqlite.prepare(`SELECT COUNT(*) AS n FROM scout_log`).get() as { n: number }).n;
+    const n = count();
+    run(8);
+    expect(count()).toBe(n);
+    expect(everythingElse()).toBe(before);
+  });
+
+  it("together: only for the world the ship is in", () => {
+    visit("a", "great-station");
+    expect(witnessTogether(h, "a", "deep-past", T0)).toBe(false);
+    expect(witnessTogether(h, "a", "home", T0)).toBe(false);
+    expect(witnessTogether(h, "a", "great-station", T0)).toBe(true);
+    expect(witnessTogether(h, "b", "great-station", T0)).toBe(false);
+    expect(scoutView(h, "b").together).toEqual([]);
+  });
+
+  it("forgets sightings older than 90 days", () => {
+    visit("a", "great-station");
+    witnessTogether(h, "a", "great-station", T0);
+    witnessTogether(h, "a", "great-station", T0 + 100 * 24 * HOUR);
+    const old = h.sqlite.prepare(`SELECT COUNT(*) AS n FROM scout_log WHERE seen_at < ?`).get(new Date(T0 + HOUR).toISOString());
+    expect(old).toEqual({ n: 0 });
+  });
+});
+
+describe("health line", () => {
+  it("remembers the last check and a failure", () => {
+    expect(scoutView(h, "b").lastCheck).toBeNull();
+    checkScout(h, "b", T0);
+    expect(scoutView(h, "b").lastCheck).toEqual({ at: new Date(T0).toISOString(), failed: false });
+    checkScout({ ...h, sqlite: null as never }, "b", T0 + MIN);
+    expect(scoutView(h, "b").lastCheck!.failed).toBe(true);
   });
 });

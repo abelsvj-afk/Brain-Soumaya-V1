@@ -51,7 +51,7 @@ World skills (read strata, tend, errands, research from her own log) and return 
 - shared: `happenings.ts` (new), types + schema for her state and log
 - server: `db/client.ts` (additive tables), new `repositories/soumayaTravel.repo.ts`, `soumaya/travel.ts`, `soumaya/witness.ts`,
   route, one job in the background loop, `worlds/awareness.ts`, new tool in `agent/tools/`
-- each new table: `backup/inventory.ts` (the next free versions after King's `world_events`, which takes 13; so 14 and 15 + `TABLE_ADDED_IN`), `auth/spaces.ts`
+- each new table: `backup/inventory.ts` (the next free versions after King's `world_events`, which was to take 13, since renumbered to 17; so 14 and 15 + `TABLE_ADDED_IN`), `auth/spaces.ts`
   (`SPACE_SCOPED_TABLES`, `LEGACY_CLAIM_TABLES`)
 - web: log panel, map marker, "Who's here" entry, Help, `api/client.ts`
 
@@ -185,7 +185,7 @@ Still open in this plan:
 
 King reports the event-layer design amended: happenings derived from `npcLocation`/`npcDoing`, no memory content, reads
 limited to visited worlds with no relic positions, places from `shared/placeLore.ts`, deterministic keys with
-insert-or-ignore, downtime left as a gap, `world_events` at backup version 13, and King's later slices defer to this spec.
+insert-or-ignore, downtime left as a gap, `world_events` at backup version 13 (renumbered to 17 on 2026-12-28, owner ruling: `npc_knows_you` landed first at 16), and King's later slices defer to this spec.
 Not yet checked against code (nothing pushed).
 
 **One more risk (K9):** `npcDoing` is not the same for every brain. A character's solo activity is weighted by
@@ -353,3 +353,10 @@ Her travelling without the ship shows how far apart the worlds are and how much 
 - Shown on the World map (she is a tiny mark against the chart) and in words. Your galaxy and ship look as they do now.
 - Never slows your own travel. Times are tuned from a simulation so trips still finish, including recalls.
 - The Scale world already shows one real thing at real size (the ISS); this is the first use of scale for distance.
+
+**Built:** 120 chart units an hour (about 1.2 to 4 hours one way), half that when her reserve is empty; the map shows the
+latest trip's progress, since opening the app calls her home.
+
+**Built (witnessing):** `scout_log`, one row per character per half hour, kept 90 days. It holds who was there and what
+they were doing; happenings and clues are not built yet. Settings shows the sightings and the last background check.
+The check time is kept in memory, so it is blank after a deploy.

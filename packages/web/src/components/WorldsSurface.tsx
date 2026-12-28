@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { reportScoutHere } from "../api/scout.js";
 import * as THREE from "three";
 import { TRAVEL_CANCEL_WINDOW_SECONDS, WORLDS_TRAVEL_ENABLED, RELIC_DWELL_MS, relicCodexKey, relicsForWorld } from "@brain/shared";
 import { useTravel } from "../hooks/useTravel.js";
@@ -1149,6 +1150,21 @@ export default function WorldsSurface({
     if (reading && inspect?.id !== reading.id) setReading(null);
   }, [inspect, reading]);
   // Eternity acts on his own (the server decides and logs; this only plays a fresh act once, while you are there).
+  // With a world on screen she is aboard and sees it too: told to the server after
+  // ten seconds there, then every five minutes. A hidden tab reports nothing.
+  useEffect(() => {
+    if (!visible || mode !== "world" || !currentWorld) return;
+    const report = () => {
+      if (document.visibilityState === "visible") void reportScoutHere(currentWorld);
+    };
+    const first = window.setTimeout(report, 10_000);
+    const rest = window.setInterval(report, 5 * 60_000);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(rest);
+    };
+  }, [visible, mode, currentWorld]);
+
   useEternityAutonomy(visible && mode === "world" && currentWorld === "eternity", (p) => {
     const e = sceneHandleRef.current?.eternity;
     if (!e) return;

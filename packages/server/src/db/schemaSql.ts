@@ -709,10 +709,34 @@ export const BOOTSTRAP_SQL = `
       arrives_at TEXT NOT NULL,
       leaves_at TEXT NOT NULL,
       ended_at TEXT,
-      outcome TEXT
+      outcome TEXT,
+      turned_at TEXT                        -- called back to fly home on her own from this moment
     );
     CREATE INDEX IF NOT EXISTS scout_trips_space ON scout_trips (space_id, departed_at);
     CREATE UNIQUE INDEX IF NOT EXISTS scout_trips_one_out ON scout_trips (space_id) WHERE ended_at IS NULL;
+    -- What an NPC knows about THIS brain (docs/specs/npc-mind-foundation-2026-12-28.md): meetings and asks only, by id.
+    -- Never memory text. One row per (npc, kind, key): a repeat report is ignored, so a retry can't double-count.
+    CREATE TABLE IF NOT EXISTS npc_knows_you (
+      space_id TEXT NOT NULL,
+      npc_id TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      fact_key TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (space_id, npc_id, kind, fact_key)
+    );
+    -- What she witnessed: her own trips ('scout') or alongside the user ('together'). Facts in her
+    -- words, never memory nodes. One row per character per half hour, so a repeat tick adds nothing.
+    CREATE TABLE IF NOT EXISTS scout_log (
+      space_id TEXT NOT NULL,
+      source TEXT NOT NULL,
+      trip_id TEXT NOT NULL DEFAULT '',
+      world TEXT NOT NULL,
+      npc_id TEXT NOT NULL,
+      slot INTEGER NOT NULL,
+      line TEXT NOT NULL,
+      seen_at TEXT NOT NULL,
+      PRIMARY KEY (space_id, source, world, npc_id, slot)
+    );
 
     CREATE TABLE IF NOT EXISTS space_progress (
       space_id TEXT PRIMARY KEY,
