@@ -73,6 +73,8 @@ export const LEGACY_CLAIM_TABLES = [
   // CONT-9 (pitfall Part A): the per-space progress record carries a
   // space_id — claimed with the rest of the brain's rows.
   "space_progress",
+  "scout_state",
+  "scout_trips",
   "fin_account",
   "fin_source",
   "fin_income",
@@ -173,6 +175,8 @@ export const SPACE_SCOPED_TABLES = [
   // CONT-9 (pitfall Part A): the per-space progress record (counters,
   // earned set, types seen) — brain deletion must remove it too.
   "space_progress",
+  "scout_state",
+  "scout_trips",
   "fin_account",
   "fin_source",
   "fin_income",
