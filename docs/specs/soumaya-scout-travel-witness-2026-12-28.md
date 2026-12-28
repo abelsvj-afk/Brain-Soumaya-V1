@@ -301,4 +301,16 @@ Errands → Tending → Research.
    is no queue) and cannot change mid-trip. Report trips per day, time resting, and repeated reasons.
 5. **Errands start thin.** The list comes from her log, including moments you shared, so it fills as you visit. Judge
    the knack only after the log has a couple of weeks in it.
-6. **Which of your memories she may bring back:** open, the owner decides.
+6. **Which of your memories she may bring back (decided):** it depends on where you are in life now and on what she is
+   helping you get through. Not a fixed filter.
+
+### Choosing the memory
+- She first reads your current state from what exists: the current life season and its trend
+  (`repositories/lifeSeasons.repo.ts`), recent emotional weight, check-ins, and active Journeys.
+- Then picks what would help: in a hard stretch, something you got through or were grateful for; while pushing on a
+  Journey, a lesson that bears on it; in a calm stretch, something long unvisited, heavy ones included.
+- She says why in one line ("you have been carrying a lot; you got through something like this before"). The line is
+  a fixed template and states only what the signals show.
+- Floors: never forgotten; in a hard stretch never a painful memory; "not this one" removes it for good; if the signals
+  are thin or unclear, she picks a gentle one or none.
+- Checks: tests with a made-up hard stretch, calm stretch and no data, showing what she picks and refuses.
