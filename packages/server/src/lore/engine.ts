@@ -210,10 +210,10 @@ function neighborLabels(h: DbHandle, spaceId: string, nodeId: number, limit = 4)
     .prepare(
       `SELECT n.label FROM nodes n
        JOIN edges e ON (e.source = n.id OR e.target = n.id)
-       WHERE n.space_id = ? AND (e.source = ? OR e.target = ?) AND n.id != ? AND n.deleted_at IS NULL
+       WHERE n.space_id = ? AND e.space_id = ? AND (e.source = ? OR e.target = ?) AND n.id != ? AND n.deleted_at IS NULL
        LIMIT ?`,
     )
-    .all(spaceId, nodeId, nodeId, nodeId, limit) as { label: string }[];
+    .all(spaceId, spaceId, nodeId, nodeId, nodeId, limit) as { label: string }[];
   return rows.map((r) => r.label);
 }
 
@@ -240,8 +240,13 @@ export function evolveLore(
     const node = new NodesRepo(h, spaceId).getById(id);
     if (!node) return null;
     const degree = (h.sqlite
-      .prepare(`SELECT COUNT(*) AS c FROM edges WHERE space_id = ? AND (source = ? OR target = ?)`)
-      .get(spaceId, id, id) as { c: number }).c;
+      .prepare(
+        `SELECT COUNT(*) AS c FROM edges e
+         JOIN nodes other ON other.id = CASE WHEN e.source = ? THEN e.target ELSE e.source END
+           AND other.space_id = e.space_id AND other.deleted_at IS NULL AND other.superseded_at IS NULL
+         WHERE e.space_id = ? AND (e.source = ? OR e.target = ?)`,
+      )
+      .get(id, spaceId, id, id) as { c: number }).c;
     // Compute REAL entropy the way the graph service does — the raw repo row
     // never carries it, so `node.entropy ?? 0` meant every chapter read as
     // "burning bright" no matter how cold the memory actually was (verified).
