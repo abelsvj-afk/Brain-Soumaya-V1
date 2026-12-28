@@ -251,7 +251,7 @@ export function listNeighbors(sqlite: Sqlite, spaceId: string, nodeId: number): 
        WHERE e.space_id = ? AND e.target = ? AND n.space_id = ? AND n.deleted_at IS NULL AND n.superseded_at IS NULL
        ORDER BY e.id ASC`,
     )
-    .all(spaceId, nodeId) as Omit<LiveNeighbor, "direction">[];
+    .all(spaceId, nodeId, spaceId) as Omit<LiveNeighbor, "direction">[];
   return [
     ...out.map((n) => ({ ...n, direction: "outgoing" as const })),
     ...inc.map((n) => ({ ...n, direction: "incoming" as const })),
