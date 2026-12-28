@@ -342,3 +342,14 @@ copy of real data → merge on the owner's word.
 
 **Still unproven for the whole app:** restoring a backup on Railway has never been practised. Do that drill before the
 first slice that adds tables.
+
+## Scale: without the ship she is small and slow (owner, 2026-12-28)
+
+Her travelling without the ship shows how far apart the worlds are and how much speed the ship adds.
+
+- Travel time comes from the chart distance (`WORLD_COORDS`), not the fixed 10 and 40 minutes of slice 1.
+- On her own the scout is small and slow; the same leg with the ship is many times faster, and both figures are shown
+  side by side ("3 hours alone; minutes aboard").
+- Shown on the World map (she is a tiny mark against the chart) and in words. Your galaxy and ship look as they do now.
+- Never slows your own travel. Times are tuned from a simulation so trips still finish, including recalls.
+- The Scale world already shows one real thing at real size (the ISS); this is the first use of scale for distance.
