@@ -1,7 +1,6 @@
 # NPC mind: one state model for what they know and what they're trying to do
 
-**Status:** D1–D4 approved by the owner 2026-12-28 (the recommendations below). D5 settled the same day (see its row). Part A1 is
-built and merged (#194; see "A1 as built").
+**Status:** D1–D4 approved by the owner 2026-12-28 (the recommendations below). D5 is open (resolved 2026-12-28: see its row). Part A1 is built (see "A1 as built"; merged in #194).
 **Depends on:** King's event layer (`world_events`, Slice 1), which is not pushed yet. The knowledge part reads from it, so
 that part waits for its merge. The parts that don't read events can be specified and tested now.
 **Related:** `docs/specs/soumaya-scout-travel-witness-2026-12-28.md` (on `claude/soumaya-scout-slice0`). Its review
@@ -27,7 +26,7 @@ and know things, but only inside one brain's private simulation, and none of it 
 | D2 | Is cast intention stored shared state, or derived from the clock like their location? | **Derived.** The cast is deterministic and the same for every brain today, and the review amendment ("world events are derived") depends on that. An intention is a pure function of (person, week, cast); its outcome is a pure function of the derived slots. Nothing shared is written except King's event record, which is a record and not the source. This keeps restarts, downtime, backups and multi-tenancy simple: there is no shared mutable row at all. |
 | D3 | How far does hearsay travel? | **Two hops, 7 days.** A witness can tell someone they meet, and that person can tell one more. After 7 days it is no longer passed on. Tune from the 30-day simulation. |
 | D4 | "What they know about you": trades, questions, **promises**. | Trades and questions have something real behind them. **Promises don't exist anywhere in the code.** Drop them from this slice and design them on their own if wanted, rather than invent a mechanic here. |
-| D5 | The "promotion path" that hangs on what they know about you | **Settled 2026-12-28: no promotion ladder exists.** It was never designed. The handoff note that called it "owner-plotted" was wrong, and its author has corrected it. What exists today (checked in code): thread steps open at 1 to 5 meetings (`minMeetings` in `npcDialogue.ts`), and a story road is offered after one meeting and ends in a gift once its steps are done (a find, or meeting someone once or twice; `storyRoads.ts`). What promotion should mean, and what earns it, is still the owner's open question. Until the owner designs it in its own session, `knowsYou` is only its named input, and nothing is invented here. |
+| D5 | The "promotion path" that hangs on what they know about you | It isn't written down in any doc on `main` or the scout branch. Point me to it, or it is left as a named hook (`knowsYou` is the input) with no design here. **Resolved 2026-12-28 (owner):** no promotion ladder exists; it was never designed, and the note that called it "owner-plotted" has been corrected. What exists is dialogue unlocking at 1/3/5 meetings and gifts at 3/4/6 (in code: thread steps open at 1 to 5 meetings, 1/3/5 being the most common pattern, in `npcDialogue.ts`; a met person's gift comes at 3, 4 or 6 meetings for the original Station and Quiet Archive givers and at 5 in the newer story worlds, via `npcGifts` in `storyTriggers.ts`). "Knows you" stays a named hook until the owner designs what promotion means and what earns it. |
 
 The sections below assume the recommendations.
 
