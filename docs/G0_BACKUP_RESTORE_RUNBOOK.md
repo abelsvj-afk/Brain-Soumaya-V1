@@ -48,6 +48,13 @@ If it shows none, fix that before drilling. Have the offline copy of `BACKUP_ENC
 **Real loss on production:** the same start command restores into the live volume. Remove it **as soon as** the restore
 succeeds — left in place, every restart restores again and replaces anything written since.
 
+## Undoing a bad upgrade (pre-upgrade snapshot)
+
+The first boot of each new commit copies the database, before any migration, to `predeploy-<commit>.db` in the backup
+folder (beside the database unless `BACKUP_DIR` is set). The newest two are kept. They are plain SQLite files on the
+same volume: with the app stopped, move the live database and its `-wal`/`-shm` files aside and copy the snapshot into
+its place. Everything written after that boot is lost. If the volume itself is gone, use the off-volume restore below.
+
 ## When to use this
 
 - **Drill** (proving the backup works): target a scratch app, never
