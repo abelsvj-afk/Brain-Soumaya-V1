@@ -7,7 +7,7 @@ import { HashEmbeddingProvider } from "../embeddings/hash.js";
 import { HeuristicProvider } from "../llm/heuristic.js";
 import { EMBED_DIM, upsertEmbedding } from "../db/vec.js";
 import { ftsUpsert } from "../db/fts.js";
-import { SPACE_SCOPED_TABLES } from "../auth/spaces.js";
+import { LEGACY_CLAIM_TABLES, SPACE_SCOPED_TABLES } from "../auth/spaces.js";
 
 /**
  * IM-129 (Q8 → option a): passcode change + brain deletion.
@@ -174,6 +174,21 @@ beforeAll(async () => {
 afterAll(() => {
   server?.close();
   ctx.handle.sqlite.close();
+});
+
+describe("legacy first-brain claim census", () => {
+  it("includes every table whose schema defaults space_id to legacy", () => {
+    const tables = ctx.handle.sqlite
+      .prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`)
+      .all() as Array<{ name: string }>;
+    for (const { name } of tables) {
+      const columns = ctx.handle.sqlite.prepare(`PRAGMA table_info(${name})`).all() as Array<{ name: string; dflt_value: string | null }>;
+      const space = columns.find((column) => column.name === "space_id");
+      if (space?.dflt_value === "'legacy'") {
+        expect(LEGACY_CLAIM_TABLES, `legacy-default table ${name} is not transferred to the first brain`).toContain(name);
+      }
+    }
+  });
 });
 
 describe("census sanity — the test's independent table list is real", () => {

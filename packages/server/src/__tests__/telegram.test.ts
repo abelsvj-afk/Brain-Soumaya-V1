@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { createHash } from "node:crypto";
-import { createDb, type DbHandle } from "../db/client.js";
+import { createDb, migrateSchema, type DbHandle } from "../db/client.js";
 import { HashEmbeddingProvider } from "../embeddings/hash.js";
 import { HeuristicProvider } from "../llm/heuristic.js";
 import { EMBED_DIM } from "../db/vec.js";
@@ -9,6 +9,7 @@ import { GraphService } from "../graph/service.js";
 import { UsageTracker } from "../usage.js";
 import { handleTelegramUpdate, sendDailyDigests, formatLogConfirmation, type TelegramUpdate } from "../telegram/bot.js";
 import { TelegramLinksRepo } from "../telegram/links.js";
+import { TelegramLinkAttemptsRepo, TELEGRAM_LINK_LOCKOUT_MS, TELEGRAM_LINK_MAX_ATTEMPTS } from "../telegram/linkAttempts.js";
 import { setChatVoiceEnabled, clearChatVoiceModes } from "../telegram/voiceReply.js";
 import { SpacesRepo } from "../auth/spaces.js";
 import { SourcesRepo } from "../repositories/sources.repo.js";
@@ -22,7 +23,7 @@ const send = async (chatId: number, text: string) => {
 };
 
 const update = (chatId: number, text: string): TelegramUpdate => ({
-  message: { chat: { id: chatId }, text },
+  message: { chat: { id: chatId, type: "private" }, text },
 });
 
 beforeEach(() => {
@@ -39,10 +40,135 @@ afterEach(() => {
   handle.sqlite.close();
 });
 
+describe("Telegram persistent /link attempt guard", () => {
+  it("allows a bounded number of attempts, then blocks the chat", () => {
+    const attempts = new TelegramLinkAttemptsRepo(handle);
+    const now = 1_800_000_000_000;
+    for (let i = 0; i < TELEGRAM_LINK_MAX_ATTEMPTS; i++) {
+      expect(attempts.reserve(500, now).allowed).toBe(true);
+    }
+    const blocked = attempts.reserve(500, now);
+    expect(blocked.allowed).toBe(false);
+    expect(blocked.retryAfterMs).toBe(TELEGRAM_LINK_LOCKOUT_MS);
+  });
+
+  it("clears the lockout after successful authentication", () => {
+    const attempts = new TelegramLinkAttemptsRepo(handle);
+    const now = 1_800_000_000_000;
+    for (let i = 0; i < TELEGRAM_LINK_MAX_ATTEMPTS; i++) attempts.reserve(501, now);
+    expect(attempts.reserve(501, now).allowed).toBe(false);
+    attempts.clear(501);
+    expect(attempts.reserve(501, now).allowed).toBe(true);
+  });
+
+  it("resets attempts after the rolling window and expires idle caller rows", () => {
+    const attempts = new TelegramLinkAttemptsRepo(handle);
+    const now = 1_800_000_000_000;
+    for (let i = 0; i < TELEGRAM_LINK_MAX_ATTEMPTS - 1; i++) attempts.reserve(502, now + i);
+    expect(attempts.reserve(502, now + 16 * 60 * 1000).allowed).toBe(true);
+    attempts.reserve(503, now + 2 * 24 * 60 * 60 * 1000);
+    const stale = handle.sqlite.prepare(
+      `SELECT chat_id FROM telegram_link_attempts WHERE chat_id = 502`,
+    ).get();
+    expect(stale).toBeUndefined();
+  });
+});
+
 describe("telegram multi-brain routing", () => {
+  it("ignores group and supergroup updates without linking or replying", async () => {
+    const groupUpdate = (type: string): TelegramUpdate => ({
+      message: { chat: { id: -100123, type }, text: "/link soumaya hunter222" },
+    });
+    await handleTelegramUpdate(ctx, groupUpdate("group"), send);
+    await handleTelegramUpdate(ctx, groupUpdate("supergroup"), send);
+    // Deliberately omit chat.type: this is the fail-closed missing-type regression.
+    await handleTelegramUpdate(ctx, {
+      message: { chat: { id: 12345 }, text: "/link soumaya hunter222" },
+    }, send);
+    expect(outbox).toHaveLength(0);
+    expect(new TelegramLinksRepo(handle).get(-100123)).toBeUndefined();
+    expect(new TelegramLinksRepo(handle).all()).toHaveLength(0);
+  });
+
+  it("classifies positive legacy chat IDs as private and group IDs as unknown", async () => {
+    handle.sqlite.exec(`
+      DROP TABLE telegram_links;
+      CREATE TABLE telegram_links (
+        chat_id INTEGER PRIMARY KEY,
+        space_id TEXT NOT NULL,
+        space_name TEXT NOT NULL,
+        last_digest_date TEXT,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+      INSERT INTO telegram_links (chat_id, space_id, space_name)
+      VALUES (88, 'old-space', 'old-brain'), (-10088, 'old-group', 'old-group-brain'), (0, 'zero-space', 'zero-id');
+    `);
+    migrateSchema(handle.sqlite);
+    const row = handle.sqlite.prepare(
+      `SELECT chat_type FROM telegram_links WHERE chat_id = 88`,
+    ).get() as { chat_type: string };
+    expect(row.chat_type).toBe("private");
+    const groupRow = handle.sqlite.prepare(
+      `SELECT chat_type FROM telegram_links WHERE chat_id = -10088`,
+    ).get() as { chat_type: string };
+    expect(groupRow.chat_type).toBe("unknown");
+    const zeroRow = handle.sqlite.prepare(
+      `SELECT chat_type FROM telegram_links WHERE chat_id = 0`,
+    ).get() as { chat_type: string };
+    expect(zeroRow.chat_type).toBe("unknown");
+    expect(new TelegramLinksRepo(handle).get(88)?.chatType).toBe("private");
+    expect(new TelegramLinksRepo(handle).get(-10088)).toBeUndefined();
+    expect(new TelegramLinksRepo(handle).all()).toHaveLength(1);
+  });
+
+  it("reconciles unknown rows from the earlier migration on a later startup", () => {
+    handle.sqlite.prepare(
+      `INSERT INTO telegram_links (chat_id, space_id, space_name, chat_type) VALUES (?, ?, ?, 'unknown')`,
+    ).run(99, "previously-migrated-private", "private");
+    handle.sqlite.prepare(
+      `INSERT INTO telegram_links (chat_id, space_id, space_name, chat_type) VALUES (?, ?, ?, 'unknown')`,
+    ).run(-10099, "previously-migrated-group", "group");
+
+    migrateSchema(handle.sqlite);
+
+    const rows = handle.sqlite.prepare(
+      `SELECT chat_id, chat_type FROM telegram_links WHERE chat_id IN (99, -10099) ORDER BY chat_id DESC`,
+    ).all() as { chat_id: number; chat_type: string }[];
+    expect(rows).toEqual([
+      { chat_id: 99, chat_type: "private" },
+      { chat_id: -10099, chat_type: "unknown" },
+    ]);
+  });
+
+  it("keeps legacy links with unknown chat type out of reads and digest delivery", async () => {
+    handle.sqlite.prepare(
+      `INSERT INTO telegram_links (chat_id, space_id, space_name) VALUES (?, ?, ?)`,
+    ).run(77, "legacy-space", "legacy");
+    const links = new TelegramLinksRepo(handle);
+    expect(links.get(77)).toBeUndefined();
+    expect(links.all()).toHaveLength(0);
+    expect(await sendDailyDigests(ctx, send)).toBe(0);
+    expect(outbox).toHaveLength(0);
+  });
+
+  it("stores and returns private chat type for a successful link", async () => {
+    await handleTelegramUpdate(ctx, update(11, "/link privatebrain privatepass"), send);
+    const row = handle.sqlite.prepare(
+      `SELECT chat_type FROM telegram_links WHERE chat_id = ?`,
+    ).get(11) as { chat_type: string };
+    expect(row.chat_type).toBe("private");
+    expect(new TelegramLinksRepo(handle).get(11)?.chatType).toBe("private");
+  });
   it("refuses to log or chat until the chat links to a brain", async () => {
     await handleTelegramUpdate(ctx, update(1, "/log buy milk"), send);
     expect(outbox.at(-1)!.text).toMatch(/isn't linked/i);
+    expect(new TelegramLinksRepo(handle).get(1)).toBeUndefined();
+  });
+
+  it("shows a valid-length passcode example when /link arguments are missing", async () => {
+    await handleTelegramUpdate(ctx, update(1, "/link"), send);
+    expect(outbox.at(-1)!.text).toContain("/link soumaya hunter222");
+    expect("hunter222").toHaveLength(9);
     expect(new TelegramLinksRepo(handle).get(1)).toBeUndefined();
   });
 

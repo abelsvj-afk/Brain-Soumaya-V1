@@ -109,7 +109,7 @@ describe("RE-02 createTelegramSpaceSender", () => {
   });
 
   it("one linked chat, Telegram accepts → report with one sent entry", async () => {
-    new TelegramLinksRepo(handle).link(71, "sp-a", "Brain A");
+    new TelegramLinksRepo(handle).link(71, "sp-a", "Brain A", "private");
     vi.stubGlobal("fetch", fetchOk());
     const rawSend = createTelegramSpaceSender(handle, "TOKEN");
     await expect(rawSend("sp-a", "hello")).resolves.toEqual({
@@ -118,7 +118,7 @@ describe("RE-02 createTelegramSpaceSender", () => {
   });
 
   it("one linked chat, Telegram refuses → report with one refused entry (no throw)", async () => {
-    new TelegramLinksRepo(handle).link(72, "sp-a", "Brain A");
+    new TelegramLinksRepo(handle).link(72, "sp-a", "Brain A", "private");
     vi.stubGlobal("fetch", fetchRefused(403));
     const rawSend = createTelegramSpaceSender(handle, "TOKEN");
     await expect(rawSend("sp-a", "hello")).resolves.toEqual({
@@ -127,7 +127,7 @@ describe("RE-02 createTelegramSpaceSender", () => {
   });
 
   it("one linked chat, network down → report with one ambiguous entry (no throw)", async () => {
-    new TelegramLinksRepo(handle).link(73, "sp-a", "Brain A");
+    new TelegramLinksRepo(handle).link(73, "sp-a", "Brain A", "private");
     vi.stubGlobal("fetch", fetchNetworkDown());
     const rawSend = createTelegramSpaceSender(handle, "TOKEN");
     await expect(rawSend("sp-a", "hello")).resolves.toEqual({
@@ -136,8 +136,8 @@ describe("RE-02 createTelegramSpaceSender", () => {
   });
 
   it("two linked chats: every chat is attempted even when one refuses; the report carries both outcomes", async () => {
-    new TelegramLinksRepo(handle).link(74, "sp-a", "Brain A");
-    new TelegramLinksRepo(handle).link(75, "sp-a", "Brain A");
+    new TelegramLinksRepo(handle).link(74, "sp-a", "Brain A", "private");
+    new TelegramLinksRepo(handle).link(75, "sp-a", "Brain A", "private");
     const fetchSpy = vi.fn(async (url: string, init?: { body?: string }) => {
       const body = JSON.parse(init?.body ?? "{}") as { chat_id?: number };
       if (body.chat_id === 74) {
@@ -155,8 +155,8 @@ describe("RE-02 createTelegramSpaceSender", () => {
   });
 
   it("retry scoping: onlyChatIds restricts the attempt set; an unlinked requested chat is reported skipped", async () => {
-    new TelegramLinksRepo(handle).link(76, "sp-a", "Brain A");
-    new TelegramLinksRepo(handle).link(77, "sp-a", "Brain A");
+    new TelegramLinksRepo(handle).link(76, "sp-a", "Brain A", "private");
+    new TelegramLinksRepo(handle).link(77, "sp-a", "Brain A", "private");
     const fetchSpy = fetchOk();
     vi.stubGlobal("fetch", fetchSpy);
     const rawSend = createTelegramSpaceSender(handle, "TOKEN");
@@ -397,8 +397,8 @@ describe("H-2 per-chat outcome tracking (REG-191)", () => {
   }
 
   function linkBoth(spaceId: string) {
-    new TelegramLinksRepo(handle).link(111, spaceId, "Brain");
-    new TelegramLinksRepo(handle).link(222, spaceId, "Brain");
+    new TelegramLinksRepo(handle).link(111, spaceId, "Brain", "private");
+    new TelegramLinksRepo(handle).link(222, spaceId, "Brain", "private");
   }
 
   it("acceptance (design §5.1): partial delivery retries only the refused chat — the accepting chat is sent exactly once", async () => {
@@ -677,7 +677,7 @@ describe("H-2 per-chat outcome tracking (REG-191)", () => {
 
   it("single-chat spaces: refusal retries to terminal failed with no partial row", async () => {
     const spaceId = "sp-h2-11";
-    new TelegramLinksRepo(handle).link(111, spaceId, "Brain");
+    new TelegramLinksRepo(handle).link(111, spaceId, "Brain", "private");
     const counts = new Map<number, number>();
     vi.stubGlobal(
       "fetch",

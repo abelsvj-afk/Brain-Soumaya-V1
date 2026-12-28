@@ -1,0 +1,173 @@
+# Soumaya mainline repair log — 2026-12-27
+
+A fresh repair branch was created from current `main` to avoid carrying the 108-commit divergence and overlapping Muse work from the older repair branch.
+
+**Branch:** `codex/soumaya-mainline-repairs-2026-12-27` (based on current main at branch creation).
+
+## Applied low-risk correction
+
+- Current-main `packages/server/src/telegram/bot.ts` showed the malformed `/link` usage example using `hunter2`, shorter than the eight-character new-account minimum.
+- Replaced it with `hunter222` and added a regression test asserting the malformed-command response contains the valid-length example and does not create a link.
+- Commits: `037697b` (source), `3a7a42e` (test).
+
+**Status:** source and test committed; test has NOT been executed. This is not a verified fix.
+
+## Security work deliberately not rushed
+
+The Telegram private-chat restriction is not a safe one-line change: the existing link table has no chat-type column, and proactive digests enumerate every stored link. Rejecting group updates alone would not stop scheduled messages from being sent to pre-existing group links. A safe repair needs a coordinated migration/review of existing links and digest recipients.
+
+Likewise, replacing direct passcode authentication with durable rate limiting or one-time link codes requires a cross-instance design, expiry, replay protection, recovery, and abuse tests. These are retained as security work, not patched with process-local counters.
+
+The older repair branch remains separate and is not merged into this mainline repair branch.
+
+
+## Telegram private-chat isolation — implemented, awaiting execution
+
+The earlier source review confirmed that a group/supergroup update could create a brain link, and the daily digest sweep enumerated all links without knowing the destination type. This was a real privacy boundary defect, not merely a UI issue.
+
+Changes on this branch:
+
+- Telegram update handling now fails closed unless `message.chat.type === "private"`. Group, supergroup, channel, and missing-type updates are ignored without replying or linking.
+- `telegram_links` now records `chat_type`; fresh schema defaults to `unknown`.
+- Existing installations receive an additive migration that marks all pre-existing links `unknown`. They are not presumed private.
+- Telegram link reads and digest enumeration include only rows explicitly marked `private`. Thus legacy group destinations cannot receive future proactive digests.
+- New links are only written as `private` after the handler has validated Telegram's chat type.
+- Regression coverage added for group/supergroup rejection, missing chat type, legacy migration, exclusion of unknown links from lookup/digests, and successful private linking.
+- Existing Telegram test fixtures were updated to model Telegram's private-chat type.
+
+**Important user impact:** Existing Telegram links will need to be re-linked by sending `/link` in a direct private conversation with the bot. Their old links are intentionally not trusted. The underlying brain data is not changed or deleted.
+
+**Not yet verified:** No test runner, typecheck, or production migration has been executed in this session. The migration is additive and idempotent by column-presence check, but it still requires test execution and a backup-backed staging verification before deployment.
+
+Relevant commits:
+- `2d6012c` schema default
+- `d09168f` legacy-link migration
+- `92de294` private-only repository reads/writes
+- `68522d2` incoming update guard
+- `4f48787`, `f4fa64c`, `f8f29ea`, `c043af8`, `9da130a`, `cce71b3` test fixture and regression coverage
+- `0157441`, `70d9b2d` migration and fail-closed tests
+
+### Remaining Telegram authentication work
+
+The direct `/link name passcode` flow still invokes `SpacesRepo.authOrCreate` from the webhook. The general API/IP limiter is not a durable per-chat/per-account failed-authentication policy. The next safe step is a persistent, transactionally updated attempt ledger with bounded retention and explicit retry-after behavior; avoid process-local Maps because the service may run multiple instances. The one-time-code replacement remains a separate design because it must coordinate web-session issuance, expiry, replay protection, and recovery.
+
+
+## Persistent Telegram /link throttling — implemented, awaiting execution
+
+- Added `telegram_link_attempts`, keyed by Telegram private chat ID (the caller), not by the requested brain. This prevents cycling usernames to evade the per-caller limit and avoids locking another user's brain.
+- Attempts are reserved atomically in SQLite **before** passcode verification/scrypt work, so concurrent requests share the same counter across processes using the database.
+- Policy: five attempts in a 15-minute window; the fifth is allowed but starts a 30-minute cooldown for subsequent attempts. Successful authentication clears the caller's counter.
+- Stale attempt rows older than 24 hours are removed during reservation; an index supports bounded cleanup.
+- A blocked caller receives a retry-after estimate. The counter is not cleared by a failed passcode.
+- Added tests for the threshold, cooldown, successful-auth reset, rolling-window reset, and stale-row cleanup.
+
+Relevant commits:
+- `dc138b7` persistent attempt guard
+- `a3b50e0`, `211b8c9` database table and cleanup index
+- `4cb7359` webhook integration
+- `f1e3c69` stale-row retention
+- `39836ca`, `e23dadc` throttling regression coverage
+
+**Verification remains outstanding:** no Vitest run, TypeScript check, or deployment migration has been executed. The existing general API limiter remains an additional outer control; this new limiter is scoped to private Telegram callers. It does not replace the planned one-time web-to-Telegram linking flow, and it does not remove the passcode text from Telegram's message history.
+
+
+Persistent throttle implementation details:
+- The limiter is applied to every syntactically valid private-chat `/link` attempt before calling `authOrCreate`; malformed usage does not consume an authentication attempt.
+- A successful login/registration clears the caller's attempt row. Wrong credentials and curated registration errors retain the attempt.
+- The reservation transaction writes before the expensive password verification, serializing concurrent reservations through SQLite.
+- Regression tests exercise the exact 30-minute retry duration. Test execution is still pending.
+- Commits: `dc138b7`, `a3b50e0`, `211b8c9`, `4cb7359`, `f1e3c69`, `39836ca`, `e23dadc`, `d95a865`, `4002138`.
+
+
+## Credential and session-model review — residual security finding
+
+The next authentication review inspected the live login and request path rather than designing a Telegram code flow in isolation:
+
+- `POST /api/space/auth` returns the raw space ID.
+- The browser stores that ID in `localStorage` as `brain.spaceId` and attaches it as the `x-space-id` bearer credential on API requests.
+- `requireSpace` accepts the ID whenever it resolves to a space row. There is no expiry, server-side session record, device session, or revocation check in this path.
+- Passcode changes update only the scrypt hash and salt. The existing space ID remains valid; the source comment explicitly records this residual.
+- Telegram's current `/link <name> <passcode>` sends the reusable login passcode through Telegram chat history. The bot's instruction to delete the message is not a security control and cannot guarantee removal from notifications, synced clients, or retained chat history.
+
+**Finding SB-031 — P1: long-lived bearer credential has no revocation/expiry boundary.** Anyone who obtains a space ID can call every API route protected by `requireSpace` until the space is deleted. Browser localStorage also makes the credential accessible to any successful same-origin script execution. Changing the passcode does not invalidate a previously copied ID. This is not evidence that an attacker has obtained a credential; it is a weakness in the credential lifecycle.
+
+**Finding SB-032 — P1: Telegram linking exposes a reusable passcode.** The direct `/link name passcode` path sends the same secret used for web login through a third-party chat system. The current delete-message reminder does not undo exposure.
+
+**Safe remediation direction (not yet implemented):**
+
+1. Replace the raw space ID with revocable, scoped sessions. Store only a hash of each session token server-side; include creation/last-use/expiry/revocation metadata and a per-space session listing/revoke path.
+2. Keep the existing space ID valid only as a migration credential during a deliberately bounded compatibility period; do not silently invalidate all current devices without a recovery path.
+3. Make passcode rotation revoke all sessions except the current explicitly confirmed session, or offer a clear “sign out other devices” action.
+4. Add a web-authenticated, short-lived, cryptographically random Telegram link code. Store only its hash, bind it to one space, consume it atomically exactly once, expire it quickly, and rate-limit issuance and redemption. Telegram should receive only this one-time code, never the reusable passcode.
+5. Define recovery, unlink/relink, multi-device, and brain-deletion behavior before migrating the existing Telegram link flow.
+
+**Why no quick code patch was made:** the current API has no durable browser session model, and the UI's auth callback stores the raw space ID. Adding only a Telegram code endpoint would leave the primary bearer-credential problem untouched and could create a second authentication mechanism with unclear recovery semantics. This is a cross-cutting auth migration; it needs an explicit compatibility plan and dedicated tests before implementation.
+
+Evidence reviewed on this branch:
+- `packages/server/src/api/routes/space.ts` — auth response and passcode-change route.
+- `packages/server/src/auth/spaces.ts` — scrypt verification and passcode rotation preserving the space ID.
+- `packages/server/src/api/middleware.ts` — `requireSpace` accepts the raw ID as bearer credential.
+- `packages/web/src/api/http.ts` — `brain.spaceId` localStorage storage and automatic `x-space-id` header.
+- `packages/web/src/components/LoginScreen.tsx` — login obtains the credential through `authSpace`.
+- `packages/server/src/telegram/bot.ts` — direct reusable passcode linking and deletion reminder.
+
+No tests were run for this review. No production data or credentials were accessed.
+
+
+## Rate-limit configuration hardening — SB-033
+
+A focused API middleware review found a fail-open configuration edge case:
+
+- The limiter previously converted `RATE_LIMIT_MAX`, `AUTH_RATE_LIMIT_MAX`, and `LLM_RATE_LIMIT_MAX` with raw `Number(...)`.
+- A malformed nonnumeric override becomes `NaN`. Since every comparison such as `count > NaN` is false, the limiter would silently stop enforcing its ceiling.
+- This affected the general API limiter and the tighter authentication/LLM ceilings. It required a bad deployment setting to trigger; no evidence was found that the live environment currently contains one.
+
+**Fix committed:** introduced `parsePositiveInt`, which accepts only positive safe whole numbers and otherwise falls back to the boundary's established safe default. Applied it to the general limiter, auth limiter, LLM limiter, and limiter window. Added regression assertions for nonnumeric, zero, fractional, valid string, valid number, and NaN inputs.
+
+Commits:
+- `651b4ff` middleware parser and fail-safe limiter defaults
+- `5e2a967` auth/LLM environment override validation
+- `7332725` regression tests
+
+**Verification:** tests were added but not executed. No typecheck/build was run. The limiter remains process-local and therefore is not a distributed rate limiter; that separate scaling limitation remains open.
+
+- Follow-up source inspection caught and corrected an over-escaped digit pattern in the new parser before closing this chunk; the final source uses the intended decimal-digit check. Correction commit: `f238f33`.
+
+
+## First-brain legacy ownership census — SB-034
+
+The first account registration transaction transfers pre-multitenancy rows whose `space_id` is `legacy` to the first brain. The explicit transfer list had fallen behind the schema: **17 tables** still declared `space_id DEFAULT 'legacy'` but were absent from the transfer list. Affected tables included corrections, episodes and episode enrichment, user model, push subscriptions, inbox notifications, and several newer activity/continuity tables.
+
+Impact: on a database where the first brain had not yet been registered, rows inserted into those tables using their schema default could remain attached to `legacy` after the original data was claimed. That can make records appear missing from the owner's brain and leave orphaned legacy rows. This finding does not establish that production currently has such orphaned rows.
+
+**Fix committed:** added all 17 omitted legacy-default tables to the first-brain claim transaction and renamed/exported the list as `LEGACY_CLAIM_TABLES` to make its purpose explicit. Added a schema-driven regression test that checks every table's actual SQLite `space_id` default against the transfer list. This prevents future schema additions from silently escaping the census.
+
+Commits:
+- `ae09940` add omitted legacy-default tables to first-brain claim
+- `d4ed635` add schema-driven regression test
+
+**Verification:** the regression test was added but not run. No live database migration or production data mutation was performed. Tables whose `space_id` is required with no legacy default were not automatically added; those require separate evidence that historical rows can legitimately use the legacy owner.
+
+
+## Owner-prioritized repair pass — 2026-12-27
+
+Work was paused on new audit findings to correct four issues identified during review.
+
+1. **Backup manifest inventory:** added `telegram_link_attempts` as an included `may-be-empty` application-state table and advanced the pinned inventory to v12. Without this entry, the strict manifest census rejects backups because the new throttle table exists in the database but is absent from the inventory.
+2. **Legacy Telegram link migration:** existing positive `chat_id` values are classified as `private`; zero/negative IDs remain `unknown`. The reconciliation runs on every startup and rewrites every row from its ID: positive IDs become `private`; zero/negative IDs become `unknown`. This also repairs databases that already ran the earlier fail-closed migration and corrects any incorrectly classified non-positive row. Regression coverage checks positive, zero, negative, and previously migrated rows.
+3. **Rate-limit test syntax:** replaced literal escaped `\\n` sequences in `healthRateLimit.test.ts` with actual source line breaks.
+4. **Telegram test fixtures:** updated valid Telegram test updates to include `chat.type: "private"`, and updated every direct `TelegramLinksRepo.link()` test call to pass `"private"`. The two intentional negative security fixtures remain negative: one sends a group/supergroup type, and one omits `chat.type` to verify fail-closed behavior.
+5. **Backup regression assertions:** updated the backup inventory test for 158 named / 157 included tables and inventory version 12, asserted that `telegram_link_attempts` is in the manifest with a zero-row count, and updated the verifier's expected checked-table count to 157. Corrected the inventory header and current totals while preserving historical v10 totals.
+
+The December 26 repair branch was not merged or cherry-picked. In particular, no `Graph3D.tsx` changes were brought across; the reported hook-order violation remains excluded from this branch.
+
+**Verification status:** source and regression tests are committed, but Vitest, typecheck, build, backup-manifest execution, and a database migration run have NOT been executed in this environment. Do not treat these repairs as runtime-verified or deploy them solely on the basis of source inspection.
+
+Relevant repair commits include:
+- `98b0c64` backup inventory v12
+- `e77f0a8`, `6533b09`, `24a589b` backup inventory/manifest regression assertions
+- `1b2bbc2`, `9e90e5c`, `838fd87` inventory documentation/version totals
+- `1e7ab26`, `eef1170`, `7b377bb`, `3169ee4` legacy Telegram-link migration
+- `df4866a`, `3c2a33e` rate-limit test line-break repair
+- `21d85c1`, `b6d0ec2`, `0242d3e`, `22687b6` migration regression coverage
+- `839d257`, `718ca3e`, `43c3978`, `2299ad7`, `ba5f489`, `6d6d38f`, `5ef0c8a` Telegram test fixture corrections

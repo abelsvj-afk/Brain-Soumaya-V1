@@ -355,7 +355,7 @@ describe("bot reply path with the env gate", () => {
     return true;
   };
   const update = (chatId: number, text: string): TelegramUpdate => ({
-    message: { chat: { id: chatId }, text },
+    message: { chat: { id: chatId, type: "private" }, text },
   });
 
   beforeEach(() => {
@@ -556,7 +556,7 @@ describe("bot reply path with the env gate", () => {
     const fetchSpy = fakeAudioFetch();
     vi.stubGlobal("fetch", fetchSpy);
     const voiceUpdate = (chatId: number): TelegramUpdate => ({
-      message: { chat: { id: chatId }, voice: { file_id: "file-1", duration: 4 } },
+      message: { chat: { id: chatId, type: "private" }, voice: { file_id: "file-1", duration: 4 } },
     });
 
     await handleTelegramUpdate(ctx, update(7, "/link soumaya hunter222"), send, { sendVoice });
@@ -577,7 +577,7 @@ describe("bot reply path with the env gate", () => {
     const fetchSpy = fakeAudioFetch();
     vi.stubGlobal("fetch", fetchSpy);
     const voiceUpdate = (chatId: number): TelegramUpdate => ({
-      message: { chat: { id: chatId }, voice: { file_id: "file-1", duration: 4 } },
+      message: { chat: { id: chatId, type: "private" }, voice: { file_id: "file-1", duration: 4 } },
     });
 
     await handleTelegramUpdate(ctx, update(7, "/link soumaya hunter222"), send, { sendVoice });
@@ -691,7 +691,7 @@ describe("REG-023 /voice status in plain language", () => {
     outbox.push({ chatId, text });
   };
   const update = (chatId: number, text: string): TelegramUpdate => ({
-    message: { chat: { id: chatId }, text },
+    message: { chat: { id: chatId, type: "private" }, text },
   });
 
   beforeEach(() => {

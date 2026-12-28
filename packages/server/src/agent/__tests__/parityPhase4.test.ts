@@ -424,7 +424,7 @@ describe("telegram handler — one grounded tool path per tab", () => {
   const send = async (chatId: number, text: string) => {
     outbox.push({ chatId, text });
   };
-  const update = (chatId: number, text: string): TelegramUpdate => ({ message: { chat: { id: chatId }, text } });
+  const update = (chatId: number, text: string): TelegramUpdate => ({ message: { chat: { id: chatId, type: "private" }, text } });
 
   const TAB_TOOLS: [string, string][] = [
     ["bills", "bill_risk"],
