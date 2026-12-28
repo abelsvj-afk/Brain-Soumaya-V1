@@ -75,8 +75,8 @@ export const brainStatsTool: Tool = {
     // RELATIONSHIP_TYPES subset.
     const edgeCount = count(
       `SELECT COUNT(*) AS c FROM edges e
-       JOIN nodes a ON a.id = e.source AND a.deleted_at IS NULL
-       JOIN nodes b ON b.id = e.target AND b.deleted_at IS NULL
+       JOIN nodes a ON a.id = e.source AND a.space_id = e.space_id AND a.deleted_at IS NULL
+       JOIN nodes b ON b.id = e.target AND b.space_id = e.space_id AND b.deleted_at IS NULL
        WHERE e.space_id = ?`,
     );
     // Episodes: lived-event narratives; forgotten (redacted) ones excluded.
