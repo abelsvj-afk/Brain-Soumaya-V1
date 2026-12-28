@@ -27,9 +27,15 @@ export interface DbHandle {
  */
 export function bootstrapSchema(sqlite: RawDb): void {
   sqlite.exec(BOOTSTRAP_SQL);
-  // Edge FKs prove only that endpoint IDs exist globally. This idempotent
-  // bootstrap guard also requires both endpoint nodes to belong to the edge's
-  // tenant, covering direct SQL writers and already-provisioned databases.
+}
+
+/**
+ * Install the graph tenant-integrity guards only AFTER migrateSchema has
+ * added legacy node columns such as deleted_at. SQLite defers validation of
+ * trigger-body column references until the trigger fires, so installing this
+ * in bootstrapSchema could break writes against an older pre-migration shape.
+ */
+export function installEdgeGuards(sqlite: RawDb): void {
   sqlite.exec(`
     CREATE TRIGGER IF NOT EXISTS edges_same_space_insert_guard
     BEFORE INSERT ON edges
@@ -2728,6 +2734,7 @@ export function createDb(path: string = process.env.DB_PATH ?? "./brain.db"): Db
   migrateTtsAudioCacheOwned(sqlite);
   bootstrapSchema(sqlite);
   migrateSchema(sqlite);
+  installEdgeGuards(sqlite);
   bootstrapVec(sqlite);
   bootstrapFts(sqlite);
   const db = drizzle(sqlite, { schema });
