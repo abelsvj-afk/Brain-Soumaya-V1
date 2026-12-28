@@ -247,3 +247,15 @@ fly.toml (read from current main commit) sets primary_region=iad, force_https=tr
 A docs-only update to this repair log was briefly committed to main by mistake, then immediately reverted with a follow-up commit. The checkpoint has been appended to the active codex repair branch instead. No source code, production data, PR, merge, or deployment was changed by that correction.
 
 **Status:** Static inspection only. No code changes or tests. Next: continue the remaining route families and inspect service/repository raw SQL scoping; verify the pinned web-push transport and deployment egress before classifying SSRF severity; inspect push ownership transfer semantics and test coverage. No PR, merge, deployment, or GitHub Actions activity.
+
+## G1 game guest actor authorization review — 2026-12-28
+
+Inspected gameEconomy.ts, game/economy.ts, and g1EconomyRoutes.test.ts.
+
+Confirmed behavior: the route's actorOf(req) returns guest only when the request header x-actor-kind is exactly "guest"; every other value, including no header or "owner", becomes owner. The route is behind requireSpace, so a valid x-space-id is still required, but no server-side guest credential, session role, or signed actor claim is checked in this route. The wire test only verifies that a caller voluntarily sending x-actor-kind: guest is refused. It does not test omission, owner spoofing, or a guest with a shared owner space credential.
+
+**Finding SB-035 — guest read-only policy is client-asserted, not authenticated.** If the product grants guests access using the host's x-space-id (or otherwise shares a credential accepted by requireSpace), a guest can omit/change x-actor-kind and the API treats them as owner, bypassing the guest_cannot_mutate checks. No separate guest auth implementation was found in the targeted repository search. This is a confirmed weakness in the claimed authorization boundary, conditional on guest access being offered; if guests never receive a usable space credential, the current route cannot distinguish a guest at all. Owner decision: implement server-verifiable guest sessions/roles with scoped capabilities, or explicitly define shared x-space-id as full owner access and remove the guest read-only guarantee.
+
+The game ledger limit is clamped by GameEconomy.ledger() to 1..1000, so the route's numeric query parsing does not create an unbounded SQL result.
+
+**Status:** Static review only; no test execution and no code changes. Next: continue remaining route modules and inspect the actual guest/session flow before proposing an authorization migration.
