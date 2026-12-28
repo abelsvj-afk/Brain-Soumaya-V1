@@ -1,5 +1,6 @@
 import type { DbHandle } from "../db/client.js";
 import { DEFAULT_SPACE } from "../db/schema.js";
+import { validatePushEndpointUrl } from "../push/endpoint.js";
 
 /**
  * Web-push subscriptions (Immersion Round 3, CL3). One row per browser
@@ -47,6 +48,7 @@ export class PushSubscriptionsRepo {
 
   /** Insert a subscription, or refresh keys/owner if the endpoint exists. */
   upsert(input: { endpoint: string; p256dh: string; auth: string; userAgent?: string | null }): PushSubscriptionRow {
+    validatePushEndpointUrl(input.endpoint);
     this.h.sqlite
       .prepare(
         `INSERT INTO push_subscriptions (space_id, endpoint, p256dh, auth, user_agent)
