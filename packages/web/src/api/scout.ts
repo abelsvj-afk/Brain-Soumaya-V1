@@ -15,6 +15,7 @@ async function call<T>(path: string, body?: unknown): Promise<T | null> {
 }
 
 export const getScout = () => call<ScoutView>("");
+export const dismissScoutFind = (tripId: string) => call<ScoutView>("/dismiss", { tripId });
 export const reportScoutSeen = () => call<{ returned: ScoutTrip | null }>("/seen", {});
 export const setScoutStopped = (stopped: boolean) => call<ScoutView>("/stop", { stopped });
 export const reportScoutHere = (world: string) => call<{ recorded: boolean }>("/here", { world });

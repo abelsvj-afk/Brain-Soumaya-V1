@@ -3,6 +3,7 @@ import { Router } from "express";
 import { z } from "zod";
 import type { AppContext } from "../../context.js";
 import { spaceOf } from "../middleware.js";
+import { dismissFind } from "../../soumaya/knacks.js";
 import { scoutView, sendScout, setScoutStopped, teleportScout, turnScoutBack, userSeen, witnessTogether } from "../../soumaya/scout.js";
 
 const StopBody = z.object({ stopped: z.boolean() });
@@ -11,6 +12,7 @@ const RecallBody = z.discriminatedUnion("mode", [
   z.object({ mode: z.literal("teleport"), maxFuel: z.number().int().min(0).max(1000) }),
 ]);
 const SendBody = z.object({ destination: z.string().min(1).max(40) });
+const DismissBody = z.object({ tripId: z.string().min(1).max(64) });
 const HereBody = z.object({ world: z.string().min(1).max(40) });
 
 export function scoutRoutes(ctx: AppContext): Router {
@@ -56,6 +58,16 @@ export function scoutRoutes(ctx: AppContext): Router {
       return;
     }
     res.json({ recorded: witnessTogether(ctx.handle, spaceOf(res), parsed.data.world) });
+  });
+
+  r.post("/dismiss", (req, res) => {
+    const parsed = DismissBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Body must be { tripId: string }" });
+      return;
+    }
+    dismissFind(ctx.handle, spaceOf(res), parsed.data.tripId);
+    res.json(scoutView(ctx.handle, spaceOf(res)));
   });
 
   r.post("/stop", (req, res) => {

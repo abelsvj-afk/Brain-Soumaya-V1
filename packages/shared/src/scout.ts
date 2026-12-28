@@ -73,7 +73,24 @@ export interface ScoutSighting {
   seenAt: string;
 }
 
+/** Something her reading of the strata brought back. */
+export interface KnackFind {
+  tripId: string;
+  kind: "rubbing" | "memory";
+  /** Part of a story line, or the name of one of the user's memories. */
+  line: string;
+  /** Why she brought it, in her words. */
+  why: string;
+  foundAt: string;
+  nodeId?: number;
+  layer?: string;
+  belongs?: string;
+}
+
 export interface ScoutView {
+  finds: KnackFind[];
+  /** How practised her reading is: 0 before the first. Shown as shape and words, never a number. */
+  reading: 0 | 1 | 2 | 3;
   stopped: boolean;
   /** False until the user has been to a world she may follow them into. */
   hasSomewhereToGo: boolean;

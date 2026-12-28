@@ -222,14 +222,15 @@
  */
 export type BackupTableClass = "must-be-nonempty" | "may-be-empty" | "excluded";
 
+// v19 `scout_finds` (her knacks). 18 is claimed for `world_events` on the crew board.
 // 13 is unused (never shipped). The Worlds event history (`world_events`) takes the next free number.
-export const BACKUP_INVENTORY_VERSION = 17;
+export const BACKUP_INVENTORY_VERSION = 19;
 
 /**
  * The inventory version each table first appeared in, for tables added since restore began honouring it. A backup made
  * before then cannot contain the table, and must still restore; the app creates it empty at the next start.
  */
-export const TABLE_ADDED_IN: Readonly<Record<string, number>> = { space_progress: 12, telegram_link_attempts: 12, scout_state: 14, scout_trips: 15, npc_knows_you: 16, scout_log: 17 };
+export const TABLE_ADDED_IN: Readonly<Record<string, number>> = { space_progress: 12, telegram_link_attempts: 12, scout_state: 14, scout_trips: 15, npc_knows_you: 16, scout_log: 17, scout_finds: 19 };
 
 export const BACKUP_TABLE_INVENTORY: Readonly<Record<string, BackupTableClass>> = {
   // ── Sources & content ──────────────────────────────────────────────
@@ -303,6 +304,7 @@ export const BACKUP_TABLE_INVENTORY: Readonly<Record<string, BackupTableClass>> 
   scout_trips: "may-be-empty",
   npc_knows_you: "may-be-empty",
   scout_log: "may-be-empty",
+  scout_finds: "may-be-empty",
   // v6: the Relics program's 12 tables — all INCLUDED + MAY-BE-EMPTY
   // (see the header's v6 note). Four of them (relic_holdings,
   // relic_returns, relic_copies, relic_copy_events) are the tables v4

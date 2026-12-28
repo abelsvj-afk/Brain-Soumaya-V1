@@ -738,6 +738,19 @@ export const BOOTSTRAP_SQL = `
       PRIMARY KEY (space_id, source, world, npc_id, slot)
     );
 
+    -- What her reading of the strata brought back: one per trip. A memory is its id only,
+    -- so nothing of the user's is copied here.
+    CREATE TABLE IF NOT EXISTS scout_finds (
+      space_id TEXT NOT NULL,
+      trip_id TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      ref TEXT NOT NULL,
+      why TEXT NOT NULL,
+      found_at TEXT NOT NULL,
+      dismissed INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (space_id, trip_id)
+    );
+
     CREATE TABLE IF NOT EXISTS space_progress (
       space_id TEXT PRIMARY KEY,
       counters TEXT NOT NULL DEFAULT '{}',

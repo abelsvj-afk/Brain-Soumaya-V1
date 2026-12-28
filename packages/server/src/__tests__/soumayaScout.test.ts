@@ -21,6 +21,7 @@ import {
   checkScout,
   witnessTogether,
 } from "../soumaya/scout.js";
+import { chooseMemory, dismissFind, moodNow } from "../soumaya/knacks.js";
 
 const T0 = Date.parse("2026-12-01T12:00:00Z");
 const MIN = 60_000;
@@ -330,5 +331,63 @@ describe("sending her", () => {
     expect(listed()).toBe(scoutTravelMs("deep-past"));
     h.sqlite.prepare(`UPDATE scout_state SET reserve = 0, reserve_at = ? WHERE space_id = 'a'`).run(new Date(T0).toISOString());
     expect(listed()).toBe(scoutTravelMs("deep-past", true));
+  });
+});
+
+describe("reading strata", () => {
+  const addMemory = (space: string, label: string, valence: number | null, daysAgo: number) =>
+    Number(
+      h.sqlite
+        .prepare(`INSERT INTO nodes (space_id, label, type, content, emotional_weight, created_at) VALUES (?, ?, 'concept', ?, ?, ?)`)
+        .run(space, label, label, valence, new Date(T0 - daysAgo * 24 * HOUR).toISOString()).lastInsertRowid,
+    );
+  /** One whole trip to the Deep Past, ticked while she is there. */
+  const trip = (space: string, at: number): number => {
+    expect(sendScout(h, space, "deep-past", at)).toBeNull();
+    tickScout(h, space, at + scoutTravelMs("deep-past", false) + MIN);
+    tickScout(h, space, at + scoutTravelMs("deep-past", false) + 2 * MIN);
+    tickScout(h, space, at + 40 * HOUR);
+    return at + 48 * HOUR;
+  };
+
+  it("brings one thing per trip, turn and turn about, without touching the brain or Book", () => {
+    visit("a", "deep-past");
+    addMemory("a", "An old good one", 0.6, 60);
+    userSeen(h, "a", T0);
+    const before = everythingElse();
+    let at = trip("a", T0);
+    at = trip("a", at);
+    const finds = scoutView(h, "a", at).finds;
+    expect(finds.map((f) => f.kind).sort()).toEqual(["memory", "rubbing"]);
+    expect(finds.find((f) => f.kind === "memory")!.line).toBe("An old good one");
+    expect(finds.find((f) => f.kind === "rubbing")!.line.startsWith("…")).toBe(true);
+    expect(everythingElse()).toBe(before);
+  });
+
+  it("in a hard stretch brings only something good, and never another brain's", () => {
+    addMemory("a", "Painful", -0.8, 60);
+    addMemory("a", "Recent low one", -0.6, 2);
+    addMemory("a", "Another low one", -0.6, 3);
+    addMemory("b", "Someone else's joy", 0.9, 60);
+    expect(moodNow(h, "a", T0)).toBe("hard");
+    expect(chooseMemory(h, "a", T0)).toBeNull();
+    const good = addMemory("a", "We got through it", 0.7, 90);
+    expect(chooseMemory(h, "a", T0)!.id).toBe(good);
+  });
+
+  it("drops a memory once it is deleted or waved off", () => {
+    visit("a", "deep-past");
+    const id = addMemory("a", "Kept", 0.6, 60);
+    userSeen(h, "a", T0);
+    let at = trip("a", T0);
+    at = trip("a", at);
+    const mine = () => scoutView(h, "a", at).finds.filter((f) => f.kind === "memory");
+    expect(mine()).toHaveLength(1);
+    h.sqlite.prepare(`UPDATE nodes SET deleted_at = ? WHERE id = ?`).run(new Date(T0).toISOString(), id);
+    expect(mine()).toHaveLength(0);
+    h.sqlite.prepare(`UPDATE nodes SET deleted_at = NULL WHERE id = ?`).run(id);
+    dismissFind(h, "a", mine()[0]!.tripId);
+    expect(mine()).toHaveLength(0);
+    expect(chooseMemory(h, "a", at + 90 * 24 * HOUR)).toBeNull();
   });
 });
