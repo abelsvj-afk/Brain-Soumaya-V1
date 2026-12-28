@@ -93,6 +93,26 @@ afterAll(() => {
   ctx.handle.sqlite.close();
 });
 
+describe("case-insensitive gamerTag uniqueness", () => {
+  it("rejects case-only duplicates through repository and direct SQL writes", () => {
+    const repo = new SpacesRepo(ctx.handle);
+    const other = repo.authOrCreate("caseOther", "other-pass-123")!;
+    const duplicateTag = OWNER_TAG.toUpperCase();
+
+    expect(() => repo.updateProfile(other.space.id, { gamerTag: duplicateTag })).toThrow(
+      "That username is already taken — pick another.",
+    );
+    expect(() =>
+      ctx.handle.sqlite
+        .prepare(`INSERT INTO spaces (id, name, gamer_tag, passcode_hash, passcode_salt) VALUES ('case-duplicate', 'Duplicate', ?, 'hash', 'salt')`)
+        .run(duplicateTag),
+    ).toThrow(/gamer tag already exists \(case-insensitive\)/);
+    expect(() =>
+      ctx.handle.sqlite.prepare(`UPDATE spaces SET gamer_tag = ? WHERE id = ?`).run(duplicateTag, other.space.id),
+    ).toThrow(/gamer tag already exists \(case-insensitive\)/);
+  });
+});
+
 describe("space routes — unexpected throws are sanitized (500, no raw text)", () => {
   it("POST /api/space/auth: stubbed authOrCreate raw throw → 500 Internal error, logged raw server-side", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
