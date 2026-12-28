@@ -103,8 +103,8 @@ export class EdgesRepo {
     const row = this.h.sqlite
       .prepare(
         `SELECT e.id FROM edges e
-         JOIN nodes src ON src.id = e.source AND src.space_id = e.space_id
-         JOIN nodes dst ON dst.id = e.target AND dst.space_id = e.space_id
+         JOIN nodes src ON src.id = e.source AND src.space_id = e.space_id AND src.deleted_at IS NULL
+         JOIN nodes dst ON dst.id = e.target AND dst.space_id = e.space_id AND dst.deleted_at IS NULL
          WHERE e.space_id = ? AND e.source = ? AND e.target = ?`,
       )
       .get(this.spaceId, source, target);
@@ -117,8 +117,8 @@ export class EdgesRepo {
       .prepare(
         `SELECT e.id, e.source, e.target, e.relationship, e.weight, e.created_at AS createdAt
          FROM edges e
-         JOIN nodes src ON src.id = e.source AND src.space_id = e.space_id
-         JOIN nodes dst ON dst.id = e.target AND dst.space_id = e.space_id
+         JOIN nodes src ON src.id = e.source AND src.space_id = e.space_id AND src.deleted_at IS NULL
+         JOIN nodes dst ON dst.id = e.target AND dst.space_id = e.space_id AND dst.deleted_at IS NULL
          WHERE e.space_id = ? ORDER BY e.id ASC`,
       )
       .all(this.spaceId) as {
@@ -147,8 +147,8 @@ export class EdgesRepo {
         .prepare(
           `SELECT e.id, e.source, e.target, e.relationship, e.weight, e.created_at AS createdAt
            FROM edges e
-           JOIN nodes src ON src.id = e.source AND src.space_id = e.space_id
-           JOIN nodes dst ON dst.id = e.target AND dst.space_id = e.space_id
+           JOIN nodes src ON src.id = e.source AND src.space_id = e.space_id AND src.deleted_at IS NULL
+           JOIN nodes dst ON dst.id = e.target AND dst.space_id = e.space_id AND dst.deleted_at IS NULL
            WHERE e.space_id = ?
              AND e.source IN (SELECT id FROM want_ids)
              AND e.target IN (SELECT id FROM want_ids)
