@@ -38,6 +38,11 @@ export interface NpcTalk {
   /** When there is nothing left to point at. */
   allFound: string;
   farewell: string;
+  /**
+   * Their opening line when they know you from an earlier day but this device has no meetings recorded (npc-mind A2,
+   * "greeted as known"). DRAFTS by Claude in each person's voice, pending the owner's approval (A2 spec E3).
+   */
+  returning: string;
 }
 
 export const NPC_TALK: readonly NpcTalk[] = [
@@ -60,6 +65,7 @@ export const NPC_TALK: readonly NpcTalk[] = [
     ],
     allFound: "You have been where I would have sent you. Then you know more of the doors than I tell people.",
     farewell: "Mind the doors.",
+    returning: "You came back through. Most people only think they will.",
   },
   {
     npc: "cantor",
@@ -79,6 +85,7 @@ export const NPC_TALK: readonly NpcTalk[] = [
     ],
     allFound: "You have heard where the hymn catches. Then you know what we hold, though not why.",
     farewell: "Go gently.",
+    returning: "You again. I kept your place in the hymn.",
   },
   {
     npc: "broker",
@@ -98,6 +105,7 @@ export const NPC_TALK: readonly NpcTalk[] = [
     ],
     allFound: "You have read what is not in the Book. I will not charge you for that.",
     farewell: "Come back with your accounts in order.",
+    returning: "Back again. I remember a face that pays attention.",
   },
   {
     npc: "dissenter",
@@ -116,6 +124,7 @@ export const NPC_TALK: readonly NpcTalk[] = [
     ],
     allFound: "You have looked where I looked. We will disagree about what it means. That is the best news I have had all week.",
     farewell: "Do not take my word for it.",
+    returning: "You came back. Good. I still disagree with you.",
   },
   {
     npc: "surveyor",
@@ -134,6 +143,7 @@ export const NPC_TALK: readonly NpcTalk[] = [
     ],
     allFound: "You have seen what I could not make fit. Good. Then it is not only me.",
     farewell: "Measure twice.",
+    returning: "You again. I had you marked down as coming back.",
   },
   {
     npc: "archivist",
@@ -153,6 +163,7 @@ export const NPC_TALK: readonly NpcTalk[] = [
     ],
     allFound: "You have found what I could only shelve round. Thank you. It was heavy to carry alone.",
     farewell: "Soft steps.",
+    returning: "You have been here before. I shelved you under return.",
   },
   {
     npc: "keeper",
@@ -170,6 +181,7 @@ export const NPC_TALK: readonly NpcTalk[] = [
     ],
     allFound: "You have stood under the bough. Then you have seen what I have, and you are not the only one now.",
     farewell: "Go slowly. Things grow where you are patient.",
+    returning: "Back again. The garden noticed before I did.",
   },
   {
     npc: "hesk",
@@ -189,6 +201,7 @@ export const NPC_TALK: readonly NpcTalk[] = [
     ],
     allFound: "You have seen what I keep. Say nothing of it. Thank you.",
     farewell: "Keep your trail clean.",
+    returning: "You were here before. I remember who passes my post.",
   },
   {
     npc: "tamsin",
@@ -208,6 +221,7 @@ export const NPC_TALK: readonly NpcTalk[] = [
     ],
     allFound: "You have sat where I sit. Then you know why I do not hurry.",
     farewell: "Mind the soup.",
+    returning: "You came back. The soup is still on, if you want it.",
   },
   {
     npc: "ossian",
@@ -226,6 +240,7 @@ export const NPC_TALK: readonly NpcTalk[] = [
     ],
     allFound: "You have found where I told it wrong. I owe you nothing, and I will tell you anyway.",
     farewell: "Mind the loose word.",
+    returning: "You again! I told everyone about you. Most of it was true.",
   },
   {
     npc: "ilsabet",
@@ -245,6 +260,7 @@ export const NPC_TALK: readonly NpcTalk[] = [
     ],
     allFound: "You have stood where I cannot. Thank you. I will draw it in pencil first.",
     farewell: "Pencil first.",
+    returning: "You are back. I had already drawn you in, in pencil.",
   },
   {
     npc: "pell",
@@ -263,6 +279,7 @@ export const NPC_TALK: readonly NpcTalk[] = [
     ],
     allFound: "You have been where my light lands. Then we have almost met.",
     farewell: "See you yesterday.",
+    returning: "You came back. I saw you yesterday, I think. Or tomorrow.",
   },
   {
     npc: "wim",
@@ -281,6 +298,7 @@ export const NPC_TALK: readonly NpcTalk[] = [
     ],
     allFound: "You have stood where I count. Please do not tell me what you found. I would have to know.",
     farewell: "Mind the berths.",
+    returning: "Oh! You again. I wrote you down last time. Somewhere.",
   },
 ];
 

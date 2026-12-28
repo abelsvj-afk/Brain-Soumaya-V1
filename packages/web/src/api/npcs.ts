@@ -1,4 +1,4 @@
-import type { KnowsYouReport, NpcQuestionKind, NpcState } from "@brain/shared";
+import type { KnowsYouReport, NpcMindView, NpcQuestionKind, NpcState } from "@brain/shared";
 import { API, afetch } from "./http.js";
 
 /**
@@ -162,5 +162,20 @@ export function reportNpcSeen(id: string, report: KnowsYouReport): void {
     }).catch(() => undefined);
   } catch {
     // No network layer at all (an old browser, a test): nothing to record, and talk goes on.
+  }
+}
+
+/**
+ * What a person knows (npc-mind A2): the meetings they were at or heard of, and what they know of you. Null on any
+ * failure: talk then simply has nothing extra to say, and no choice appears for it.
+ */
+export async function getNpcMind(id: string): Promise<NpcMindView | null> {
+  try {
+    const res = await afetch(`${API}/npcs/${encodeURIComponent(id)}/mind`);
+    if (!res.ok) return null;
+    const d = (await res.json()) as { mind?: NpcMindView };
+    return d?.mind && Array.isArray(d.mind.witnessed) && Array.isArray(d.mind.passedOn) ? d.mind : null;
+  } catch {
+    return null;
   }
 }

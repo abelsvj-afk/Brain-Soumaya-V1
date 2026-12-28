@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { castMember, KNOWS_YOU_LOOK_FOR, KNOWS_YOU_MIN_VISIBLE_MS, NPC_TALK_BY_ID, openSteps, pointerFor, STORY_ROADS, roadView, rumourFor } from "@brain/shared";
+import { castMember, KNOWS_YOU_LOOK_FOR, KNOWS_YOU_MIN_VISIBLE_MS, MIND_NOTHING_NEW, NPC_TALK_BY_ID, openSteps, pointerFor, STORY_ROADS, roadView, rumourFor, whenPhrase, type MindItem } from "@brain/shared";
 import { getSpaceId } from "../api/http.js";
-import { reportNpcSeen } from "../api/npcs.js";
+import { getNpcMind, reportNpcSeen } from "../api/npcs.js";
 import { useDialogA11y } from "../hooks/useDialogA11y.js";
 import { useStoryBook } from "../hooks/useStoryBook.js";
 import { useStoryRoads } from "../hooks/useStoryRoads.js";
@@ -28,6 +28,29 @@ export default function NpcTalk({ npc, world, meetings, onClose, startMinimized 
   // They open with a line of their own: the introduction at a first meeting, otherwise one of their greetings.
   const [said, setSaid] = useState(() => (member ? (meetings <= 1 ? member.intro : member.greetings[Math.floor(Date.now() / 60_000) % member.greetings.length]!) : ""));
   const [bye, setBye] = useState(false);
+  /** Once you've chosen something, a late-arriving greeting never replaces what they're saying. */
+  const spoke = useRef(false);
+  // What they know (npc-mind A2): meetings they were at or heard of, newest first, told one per ask.
+  const [news, setNews] = useState<MindItem[]>([]);
+  const [told, setTold] = useState(0);
+  useEffect(() => {
+    if (!NPC_TALK_BY_ID.has(npc)) return;
+    let live = true;
+    void getNpcMind(npc).then((mind) => {
+      if (!live || !mind) return;
+      setNews([...mind.witnessed, ...mind.passedOn].sort((x, y) => (x.at < y.at ? 1 : x.at > y.at ? -1 : 0)));
+      // Greeted as known: this device has no meetings with them, but the server knows you met on an earlier day.
+      const today = new Date().toISOString().slice(0, 10);
+      const known = mind.knowsYou.some((k) => k.kind === "met" && k.key < today);
+      const line = NPC_TALK_BY_ID.get(npc)?.returning;
+      if (known && line && meetings <= 1 && !spoke.current) setSaid(line);
+    });
+    return () => {
+      live = false;
+    };
+    // The greeting is decided once, when the talk opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [npc]);
   const { states: roadStates, set: setRoad } = useStoryRoads(true);
   /** The road being spoken of, if any: offered, or already taken and waiting at a line. */
   const [roadId, setRoadId] = useState<string | null>(null);
@@ -75,6 +98,7 @@ export default function NpcTalk({ npc, world, meetings, onClose, startMinimized 
   const point = pointerFor(talk, found);
   /** Show the words; the person's own voice reads the same line (the server names the canon line from `key`). A tap is the ask — it plays in "when I ask" as well as "whenever I find something", and only "Never" leaves the panel silent (playNarration itself returns "none" then). */
   const say = (text: string, key?: string) => {
+    spoke.current = true;
     setSaid(text);
     setBye(false);
     if (key && getNarrationMode() !== "off") void playNarration({ entryId: key, register: "plain", text, say: { npc, key } });
@@ -111,6 +135,20 @@ export default function NpcTalk({ npc, world, meetings, onClose, startMinimized 
     })),
     ...(road ? [{ id: "road", label: "Is there something I can do for you?", run: talkRoad }] : []),
     ...(rumour ? [{ id: "rumour", label: "Heard anything lately?", run: () => say(rumour.line, "rumour") }] : []),
+    // Not canon lore, so it has no voiced line: shown, not spoken.
+    ...(news.length > 0
+      ? [
+          {
+            id: "seen",
+            label: "Seen anything lately?",
+            run: () => {
+              const item = news[told];
+              say(item ? `${item.text} That was ${whenPhrase(Date.parse(item.at), Date.now())}.` : MIND_NOTHING_NEW);
+              if (item) setTold(told + 1);
+            },
+          },
+        ]
+      : []),
     {
       id: "look",
       label: "Is there something I should look for?",

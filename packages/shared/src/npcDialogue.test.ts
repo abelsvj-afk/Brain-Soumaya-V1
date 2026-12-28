@@ -38,7 +38,7 @@ describe("talking to the cast", () => {
 
   it("is short, number-free, and never scores, gates or sells anything", () => {
     for (const t of NPC_TALK) {
-      const lines = [t.who, t.placeHome, t.placeAway, t.job, t.allFound, t.farewell, ...t.thread.flatMap((s) => [s.ask, s.say]), ...t.points.map((p) => p.say)];
+      const lines = [t.who, t.placeHome, t.placeAway, t.job, t.allFound, t.farewell, t.returning, ...t.thread.flatMap((s) => [s.ask, s.say]), ...t.points.map((p) => p.say)];
       for (const l of lines) {
         expect(words(l), `${t.npc}: ${l}`).toBeLessThanOrEqual(45);
         expect(l, `${t.npc}: ${l}`).not.toMatch(/\d/);
@@ -48,7 +48,7 @@ describe("talking to the cast", () => {
   });
 
   it("never says what the lore forbids saying (the Unnamed's name, whether she was a person, why he does not speak, the fold's words)", () => {
-    const all = NPC_TALK.flatMap((t) => [t.who, t.placeHome, t.placeAway, t.job, ...t.thread.map((s) => s.say), ...t.points.map((p) => p.say)]).join(" ");
+    const all = NPC_TALK.flatMap((t) => [t.who, t.placeHome, t.placeAway, t.job, t.returning, ...t.thread.map((s) => s.say), ...t.points.map((p) => p.say)]).join(" ");
     expect(all).not.toMatch(/Unnamed|Noor|Folded One|the Uncounted/i);
   });
 
