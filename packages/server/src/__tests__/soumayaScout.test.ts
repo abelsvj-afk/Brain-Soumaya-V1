@@ -21,7 +21,7 @@ import {
   checkScout,
   witnessTogether,
 } from "../soumaya/scout.js";
-import { chooseMemory, dismissFind, moodNow } from "../soumaya/knacks.js";
+import { chooseMemory, dismissFind, moodNow, refineMemory } from "../soumaya/knacks.js";
 
 const T0 = Date.parse("2026-12-01T12:00:00Z");
 const MIN = 60_000;
@@ -425,5 +425,44 @@ describe("meetings she sees", () => {
     const met = h.sqlite.prepare(`SELECT line FROM scout_log WHERE space_id = 'a' AND npc_id LIKE 'meeting|%'`).all() as { line: string }[];
     expect(met).toHaveLength(1);
     expect(met[0]!.line).toMatch(/^.+ and .+ (met to trade|stopped to talk)( at .+)?\.$/);
+  });
+});
+
+describe("the model's part in choosing a memory", () => {
+  const setup = () => {
+    visit("a", "deep-past");
+    const ids = ["First", "Second"].map((label, i) =>
+      Number(
+        h.sqlite
+          .prepare(`INSERT INTO nodes (space_id, label, type, content, emotional_weight, created_at) VALUES ('a', ?, 'concept', 'private words', 0.6, ?)`)
+          .run(label, new Date(T0 - (60 - i) * 24 * HOUR).toISOString()).lastInsertRowid,
+      ),
+    );
+    h.sqlite
+      .prepare(`INSERT INTO scout_finds (space_id, trip_id, kind, ref, why, found_at) VALUES ('a', 't', 'memory', ?, 'w', ?)`)
+      .run(String(ids[0]), new Date(T0).toISOString());
+    return ids;
+  };
+  const ref = () => (h.sqlite.prepare(`SELECT ref FROM scout_finds WHERE trip_id = 't'`).get() as { ref: string }).ref;
+
+  it("takes one from the allowed list, sending titles only", async () => {
+    const ids = setup();
+    let sent = "";
+    await refineMemory(h, "a", "t", async (_b, c) => ((sent = JSON.stringify(c)), [1]), T0);
+    expect(ref()).toBe(String(ids[1]));
+    expect(sent).not.toContain("private words");
+  });
+
+  it("may choose none, and then nothing is shown", async () => {
+    setup();
+    await refineMemory(h, "a", "t", async () => [], T0);
+    expect(scoutView(h, "a", T0).finds).toEqual([]);
+  });
+
+  it("keeps the rules' pick on an error or a nonsense answer", async () => {
+    const ids = setup();
+    for (const bad of [[0, 1], [9], [-1]]) await refineMemory(h, "a", "t", async () => bad, T0);
+    await refineMemory(h, "a", "t", async () => Promise.reject(new Error("down")), T0);
+    expect(ref()).toBe(String(ids[0]));
   });
 });
