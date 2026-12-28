@@ -285,10 +285,17 @@ describe("What they learn about you (npc-mind spec)", () => {
     });
 
     it("greets you as known when the server remembers an earlier day and this device doesn't", async () => {
-      const returning = NPC_TALK_BY_ID.get("hesk")!.returning;
+      const returning = NPC_TALK_BY_ID.get("hesk")!.returning[0];
       vi.spyOn(npcApi, "getNpcMind").mockResolvedValue(mind({ knowsYou: [{ kind: "met", key: "2026-01-01", createdAt: "2026-01-01T09:00:00Z" }] }));
       render(<NpcTalk npc="hesk" world="great-station" meetings={1} onClose={() => {}} />);
       expect(await screen.findByText(`“${returning}”`)).toBeTruthy();
+      cleanup();
+      // A second earlier day known: the next line in the rotation.
+      vi.spyOn(npcApi, "getNpcMind").mockResolvedValue(
+        mind({ knowsYou: ["2026-01-01", "2026-01-02"].map((key) => ({ kind: "met" as const, key, createdAt: `${key}T09:00:00Z` })) }),
+      );
+      render(<NpcTalk npc="hesk" world="great-station" meetings={1} onClose={() => {}} />);
+      expect(await screen.findByText(`“${NPC_TALK_BY_ID.get("hesk")!.returning[1]}”`)).toBeTruthy();
     });
 
     it("keeps the first-meeting introduction when only today is known, and never interrupts a choice already made", async () => {
@@ -306,7 +313,7 @@ describe("What they learn about you (npc-mind spec)", () => {
       const job = NPC_TALK_BY_ID.get("hesk")!.job;
       release(mind({ knowsYou: [{ kind: "met", key: "2026-01-01", createdAt: "2026-01-01T09:00:00Z" }] }));
       await waitFor(() => expect(screen.getByText(`“${job}”`)).toBeTruthy());
-      expect(screen.queryByText(`“${NPC_TALK_BY_ID.get("hesk")!.returning}”`)).toBeNull();
+      expect(screen.queryByText(`“${NPC_TALK_BY_ID.get("hesk")!.returning[0]}”`)).toBeNull();
     });
   });
 });

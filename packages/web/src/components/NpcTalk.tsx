@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { castMember, KNOWS_YOU_LOOK_FOR, KNOWS_YOU_MIN_VISIBLE_MS, MIND_NOTHING_NEW, NPC_TALK_BY_ID, openSteps, pointerFor, STORY_ROADS, roadView, rumourFor, whenPhrase, type MindItem } from "@brain/shared";
+import { castMember, KNOWS_YOU_LOOK_FOR, KNOWS_YOU_MIN_VISIBLE_MS, MIND_NOTHING_NEW, NPC_TALK_BY_ID, openSteps, pointerFor, STORY_ROADS, roadView, returningLine, rumourFor, whenPhrase, type MindItem } from "@brain/shared";
 import { getSpaceId } from "../api/http.js";
 import { getNpcMind, reportNpcSeen } from "../api/npcs.js";
 import { useDialogA11y } from "../hooks/useDialogA11y.js";
@@ -41,9 +41,9 @@ export default function NpcTalk({ npc, world, meetings, onClose, startMinimized 
       setNews([...mind.witnessed, ...mind.passedOn].sort((x, y) => (x.at < y.at ? 1 : x.at > y.at ? -1 : 0)));
       // Greeted as known: this device has no meetings with them, but the server knows you met on an earlier day.
       const today = new Date().toISOString().slice(0, 10);
-      const known = mind.knowsYou.some((k) => k.kind === "met" && k.key < today);
-      const line = NPC_TALK_BY_ID.get(npc)?.returning;
-      if (known && line && meetings <= 1 && !spoke.current) setSaid(line);
+      const knownDays = new Set(mind.knowsYou.filter((k) => k.kind === "met" && k.key < today).map((k) => k.key)).size;
+      const talk = NPC_TALK_BY_ID.get(npc);
+      if (knownDays > 0 && talk && meetings <= 1 && !spoke.current) setSaid(returningLine(talk, knownDays));
     });
     return () => {
       live = false;

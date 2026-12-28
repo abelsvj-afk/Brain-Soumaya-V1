@@ -40,9 +40,10 @@ export interface NpcTalk {
   farewell: string;
   /**
    * Their opening line when they know you from an earlier day but this device has no meetings recorded (npc-mind A2,
-   * "greeted as known"). Written by Claude in each person's voice; approved by the owner 2026-12-28 (A2 spec E3).
+   * "greeted as known"). Written by Claude in each person's voice; approved by the owner 2026-12-28 (A2 spec E3); widened to rotating variants
+   * at the owner's ask, some in plain character and some playfully exaggerated. Pick one with `returningLine`.
    */
-  returning: string;
+  returning: readonly string[];
 }
 
 export const NPC_TALK: readonly NpcTalk[] = [
@@ -65,7 +66,7 @@ export const NPC_TALK: readonly NpcTalk[] = [
     ],
     allFound: "You have been where I would have sent you. Then you know more of the doors than I tell people.",
     farewell: "Mind the doors.",
-    returning: "You came back through. Most people only think they will.",
+    returning: ["You came back through. Most people only think they will.", "You again. The road keeps bringing you round, I see.", "Back already? I have crossed half the sky since you left. Well, a corner of it.", "You came back. Good. I had started telling the road about you."],
   },
   {
     npc: "cantor",
@@ -85,7 +86,7 @@ export const NPC_TALK: readonly NpcTalk[] = [
     ],
     allFound: "You have heard where the hymn catches. Then you know what we hold, though not why.",
     farewell: "Go gently.",
-    returning: "You again. I kept your place in the hymn.",
+    returning: ["You again. I kept your place in the hymn.", "Welcome back. Stand where you stood before; the echo remembers you.", "You came back. The choir held a note for you. A long one. A very long one."],
   },
   {
     npc: "broker",
@@ -105,7 +106,7 @@ export const NPC_TALK: readonly NpcTalk[] = [
     ],
     allFound: "You have read what is not in the Book. I will not charge you for that.",
     farewell: "Come back with your accounts in order.",
-    returning: "Back again. I remember a face that pays attention.",
+    returning: ["Back again. I remember a face that pays attention.", "You again. I opened a page for you. Nothing owed. Yet.", "Back! I would have bet on it, and I never bet on what I cannot collect."],
   },
   {
     npc: "dissenter",
@@ -124,7 +125,7 @@ export const NPC_TALK: readonly NpcTalk[] = [
     ],
     allFound: "You have looked where I looked. We will disagree about what it means. That is the best news I have had all week.",
     farewell: "Do not take my word for it.",
-    returning: "You came back. Good. I still disagree with you.",
+    returning: ["You came back. Good. I still disagree with you.", "You again. Do not agree with me too quickly this time.", "Back! I have thought of nine fresh objections since you left. Sit down."],
   },
   {
     npc: "surveyor",
@@ -143,7 +144,7 @@ export const NPC_TALK: readonly NpcTalk[] = [
     ],
     allFound: "You have seen what I could not make fit. Good. Then it is not only me.",
     farewell: "Measure twice.",
-    returning: "You again. I had you marked down as coming back.",
+    returning: ["You again. I had you marked down as coming back.", "Back. I measured how far you went. It was shorter than you think.", "You returned. I tied a knot for it. A small one. Do not make it a habit."],
   },
   {
     npc: "archivist",
@@ -163,7 +164,7 @@ export const NPC_TALK: readonly NpcTalk[] = [
     ],
     allFound: "You have found what I could only shelve round. Thank you. It was heavy to carry alone.",
     farewell: "Soft steps.",
-    returning: "You have been here before. I shelved you under return.",
+    returning: ["You have been here before. I shelved you under return.", "You came back. Quietly, please. The shelves are listening.", "Back again. Your first visit is filed. Your second needs a whole new shelf."],
   },
   {
     npc: "keeper",
@@ -181,7 +182,7 @@ export const NPC_TALK: readonly NpcTalk[] = [
     ],
     allFound: "You have stood under the bough. Then you have seen what I have, and you are not the only one now.",
     farewell: "Go slowly. Things grow where you are patient.",
-    returning: "Back again. The garden noticed before I did.",
+    returning: ["Back again. The garden noticed before I did.", "You came back. Something you walked past last time has grown.", "Welcome back. The weeds missed you most of all. They told me so."],
   },
   {
     npc: "hesk",
@@ -201,7 +202,7 @@ export const NPC_TALK: readonly NpcTalk[] = [
     ],
     allFound: "You have seen what I keep. Say nothing of it. Thank you.",
     farewell: "Keep your trail clean.",
-    returning: "You were here before. I remember who passes my post.",
+    returning: ["You were here before. I remember who passes my post.", "Back. I logged you going out. I will log you coming in.", "You again. State your business. Same as last time? Good. Pass."],
   },
   {
     npc: "tamsin",
@@ -221,7 +222,7 @@ export const NPC_TALK: readonly NpcTalk[] = [
     ],
     allFound: "You have sat where I sit. Then you know why I do not hurry.",
     farewell: "Mind the soup.",
-    returning: "You came back. The soup is still on, if you want it.",
+    returning: ["You came back. The soup is still on, if you want it.", "There you are. Sit, sit. You look like you walked across a whole world.", "You came back! I made far too much soup, as if I knew."],
   },
   {
     npc: "ossian",
@@ -240,7 +241,7 @@ export const NPC_TALK: readonly NpcTalk[] = [
     ],
     allFound: "You have found where I told it wrong. I owe you nothing, and I will tell you anyway.",
     farewell: "Mind the loose word.",
-    returning: "You again! I told everyone about you. Most of it was true.",
+    returning: ["You again! I told everyone about you. Most of it was true.", "You are back! Since you left I wrestled a comet. It let me win.", "My oldest friend! We go back years. Or days. It felt like years.", "Back! They are already singing songs about your last visit. I wrote them."],
   },
   {
     npc: "ilsabet",
@@ -260,7 +261,7 @@ export const NPC_TALK: readonly NpcTalk[] = [
     ],
     allFound: "You have stood where I cannot. Thank you. I will draw it in pencil first.",
     farewell: "Pencil first.",
-    returning: "You are back. I had already drawn you in, in pencil.",
+    returning: ["You are back. I had already drawn you in, in pencil.", "You came back. Now I can ink you in.", "Back again. You have been on my map the whole time. A small dot, very patient."],
   },
   {
     npc: "pell",
@@ -279,7 +280,7 @@ export const NPC_TALK: readonly NpcTalk[] = [
     ],
     allFound: "You have been where my light lands. Then we have almost met.",
     farewell: "See you yesterday.",
-    returning: "You came back. I saw you yesterday, I think. Or tomorrow.",
+    returning: ["You came back. I saw you yesterday, I think. Or tomorrow.", "Oh, you. I was just where you were. Or you were where I will be.", "Back again? I am always a day behind. You have caught up with me."],
   },
   {
     npc: "wim",
@@ -298,7 +299,7 @@ export const NPC_TALK: readonly NpcTalk[] = [
     ],
     allFound: "You have stood where I count. Please do not tell me what you found. I would have to know.",
     farewell: "Mind the berths.",
-    returning: "Oh! You again. I wrote you down last time. Somewhere.",
+    returning: ["Oh! You again. I wrote you down last time. Somewhere.", "You are back! Wait, do not move, I have a form for this. I had a form.", "Again! Hello! I filed your first visit under Visits. Then I lost Visits."],
   },
 ];
 
@@ -341,3 +342,9 @@ export const NPC_VOICE_ROLE: Readonly<Record<string, string>> = {
   pell: "pell",
   wim: "wim",
 };
+
+/** The returning greeting for the nth earlier day they've known you: a new day, a new line, the same line all day. */
+export function returningLine(talk: NpcTalk, knownDays: number): string {
+  const n = talk.returning.length;
+  return talk.returning[((Math.max(1, Math.floor(knownDays)) - 1) % n + n) % n] ?? talk.returning[0]!;
+}
