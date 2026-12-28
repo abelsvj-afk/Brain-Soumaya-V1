@@ -202,6 +202,8 @@ describe("sendPushToSpace", () => {
   let handle: DbHandle;
   beforeEach(() => {
     handle = createDb(":memory:");
+    mockSendNotification.mockClear();
+    mockSetVapidDetails.mockClear();
     new PushSubscriptionsRepo(handle, "s1").upsert({ endpoint: "https://push.example.com/a", p256dh: "pkA", auth: "aA" });
     new PushSubscriptionsRepo(handle, "s1").upsert({ endpoint: "https://push.example.com/b", p256dh: "pkB", auth: "aB" });
     new PushSubscriptionsRepo(handle, "s2").upsert({ endpoint: "https://push.example.com/other", p256dh: "pkO", auth: "aO" });
@@ -248,6 +250,38 @@ describe("sendPushToSpace", () => {
     const res2 = await sendPushToSpace(handle, "s1", { title: "t", body: "b" }, { config: CONFIG, sender: sender404 });
     expect(res2.pruned).toBe(1);
     expect(new PushSubscriptionsRepo(handle, "s1").listForSpace()).toHaveLength(0);
+  });
+
+  it("does not globally delete an endpoint another space claims during a failed send", async () => {
+    const sender = vi.fn(async (target: { endpoint: string }) => {
+      new PushSubscriptionsRepo(handle, "s2").upsert({
+        endpoint: target.endpoint,
+        p256dh: "new-key",
+        auth: "new-auth",
+      });
+      throw Object.assign(new Error("gone"), { statusCode: 410 });
+    });
+    const res = await sendPushToSpace(handle, "s1", { title: "t", body: "b" }, { config: CONFIG, sender });
+    expect(res.pruned).toBe(2);
+    const s2Endpoints = new PushSubscriptionsRepo(handle, "s2").listForSpace().map((row) => row.endpoint).sort();
+    expect(s2Endpoints).toEqual([
+      "https://push.example.com/a",
+      "https://push.example.com/b",
+      "https://push.example.com/other",
+    ]);
+  });
+
+  it("refuses private-IP endpoints before invoking the web-push transport", async () => {
+    handle.sqlite
+      .prepare(`INSERT INTO push_subscriptions (space_id, endpoint, p256dh, auth) VALUES ('s1', 'https://127.0.0.1/internal', 'pk', 'au')`)
+      .run();
+    mockSendNotification.mockClear();
+    mockSetVapidDetails.mockClear();
+
+    const res = await sendPushToSpace(handle, "s1", { title: "t", body: "b" }, { config: CONFIG });
+    expect(res).toEqual({ skipped: false, sent: 0, pruned: 0, failed: 1 });
+    expect(mockSendNotification).not.toHaveBeenCalled();
+    expect(mockSetVapidDetails).not.toHaveBeenCalled();
   });
 
   it("never throws even when every send fails without a status code", async () => {
@@ -360,6 +394,8 @@ describe("push routes", () => {
   it("rejects malformed subscribe bodies with 400", async () => {
     setVapidEnv();
     expect((await req("POST", "/api/push/subscribe", { endpoint: "not-a-url", keys: { p256dh: "x", auth: "y" } })).status).toBe(400);
+    expect((await req("POST", "/api/push/subscribe", { ...goodSub, endpoint: "http://push.example.com/x" })).status).toBe(400);
+    expect((await req("POST", "/api/push/subscribe", { ...goodSub, endpoint: "https://127.0.0.1/x" })).status).toBe(400);
     expect((await req("POST", "/api/push/subscribe", { endpoint: "https://push.example.com/x" })).status).toBe(400);
     expect((await req("POST", "/api/push/subscribe", { endpoint: "https://push.example.com/x", keys: { p256dh: "", auth: "y" } })).status).toBe(400);
     expect(new PushSubscriptionsRepo(ctx.handle, spaceId).listForSpace()).toHaveLength(0);
