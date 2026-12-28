@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { AppContext } from "../../context.js";
 import { spaceOf } from "../middleware.js";
 import { getVapidConfig } from "../../push/service.js";
+import { validatePushEndpointUrl } from "../../push/endpoint.js";
 import { PushSubscriptionsRepo } from "../../repositories/pushSubscriptions.repo.js";
 
 /**
@@ -54,9 +55,9 @@ export function pushRoutes(ctx: AppContext): Router {
     }
     const { endpoint, keys, userAgent } = parsed.data;
     try {
-      new URL(endpoint);
+      validatePushEndpointUrl(endpoint);
     } catch {
-      res.status(400).json({ error: "endpoint must be a valid URL" });
+      res.status(400).json({ error: "endpoint must be a public HTTPS URL on port 443" });
       return;
     }
     const repo = new PushSubscriptionsRepo(ctx.handle, spaceOf(res));
