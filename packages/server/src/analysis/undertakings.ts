@@ -61,7 +61,12 @@ const TEMPLATES: {
         .prepare(
           `SELECT COUNT(*) AS c FROM nodes n
            WHERE n.space_id = ? AND n.deleted_at IS NULL AND (n.kind IS NULL OR n.kind NOT IN ('action','moc','belief'))
-             AND NOT EXISTS (SELECT 1 FROM edges e WHERE e.space_id = n.space_id AND (e.source = n.id OR e.target = n.id))`,
+             AND NOT EXISTS (
+               SELECT 1 FROM edges e
+               JOIN nodes other ON other.id = CASE WHEN e.source = n.id THEN e.target ELSE e.source END
+                 AND other.space_id = e.space_id AND other.deleted_at IS NULL AND other.superseded_at IS NULL
+               WHERE e.space_id = n.space_id AND (e.source = n.id OR e.target = n.id)
+             )`,
         )
         .get(spaceId) as { c: number }).c;
       return { count: Math.min(10, c) };
@@ -173,7 +178,12 @@ function pickArcTarget(ctx: AppContext, spaceId: string, kind: Undertaking["kind
     const r = s
       .prepare(
         `SELECT n.id FROM nodes n WHERE n.space_id = ? AND n.deleted_at IS NULL AND (n.kind IS NULL OR n.kind NOT IN ('action','moc','belief'))
-           AND NOT EXISTS (SELECT 1 FROM edges e WHERE e.space_id = n.space_id AND (e.source = n.id OR e.target = n.id)) LIMIT 1`,
+           AND NOT EXISTS (
+               SELECT 1 FROM edges e
+               JOIN nodes other ON other.id = CASE WHEN e.source = n.id THEN e.target ELSE e.source END
+                 AND other.space_id = e.space_id AND other.deleted_at IS NULL AND other.superseded_at IS NULL
+               WHERE e.space_id = n.space_id AND (e.source = n.id OR e.target = n.id)
+             ) LIMIT 1`,
       )
       .get(spaceId) as { id: number } | undefined;
     return r?.id ?? null;
