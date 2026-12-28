@@ -4,7 +4,7 @@
  */
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { WORLD_COORDS, durationWords, scoutPhase, type ScoutTrip, type ScoutView } from "@brain/shared";
-import { recallScout, sendScout, setScoutStopped } from "../api/scout.js";
+import { recallScout, dismissScoutFind, sendScout, setScoutStopped } from "../api/scout.js";
 import { useDialogA11y } from "../hooks/useDialogA11y.js";
 import { WORLD_NODE_COLORS } from "../lib/worldMap.js";
 import { scoutWords } from "../lib/scoutWords.js";
@@ -119,16 +119,23 @@ function Chart({ view, nowMs }: { view: ScoutView; nowMs: number }) {
         );
       })}
       {me && dest && p && p.phase !== "there" &&
-        Array.from({ length: 16 }, (_, i) => {
-          const at = p.at + behind * (i + 1) * 0.018;
+        Array.from({ length: 16 + view.reading * 6 }, (_, i) => {
+          const at = p.at + behind * (i + 1) * (view.reading ? 0.014 : 0.018);
           if (at < 0 || at > 1) return null;
           const q = along(home, dest, at);
-          return <circle key={i} className="scout-trail" style={{ animationDelay: `${i * 0.09}s` }} cx={q.x} cy={q.y} r={unit * (5 - i * 0.25)} opacity={0.75 - i * 0.045} />;
+          const fade = 1 - i / (16 + view.reading * 6);
+          // From the second stage the trail braids across her path.
+          const weave = view.reading >= 2 ? Math.sin(i * 0.9) * unit * 7 * (i % 2 ? 1 : -1) : 0;
+          return <circle key={i} className="scout-trail" style={{ animationDelay: `${i * 0.09}s` }} cx={q.x + weave} cy={q.y - weave} r={unit * (1 + 4 * fade)} opacity={0.75 * fade} />;
         })}
       {me && (
         <g className={p?.phase === "there" ? "scout-me orbiting" : "scout-me"} style={{ transformOrigin: `${me.x}px ${me.y}px` }}>
           <g transform={p?.phase === "there" ? `translate(${unit * 22} 0)` : undefined}>
             <circle className="scout-ping" cx={me.x} cy={me.y} r={unit * 14} strokeWidth={unit * 1.5} />
+            {Array.from({ length: view.reading }, (_, i) => {
+              const a = (Math.PI * 2 * i) / view.reading - Math.PI / 2;
+              return <rect key={i} className="scout-facet" x={me.x + Math.cos(a) * unit * 19 - unit * 3} y={me.y + Math.sin(a) * unit * 19 - unit * 3} width={unit * 6} height={unit * 6} />;
+            })}
             <path d={`M ${me.x} ${me.y - unit * 9} l ${unit * 8} ${unit * 9} l ${-unit * 8} ${unit * 9} l ${-unit * 8} ${-unit * 9} Z`} fill="#fff" stroke="#ffe9a8" strokeWidth={unit * 2} />
           </g>
         </g>
@@ -180,6 +187,13 @@ function Sightings({ lines }: { lines: string[] }) {
     </ul>
   );
 }
+
+const FIND_NAMES = {
+  rubbing: "A rubbing",
+  memory: "Something of yours",
+  plot: "A plot going cold",
+  journey: "A Journey slowing",
+} as const;
 
 const tripLine = (t: ScoutTrip): string =>
   `${when(t.departedAt)} · ${t.destinationName}${t.reached ? "" : ` (turned back ${Math.round(t.progress * 100)}% of the way)`}`;
@@ -316,6 +330,26 @@ export default function ScoutScreen({
             <div className="scout-card">
               <strong>What she is seeing</strong>
               {t.saw.length > 0 ? <Sightings lines={t.saw} /> : <span>Nothing yet. She records once she arrives.</span>}
+            </div>
+          )}
+          {view.finds.length > 0 && (
+            <div className="scout-card">
+              <strong>
+                What she brought back <span aria-hidden="true">{"◇".repeat(view.reading)}</span>
+              </strong>
+              {view.reading >= 2 && <span>She reads deeper now.</span>}
+              <ul className="scout-finds">
+                {view.finds.map((f) => (
+                  <li key={f.tripId}>
+                    <b>{FIND_NAMES[f.kind]}</b>
+                    <q>{f.line}</q>
+                    <span>{[f.why, f.layer, f.belongs].filter(Boolean).join(" ")}</span>
+                    <button type="button" onClick={() => void dismissScoutFind(f.tripId).then((v) => v && onView(v))}>
+                      Not this one
+                    </button>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
           {view.together.length > 0 && (

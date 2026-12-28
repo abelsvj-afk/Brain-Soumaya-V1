@@ -8667,6 +8667,9 @@ body.in-transit .perf-suggest { display: none; }
 .scout-star { fill: #cfe0ff; opacity: 0.35; animation: scout-pulse 3.2s ease-in-out infinite; }
 .scout-route { fill: none; stroke: #5261b0; }
 .scout-trail { fill: #ffe9a8; animation: scout-flicker 1.4s ease-in-out infinite; }
+.scout-facet { fill: none; stroke: #ffe9a8; stroke-width: 1.5px; vector-effect: non-scaling-stroke; transform-box: fill-box; transform-origin: center; transform: rotate(45deg); }
+.scout-finds { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; width: 100%; }
+.scout-finds li { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .scout-ping { fill: none; stroke: #ffe9a8; transform-box: fill-box; transform-origin: center; animation: scout-ping 1.8s ease-out infinite; }
 .scout-watched { transform-box: fill-box; transform-origin: center; animation: scout-breathe 2.4s ease-in-out infinite; }
 .scout-me.orbiting { animation: scout-orbit 9s linear infinite; }
