@@ -183,8 +183,11 @@ export const orphanTool: Tool = {
     if (!row) return { ok: false, summary: `orphan ${nodeId} gone` };
     // Re-check it's still an orphan (a link may have formed since detect()).
     const linked = tc.ctx.handle.sqlite
-      .prepare(`SELECT 1 FROM edges WHERE space_id = ? AND (source = ? OR target = ?)`)
-      .get(tc.spaceId, nodeId, nodeId);
+      .prepare(`SELECT 1 FROM edges e
+       JOIN nodes other ON other.id = CASE WHEN e.source = ? THEN e.target ELSE e.source END
+         AND other.space_id = e.space_id AND other.deleted_at IS NULL AND other.superseded_at IS NULL
+       WHERE e.space_id = ? AND (e.source = ? OR e.target = ?)`)
+      .get(nodeId, tc.spaceId, nodeId, nodeId);
     if (linked) return { ok: false, summary: `"${row.label}" got linked; skipping` };
 
     const ageDays = Math.max(0, Math.floor((tc.now - toMs(row.created_at)) / 86_400_000));
