@@ -184,8 +184,11 @@
  * v14 `scout_state`, v15 `scout_trips` (Soumaya's scout): 161 named, 160 included. v13 is unused (it was held for
  * `world_events`, which renumbered to v17 when `npc_knows_you` landed first; owner ruling 2026-12-28).
  * v16 `npc_knows_you` (NPC mind, what an NPC knows about this brain): 162 named, 161 included.
- * v17 `scout_log` (what she witnessed): 163 named, 162 included. `world_events` takes the next free number (18):
- * a version added below one already shipped would make restore refuse older backups.
+ * v17 is `world_events` (owner ruling 2026-12-28), on its own branch.
+ * v18 `scout_log` (what she witnessed): 163 named, 162 included. MERGE ORDER: `world_events` (v17) must ship
+ * before this does. A version added below one already shipped would make restore refuse older backups
+ * (`countIncludedTables` only skips a table whose added-in version is above the backup's). If this has to ship
+ * first, `world_events` takes 19 instead.
  *
  * Totals at v12 (with `space_progress`): 159 named tables, 158 included, 2 MUST-BE-NONEMPTY,
  * 156 MAY-BE-EMPTY, 1 excluded.
@@ -220,14 +223,14 @@
  */
 export type BackupTableClass = "must-be-nonempty" | "may-be-empty" | "excluded";
 
-// 13 is unused (never shipped). The Worlds event history (`world_events`) takes the next free number.
-export const BACKUP_INVENTORY_VERSION = 17;
+// 13 is unused (never shipped). The Worlds event history (`world_events`) takes 17; `scout_log` 18.
+export const BACKUP_INVENTORY_VERSION = 18;
 
 /**
  * The inventory version each table first appeared in, for tables added since restore began honouring it. A backup made
  * before then cannot contain the table, and must still restore; the app creates it empty at the next start.
  */
-export const TABLE_ADDED_IN: Readonly<Record<string, number>> = { space_progress: 12, telegram_link_attempts: 12, scout_state: 14, scout_trips: 15, npc_knows_you: 16, scout_log: 17 };
+export const TABLE_ADDED_IN: Readonly<Record<string, number>> = { space_progress: 12, telegram_link_attempts: 12, scout_state: 14, scout_trips: 15, npc_knows_you: 16, scout_log: 18 };
 
 export const BACKUP_TABLE_INVENTORY: Readonly<Record<string, BackupTableClass>> = {
   // ── Sources & content ──────────────────────────────────────────────
