@@ -435,7 +435,7 @@ function selectJobInner(ctx: AppContext, spaceId: string): AgentJob | null {
        WHERE n.space_id = ? AND n.deleted_at IS NULL AND n.emotional_weight IS NOT NULL
          AND ABS(n.emotional_weight - c.cluster_avg) > 0.4 LIMIT 1`,
     )
-    .get(spaceId) as { id: number } | undefined;
+    .get(spaceId, spaceId, spaceId) as { id: number } | undefined;
   if (erraticNode) {
     return mkJob(ctx, spaceId, "harmonization", [erraticNode.id], "Harmonizing emotional resonance across memory cluster.");
   }
