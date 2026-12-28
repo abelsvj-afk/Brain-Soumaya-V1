@@ -1,7 +1,8 @@
 /**
  * Her knacks. Reading strata (Deep Past): a rubbing from a story not yet found,
  * or one of the user's memories worth revisiting. Tending (Growing Place): she
- * points at a plot going cold, or later a Journey slowing; the user does the tending. Spec: docs/specs/soumaya-scout-travel-witness-2026-12-28.md.
+ * points at a plot going cold, or later a Journey slowing; the user does the tending.
+ * Research (Quiet): a note linking two things with a reason the user can check. Spec: docs/specs/soumaya-scout-travel-witness-2026-12-28.md.
  *
  * She writes only scout_finds: no Book find, memory or review schedule changes.
  * A memory is stored as its id alone and re-checked against the floors on every
@@ -21,7 +22,7 @@ const iso = (ms: number): string => new Date(ms).toISOString();
 
 interface FindRow {
   trip_id: string;
-  kind: "rubbing" | "memory" | "plot" | "journey";
+  kind: "rubbing" | "memory" | "plot" | "journey" | "note";
   ref: string;
   why: string;
   found_at: string;
@@ -203,6 +204,61 @@ export function tendPlots(h: DbHandle, spaceId: string, tripId: string, world: s
     .run(spaceId, tripId, next.kind, next.ref, next.why, iso(nowMs));
 }
 
+/** Words too common to make a link worth showing. */
+const PLAIN = new Set(
+  "about after again against along always among around because been before being between both could every first from have into itself just like made make many more most much never nothing only other over same should some something still such than that their them then there these they thing this those through under until very well were what when where which while will with without would your".split(" "),
+);
+const words = (text: string): Set<string> => new Set((text.toLowerCase().match(/[a-z]{4,}/g) ?? []).filter((w) => !PLAIN.has(w)));
+
+/** A found story and a memory of the user's that share a word; nothing is matched off the server. */
+function bookLink(h: DbHandle, spaceId: string, nowMs: number, used: Set<string>): { ref: string; why: string } | null {
+  const found = (h.sqlite.prepare(`SELECT entry_id FROM story_finds WHERE space_id = ? ORDER BY found_at DESC, entry_id`).all(spaceId) as { entry_id: string }[])
+    .map((r) => STORY_ENTRY_BY_ID.get(r.entry_id))
+    .filter((e) => e !== undefined && !e.retired);
+  if (found.length === 0) return null;
+  const memories = h.sqlite
+    .prepare(`SELECT id, label, content FROM nodes WHERE ${LIVE} ORDER BY created_at DESC, id DESC LIMIT 200`)
+    .all({ space: spaceId, now: iso(nowMs) }) as { id: number; label: string; content: string }[];
+  for (const entry of found) {
+    const theirs = words(entry!.text?.plain ?? "");
+    for (const m of memories) {
+      const ref = `${entry!.id}|${m.id}`;
+      if (used.has(ref)) continue;
+      // Longest shared word first: the more particular, the better the reason.
+      const shared = [...words(`${m.label} ${m.content}`)].filter((w) => theirs.has(w)).sort((a, b) => b.length - a.length || a.localeCompare(b))[0];
+      if (shared) return { ref, why: `I think these belong together: both mention “${shared}”.` };
+    }
+  }
+  return null;
+}
+
+/** Two of her own sightings of one character, from different days. */
+function sightingLink(h: DbHandle, spaceId: string, used: Set<string>): { ref: string; why: string } | null {
+  const pairs = h.sqlite
+    .prepare(
+      `SELECT a.npc_id AS npc, a.line AS first, b.line AS later FROM scout_log a JOIN scout_log b
+         ON b.space_id = a.space_id AND b.npc_id = a.npc_id AND substr(b.seen_at, 1, 10) > substr(a.seen_at, 1, 10) AND b.line <> a.line
+       WHERE a.space_id = ? AND a.npc_id <> '' AND a.npc_id NOT LIKE 'meeting|%' ORDER BY b.seen_at DESC, a.seen_at LIMIT 50`,
+    )
+    .all(spaceId) as { npc: string; first: string; later: string }[];
+  const next = pairs.find((p) => !used.has(`seen|${p.first} ${p.later}`));
+  return next ? { ref: `seen|${next.first} ${next.later}`, why: "Two things I saw on different days." } : null;
+}
+
+/** One note at most waits for the user: a new one replaces the last. */
+export function research(h: DbHandle, spaceId: string, tripId: string, world: string, nowMs: number): void {
+  if (world !== "quiet-archive") return;
+  if (h.sqlite.prepare(`SELECT 1 FROM scout_finds WHERE space_id = ? AND trip_id = ?`).get(spaceId, tripId)) return;
+  const used = new Set(rows(h, spaceId).filter((f) => f.kind === "note").map((f) => f.ref));
+  const practised = stageFor(h, spaceId, "quiet-archive", ["note"]) >= 2;
+  const note = (practised ? sightingLink(h, spaceId, used) : null) ?? bookLink(h, spaceId, nowMs, used) ?? sightingLink(h, spaceId, used);
+  if (!note) return;
+  h.sqlite.prepare(`UPDATE scout_finds SET dismissed = 1 WHERE space_id = ? AND kind = 'note'`).run(spaceId);
+  h.sqlite
+    .prepare(`INSERT OR IGNORE INTO scout_finds (space_id, trip_id, kind, ref, why, found_at) VALUES (?, ?, 'note', ?, ?, ?)`)
+    .run(spaceId, tripId, note.ref, note.why, iso(nowMs));
+}
+
 /** What she has brought back and the user has not waved off, newest first. */
 export function knackFinds(h: DbHandle, spaceId: string, nowMs: number): KnackFind[] {
   const stage = readingStage(h, spaceId);
@@ -213,6 +269,19 @@ export function knackFinds(h: DbHandle, spaceId: string, nowMs: number): KnackFi
   const out: KnackFind[] = [];
   for (const f of all) {
     const base = { tripId: f.trip_id, kind: f.kind, why: f.why, foundAt: f.found_at };
+    if (f.kind === "note") {
+      if (f.ref.startsWith("seen|")) {
+        out.push({ ...base, line: f.ref.slice(5) });
+        continue;
+      }
+      const [entryId, nodeId] = f.ref.split("|");
+      const title = STORY_ENTRY_BY_ID.get(entryId!)?.title;
+      const node = h.sqlite
+        .prepare(`SELECT id, label FROM nodes WHERE ${LIVE} AND id = @id`)
+        .get({ space: spaceId, now: iso(nowMs), id: Number(nodeId) }) as { id: number; label: string } | undefined;
+      if (title && node) out.push({ ...base, line: `${title} · ${node.label}`, nodeId: node.id });
+      continue;
+    }
     if (f.kind === "journey") {
       const journey = h.sqlite.prepare(`SELECT title FROM journeys WHERE space_id = ? AND id = ? AND status = 'active'`).get(spaceId, Number(f.ref)) as { title: string } | undefined;
       if (journey) out.push({ ...base, line: journey.title });
