@@ -266,3 +266,20 @@ Decided: she **spots and points**, you do the tending; a stalled Journey comes u
 - She never tends, writes to a memory or Journey, or sends a notification. Revisiting stays your act.
 - She reads only on the server; nothing from a memory goes to the AI (the manner around a line carries no information).
 - Checks: a visit by her changes no memory, review schedule or Journey.
+
+### Research (fourth knack, planned 2026-12-28)
+
+Decided: **a hybrid** — her own log and your Book first, with links to your memories; findings arrive **both** as a note
+waiting on a desk in Quiet and as an answer when you ask.
+
+- A finding always starts from something she gathered or you found in the Book. A memory is added only as a link to it,
+  never as the subject.
+- A memory link is shown only with a stated reason you can check ("both mention a door"), labelled as what she thinks.
+  No honest reason, no link. Forgotten memories are never used.
+- Matching runs on the server; no memory text goes to the AI. No web.
+- At most one new note on the desk; no notification, badge or count. Unread notes are replaced, not piled up.
+- A finding never states a clue answer and changes nothing in the Book, the brain or a Journey.
+- As it grows: links two of her own observations; then reaches further back; later crosses two worlds.
+
+**All four knacks are now planned.** Build order: King's event layer → scout travel → witnessing → Reading strata →
+Errands → Tending → Research.
