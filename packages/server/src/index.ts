@@ -38,6 +38,7 @@ import { startBackupScheduler } from "./backup/scheduler.js";
 import { resolveBackupDir } from "./backup/runner.js";
 import { snapshotBeforeUpgrade } from "./backup/predeploy.js";
 import { notifyIfBackupsStopped } from "./backup/watch.js";
+import { tickScout } from "./soumaya/scout.js";
 import { ownerSpaceIds } from "./auth/owner.js";
 import { spaceTimezone, localDay } from "./agent/notify/policy.js";
 
@@ -589,6 +590,20 @@ if (process.env.BACKUP_SCHEDULER !== "off") {
   if (backupScheduler) {
     console.log("[backup] scheduler ON (daily 03:30 America/New_York + catch-up)");
   }
+}
+
+// Soumaya's scout: her own light loop (no model calls). AUTONOMY=off keeps her home.
+if (process.env.AUTONOMY !== "off") {
+  setInterval(() => {
+    const spaces = ctx.handle.sqlite.prepare(`SELECT space_id AS id FROM scout_state`).all() as { id: string }[];
+    for (const { id } of spaces) {
+      try {
+        tickScout(ctx.handle, id);
+      } catch (err) {
+        console.error("[scout] tick failed for one brain:", err);
+      }
+    }
+  }, 5 * 60_000).unref();
 }
 
 // Backup watch: hourly, tell the owner (linked Telegram) when backups stop.

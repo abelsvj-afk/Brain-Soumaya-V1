@@ -62,6 +62,7 @@ import { usePolledCount } from "./hooks/usePolledCount.js";
 import { setVisibleInterval } from "./lib/visibleInterval.js";
 import { LoginScreen } from "./components/LoginScreen.js";
 import { getBackupStatus } from "./api/backup.js";
+import { reportScoutSeen } from "./api/scout.js";
 import { Toasts, pushToast, cleanupNotifications, setToastsPaused, setToastsQuiet, type ToastAction } from "./components/Toasts.js";
 import { PerfHUD } from "./components/PerfHUD.js";
 import { setFocusCalm } from "./graph/motion.js";
@@ -404,6 +405,20 @@ export default function App() {
     return () => {
       alive = false;
     };
+  }, [space]);
+
+  // Tell the server the app is open, so her scout comes home (and say where from).
+  useEffect(() => {
+    if (!space) return;
+    const report = () => {
+      if (document.visibilityState === "hidden") return;
+      void reportScoutSeen().then((r) => {
+        const t = r?.returned;
+        if (t) pushToast(`While you were away she went to ${t.destinationName}. ${t.reason}`, "✦", 10000);
+      });
+    };
+    report();
+    return setVisibleInterval(report, 5 * 60_000);
   }, [space]);
 
   // Fuel tracking for visual pops
