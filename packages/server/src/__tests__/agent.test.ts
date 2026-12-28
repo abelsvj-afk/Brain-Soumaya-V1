@@ -121,6 +121,65 @@ describe("maintenance agent (server-side autonomy core)", () => {
     expect(second!.type).toBe("patrol");
   });
 
+  it("ignores malformed cross-space edges for pruning and harmonization", async () => {
+    const spaceId = "edge-harmonization";
+    const local = Number(
+      handle.sqlite
+        .prepare(`INSERT INTO nodes (space_id, label, type, content, importance, emotional_weight) VALUES (?, 'local', 'daily', 'local', 0.5, -0.8)`)
+        .run(spaceId).lastInsertRowid,
+    );
+    const foreign = Number(
+      handle.sqlite
+        .prepare(`INSERT INTO nodes (space_id, label, type, content, importance, emotional_weight) VALUES ('foreign-space', 'foreign', 'daily', 'foreign', 0.5, 0.8)`)
+        .run().lastInsertRowid,
+    );
+    handle.sqlite
+      .prepare(`INSERT INTO edges (space_id, source, target, relationship, weight) VALUES (?, ?, ?, 'relates_to', 1)`)
+      .run(spaceId, local, foreign);
+    handle.sqlite
+      .prepare(`INSERT INTO daily_logs (space_id, content, date) VALUES (?, 'seed', '2000-01-01')`)
+      .run(spaceId);
+
+    const job = await selectJob(ctx, spaceId);
+    expect(job).not.toBeNull();
+    expect(job!.type).not.toBe("harmonization");
+    expect(job!.type).not.toBe("pruning");
+  });
+
+  it("does not count foreign endpoints toward sector-vibe or calibration degree", async () => {
+    const seedSpace = (spaceId: string, research: boolean) => {
+      const local = Number(
+        handle.sqlite
+          .prepare(`INSERT INTO nodes (space_id, label, type, content, importance, emotional_weight) VALUES (?, 'local', 'daily', 'local', 0.3, 0)`)
+          .run(spaceId).lastInsertRowid,
+      );
+      for (let i = 0; i < 6; i++) {
+        const foreign = Number(
+          handle.sqlite
+            .prepare(`INSERT INTO nodes (space_id, label, type, content, importance, emotional_weight) VALUES (?, ?, 'daily', ?, 0.5, 0)`)
+            .run(`foreign-${spaceId}`, `foreign-${i}`, `foreign-${i}`).lastInsertRowid,
+        );
+        handle.sqlite
+          .prepare(`INSERT INTO edges (space_id, source, target, relationship, weight) VALUES (?, ?, ?, 'relates_to', 1)`)
+          .run(spaceId, local, foreign);
+      }
+      handle.sqlite
+        .prepare(`INSERT INTO daily_logs (space_id, content, date) VALUES (?, 'seed', '2000-01-01')`)
+        .run(spaceId);
+      if (research) {
+        setResearchEnabled(ctx, spaceId, true);
+        new EconomyRepo(handle, spaceId).get();
+      }
+    };
+
+    seedSpace("edge-calibration", false);
+    seedSpace("edge-sector", true);
+    const calibration = await selectJob(ctx, "edge-calibration");
+    const sector = await selectJob(ctx, "edge-sector");
+    expect(calibration?.type).not.toBe("calibration");
+    expect(sector?.type).not.toBe("sector_vibe");
+  });
+
   it("attaches an explainable rationale to every job and persists it to the log", async () => {
     const a = (await ingest(handle, { embeddings: ctx.embeddings, llm: ctx.llm }, "rationale alpha")).nodes[0]!.id;
 
