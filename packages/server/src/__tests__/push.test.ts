@@ -269,15 +269,15 @@ describe("sendPushToSpace", () => {
 
   it("does not globally delete an endpoint another space claims during a failed send", async () => {
     const sender = vi.fn(async (target: { endpoint: string }) => {
-      new PushSubscriptionsRepo(handle, "s2").upsert({
-        endpoint: target.endpoint,
-        p256dh: "new-key",
-        auth: "new-auth",
-      });
+      // Simulate a concurrent trusted ownership move / legacy writer after
+      // listForSpace() read the row but before the 410 response is handled.
+      handle.sqlite
+        .prepare(`UPDATE push_subscriptions SET space_id = 's2', p256dh = 'new-key', auth = 'new-auth' WHERE endpoint = ?`)
+        .run(target.endpoint);
       throw Object.assign(new Error("gone"), { statusCode: 410 });
     });
     const res = await sendPushToSpace(handle, "s1", { title: "t", body: "b" }, { config: CONFIG, sender });
-    expect(res.pruned).toBe(2);
+    expect(res.pruned).toBe(0);
     const s2Endpoints = new PushSubscriptionsRepo(handle, "s2").listForSpace().map((row) => row.endpoint).sort();
     expect(s2Endpoints).toEqual([
       "https://push.example.com/a",
