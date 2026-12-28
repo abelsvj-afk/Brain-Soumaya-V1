@@ -1,4 +1,4 @@
-import type { NpcQuestionKind, NpcState } from "@brain/shared";
+import type { KnowsYouReport, NpcQuestionKind, NpcState } from "@brain/shared";
 import { API, afetch } from "./http.js";
 
 /**
@@ -146,5 +146,21 @@ export async function getNpcScript(): Promise<import("@brain/shared").NpcDayScri
     return d?.script ?? null;
   } catch {
     return null;
+  }
+}
+
+/**
+ * Tell the server you met someone or asked them something (docs/specs/npc-mind-foundation-2026-12-28.md). Ids only.
+ * Fire-and-forget: talk never waits on it and never fails because of it; a repeat is ignored server-side.
+ */
+export function reportNpcSeen(id: string, report: KnowsYouReport): void {
+  try {
+    void afetch(`${API}/npcs/${encodeURIComponent(id)}/seen`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(report),
+    }).catch(() => undefined);
+  } catch {
+    // No network layer at all (an old browser, a test): nothing to record, and talk goes on.
   }
 }

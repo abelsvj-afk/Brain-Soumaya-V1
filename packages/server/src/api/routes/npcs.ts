@@ -1,9 +1,10 @@
 import { Router, type Response } from "express";
 import type { AppContext } from "../../context.js";
-import { NPC_DEFINITIONS, NPC_QUESTION_KINDS, type NpcQuestionKind } from "@brain/shared";
+import { KnowsYouReportSchema, NPC_DEFINITIONS, NPC_QUESTION_KINDS, type NpcQuestionKind } from "@brain/shared";
 import { spaceOf } from "../middleware.js";
 import { askNpc, getNpcState, NpcError, resumeNpc, runNpcTick, stopNpc } from "../../npcs/loop.js";
 import { NpcRepo } from "../../npcs/repo.js";
+import { MindError, npcMind, reportKnowsYou } from "../../npcs/mind.js";
 import { eternityPresence } from "../../npcs/eternityPresence.js";
 import { getDayScript, publicScript } from "../../npcs/dailyScript.js";
 import { createEternityVoice, type EternalVoice } from "../../npcs/eternityVoiceProvider.js";
@@ -58,6 +59,39 @@ export function npcsRoutes(ctx: AppContext): Router {
   // Eternity's presence across the app (phase 2d/2e) — read-only, never a tick.
   r.get("/eternity/presence", (_req, res) => {
     res.json({ presence: eternityPresence(ctx, spaceOf(res)) });
+  });
+
+  // An NPC's mind (docs/specs/npc-mind-foundation-2026-12-28.md): read-only, never a tick. Only this brain's part of
+  // what they know about you is ever returned.
+  r.get("/:id/mind", (req, res) => {
+    try {
+      res.json({ mind: npcMind(ctx.handle, spaceOf(res), String(req.params.id ?? "")) });
+    } catch (e) {
+      if (e instanceof MindError) {
+        res.status(e.httpStatus).json({ error: e.message, code: e.code });
+        return;
+      }
+      throw e;
+    }
+  });
+
+  // The app reports a meeting (talk on screen, page visible, ≥ KNOWS_YOU_MIN_VISIBLE_MS) or an ask. Ids only.
+  r.post("/:id/seen", (req, res) => {
+    const parsed = KnowsYouReportSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Report { kind: 'met' } or { kind: 'asked', key }.", code: "INVALID_REPORT" });
+      return;
+    }
+    try {
+      const recorded = reportKnowsYou(ctx.handle, spaceOf(res), String(req.params.id ?? ""), parsed.data, Date.now());
+      res.json({ recorded });
+    } catch (e) {
+      if (e instanceof MindError) {
+        res.status(e.httpStatus).json({ error: e.message, code: e.code });
+        return;
+      }
+      throw e;
+    }
   });
 
   r.get("/:id", (req, res) => {
