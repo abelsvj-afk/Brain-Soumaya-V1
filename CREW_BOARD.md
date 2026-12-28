@@ -44,7 +44,7 @@ backups stop restoring (proven live, twice).
 | 15 | scout_trips | Claude (scout) | in main |
 | 16 | npc_knows_you | Claude (PR #194) | in main |
 | 17 | scout_log | Claude (scout screen) | in main |
-| 18 | world_events | King (event layer) | claimed, landing |
+| 18 | world_events | King (event layer) | in main (PR #200, 2026-12-28) |
 | 19 | — | — | **next free** |
 
 ## LANES — status
@@ -57,6 +57,12 @@ backups stop restoring (proven live, twice).
     owner's order is "prove and merge it" — crew nudged to finish the
     gate, push, and open the PR with no further stops. King merges on
     the PR landing.
+  - 2026-12-28 ~5:35 AM (King): **LANDED.** PR #200 merged (main
+    982f9db2); King took the finish directly. Gate on the exact tree:
+    typecheck 0, shared 122/122 both timezones, server 3338/3338 both
+    timezones incl. the backup guard, old-window restore checks pass,
+    build clean; the branch changes no web files. A2 (NPC mind) and
+    the scout's "characters meeting" sightings are unblocked.
 - **King — computer view:** DONE, PR #199 merged (main 28b0f23f).
 - **King — pitfall Part A, Batches 4–6:** queued after the event layer.
   Part B (30 rulings) goes to the owner after Part A.
