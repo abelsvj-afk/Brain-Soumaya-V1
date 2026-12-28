@@ -201,3 +201,28 @@ Implemented on `codex/approval-sweep-tenant-fix-2026-12-28`:
 Static diff reviewed. All inspected production EdgesRepo callers use same-space IDs or explicit validation; the only intentionally malformed repository fixture was moved to raw SQL. **No tests, typecheck, or build executed** because there is no executable local clone/runtime available in this session. Do not mark gate-green. Current main is `4f0ea1b029cd8639ef8c6d565387b4b324f19d2f`; its four commits since our branch base modify scout/auth/backup files and do not overlap the seven changed paths. Branch is 11 ahead / 4 behind; no rebase/merge attempted. No PR/merge/deploy/main/Actions/backup change.
 
 Next: scope all remaining edge consumers (multi-hop traversal, guide, persona, maintenance, lore, endpoint cleanup) and then finish push SSRF hardening. Reread board and compare refs before any further update.
+
+
+## 2026-12-28 — Cross-space graph-edge integrity hardening
+
+### Root cause and impact
+The `edges` table's foreign keys prove only that `source` and `target` node IDs exist globally. They do not enforce that both nodes share the edge row's `space_id`. The earlier web-lookup path accepted a model-selected node ID and could therefore persist a malformed row (edge tagged to space A but pointing to a node in space B). Filtering only `edges.space_id` was insufficient: malformed rows could leak foreign labels/content into agent context and person/identity evidence, or contaminate degree, orphan, maintenance, and recommendation calculations.
+
+### Changes on `codex/approval-sweep-tenant-fix-2026-12-28`
+- Added idempotent SQLite BEFORE INSERT and BEFORE UPDATE triggers in `bootstrapSchema()` in `packages/server/src/db/client.ts`. Both require source and target node rows to have `space_id = NEW.space_id`. The trigger runs on every database bootstrap, including existing volumes. No new table, migration version, or backup inventory claim.
+- Strengthened `EdgesRepo.create()` (prior chunk) and now `exists()`, `all()`, `within()`, and paged edge reads to require same-space endpoints.
+- Changed multi-hop traversal API to accept an explicit `spaceId`; recursive CTEs validate both endpoints. Updated chat, memory search, graph service, synthesis, and tests.
+- Added endpoint ownership checks to GraphService degree/insight enrichment, guide link counts, persona degree, lore neighbors, game-session neighbors, entity lookup, prepare-me context, people interaction profiles/summaries, identity evidence, inquiry suggestions, lens linked-to/orphan predicates, cognitive support/degree calculations, idea backers/merge paths, constellation membership, candidate pruning, travel links, entity timelines, chart discovery, brain stats, digest evidence, task-creator lookups, maintenance/research-priority/sector-vibe context, API node neighbors, and world-path validation.
+- Hardened merge/erase behavior: people/idea/dedup merge paths discard malformed rows touching the merged-away node before rewiring; `NodesRepo.delete()` and `forgetSource()` clear every edge referencing the globally unique node ID before physical deletion.
+- Added regression coverage for raw trigger INSERT/UPDATE rejection, malformed legacy edge filtering in repository/GraphService reads, multi-hop traversal, game/entity lookup, guide, persona, people profile, identity evidence, lenses, and maintenance calculations. Legacy-corruption fixtures drop the guard only in isolated in-memory test DBs after the trigger assertion.
+
+### Verification and limits
+- Source and test edits were reviewed through GitHub file reads and commit/compare metadata.
+- Tests, typecheck, build, migration/bootstrap runtime, and live-database scan have NOT been run. The earlier local clone attempt failed because the environment could not resolve GitHub; no GitHub Actions were used.
+- Triggers prevent new malformed rows but do not retroactively delete existing rows. Read paths now filter them; selected merge/erase paths clean them. A production data scan/cleanup still needs an approved runtime or maintenance path.
+- Current branch comparison: 104 ahead / 8 behind main, merge base `982f9db2eb3dd87911eabfe2f0ded7571ca9000a`. Main changed `schemaSql.ts`; the trigger DDL was moved to `db/client.ts` bootstrap to avoid that conflict. No rebase/merge/PR/deploy/main write.
+
+### Next
+1. Finish a last raw-edge SQL census for any remaining readers/writers outside the reviewed modules.
+2. Continue the separate push-subscription outbound URL/SSRF assessment and guest-role authorization review.
+3. Run focused regression tests, full Jest suite, lint, typecheck, and build when a verified execution environment is available. Preserve no-Actions policy.
