@@ -139,6 +139,21 @@ describe("world-change rail (§17)", () => {
     expect(count("world_proposals")).toBe(1);
   });
 
+  it("a different space cannot decide or change another space's proposal", async () => {
+    const { proposal } = proposeWorldChange(handle.sqlite, SPACE, {
+      kind: "landmark",
+      targetKind: "journey",
+      targetId: 99,
+      title: "Private landmark",
+      reason: "Private proposal.",
+      payload: { journeyId: 99, label: "Private" },
+      dedupKey: "private-landmark:99",
+    });
+    const attempt = await decideWorldChange(ctx, "another-space", proposal.id, "reject", "another-space");
+    expect(attempt).toMatchObject({ ok: false, proposal: null, error: "proposal not found" });
+    expect(listProposals(handle.sqlite, SPACE, { status: "pending" }).map((row) => row.id)).toContain(proposal.id);
+  });
+
   it("M5: warm memories move warmth only — no structural proposal from emotion alone", async () => {
     const repo = new NodesRepo(handle, SPACE);
     repo.create(
