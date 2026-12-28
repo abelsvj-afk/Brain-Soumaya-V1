@@ -6,7 +6,7 @@ import { StoryRepo } from "./story/story.js";
 
 /** What a brain holds, for "What next?" (docs/specs/what-next-guide-2026-12-26.md). Read-only; the wording and the choosing live in shared/guide.ts. */
 export function guideFacts(h: DbHandle, spaceId: string): GuideFacts {
-  const count = (sql: string, ...params: unknown[]) =>
+  const count = (sql: string, ...params: string[]) =>
     (h.sqlite.prepare(sql).get(spaceId, ...params) as { n: number }).n;
   const travel = new TravelRepo(h, spaceId);
   const state = travel.getState(); // first: it settles a trip whose time has come
