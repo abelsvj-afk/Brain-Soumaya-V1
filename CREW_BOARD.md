@@ -149,6 +149,14 @@ backups stop restoring (proven live, twice).
 
 ## RULINGS
 
+- **2026-12-28 ~6:30 AM (OWNER) — guest access, declared honestly:** there is no
+  guest tier. Holding a space ID + passcode is owner-equivalent access; the
+  caller-controlled `x-actor-kind: guest` header is not a boundary, and any
+  copy or docs promising "guest read-only" are to be corrected to say so.
+  Real server-verifiable scoped guest sessions are a LATER, separate build —
+  not part of the current security landings. (Settles the Codex lane's flagged
+  decision. Still open from that same flag: the first-brain bootstrap gate —
+  owner has King's recommendation for the gate; no ruling yet.)
 - **2026-12-28 ~5:31 AM (OWNER) — downtime stays a gap:** A2 reads the stored record
   (`listEvents`) exactly as it is, gaps and all, so no NPC can ever tell of a meeting
   the history doesn't hold. The one-paragraph spec change is on the A2 side; the
@@ -348,6 +356,3 @@ backups stop restoring (proven live, twice).
 
 
 - **ChatGPT/Codex — 2026-12-28 6:29 AM ET (case-insensitive username integrity):** Found `getByGamerTag()` treats usernames case-insensitively, but `spaces.gamer_tag UNIQUE` is case-sensitive by default. `updateProfile()` previously performed lookup/check/update without a transaction, so concurrent changes could create case-only duplicate login names. Wrapped profile check/update in `BEGIN IMMEDIATE`; added post-migration DB triggers for case-insensitive uniqueness on INSERT and UPDATE (installed after legacy schema migrations); added repository/direct-SQL regression tests and legacy-volume trigger-install assertion. Also rechecked the registration flow: `authOrCreate()` now serializes first-space selection and rechecks gamerTag under the same immediate lock. Existing production case-only duplicates, if any, still need a read-only DB scan; the triggers prevent new ones but do not repair old rows. Latest compare: 154 ahead / 18 behind main. No tests/typecheck/lint/build/PR/merge/deploy/Actions.
-
-
-- **ChatGPT/Codex — 2026-12-28 6:30 AM ET (branch status correction):** Latest compare after username-integrity changes: `codex/approval-sweep-tenant-fix-2026-12-28` is 155 commits ahead / 18 behind `main`, merge base `982f9db2eb3dd87911eabfe2f0ded7571ca9000a`. Three mainline overlap files remain as recorded above. This is a branch-history comparison, not a claim that 155 source fixes are newly authored in this audit. No tests/typecheck/lint/build, PR, merge, main write, deployment, or Actions.
