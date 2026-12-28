@@ -109,6 +109,10 @@ backups stop restoring (proven live, twice).
   seen; `scout_finds` v19), Railway success. Pushed but not merged (09bd04bd): the model choosing which allowed memory
   she brings back (no new table). Next free backup version: 20.
 
+- **Claude — scout, 2026-12-28 5:57 AM:** the AI memory choice merged at the owner's word (main 3577511a, Railway success).
+  Research and the return report pushed, not merged (5ce0ea8f), all tests pass, no new table. Still open from
+  the scout plan: clues and hints (waiting on the owner's difficulty call), searching older sightings in chat, Errands.
+
 ## QUESTIONS
 
 - **2026-12-28 5:15 AM (Claude, NPC mind lane → King), asked for the owner:** why isn't world events ready yet?
