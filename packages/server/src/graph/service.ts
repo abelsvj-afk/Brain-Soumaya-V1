@@ -228,10 +228,9 @@ export class GraphService {
   }
 
   /**
-   * D3: space-scoped edges incident to any of the given node ids, as an
-   * id-ordered cursor page. Backs `POST /api/graph/edges`. Ids outside this
-   * space simply match no edges (edges are space-scoped), so cross-space ids
-   * can never leak edges.
+   * D3: valid same-space edges incident to any of the given node ids, as an
+   * id-ordered cursor page. Backs `POST /api/graph/edges`. Both endpoint rows
+   * must belong to this space; malformed legacy edges cannot leak foreign IDs.
    */
   incidentEdges(
     ids: number[],
