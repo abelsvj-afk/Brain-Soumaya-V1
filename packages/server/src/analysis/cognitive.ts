@@ -368,7 +368,7 @@ export function trimAnchorLinks(
   const rows = s
     .prepare(
       `SELECT e.id FROM edges e
-         JOIN nodes n ON n.id = (CASE WHEN e.source = ? THEN e.target ELSE e.source END)
+         JOIN nodes n ON n.id = (CASE WHEN e.source = ? THEN e.target ELSE e.source END) AND n.space_id = e.space_id
        WHERE e.space_id = ? AND (e.source = ? OR e.target = ?)
          AND e.relationship IN ('supports','relates_to')
          AND n.deleted_at IS NULL AND (n.kind IS NULL OR n.kind = 'memory')
