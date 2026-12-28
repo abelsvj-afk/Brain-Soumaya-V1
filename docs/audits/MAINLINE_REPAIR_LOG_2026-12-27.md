@@ -314,3 +314,13 @@ The `edges` table's foreign keys prove only that `source` and `target` node IDs 
 - Added Telegram regression tests for a 41-character username and a 101-character passcode.
 - The separate first-brain bootstrap exposure remains unresolved: public HTTP auth and Telegram `/link` both permit new account creation when a name is new; if `spaces` is empty while legacy rows remain, the first successful registrant can claim them. Owner decision required for a one-time bootstrap secret/invite gate.
 - No tests/typecheck/lint/build run. Current branch comparison: 148 ahead / 18 behind `main`, merge base `982f9db2eb3dd87911eabfe2f0ded7571ca9000a`. No rebase, merge, PR, main write, deployment, or Actions.
+
+
+## 2026-12-28 — Mainline overlap inspection (integration blocker)
+
+Compared `main` and `codex/approval-sweep-tenant-fix-2026-12-28` from merge base `982f9db2eb3dd87911eabfe2f0ded7571ca9000a`. Main has 31 changed paths since the base; the repair branch has 66. Three paths overlap:
+1. `packages/server/src/auth/spaces.ts`: main adds `RelicHoldingsStore` cleanup to brain deletion; this branch contains first-registration serialization and Telegram input validation but predates that cleanup. A naive branch merge could remove relic-holdings cleanup.
+2. `packages/server/src/agent/tools/registry.ts`: main adds `searchSightingsTool` to the agent registry; this branch predates it. A naive branch merge could remove the new scout-search capability.
+3. `packages/server/src/agent/__tests__/phase1.test.ts`: main adds the corresponding `searchSightings` tests and expects 29 approved tools; this branch adds edge-isolation/web-lookup tests and currently expects 28 tools. The two test sets need a deliberate combined reconciliation.
+
+Do not merge or rebase as-is. Before integration, port main's RelicHoldingsStore deletion cleanup and searchSightings registry/test changes into the repair branch while preserving the new auth and edge-isolation tests, then re-run the complete suite. Current compare: 149 ahead / 18 behind main, same merge base. No PR, main write, merge, deployment, or Actions.
