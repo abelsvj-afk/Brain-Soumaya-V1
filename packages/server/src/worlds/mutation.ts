@@ -354,7 +354,12 @@ function validateWorldPayload(sqlite: RawDb, spaceId: string, proposal: WorldPro
       return "path payload needs an integer edgeId";
     }
     const e = sqlite
-      .prepare(`SELECT id, source, target FROM edges WHERE id = ? AND space_id = ?`)
+      .prepare(
+        `SELECT e.id, e.source, e.target FROM edges e
+         JOIN nodes src ON src.id = e.source AND src.space_id = e.space_id AND src.deleted_at IS NULL
+         JOIN nodes dst ON dst.id = e.target AND dst.space_id = e.space_id AND dst.deleted_at IS NULL
+         WHERE e.id = ? AND e.space_id = ?`,
+      )
       .get(edgeId, spaceId) as { id: number; source: number; target: number } | undefined;
     if (!e) return `edge ${edgeId} not found in this space`;
     if (e.source !== p.sourceId || e.target !== p.targetId) {
