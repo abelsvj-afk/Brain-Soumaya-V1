@@ -125,6 +125,7 @@ describe("validateArgs", () => {
   it("game neighbors never expose foreign endpoint labels from malformed edges", () => {
     const local = seedNode("local person", "space-a");
     const foreign = seedNode("private foreign node", "space-b");
+    handle.sqlite.exec("DROP TRIGGER IF EXISTS edges_same_space_insert_guard; DROP TRIGGER IF EXISTS edges_same_space_update_guard;");
     handle.sqlite
       .prepare(`INSERT INTO edges (space_id, source, target, relationship, weight) VALUES (?, ?, ?, 'relates_to', 1)`)
       .run("space-a", local, foreign);
