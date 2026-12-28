@@ -343,3 +343,25 @@ Every route module mounted in current server.ts has now received at least a firs
 10. World-change updates by global primary key after a scoped proposal lookup; no current bypass, but adding space_id predicates is straightforward defense-in-depth.
 
 **Status:** Static inspection only. No source edits, tests, typecheck, build, or runtime checks. No PR, merge, deployment, or GitHub Actions activity. Next: deeper SQL audit of the confirmed/latent findings, verify web-push transport/egress and guest session semantics, add focused regression tests, then implement approved repairs on the working branch after reconciling it safely with current main and crew-board ownership.
+
+## Deeper security / SQL checkpoint — 2026-12-28
+
+### Push transport verification (web-push 3.6.7)
+
+The exact package-lock entry pins web-push 3.6.7. Its tagged v3.6.7 source was inspected. `sendNotification` builds a direct Node `https.request()` using the endpoint's parsed hostname, port, and path. It does not implement redirect following. It does not impose a destination hostname/IP policy. A URL accepted by the subscribe route can therefore cause an outbound HTTPS request to an arbitrary host, including a private/reserved address if the deployment can route to it and a TLS service is listening. This confirms a blind outbound SSRF surface at the application/library boundary; it does NOT prove access to any particular internal service or network segment. No live probe was attempted and no response body is exposed to the API caller.
+
+The library's request timeout is optional. Soumaya's default sender calls `webpush.sendNotification(target, payloadJson)` without options, so no timeout is configured at this callsite. The service sends subscriptions sequentially; a hung request can stall later deliveries in that loop. Track separately as an availability hardening item. Push endpoint upsert ownership transfer is explicitly asserted by the existing push.test.ts: another space submitting a known endpoint replaces the owner and keys. Treat this as current designed behavior pending owner decision, not an unverified assumption.
+
+### Guest actor boundary
+
+Current game routes trust `x-actor-kind`: only exact `guest` maps to guest; omitted or any other value maps to owner. `requireSpace` validates only the bearer `x-space-id`. Repository code search found no separate guest credential, guest session, invite token, or role flow. The route test only verifies the voluntary guest header. If a guest is given the owner's space ID, changing/omitting the actor header grants owner treatment. This is a confirmed mismatch between the guest-read-only contract and the server's authentication model, conditional on the owner sharing the bearer credential. No unauthenticated bypass was demonstrated.
+
+### Guide link count and edge writes
+
+Current `packages/server/src/guide.ts` computes links by joining a same-space node-ID CTE to edges but omits `edges.space_id = ?`. Current guide.test.ts tests own-space counts and exclusion of Soumaya's own notes but has no foreign-space edge case. Current EdgesRepo.create() inserts the configured space ID with caller-supplied endpoint IDs and does not verify that both nodes belong to that space. Schema foreign keys reference globally unique nodes.id only, not (space_id,id). The graph API inspected exposes read-side edge pagination but no public create-edge endpoint; internal callsites generally select or validate same-space IDs. Therefore the missing predicate and write invariant are confirmed, but a direct external cross-space write path was not established. Add a guide predicate and central endpoint-ownership validation as a focused repair candidate, with a regression test for a foreign-tagged edge between two local nodes.
+
+The GraphService degree-enrichment query is already correctly scoped with `edges.space_id = ?` in both UNION branches; this is separate from guideFacts and should not be reported as a defect.
+
+### Branch state / execution limits
+
+Current main: `982f9db2eb3dd87911eabfe2f0ded7571ca9000a`. Active Codex repair branch: 13 ahead / 86 behind; merge base `64703b6aa6cf24d20a5a2d0ab2292d5ca6729100`. Branch-only files are the repair log, stale-version g0Backup.test.ts, and a one-line client.ts change. No blind rebase/cherry-pick/push. Static review only: no source edits, tests, typecheck, build, live network probe, PR, merge, deployment, or Actions. Next: continue raw-SQL/outbound URL audit, review existing edge-repair history and lane ownership, then publish a ranked finding register and safe repair plan before any source implementation.
