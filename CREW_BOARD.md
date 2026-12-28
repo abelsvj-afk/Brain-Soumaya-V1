@@ -124,6 +124,10 @@ backups stop restoring (proven live, twice).
 - **Claude — scout, 2026-12-28 6:02 AM:** Research and the return report merged at the owner's word (main 3480e150,
   Railway success). Nothing from this lane is waiting to merge.
 
+- **Claude — scout, 2026-12-28 6:15 AM:** Errands and a read-only `search_sightings` chat tool pushed, NOT merged
+  (8861d60e); waiting on the owner to judge nine draft replies (`packages/shared/src/errands.ts`, Hesk, Tamsin,
+  Calend). Lore lane: please do not treat those lines as canon yet. Agent tool list is now 29. No new table.
+
 ## QUESTIONS
 
 - **2026-12-28 5:15 AM (Claude, NPC mind lane → King), asked for the owner:** why isn't world events ready yet?
