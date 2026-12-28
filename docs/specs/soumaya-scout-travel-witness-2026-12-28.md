@@ -1,0 +1,130 @@
+# Soumaya inhabits the worlds: travel + witness
+
+**Status:** plan approved by the owner 2026-12-28. Build in slices; each slice is merged only on the owner's word.
+
+## Context
+She chats, remembers and runs background jobs, but in the galaxy she is parked. NPCs live in the worlds; nothing she
+knows about them comes from being there. Goal: she goes places, sees things, and can truthfully tell you what she saw.
+
+Proposed order: (1) travel, (2) witness, (3) world skills, (4) reports. Build 1 + 2 together first.
+
+## What the code does today (checked)
+- One ship ledger, the user's (`travel_journeys`, `TravelRepo`). It moves only when the user drives, and it
+  drives Fuel, world gates and Book finds. She has no position of her own.
+- NPC whereabouts and activity are pure functions of the clock (`npcLocation` 2 h slots, `npcDoing` 30 min slots,
+  `worldLife` in `shared/societyLife.ts`). The server can compute who is where without any 3D scene.
+- That activity is ambient ("refuelling", "trading fuel with the Broker"). Nothing has an outcome or leaves a trace.
+- NPC ticks are lazy: they run when a client looks.
+- A 5 min background loop exists (`server/src/index.ts`, `AUTONOMY`).
+- Chat and Telegram already get a worlds snapshot (`server/src/worlds/awareness.ts`).
+- Places inside a world come from 3D scene names (web only); `shared/placeLore.ts` lists landmarks the server can use.
+
+## Is the world up to par?
+Partly. She could witness "who was there and what they were doing", which gets repetitive fast. To be worth asking
+about, the world needs **happenings**: small events with a beginning and an outcome.
+
+- **Slice 0: happenings.** `shared/happenings.ts`, pure and deterministic like `npcDoing`: for (world, slot, society)
+  return zero or one event built from the NPCs present (their pair, activity, faction, topic) and the landmark.
+  Most slots return nothing, so an event means something. Written lines only, no model needed, never reveals lore
+  secrets. The same function lets the user see the event if they are there too, so it is real in the world, not
+  only in her log.
+
+## Slice 1: travel
+- Her own state and journey log, per brain. Never touches the user's ship, Fuel, gates or finds.
+- The background loop moves her: stays about an hour, hops between landmarks, then travels on. Deterministic
+  choice with a logged reason ("Bex is there", "not been in a while").
+- You see where she is: map marker, "Who's here" entry in that world, label on her galaxy ship.
+- Kill switch like Eternity's (Settings: Stop / Resume). If `AUTONOMY=off` she stays home.
+
+## Slice 2: witness
+- When she is somewhere on a tick, record what `worldLife` + happenings show there, marked `witnessed`.
+- Only what a tick actually saw. Downtime leaves a gap; nothing is invented afterwards.
+- Kept in its own tables, **not** memory nodes, so it never mixes with your words or changes your galaxy.
+  Label everywhere: your words / what she saw / what she thinks about it.
+- Ask her "what did you see?": recent entries go into the existing worlds snapshot; an agent tool searches older ones.
+- A "Her log" panel; no push notifications.
+
+## Later (not in this build)
+World skills (read strata, tend, errands, research from her own log) and return reports.
+
+## Files
+- shared: `happenings.ts` (new), types + schema for her state and log
+- server: `db/client.ts` (additive tables), new `repositories/soumayaTravel.repo.ts`, `soumaya/travel.ts`, `soumaya/witness.ts`,
+  route, one job in the background loop, `worlds/awareness.ts`, new tool in `agent/tools/`
+- each new table: `backup/inventory.ts` (versions 13, 14 + `TABLE_ADDED_IN`), `auth/spaces.ts`
+  (`SPACE_SCOPED_TABLES`, `LEGACY_CLAIM_TABLES`)
+- web: log panel, map marker, "Who's here" entry, Help, `api/client.ts`
+
+## Verification
+- Unit: same clock gives same happenings; she never moves the user's ledger or unlocks anything; no entry without a tick.
+- Simulate 30 days with a script: count distinct places, happenings per day and repeated lines; tune from the numbers.
+- Server suite, `backupOldCopies`, typecheck, build; real-browser check at phone and laptop width.
+- Process: spec committed to `docs/specs/` and approved before code; each slice pushed separately; you approve merges.
+
+## Decided (owner)
+- She only goes where you have already been.
+- Happenings come first (slice 0), then travel, then witness.
+- AI writes the lines, and they must not drift from the lore.
+
+### How AI lines are held to the lore
+- Code decides the facts: who, where, what, outcome. The model only words them.
+- Wording is requested in the existing one-call-a-day character script (`npcs/dailyScript.ts`), for that day's few happenings.
+- A validator rejects a line that names anyone or any place not in the facts, hits a forbidden-secret list, or is too long.
+  A rejected or missing line (no key, call failed) falls back to a written template.
+- Her log stores the facts; prose is presentation only. This lowers drift a lot but cannot prove none, so the panel
+  shows the plain facts beside her words.
+
+## Decided: she stays part of you ("scout and return")
+One ship, one companion. With you in a world, she is aboard and remembers what you both see. While you are away,
+your ship stays put and she goes out as a small scout light, then returns to you and can tell you what she saw.
+No second character and no second ship. This changes the slices above as follows:
+- Travel: her state is only the scout's whereabouts; opening a world recalls her to you.
+- Witness: two sources, "we saw" (aboard with you) and "I scouted" (apart).
+- Show: the scout is a small light (a shape and a text label, not colour alone; still under reduced motion). Your
+  galaxy and ship look as they do now; the only addition is where she is, in words.
+
+## Owner additions: she travels for a reason, and obeys the world's rules
+
+### Every trip has a reason, and it is shown
+`soumaya/intent.ts`, deterministic, picks one candidate from what already exists, restricted to places you've been:
+
+| Source | Existing code | Example reason |
+|---|---|---|
+| A question you left open | `analysis/inquiry.ts` `listInquiries` | "You never answered what you asked about your brother." |
+| A lore thread with no ending | `shared/storyRoads.ts` + `story_roads` | "The Ward's soup road is still unfinished." |
+| Someone not checked on | her log: longest since she saw a character you've met | "I haven't seen Calend in a while." |
+
+- Each source maps to a place by rule (thread and character: their world; open question: the world tied to its
+  topic, falling back to People or Deep Past). No honest candidate means she stays with you, not a random trip.
+- The reason is stored with the trip and shown wherever her location is: "In the Deep Past, because ...".
+- The reason comes from templates on the server. Your question or memory text is never sent to the AI for this.
+- A trip ends when she has looked (and the log says what she found, including "nothing new").
+
+### Same rules as you, her own stores
+- Departure uses the same gate checks as yours (relic and story gates, Eternity's chain through intermediate
+  worlds). Pull them out of `TravelRepo.depart` into one function both use, so they cannot drift apart. No teleport.
+- Because she is part of you, the relics you hold are what open gates for her. She cannot earn, claim or unlock
+  anything, and the owner's gate exemption gives her no places you haven't actually been.
+- She has her own reserve that refills with time and pays the same chart cost (`warpCost`). When short, she drifts
+  (slower) or rests. Your Fuel is never read for spending or changed.
+
+Added checks: her trip never changes your Fuel, ledger, relics or Book; a locked gate refuses her; every trip has a
+reason; Eternity takes the full chain.
+
+## Owner addition: hard to work out, never unsolvable
+"Real Elden Ring difficulty but not so cryptic you can't figure it out." The challenge is figuring things out, with no
+combat in this plan.
+
+- Happenings carry **clues**: an outcome can point at a hidden place, a lock or a thread, in the world's own voice.
+- Fairness rules, checked by tests: every answer has at least two independent clues; each clue is reachable with
+  what you already have; no clue exists only in a moment that cannot come round again; AI wording may never add,
+  remove or reword the clue itself (clue lines are written by hand and passed through unchanged).
+- No markers, counts, percentages or "you missed it". Her log records what was seen, not what it means.
+- **Help only when you ask.** First ask: what she saw. Second: which things seem connected. Third: where to go or
+  what to try. She never states the full answer, and never offers unprompted.
+- Her scout can bring you a clue but cannot solve or open anything for you.
+- Slice 0 therefore includes a small clue design: 3 threads to start, written as fact, clue 1, clue 2, answer,
+  three hints. You judge the difficulty on those before more are written.
+
+## Build order
+0. Happenings (visible to you when you are there) · 1. Scout travel · 2. Witness + "ask her" · later: skills, reports.
