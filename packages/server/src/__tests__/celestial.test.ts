@@ -81,6 +81,15 @@ describe("graph service enrichment", () => {
         .prepare(`INSERT INTO edges (space_id, source, target, relationship, weight) VALUES (?, ?, ?, 'relates_to', 1)`)
         .run("space-b", a.id, b.id),
     ).toThrow(/edge endpoints must belong to edge space/);
+    const a2 = spaceA.create({ label: "A2", type: "concept", content: "A2" }, vector);
+    const validEdge = new EdgesRepo(handle, "space-a").create({
+      source: a.id,
+      target: a2.id,
+      relationship: "relates_to",
+    });
+    expect(() =>
+      handle.sqlite.prepare(`UPDATE edges SET target = ? WHERE id = ?`).run(b.id, validEdge.id),
+    ).toThrow(/edge endpoints must belong to edge space/);
     handle.sqlite.exec("DROP TRIGGER IF EXISTS edges_same_space_insert_guard; DROP TRIGGER IF EXISTS edges_same_space_update_guard;");
     handle.sqlite
       .prepare(
