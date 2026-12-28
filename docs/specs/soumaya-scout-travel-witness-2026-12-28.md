@@ -151,3 +151,32 @@ Measured over 30 days: the share of two-hour slots with two or more speaking cha
 | 13 | Her log would grow without limit | Keep 90 days of ambient entries; keep happenings and clues |
 | 14 | Several new tables | Each gets its own backup inventory version, `TABLE_ADDED_IN`, space-scoped and legacy-claim lists |
 | 15 | Another batch is in flight and may touch the same screens | Slice 0 starts in new files; rebase before wiring into the world screens |
+
+## Second pitfall check: overlap with King's Slice 1 (2026-12-28)
+
+King has started an event layer (history store, places registry, meeting engine, read API). Nothing of it is pushed yet, so
+this is checked against King's description, not code. It covers most of Slice 0 here, so **Slice 0 is not built separately**:
+happenings and clues become event types in King's store.
+
+For King's design:
+
+| # | Risk | Ask |
+|---|---|---|
+| K1 | A meeting engine with its own schedule would contradict where `npcLocation` already puts each character on screen | Derive meetings from `npcLocation` and `npcDoing` pairs; never place anyone |
+| K2 | Activity captions and topics come from the viewer's memories. In one shared record they would leak between brains | Shared world events hold no brain-derived text. Anything personal is per space |
+| K3 | A read API can reveal worlds not yet visited | Filter to visited worlds |
+| K4 | Relic anchors as places can reveal where relics are | Never return anchor positions or relic places |
+| K5 | The listed places miss most worlds; `shared/placeLore.ts` already names landmarks in them | Include it in the registry (nothing invented) |
+| K6 | Restarts or overlapping ticks can write an event twice, and append-only cannot remove it | A unique key per kind, slot, place and participants |
+| K7 | With the loop off or during downtime, events are missing | Say so as a gap, or derive past slots from the clock; choose one |
+| K8 | Both lanes add tables | One backup version each; agree the numbers before pushing |
+
+Still open in this plan:
+
+| # | Pitfall | Fix |
+|---|---|---|
+| 16 | The travel ledger says you are in a world even after you close the app, so "we saw" would record while you are away | "We saw" needs the open app to report it |
+| 17 | "Away" is undefined | No app report for 15 minutes |
+| 18 | You return while she is mid-trip | The trip ends at once; the log keeps only what she had reached |
+| 19 | Guessing from chat text whether you asked for a hint will misfire and could spend tiers | An explicit "hint" button or command |
+| 20 | A clue's moment might not come round | A simulation test: every clue recurs within 7 days |
