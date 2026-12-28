@@ -69,7 +69,7 @@ export const taskCreatorTool: Tool = {
       // Dedup: skip if an action already derives from this memory.
       const already = tc.ctx.handle.sqlite
         .prepare(
-          `SELECT 1 FROM edges e JOIN nodes a ON a.id = e.source
+          `SELECT 1 FROM edges e JOIN nodes a ON a.id = e.source AND a.space_id = e.space_id
            WHERE e.space_id = ? AND e.target = ? AND e.relationship = 'relates_to' AND a.kind = 'action'`,
         )
         .get(tc.spaceId, m.id);
