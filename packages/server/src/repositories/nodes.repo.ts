@@ -272,7 +272,10 @@ export class NodesRepo {
         .prepare(`SELECT 1 FROM nodes WHERE id = ? AND space_id = ?`)
         .get(id, this.spaceId);
       if (!owns) return false;
-      this.h.sqlite.prepare(`DELETE FROM edges WHERE source = ? OR target = ?`).run(id, id);
+      // Node IDs are global. Delete every edge referencing this node, even
+    // malformed legacy rows tagged to another space; otherwise the FK can
+    // block deletion or leave a dangling cross-space relation.
+    this.h.sqlite.prepare(`DELETE FROM edges WHERE source = ? OR target = ?`).run(id, id);
       this.h.sqlite.prepare(`DELETE FROM insights WHERE node_a = ? OR node_b = ?`).run(id, id);
       // Drop attached files too, so deleting a memory can't orphan multi-MB blobs.
       this.h.sqlite.prepare(`DELETE FROM attachments WHERE node_id = ?`).run(id);
