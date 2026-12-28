@@ -501,27 +501,32 @@ export class SpacesRepo {
    * Throws a user-facing message on conflict/validation.
    */
   updateProfile(id: string, opts: { gamerTag?: string; name?: string }): SpacePublic {
-    const cur = this.h.db.select().from(spaces).where(eq(spaces.id, id)).get();
-    if (!cur) throw new UserFacingError("No such brain.");
-    const next: { gamerTag?: string; name?: string } = {};
+    // The username lookup is case-insensitive. Serialize the check + write so
+    // concurrent profile changes cannot create Alice/alice duplicate logins.
+    const tx = this.h.sqlite.transaction(() => {
+      const cur = this.h.db.select().from(spaces).where(eq(spaces.id, id)).get();
+      if (!cur) throw new UserFacingError("No such brain.");
+      const next: { gamerTag?: string; name?: string } = {};
 
-    if (opts.gamerTag !== undefined) {
-      const tag = opts.gamerTag.trim();
-      if (tag.length < 2 || tag.length > 40) throw new UserFacingError("Username must be 2–40 characters.");
-      if (tag.toLowerCase() === "soumaya") throw new UserFacingError("The username 'Soumaya' is reserved — pick another.");
-      const taken = this.getByGamerTag(tag);
-      if (taken && taken.id !== id) throw new UserFacingError("That username is already taken — pick another.");
-      next.gamerTag = tag;
-    }
-    if (opts.name !== undefined) {
-      const nm = opts.name.trim();
-      if (nm.length < 1 || nm.length > 40) throw new UserFacingError("Name must be 1–40 characters.");
-      next.name = nm;
-    }
-    if (Object.keys(next).length === 0) return toPublic(cur);
+      if (opts.gamerTag !== undefined) {
+        const tag = opts.gamerTag.trim();
+        if (tag.length < 2 || tag.length > 40) throw new UserFacingError("Username must be 2–40 characters.");
+        if (tag.toLowerCase() === "soumaya") throw new UserFacingError("The username 'Soumaya' is reserved — pick another.");
+        const taken = this.getByGamerTag(tag);
+        if (taken && taken.id !== id) throw new UserFacingError("That username is already taken — pick another.");
+        next.gamerTag = tag;
+      }
+      if (opts.name !== undefined) {
+        const nm = opts.name.trim();
+        if (nm.length < 1 || nm.length > 40) throw new UserFacingError("Name must be 1–40 characters.");
+        next.name = nm;
+      }
+      if (Object.keys(next).length === 0) return toPublic(cur);
 
-    this.h.db.update(spaces).set(next).where(eq(spaces.id, id)).run();
-    return toPublic({ ...cur, ...next });
+      this.h.db.update(spaces).set(next).where(eq(spaces.id, id)).run();
+      return toPublic({ ...cur, ...next });
+    });
+    return tx.immediate();
   }
 
   /**
