@@ -27,6 +27,25 @@ export interface DbHandle {
  */
 export function bootstrapSchema(sqlite: RawDb): void {
   sqlite.exec(BOOTSTRAP_SQL);
+  // Edge FKs prove only that endpoint IDs exist globally. This idempotent
+  // bootstrap guard also requires both endpoint nodes to belong to the edge's
+  // tenant, covering direct SQL writers and already-provisioned databases.
+  sqlite.exec(`
+    CREATE TRIGGER IF NOT EXISTS edges_same_space_insert_guard
+    BEFORE INSERT ON edges
+    WHEN NOT EXISTS (SELECT 1 FROM nodes WHERE id = NEW.source AND space_id = NEW.space_id)
+      OR NOT EXISTS (SELECT 1 FROM nodes WHERE id = NEW.target AND space_id = NEW.space_id)
+    BEGIN
+      SELECT RAISE(ABORT, 'edge endpoints must belong to edge space');
+    END;
+    CREATE TRIGGER IF NOT EXISTS edges_same_space_update_guard
+    BEFORE UPDATE OF space_id, source, target ON edges
+    WHEN NOT EXISTS (SELECT 1 FROM nodes WHERE id = NEW.source AND space_id = NEW.space_id)
+      OR NOT EXISTS (SELECT 1 FROM nodes WHERE id = NEW.target AND space_id = NEW.space_id)
+    BEGIN
+      SELECT RAISE(ABORT, 'edge endpoints must belong to edge space');
+    END;
+  `);
 }
 
 /**
