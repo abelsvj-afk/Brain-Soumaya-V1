@@ -318,3 +318,27 @@ Errands → Tending → Research.
   No key, an error or Research Mode off: the simple rules above decide.
 - This replaces "never sent to the AI" for the short list only.
 - Checks: tests with a made-up hard stretch, calm stretch and no data, showing what she picks and refuses.
+
+## Backend requirements (owner: "backend systems working properly are crucial here")
+
+A slice is not ready to merge until each of these is shown by a test or a measured run.
+
+| Area | Requirement |
+|---|---|
+| Restarts and deploys | A restart at any step (departing, mid-trip, writing an entry) resumes or ends cleanly; nothing runs twice |
+| Double running | Two ticks, or a tick and an open app, cannot both move her or spend her reserve (one transaction, unique keys) |
+| Privacy | Every new row is scoped by brain; a test with two brains proves neither sees the other's log, choices or memories |
+| Account delete and legacy claim | New tables are covered by both |
+| Upgrades | Additive migrations only; boot tested on a copy of an older database |
+| Backups | New tables listed with their own version; an older backup still restores (guard test) |
+| Your own data | A test that her activity changes no memory, Fuel, travel ledger, relic or Book table |
+| Load | The loop handles 20 brains per tick; measure its time with 100 brains and a year of log before release |
+| Failure | An error for one brain is logged and does not stop the others; the model failing never blocks a tick |
+| Seeing it work | A status line in Settings: last tick, last trip, last error, so silence is not mistaken for health |
+| Kill switch | Stop takes effect before the next write |
+
+Order of proof for each slice: unit tests → a simulated 30 days → the full server suite and typecheck → a run against a
+copy of real data → merge on the owner's word.
+
+**Still unproven for the whole app:** restoring a backup on Railway has never been practised. Do that drill before the
+first slice that adds tables.
