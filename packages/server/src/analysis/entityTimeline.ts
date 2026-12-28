@@ -127,7 +127,9 @@ export function reconstructEntityTimeline(
   //    edges — bounded by construction at write time (MAX_ANCHOR_LINKS = 12), so this read
   //    can never scale with total memory count.
   const supporterRows = s
-    .prepare(`SELECT source FROM edges WHERE space_id = ? AND target = ? AND relationship = 'supports'`)
+    .prepare(`SELECT e.source FROM edges e
+       JOIN nodes source ON source.id = e.source AND source.space_id = e.space_id AND source.deleted_at IS NULL
+       WHERE e.space_id = ? AND e.target = ? AND e.relationship = 'supports'`)
     .all(spaceId, anchorNode.id) as { source: number }[];
   for (const r of supporterRows) ids.add(r.source);
 
