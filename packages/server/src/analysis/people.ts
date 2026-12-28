@@ -407,7 +407,7 @@ export function recentPeopleSummaries(handle: DbHandle, spaceId: string, limit =
     .prepare(
       `SELECT n.id AS id,
               n.label AS label,
-              COUNT(e.source) AS cnt,
+              COUNT(m.id) AS cnt,
               MAX(m.created_at) AS lastAt,
               SUM(CASE WHEN m.emotional_weight > 0.2 THEN 1 ELSE 0 END) AS pos,
               SUM(CASE WHEN m.emotional_weight < -0.2 THEN 1 ELSE 0 END) AS neg
