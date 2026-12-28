@@ -8,6 +8,7 @@ import {
 } from "../api/client.js";
 import { THOUGHT_SOURCE_COLOR } from "@brain/shared";
 import { thoughtSourceLabel } from "../graph/sceneIdentity.js";
+import { setVisibleInterval } from "../lib/visibleInterval.js";
 import { pushToast } from "./Toasts.js";
 
 /**
@@ -149,8 +150,9 @@ export function MindSpace({
       return;
     }
     load();
-    const t = setInterval(load, 15_000);
-    return () => clearInterval(t);
+    // PERF-5: pause while the tab is hidden; catch up on return.
+    const clearVisibleInterval = setVisibleInterval(load, 15_000);
+    return () => clearVisibleInterval();
   }, [on, load]);
 
   // Vanish while a menu/panel is open so drifting motes never sit over what you're reading.
