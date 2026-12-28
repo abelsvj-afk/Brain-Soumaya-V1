@@ -10,6 +10,7 @@ import { validateArgs } from "../tools/validation.js";
 import { reminderTool } from "../tools/reminder.js";
 import { taskCreatorTool } from "../tools/taskCreator.js";
 import { captureMemoryTool } from "../tools/captureMemory.js";
+import { webLookupTool } from "../tools/webLookup.js";
 import { memorySearchTool } from "../tools/memorySearch.js";
 import { NodesRepo } from "../../repositories/nodes.repo.js";
 import { AGENT_TOOLS } from "../tools/registry.js";
@@ -99,6 +100,38 @@ describe("validateArgs", () => {
   it("accepts valid memory_search args", () => {
     expect(validateArgs(memorySearchTool, { query: "hello" }).ok).toBe(true);
     expect(validateArgs(memorySearchTool, { query: "hello", limit: 3 }).ok).toBe(true);
+  });
+  it("web_lookup is classified as an approval-gated writer", () => {
+    const entry = AGENT_TOOLS.find((candidate) => candidate.tool.name === "web_lookup");
+    expect(entry?.isWrite).toBe(true);
+  });
+
+  it("web_lookup rejects a foreign node before provider calls or persistence", async () => {
+    const foreignNodeId = seedNode("foreign lookup target", "other-tenant");
+    let providerCalls = 0;
+    ctx.llm = Object.assign(new HeuristicProvider(), {
+      webLookup: async () => {
+        providerCalls++;
+        return { text: "grounded result", sources: [] };
+      },
+    }) as LlmProvider;
+
+    const nodesBefore = handle.sqlite
+      .prepare(`SELECT COUNT(*) AS c FROM nodes WHERE space_id = ?`)
+      .get(SPACE) as { c: number };
+    const result = await webLookupTool.run(tc, { nodeId: foreignNodeId, query: "look this up" });
+    const nodesAfter = handle.sqlite
+      .prepare(`SELECT COUNT(*) AS c FROM nodes WHERE space_id = ?`)
+      .get(SPACE) as { c: number };
+    const fuelRow = handle.sqlite
+      .prepare(`SELECT fuel FROM space_meta WHERE space_id = ?`)
+      .get(SPACE);
+
+    expect(result.ok).toBe(false);
+    expect(result.summary).toContain("not found in this brain");
+    expect(providerCalls).toBe(0);
+    expect(nodesAfter.c).toBe(nodesBefore.c);
+    expect(fuelRow).toBeUndefined();
   });
 });
 
