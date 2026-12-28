@@ -290,8 +290,8 @@ Errands → Tending → Research.
    trade-or-talk roll), so any past slot can be recomputed; King's store is a record of it, not the only source, and
    downtime leaves no hole in world history. Her witness log does keep gaps: she only records what she was there for,
    never backfilled. Each witness entry and clue stores its own copy of the facts, because a later change to the cast or
-   rules would change what the past derives to. *This differs from King's "no backfill" note and needs King's agreement
-   before Slice 1.*
+   rules would change what the past derives to. **King agreed (relayed by the owner, 2026-12-28): past events are derived from location and pairing; no solo
+   activity or memory content. The restore drill on Railway must be practised once before the event table is merged.*
 2. **"We were there", not "we saw".** Recorded only when the app reports that world on screen, the page visible, for at
    least 10 seconds during the event. An open or background app records nothing. Replaces pitfalls 16 and 17 for this
    purpose; "away" for the scout stays 15 minutes without any report.
