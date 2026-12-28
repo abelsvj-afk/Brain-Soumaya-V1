@@ -723,6 +723,19 @@ export const BOOTSTRAP_SQL = `
       created_at TEXT NOT NULL,
       PRIMARY KEY (space_id, npc_id, kind, fact_key)
     );
+    -- What she witnessed: her own trips ('scout') or alongside the user ('together'). Facts in her
+    -- words, never memory nodes. One row per character per half hour, so a repeat tick adds nothing.
+    CREATE TABLE IF NOT EXISTS scout_log (
+      space_id TEXT NOT NULL,
+      source TEXT NOT NULL,
+      trip_id TEXT NOT NULL DEFAULT '',
+      world TEXT NOT NULL,
+      npc_id TEXT NOT NULL,
+      slot INTEGER NOT NULL,
+      line TEXT NOT NULL,
+      seen_at TEXT NOT NULL,
+      PRIMARY KEY (space_id, source, world, npc_id, slot)
+    );
 
     CREATE TABLE IF NOT EXISTS space_progress (
       space_id TEXT PRIMARY KEY,

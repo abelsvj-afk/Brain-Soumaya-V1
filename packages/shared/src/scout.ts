@@ -33,6 +33,15 @@ export interface ScoutTrip {
   reached: boolean;
   /** How far along the way out she got, 0 to 1. */
   progress: number;
+  /** What she recorded there, as she saw it. */
+  saw: string[];
+}
+
+/** Something she saw while aboard with the user. */
+export interface ScoutSighting {
+  worldName: string;
+  line: string;
+  seenAt: string;
 }
 
 export interface ScoutView {
@@ -41,4 +50,7 @@ export interface ScoutView {
   hasSomewhereToGo: boolean;
   out: ScoutTrip | null;
   trips: ScoutTrip[];
+  together: ScoutSighting[];
+  /** The last background check since the server started, if there has been one. */
+  lastCheck: { at: string; failed: boolean } | null;
 }

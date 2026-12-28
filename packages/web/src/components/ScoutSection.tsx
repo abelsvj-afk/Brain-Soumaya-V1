@@ -36,11 +36,38 @@ export default function ScoutSection() {
       {view.trips.length > 0 ? (
         <ul>
           {view.trips.map((t) => (
-            <li key={t.departedAt}>{line(t)}</li>
+            <li key={t.departedAt}>
+              {line(t)}
+              {t.saw.length > 0 && <div>She saw: {t.saw.slice(0, 6).join(" ")}</div>}
+            </li>
           ))}
         </ul>
       ) : (
         <p>No trips yet.</p>
+      )}
+      <p role={view.lastCheck?.failed ? "alert" : undefined}>
+        {!view.lastCheck
+          ? "Not checked since the app was last updated."
+          : view.lastCheck.failed
+            ? `Her last check failed (${when(view.lastCheck.at)}).`
+            : `Last checked ${when(view.lastCheck.at)}.`}
+      </p>
+      {view.together.length > 0 && (
+        <>
+          <h4>Seen together</h4>
+          <ul>
+            {Object.entries(
+              view.together.reduce<Record<string, string[]>>((by, s) => {
+                (by[`${when(s.seenAt)} · ${s.worldName}`] ??= []).push(s.line);
+                return by;
+              }, {}),
+            ).map(([moment, lines]) => (
+              <li key={moment}>
+                {moment}: {lines.join(" ")}
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </section>
   );

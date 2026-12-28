@@ -418,7 +418,7 @@ export default function App() {
         const what = t.reached
           ? `While you were away she went to ${t.destinationName}.`
           : `She was ${Math.round(t.progress * 100)}% of the way to ${t.destinationName} when you called her back.`;
-        pushToast(`${what} ${t.reason}`, "✦", 10000);
+        pushToast(`${what} ${t.reason}${t.saw[0] ? ` ${t.saw[0]}` : ""}`, "✦", 10000);
       });
     };
     report();

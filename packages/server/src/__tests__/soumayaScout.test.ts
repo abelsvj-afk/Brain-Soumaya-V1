@@ -13,6 +13,8 @@ import {
   tickScout,
   userSeen,
   visitedOpenWorlds,
+  checkScout,
+  witnessTogether,
 } from "../soumaya/scout.js";
 
 const T0 = Date.parse("2026-12-01T12:00:00Z");
@@ -179,5 +181,74 @@ describe("privacy", () => {
     expect(scoutView(h, b).trips).toEqual([]);
     expect(spaces.deleteSpace(a, "pass-1234", "alpha")).toBe(true);
     expect(h.sqlite.prepare(`SELECT COUNT(*) AS n FROM scout_trips`).get()).toEqual({ n: 0 });
+  });
+});
+
+describe("witnessing", () => {
+  /** Away from T0, ticking every five minutes. */
+  function run(hours: number): void {
+    for (let t = T0; t < T0 + hours * HOUR; t += 5 * MIN) tickScout(h, "a", t);
+  }
+
+  it("records only once she has arrived, and only what was there", () => {
+    visit("a", "great-station");
+    userSeen(h, "a", T0);
+    run(1);
+    expect(scoutView(h, "a").out!.saw).toEqual([]); // still on the way
+    run(12);
+    const [trip] = scoutView(h, "a").trips;
+    expect(trip!.saw.length).toBeGreaterThan(0);
+    for (const line of trip!.saw) expect(line).toMatch(/ was .+\.$|No one was there\./);
+    const early = h.sqlite
+      .prepare(`SELECT COUNT(*) AS n FROM scout_log l JOIN scout_trips t ON t.id = l.trip_id WHERE l.seen_at < t.arrives_at OR l.seen_at >= t.leaves_at`)
+      .get();
+    expect(early).toEqual({ n: 0 });
+  });
+
+  it("leaves a gap for downtime instead of filling it in", () => {
+    visit("a", "great-station");
+    userSeen(h, "a", T0);
+    tickScout(h, "a", T0 + HOUR);
+    tickScout(h, "a", T0 + 40 * HOUR);
+    expect(scoutView(h, "a").trips[0]!.saw).toEqual([]);
+  });
+
+  it("a repeated tick adds nothing, and nothing of the user's changes", () => {
+    visit("a", "great-station");
+    userSeen(h, "a", T0);
+    const before = everythingElse();
+    run(8);
+    const count = () => (h.sqlite.prepare(`SELECT COUNT(*) AS n FROM scout_log`).get() as { n: number }).n;
+    const n = count();
+    run(8);
+    expect(count()).toBe(n);
+    expect(everythingElse()).toBe(before);
+  });
+
+  it("together: only for the world the ship is in", () => {
+    visit("a", "great-station");
+    expect(witnessTogether(h, "a", "deep-past", T0)).toBe(false);
+    expect(witnessTogether(h, "a", "home", T0)).toBe(false);
+    expect(witnessTogether(h, "a", "great-station", T0)).toBe(true);
+    expect(witnessTogether(h, "b", "great-station", T0)).toBe(false);
+    expect(scoutView(h, "b").together).toEqual([]);
+  });
+
+  it("forgets sightings older than 90 days", () => {
+    visit("a", "great-station");
+    witnessTogether(h, "a", "great-station", T0);
+    witnessTogether(h, "a", "great-station", T0 + 100 * 24 * HOUR);
+    const old = h.sqlite.prepare(`SELECT COUNT(*) AS n FROM scout_log WHERE seen_at < ?`).get(new Date(T0 + HOUR).toISOString());
+    expect(old).toEqual({ n: 0 });
+  });
+});
+
+describe("health line", () => {
+  it("remembers the last check and a failure", () => {
+    expect(scoutView(h, "b").lastCheck).toBeNull();
+    checkScout(h, "b", T0);
+    expect(scoutView(h, "b").lastCheck).toEqual({ at: new Date(T0).toISOString(), failed: false });
+    checkScout({ ...h, sqlite: null as never }, "b", T0 + MIN);
+    expect(scoutView(h, "b").lastCheck!.failed).toBe(true);
   });
 });

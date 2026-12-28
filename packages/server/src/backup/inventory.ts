@@ -184,6 +184,8 @@
  * v14 `scout_state`, v15 `scout_trips` (Soumaya's scout): 161 named, 160 included. v13 is unused (it was held for
  * `world_events`, which renumbered to v17 when `npc_knows_you` landed first; owner ruling 2026-12-28).
  * v16 `npc_knows_you` (NPC mind, what an NPC knows about this brain): 162 named, 161 included.
+ * v17 `scout_log` (what she witnessed): 163 named, 162 included. `world_events` takes the next free number (18):
+ * a version added below one already shipped would make restore refuse older backups.
  *
  * Totals at v12 (with `space_progress`): 159 named tables, 158 included, 2 MUST-BE-NONEMPTY,
  * 156 MAY-BE-EMPTY, 1 excluded.
@@ -218,14 +220,14 @@
  */
 export type BackupTableClass = "must-be-nonempty" | "may-be-empty" | "excluded";
 
-// 13 is unused (never shipped). The Worlds event history (`world_events`) takes 17, after `npc_knows_you` at 16.
-export const BACKUP_INVENTORY_VERSION = 16;
+// 13 is unused (never shipped). The Worlds event history (`world_events`) takes the next free number.
+export const BACKUP_INVENTORY_VERSION = 17;
 
 /**
  * The inventory version each table first appeared in, for tables added since restore began honouring it. A backup made
  * before then cannot contain the table, and must still restore; the app creates it empty at the next start.
  */
-export const TABLE_ADDED_IN: Readonly<Record<string, number>> = { space_progress: 12, telegram_link_attempts: 12, scout_state: 14, scout_trips: 15, npc_knows_you: 16 };
+export const TABLE_ADDED_IN: Readonly<Record<string, number>> = { space_progress: 12, telegram_link_attempts: 12, scout_state: 14, scout_trips: 15, npc_knows_you: 16, scout_log: 17 };
 
 export const BACKUP_TABLE_INVENTORY: Readonly<Record<string, BackupTableClass>> = {
   // ── Sources & content ──────────────────────────────────────────────
@@ -298,6 +300,7 @@ export const BACKUP_TABLE_INVENTORY: Readonly<Record<string, BackupTableClass>> 
   scout_state: "may-be-empty",
   scout_trips: "may-be-empty",
   npc_knows_you: "may-be-empty",
+  scout_log: "may-be-empty",
   // v6: the Relics program's 12 tables — all INCLUDED + MAY-BE-EMPTY
   // (see the header's v6 note). Four of them (relic_holdings,
   // relic_returns, relic_copies, relic_copy_events) are the tables v4
