@@ -133,6 +133,7 @@ describe("maintenance agent (server-side autonomy core)", () => {
         .prepare(`INSERT INTO nodes (space_id, label, type, content, importance, emotional_weight) VALUES ('foreign-space', 'foreign', 'daily', 'foreign', 0.5, 0.8)`)
         .run().lastInsertRowid,
     );
+    handle.sqlite.exec("DROP TRIGGER IF EXISTS edges_same_space_insert_guard; DROP TRIGGER IF EXISTS edges_same_space_update_guard;");
     handle.sqlite
       .prepare(`INSERT INTO edges (space_id, source, target, relationship, weight) VALUES (?, ?, ?, 'relates_to', 1)`)
       .run(spaceId, local, foreign);
