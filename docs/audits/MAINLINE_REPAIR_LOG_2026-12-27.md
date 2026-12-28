@@ -335,3 +335,7 @@ Do not merge or rebase as-is. Before integration, port main's RelicHoldingsStore
 - Registration already uses `BEGIN IMMEDIATE` from the prior chunk, serializing first-space selection and rechecking same-tag registration under the lock.
 - Existing case-only duplicates in a production database, if any, are not repaired by these triggers and require a read-only data scan before rollout. No live DB scan or tests/typecheck/lint/build have been run.
 - Current branch compare: 154 ahead / 18 behind `main`, merge base `982f9db2eb3dd87911eabfe2f0ded7571ca9000a`. No rebase, merge, PR, main write, deployment, or Actions.
+
+
+### Latest branch-status correction — 2026-12-28 6:30 AM ET
+The latest compare is 155 ahead / 18 behind `main`, merge base `982f9db2eb3dd87911eabfe2f0ded7571ca9000a`. This ahead count includes prior branch history; it is not a count of new findings or fixes in this audit. The three overlapping mainline files remain `auth/spaces.ts`, `agent/tools/registry.ts`, and `agent/__tests__/phase1.test.ts`. No tests/typecheck/lint/build, PR, merge, main write, deployment, or Actions.
