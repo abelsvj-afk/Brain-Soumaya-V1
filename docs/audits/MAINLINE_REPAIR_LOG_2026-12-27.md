@@ -279,3 +279,13 @@ The `edges` table's foreign keys prove only that `source` and `target` node IDs 
 - Legacy malformed edges are filtered by the reviewed reads and cleaned in selected merge/delete paths, but there is no deployment-wide cleanup yet.
 - Guest actor auth remains an owner decision (see prior section). Push SSRF and endpoint ownership fixes are authored but not executed.
 - Current branch comparison: 134 ahead / 15 behind `main`, merge base `982f9db2eb3dd87911eabfe2f0ded7571ca9000a`. No rebase, merge, PR, main write, deployment, or GitHub Actions.
+
+
+## 2026-12-28 — Additional push, world-proposal, and browser hardening
+
+- Made push subscription upsert atomic across the endpoint-conflict statement and owner re-read using a SQLite transaction. Cross-space conflicts still roll back and leave the original subscription untouched.
+- Bounded repository-level push endpoint strings to trimmed URLs of at most 2,048 characters, matching the route schema; added endpoint test cases for whitespace and overlength values.
+- Replaced the remaining production `innerHTML` sink in `packages/web/index.html` boot-recovery UI with explicit DOM node creation and `textContent`. The dynamic recovery reason can no longer be parsed as markup. Follow-up GitHub file read confirmed the file has no `innerHTML` reference.
+- Added `space_id` predicates to all world-proposal status transitions (reject, defer, approve, fail, apply, undo), even though each path already scoped its initial read. Added a regression test proving another space cannot decide a private proposal.
+- Adjusted the pinned HTTPS agent callback type to use structural DNS callback types rather than relying on an unexported Node `LookupFunction` type alias; this reduces typecheck risk with the pinned Node 25 typings.
+- No tests/typecheck/lint/build were run. Current branch compare: 143 ahead / 15 behind `main`, merge base `982f9db2eb3dd87911eabfe2f0ded7571ca9000a`. No rebase, merge, PR, main write, deployment, or Actions.
