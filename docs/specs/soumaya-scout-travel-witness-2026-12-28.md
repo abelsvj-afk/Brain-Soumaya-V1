@@ -224,3 +224,20 @@ Connections are only offered when asked, the same as hints. Growth is stored ser
 
 Checks: a rubbing never writes to the Book; nothing changes in the brain; no forgotten memory is ever surfaced; the
 same memory is not offered again for 30 days.
+
+### Errands (second knack, planned 2026-12-28; needs King's event layer and travel first)
+
+Decided: she carries **both** questions and keepsakes; an errand **can fail, fairly**; **one at a time**.
+
+- **Who:** only characters she has seen with you (the server does not know your meetings) and in worlds you have visited.
+- **Question** (from the start): you pick from a short list built from what you have already found.
+- **Keepsake** (as the knack grows): she shows something you have found and reports the reaction.
+- **Travel:** she has to reach the character, who moves (`npcLocation`), paying from her own reserve.
+- **Failing:** the character has moved on, or will not say until something has changed. She always says which and why,
+  in words, so another try can succeed. Nothing is lost and no Fuel of yours is spent.
+- **Limits:** a reply points and hints. It never counts as a meeting, find, gift or road step, and never states a clue
+  answer. A reply does not repeat until something has changed.
+- **Writing:** replies are hand-written or checked lines (there are only 8 rumours today). Start with 3 characters,
+  3 questions each, and judge them before writing more.
+- **Checks:** a failed or successful errand changes no story, meeting or relic table; every failure reason can be
+  cleared by something the user can do or by waiting at most 7 days.
