@@ -169,3 +169,28 @@ Relevant repair commits include:
 - `df4866a`, `3c2a33e` rate-limit test line-break repair
 - `21d85c1`, `b6d0ec2`, `0242d3e`, `22687b6` migration regression coverage
 - `839d257`, `718ca3e`, `43c3978`, `2299ad7`, `ba5f489`, `6d6d38f`, `5ef0c8a` Telegram test fixture corrections
+
+## Continuation checkpoint — 2026-12-28
+
+The owner requested that ongoing work be recorded on this repair branch so a second reviewer can monitor the same source of truth.
+
+### Repository handoff
+- Active branch: `codex/telegram-repair-doc-sync-2026-12-28`.
+- Keep all ongoing repair notes and source changes on this branch.
+- Coordinate concurrent edits against the latest branch head; do not overwrite another reviewer's newer commit.
+- Do not merge, open a PR, deploy, or change `main` without explicit owner approval.
+- Do not add, enable, or run GitHub Actions.
+
+### Additional static review
+- Re-read the backup inventory and pinned backup test: current assertions agree on 159 named tables, 158 included, with `telegram_link_attempts` included as may-be-empty.
+- Re-read the Telegram link-attempt repository: attempts are keyed by private chat ID, reserved inside a SQLite transaction before password verification, and successful authentication clears the caller's attempt row.
+- Re-read the Telegram tests: private chat fixtures are explicit; group/supergroup and missing-chat-type cases remain negative security coverage.
+- Re-read the direct repository-link tests: all valid direct `TelegramLinksRepo.link()` calls supply `"private"`.
+- Re-read the rate-limit test section: source has normal line breaks and no visible literal escaped-newline corruption in the repaired test block.
+
+### Verification boundary
+This is source inspection only. No Vitest, typecheck, build, backup/restore, or database migration execution was performed in this continuation. Do not represent runtime checks as passed. The remaining gate is to execute those checks in an environment with the repository dependencies and SQLite runtime available.
+
+### Remaining security design item
+The attempt ledger mitigates repeated private-chat passcode guessing but does not remove the reusable passcode from Telegram chat history. A short-lived, single-use linking code remains a separate authentication design/migration task; do not claim the passcode-exposure issue is fixed.
+
