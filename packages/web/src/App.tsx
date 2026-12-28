@@ -28,8 +28,9 @@ import { StreakEmber } from "./components/StreakEmber.js";
 import { SearchBox, type SearchSession } from "./components/SearchBox.js";
 import { CommandPalette } from "./components/CommandPalette.js";
 import { isCaptureShortcut, isPaletteShortcut, isTextEntryTarget, parseShareLanding } from "./lib/quickCapture.js";
+import { dockTabForKey } from "./lib/dockShortcuts.js";
 import type { PaletteCommand } from "./lib/commandPalette.js";
-import { RightDock, type DockTab } from "./components/RightDock.js";
+import { RightDock, TABS, visibleTabIds, type DockTab } from "./components/RightDock.js";
 import { Legend } from "./components/Legend.js";
 import { WelcomeIntro } from "./components/WelcomeIntro.js";
 import { GalaxyViews } from "./components/GalaxyViews.js";
@@ -2000,6 +2001,13 @@ export default function App() {
   // signed in: ⌘K / Ctrl+K toggles the command palette; a bare "c" opens
   // quick-capture — but never while typing (the predicate + text-entry-target
   // guard in lib/quickCapture.ts are what keep "c" in a textarea inert).
+  // Computer view (Phase 3): the number row opens the dock on a tab (see
+  // lib/dockShortcuts.ts for the map) — same typing guard, plus it steps
+  // aside for the worlds surface (its own keyboard layer), any other open
+  // panel, and modal dialogs, and it honours the dock's own progressive
+  // discovery gating (visibleTabIds), so an undiscovered tab stays
+  // unreachable by key exactly as by click. Pressing the open tab's key
+  // again closes the dock.
   useEffect(() => {
     if (!space) return;
     const onKey = (e: KeyboardEvent) => {
@@ -2011,11 +2019,25 @@ export default function App() {
       if (isCaptureShortcut(e) && !isTextEntryTarget(e.target)) {
         e.preventDefault();
         setPanel("ingest");
+        return;
+      }
+      const dockTab = dockTabForKey(e);
+      if (dockTab && !isTextEntryTarget(e.target)) {
+        if (panel !== null && panel !== "dock") return;
+        if (document.querySelector(".worlds-surface, .panel:not(.dock), [aria-modal='true']")) return;
+        const hasRealMemory = (view?.nodes ?? []).some((n) => n.kind !== "action");
+        if (!visibleTabIds(TABS, tab, { hasRealMemory }).includes(dockTab)) return;
+        e.preventDefault();
+        if (panel === "dock" && tab === dockTab) setPanel(null);
+        else {
+          setTab(dockTab);
+          setPanel("dock");
+        }
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [space]);
+  }, [space, panel, tab, view]);
 
   // IM-141 — PWA share-target / capture-shortcut landing: the manifest sends
   // shares to /share?title=&text=&url= (and the home-screen shortcut to
@@ -2408,6 +2430,12 @@ export default function App() {
           </>
         }
       >
+      {/* Computer view (Phase 3): the stage wrapper lets the desktop CSS
+          re-frame the galaxy beside the docked panel column (a transform on
+          this div — Graph3D itself is untouched, and its pointer math reads
+          the canvas rect, so picking stays registered). Below the desktop
+          breakpoint the class has no styles at all. */}
+      <div className="galaxy-stage">
       <Suspense fallback={null}>
       <Graph3D
         ref={graphRef}
@@ -2497,6 +2525,7 @@ export default function App() {
         spaceId={space?.id ?? ""}
       />
       </Suspense>
+      </div>
       </ErrorBoundary>
       )}
 

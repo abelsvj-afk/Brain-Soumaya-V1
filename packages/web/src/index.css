@@ -349,6 +349,51 @@ body,
     padding: 6px 4px;
   }
   .dock .tabs .tab-close { position: absolute; top: 4px; right: 4px; }
+
+  /* Computer view (Phase 3): on a computer the dock is a fixed side column
+     BESIDE the galaxy instead of a card floating over it. The tab row
+     becomes a rail down the column's left edge (icon over name — the button
+     layout Job 7 set above), the ambient strip + content take the rest of
+     the column, and the galaxy stage re-frames so the sun sits in the
+     centre of the free space (the canvas keeps its window size — only a
+     slice of far-left sky slides off-screen while the dock is open; the
+     canvas's rect-based pointer math keeps picking registered). Chat moves
+     left of the column too, so it can stay open next to a panel. All of it
+     lives in this desktop query only — phone layout is untouched. */
+  .dock {
+    top: 0;
+    right: 0;
+    height: 100dvh;
+    max-height: none;
+    border-radius: 0;
+    border-top: none;
+    border-right: none;
+    border-bottom: none;
+    display: grid;
+    grid-template-columns: 88px minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .dock .tabs {
+    grid-row: 1 / 3;
+    grid-column: 1;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    overflow-x: hidden;
+    border-bottom: none;
+    border-right: 1px solid var(--glass-border);
+    padding: 6px;
+    position: static;
+  }
+  .dock .tabs .tab-close { position: static; }
+  .dock-ambient-strip { grid-column: 2; grid-row: 1; }
+  .dock-content { grid-column: 2; grid-row: 2; }
+  .galaxy-stage { transition: transform 0.35s ease; }
+  .app:has(.dock) .galaxy-stage { transform: translateX(calc(var(--dock-w) / -2)); }
+  .app:has(.dock) .chatdock { right: calc(var(--dock-w) + 38px); }
+}
+@media (min-width: 1024px) and (min-height: 501px) and (prefers-reduced-motion: reduce) {
+  .galaxy-stage { transition: none; }
 }
 .dock-ambient-strip {
   display: flex;

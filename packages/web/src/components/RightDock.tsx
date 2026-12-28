@@ -14,6 +14,7 @@ import { SoumayaEye } from "./SoumayaEye.js";
 import type { FleetStatus } from "../graph/Graph3D.js";
 import type { Fuel, Streak } from "@brain/shared";
 import { lazyPanel } from "../lib/lazyPanel.js";
+import { dockShortcutKey } from "../lib/dockShortcuts.js";
 
 // Loaded on demand (speed audit S2).
 const DigestPanel = lazyPanel(() => import("./DigestPanel.js").then((m) => m.DigestPanel));
@@ -174,7 +175,7 @@ export function dockAmbientDetail(
 }
 
 import { renderIcon } from "./icons/Icon.js";
-const TABS: { id: DockTab; label: string; name: string }[] = [
+export const TABS: { id: DockTab; label: string; name: string }[] = [
   { id: "details", label: "i:details", name: "Details" },
   { id: "list", label: "i:browse", name: "Browse" },
   { id: "mind", label: "i:mind", name: "Mind" },
@@ -310,7 +311,7 @@ export function RightDock({
             key={t.id}
             className={tab === t.id ? "on" : ""}
             onClick={() => setTab(t.id)}
-            title={t.name}
+            title={dockShortcutKey(t.id) ? `${t.name} (${dockShortcutKey(t.id)})` : t.name}
             aria-label={t.name}
             aria-current={tab === t.id ? "page" : undefined}
             style={{ position: "relative" }}
