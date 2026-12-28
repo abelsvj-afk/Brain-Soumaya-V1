@@ -51,7 +51,7 @@ World skills (read strata, tend, errands, research from her own log) and return 
 - shared: `happenings.ts` (new), types + schema for her state and log
 - server: `db/client.ts` (additive tables), new `repositories/soumayaTravel.repo.ts`, `soumaya/travel.ts`, `soumaya/witness.ts`,
   route, one job in the background loop, `worlds/awareness.ts`, new tool in `agent/tools/`
-- each new table: `backup/inventory.ts` (versions 13, 14 + `TABLE_ADDED_IN`), `auth/spaces.ts`
+- each new table: `backup/inventory.ts` (the next free versions after King's `world_events`, which takes 13; so 14 and 15 + `TABLE_ADDED_IN`), `auth/spaces.ts`
   (`SPACE_SCOPED_TABLES`, `LEGACY_CLAIM_TABLES`)
 - web: log panel, map marker, "Who's here" entry, Help, `api/client.ts`
 
@@ -180,3 +180,15 @@ Still open in this plan:
 | 18 | You return while she is mid-trip | The trip ends at once; the log keeps only what she had reached |
 | 19 | Guessing from chat text whether you asked for a hint will misfire and could spend tiers | An explicit "hint" button or command |
 | 20 | A clue's moment might not come round | A simulation test: every clue recurs within 7 days |
+
+## King's reply (2026-12-28)
+
+King reports the event-layer design amended: happenings derived from `npcLocation`/`npcDoing`, no memory content, reads
+limited to visited worlds with no relic positions, places from `shared/placeLore.ts`, deterministic keys with
+insert-or-ignore, downtime left as a gap, `world_events` at backup version 13, and King's later slices defer to this spec.
+Not yet checked against code (nothing pushed).
+
+**One more risk (K9):** `npcDoing` is not the same for every brain. A character's solo activity is weighted by
+`calling` and `ordinance`, which come from the viewer's memories. Shared events must use only what is the same for
+everyone: location, the pairing, and the pair's trade-or-discuss roll. Never solo activity, caption or topic.
+
