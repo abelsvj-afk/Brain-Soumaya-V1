@@ -4,7 +4,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { WORLD_COORDS, durationWords, scoutPhase, type ScoutTrip, type ScoutView } from "@brain/shared";
-import { recallScout, setScoutStopped } from "../api/scout.js";
+import { recallScout, sendScout, setScoutStopped } from "../api/scout.js";
 import { useDialogA11y } from "../hooks/useDialogA11y.js";
 import { WORLD_NODE_COLORS } from "../lib/worldMap.js";
 import { scoutWords } from "../lib/scoutWords.js";
@@ -160,6 +160,20 @@ export default function ScoutScreen({
     }
   };
 
+  const send = async (destination: string) => {
+    setBusy(true);
+    setNotice(null);
+    const r = await sendScout(destination);
+    setBusy(false);
+    if (!r) {
+      setNotice("That didn’t reach the server. Try again.");
+      return;
+    }
+    onView(r.view);
+    if (r.refused === "out") setNotice("She is already out.");
+    else if (r.refused) setNotice("She can’t go there right now.");
+  };
+
   return (
     <section className="scout-screen" role="dialog" aria-label="Her scout" ref={ref}>
       <header className="scout-bar">
@@ -208,11 +222,24 @@ export default function ScoutScreen({
                   ? "Visit a world first; she only goes where you have been."
                   : view.stopped
                     ? "She stays aboard until you let her scout again."
-                    : "She slips out once the app has been closed for 15 minutes."}
+                    : "Send her below, or she slips out on her own once the app has been closed for 15 minutes."}
               </span>
             )}
             {notice && <span role="status">{notice}</span>}
           </div>
+
+          {!t && !view.stopped && view.worlds.length > 0 && (
+            <div className="scout-card">
+              <strong>Send her</strong>
+              <span className="scout-choices">
+                {view.worlds.map((w) => (
+                  <button key={w.key} type="button" disabled={busy} onClick={() => void send(w.key)}>
+                    {w.name.charAt(0).toUpperCase() + w.name.slice(1)} · {durationWords(w.travelMs)}
+                  </button>
+                ))}
+              </span>
+            </div>
+          )}
 
           {t && (
             <div className="scout-card">

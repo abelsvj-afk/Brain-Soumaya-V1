@@ -218,6 +218,47 @@ export function checkScout(h: DbHandle, spaceId: string, nowMs: number = Date.no
   }
 }
 
+/** What her reserve holds now, and whether it can pay for this trip. */
+function reserveFor(s: StateRow, destination: string, nowMs: number): { reserve: number; cost: number; tired: boolean } {
+  const reserve = Math.min(
+    RESERVE_MAX,
+    s.reserve + (Math.max(0, nowMs - Date.parse(s.reserve_at)) / 3_600_000) * RESERVE_PER_HOUR,
+  );
+  const price = warpCost(HOME_WORLD, destination);
+  return reserve >= price ? { reserve, cost: price, tired: false } : { reserve, cost: 0, tired: true };
+}
+
+/** Start one trip. The caller holds the transaction. */
+function launch(h: DbHandle, spaceId: string, s: StateRow, next: Purpose, nowMs: number): void {
+  const { reserve, cost, tired } = reserveFor(s, next.destination, nowMs);
+  // "drift" means tired: her reserve could not pay, so she goes at half pace.
+  const arrives = nowMs + scoutTravelMs(next.destination, tired);
+  h.sqlite
+    .prepare(
+      `INSERT INTO scout_trips (id, space_id, destination, reason_key, reason, kind, cost, departed_at, arrives_at, leaves_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(randomUUID(), spaceId, next.destination, next.key, next.reason, tired ? "drift" : "warp", cost, iso(nowMs), iso(arrives), iso(arrives + STAY_MS));
+  h.sqlite.prepare(`UPDATE scout_state SET reserve = ?, reserve_at = ? WHERE space_id = ?`).run(reserve - cost, iso(nowMs), spaceId);
+}
+
+export type SendRefusal = "out" | "stopped" | "closed";
+
+/** The user picks where she goes. Free: it is her reserve, not their Fuel. */
+export function sendScout(h: DbHandle, spaceId: string, destination: string, nowMs: number = Date.now()): SendRefusal | null {
+  return h.sqlite
+    .transaction((): SendRefusal | null => {
+      const s = state(h, spaceId, nowMs);
+      if (s.stopped) return "stopped";
+      if (closeIfHome(h, spaceId, nowMs)) return "out";
+      if (!visitedOpenWorlds(h, spaceId).includes(destination)) return "closed";
+      const next = { key: `sent:${destination}`, destination, reason: `You sent her to look in on ${worldName(destination)}.` };
+      launch(h, spaceId, s, next, nowMs);
+      return null;
+    })
+    .immediate();
+}
+
 /** One step for one brain: bring her home when the trip is over, or send her out. */
 export function tickScout(h: DbHandle, spaceId: string, nowMs: number = Date.now()): void {
   h.sqlite
@@ -240,24 +281,7 @@ export function tickScout(h: DbHandle, spaceId: string, nowMs: number = Date.now
       if (lastEnd.at && nowMs - Date.parse(lastEnd.at) < REST_MS) return;
       const next = purposes(h, spaceId, nowMs)[0];
       if (!next) return;
-      const reserve = Math.min(
-        RESERVE_MAX,
-        s.reserve + (Math.max(0, nowMs - Date.parse(s.reserve_at)) / 3_600_000) * RESERVE_PER_HOUR,
-      );
-      const price = warpCost(HOME_WORLD, next.destination);
-      const kind = reserve >= price ? "warp" : "drift";
-      const cost = kind === "warp" ? price : 0;
-      // "drift" here means tired: her reserve could not pay, so she goes at half pace.
-      const arrives = nowMs + scoutTravelMs(next.destination, kind === "drift");
-      h.sqlite
-        .prepare(
-          `INSERT INTO scout_trips (id, space_id, destination, reason_key, reason, kind, cost, departed_at, arrives_at, leaves_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        )
-        .run(randomUUID(), spaceId, next.destination, next.key, next.reason, kind, cost, iso(nowMs), iso(arrives), iso(arrives + STAY_MS));
-      h.sqlite
-        .prepare(`UPDATE scout_state SET reserve = ?, reserve_at = ? WHERE space_id = ?`)
-        .run(reserve - cost, iso(nowMs), spaceId);
+      launch(h, spaceId, s, next, nowMs);
     })
     .immediate();
 }
@@ -310,7 +334,11 @@ export function scoutView(h: DbHandle, spaceId: string, nowMs: number = Date.now
   return {
     stopped: s.stopped === 1,
     hasSomewhereToGo: visited.length > 0,
-    worlds: visited.map((key) => ({ key, name: worldName(key) })),
+    worlds: visited.map((key) => ({
+      key,
+      name: worldName(key),
+      travelMs: scoutTravelMs(key, reserveFor(s, key, nowMs).tired),
+    })),
     out,
     teleportCost: out ? scoutTeleportCost(out.destination, scoutPhase(out, nowMs).at) : null,
     trips: trips.filter((t) => t.ended_at).map((t) => view(t, nowMs, sawOn(h, spaceId, t.id))),

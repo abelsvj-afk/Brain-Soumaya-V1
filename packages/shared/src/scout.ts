@@ -77,8 +77,8 @@ export interface ScoutView {
   stopped: boolean;
   /** False until the user has been to a world she may follow them into. */
   hasSomewhereToGo: boolean;
-  /** The worlds she may visit, for the chart. */
-  worlds: { key: string; name: string }[];
+  /** The worlds she may visit, and how long she would take to reach each now. */
+  worlds: { key: string; name: string; travelMs: number }[];
   out: ScoutTrip | null;
   /** Fuel to teleport her back right now; null when she is aboard. */
   teleportCost: number | null;
