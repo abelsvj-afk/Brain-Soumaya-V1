@@ -180,6 +180,7 @@ describe("derived persona tenant isolation", () => {
     const a3 = insertNode("space-a", "A3");
     const b1 = insertNode("space-b", "B1");
     const before = derivePersona(handle, "space-a");
+    handle.sqlite.exec("DROP TRIGGER IF EXISTS edges_same_space_insert_guard; DROP TRIGGER IF EXISTS edges_same_space_update_guard;");
 
     handle.sqlite
       .prepare(`INSERT INTO edges (space_id, source, target, relationship, weight) VALUES (?, ?, ?, 'relates_to', 1)`)
