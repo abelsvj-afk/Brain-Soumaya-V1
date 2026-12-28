@@ -84,10 +84,11 @@ export function personProfile(ctx: AppContext, spaceId: string, id: number): Per
     .prepare(
       `SELECT n.id, n.label, n.created_at AS createdAt, n.emotional_weight AS emotionalWeight
        FROM edges e JOIN nodes n ON n.id = e.source
-       WHERE e.space_id = ? AND e.target = ? AND e.relationship = 'supports' AND n.deleted_at IS NULL
+       WHERE e.space_id = ? AND e.target = ? AND e.relationship = 'supports'
+         AND n.space_id = ? AND n.deleted_at IS NULL
        ORDER BY n.created_at DESC LIMIT 100`,
     )
-    .all(spaceId, id) as PersonProfile["interactions"];
+    .all(spaceId, id, spaceId) as PersonProfile["interactions"];
 
   // Batch L (MIN-06, REG-137) — the headline count is the TRUE total,
   // independent of the 100-row interaction page: past 100 the old
@@ -98,7 +99,7 @@ export function personProfile(ctx: AppContext, spaceId: string, id: number): Per
   const total = (
     s.prepare(
       `SELECT COUNT(*) AS c
-       FROM edges e JOIN nodes n ON n.id = e.source
+       FROM edges e JOIN nodes n ON n.id = e.source AND n.space_id = e.space_id
        WHERE e.space_id = ? AND e.target = ? AND e.relationship = 'supports' AND n.deleted_at IS NULL`,
     ).get(spaceId, id) as { c: number }
   ).c;
@@ -144,7 +145,11 @@ export function mergeDuplicatePeople(ctx: AppContext, spaceId: string): number {
   }
 
   const interactionCount = (id: number) =>
-    (s.prepare(`SELECT COUNT(*) AS c FROM edges WHERE space_id = ? AND target = ? AND relationship = 'supports'`).get(spaceId, id) as { c: number }).c;
+    (s.prepare(
+      `SELECT COUNT(*) AS c FROM edges e
+       JOIN nodes source ON source.id = e.source AND source.space_id = e.space_id
+       WHERE e.space_id = ? AND e.target = ? AND e.relationship = 'supports' AND source.deleted_at IS NULL`,
+    ).get(spaceId, id) as { c: number }).c;
 
   let merged = 0;
   for (const ids of groups.values()) {
@@ -196,9 +201,25 @@ export function mergeDuplicatePeople(ctx: AppContext, spaceId: string): number {
         // Photos / files move to the survivor — never orphaned.
         s.prepare(`UPDATE attachments SET node_id = ? WHERE space_id = ? AND node_id = ?`).run(keep, spaceId, dropId);
 
-        // Reroute edges: drop the direct keep–drop links, repoint the rest,
-        // then kill self-loops and dedupe (per relationship, so two distinct
-        // relationships between the same pair both survive).
+        // Remove malformed cross-space rows touching the duplicate first.
+        // Valid edges are only those whose edge space and opposite endpoint
+        // both belong to this brain; otherwise soft-deleting the node would
+        // leave a corrupt cross-space relation behind.
+        s.prepare(
+          `DELETE FROM edges
+           WHERE (source = ? OR target = ?)
+             AND NOT (
+               space_id = ?
+               AND EXISTS (
+                 SELECT 1 FROM nodes other
+                 WHERE other.id = CASE WHEN edges.source = ? THEN edges.target ELSE edges.source END
+                   AND other.space_id = ? AND other.deleted_at IS NULL
+               )
+             )`,
+        ).run(dropId, dropId, spaceId, dropId, spaceId);
+
+        // Reroute valid same-space edges: drop direct keep–drop links, repoint
+        // the rest, then kill self-loops and dedupe per relationship.
         s.prepare(
           `DELETE FROM edges WHERE space_id = ? AND ((source = ? AND target = ?) OR (source = ? AND target = ?))`,
         ).run(spaceId, keep, dropId, dropId, keep);

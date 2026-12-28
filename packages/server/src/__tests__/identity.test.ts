@@ -42,6 +42,20 @@ describe("identity core (Cognitive Layer Phase 5)", () => {
     expect(ev.confidence).toBeCloseTo(2 / 3);
   });
 
+  it("does not expose a foreign source node as evidence for a local goal", async () => {
+    const goal = await createCognitive(ctx, "legacy", "goal", "local goal", "");
+    const foreign = Number(
+      handle.sqlite
+        .prepare(`INSERT INTO nodes (space_id, label, type, content) VALUES ('other-space', 'PRIVATE FOREIGN MEMORY', 'daily', 'private content')`)
+        .run().lastInsertRowid,
+    );
+    handle.sqlite
+      .prepare(`INSERT INTO edges (space_id, source, target, relationship, weight) VALUES ('legacy', ?, ?, 'supports', 1)`)
+      .run(foreign, goal);
+
+    expect(cognitiveEvidence(ctx, "legacy", goal)!.for).toEqual([]);
+  });
+
   it("a heavily-contested identity dims below a strongly-affirmed one", async () => {
     const affirmed = await createCognitive(ctx, "legacy", "identity", "runner", "");
     await mem("r1", "runner through and through, ran a marathon");

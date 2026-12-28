@@ -6,7 +6,8 @@ import { StoryRepo } from "./story/story.js";
 
 /** What a brain holds, for "What next?" (docs/specs/what-next-guide-2026-12-26.md). Read-only; the wording and the choosing live in shared/guide.ts. */
 export function guideFacts(h: DbHandle, spaceId: string): GuideFacts {
-  const count = (sql: string) => (h.sqlite.prepare(sql).get(spaceId) as { n: number }).n;
+  const count = (sql: string, ...params: unknown[]) =>
+    (h.sqlite.prepare(sql).get(spaceId, ...params) as { n: number }).n;
   const travel = new TravelRepo(h, spaceId);
   const state = travel.getState(); // first: it settles a trip whose time has come
   const live = `space_id = ? AND deleted_at IS NULL`;
@@ -14,7 +15,7 @@ export function guideFacts(h: DbHandle, spaceId: string): GuideFacts {
   return {
     // Her own notes don't count: every new brain opens with some, and the first steps are about the person's.
     memories: count(`SELECT COUNT(*) AS n FROM nodes WHERE ${live} AND ${own}`),
-    links: count(`WITH mine AS (SELECT id FROM nodes WHERE ${live} AND ${own}) SELECT COUNT(*) AS n FROM edges WHERE source IN (SELECT id FROM mine) AND target IN (SELECT id FROM mine)`),
+    links: count(`WITH mine AS (SELECT id FROM nodes WHERE ${live} AND ${own}) SELECT COUNT(*) AS n FROM edges WHERE space_id = ? AND source IN (SELECT id FROM mine) AND target IN (SELECT id FROM mine)`, spaceId),
     reviewed: count(`SELECT COUNT(*) AS n FROM nodes WHERE ${live} AND last_reviewed_at IS NOT NULL`),
     reminders: count(`SELECT COUNT(*) AS n FROM nodes WHERE ${live} AND remind_at IS NOT NULL`),
     instructions: count(`SELECT COUNT(*) AS n FROM instruction_profiles WHERE space_id = ?`),

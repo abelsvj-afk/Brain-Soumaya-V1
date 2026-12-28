@@ -63,6 +63,28 @@ export class EdgesRepo {
   ) {}
 
   create(input: NewEdge): GraphEdge {
+    if (
+      !Number.isSafeInteger(input.source) ||
+      input.source <= 0 ||
+      !Number.isSafeInteger(input.target) ||
+      input.target <= 0
+    ) {
+      throw new Error("edge endpoints must be positive integer node IDs");
+    }
+    // The edge table's FKs only prove that endpoint IDs exist globally.
+    // Enforce tenant ownership here so every repository caller gets the
+    // same boundary, including future tools that accept model/user IDs.
+    const endpointRows = this.h.sqlite
+      .prepare(
+        `SELECT id FROM nodes
+         WHERE space_id = ? AND deleted_at IS NULL AND id IN (?, ?)`,
+      )
+      .all(this.spaceId, input.source, input.target) as { id: number }[];
+    const ownedIds = new Set(endpointRows.map((row) => row.id));
+    if (!ownedIds.has(input.source) || !ownedIds.has(input.target)) {
+      throw new Error("edge endpoints must belong to the repository space");
+    }
+
     const row = this.h.db
       .insert(edges)
       .values({

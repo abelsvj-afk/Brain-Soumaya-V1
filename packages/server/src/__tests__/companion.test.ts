@@ -8,6 +8,7 @@ import { chat, DEFAULT_CHAT } from "../chat/graphrag.js";
 import { InstructionProfilesRepo } from "../repositories/instructions.repo.js";
 import { KnowledgeRepo, UserPersonaRepo } from "../repositories/knowledge.repo.js";
 import { ingestDocument } from "../knowledge/ingest.js";
+import { derivePersona } from "../persona/derive.js";
 
 /** Records the opts handed to answer(), then delegates to the offline heuristic. */
 class CapturingLlm extends HeuristicProvider {
@@ -163,5 +164,30 @@ describe("AI Companion — repo scoping", () => {
     await addProfile("spaceA", { name: "A-only", body: "secret" });
     expect(new InstructionProfilesRepo(handle, "spaceA").list()).toHaveLength(1);
     expect(new InstructionProfilesRepo(handle, "spaceB").list()).toHaveLength(0);
+  });
+});
+
+describe("derived persona tenant isolation", () => {
+  it("ignores foreign-tagged edges and same-space edges with foreign endpoints", () => {
+    const insertNode = (spaceId: string, label: string) =>
+      Number(
+        handle.sqlite
+          .prepare(`INSERT INTO nodes (space_id, label, type, content, importance) VALUES (?, ?, 'daily', ?, 0.5)`)
+          .run(spaceId, label, label).lastInsertRowid,
+      );
+    const a1 = insertNode("space-a", "A1");
+    const a2 = insertNode("space-a", "A2");
+    const a3 = insertNode("space-a", "A3");
+    const b1 = insertNode("space-b", "B1");
+    const before = derivePersona(handle, "space-a");
+
+    handle.sqlite
+      .prepare(`INSERT INTO edges (space_id, source, target, relationship, weight) VALUES (?, ?, ?, 'relates_to', 1)`)
+      .run("space-b", a1, a2);
+    handle.sqlite
+      .prepare(`INSERT INTO edges (space_id, source, target, relationship, weight) VALUES (?, ?, ?, 'relates_to', 1)`)
+      .run("space-a", a3, b1);
+
+    expect(derivePersona(handle, "space-a")).toBe(before);
   });
 });

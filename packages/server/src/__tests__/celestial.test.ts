@@ -70,9 +70,18 @@ describe("graph service enrichment", () => {
     const a = spaceA.create({ label: "A", type: "concept", content: "A" }, vector);
     const b = spaceB.create({ label: "B", type: "concept", content: "B" }, vector);
 
-    // The foreign edge is deliberately malformed data. A scoped graph read must
-    // ignore it rather than letting another space alter A's celestial mass.
-    new EdgesRepo(handle, "space-b").create({ source: a.id, target: b.id, relationship: "relates_to" });
+    // The repository must reject cross-space endpoints. Inject the malformed
+    // row directly to preserve this read-isolation regression: old/corrupt DB
+    // rows must not let another space alter A's celestial mass.
+    expect(() =>
+      new EdgesRepo(handle, "space-b").create({ source: a.id, target: b.id, relationship: "relates_to" }),
+    ).toThrow(/edge endpoints must belong to the repository space/);
+    handle.sqlite
+      .prepare(
+        `INSERT INTO edges (space_id, source, target, relationship, weight)
+         VALUES (?, ?, ?, 'relates_to', 1)`,
+      )
+      .run("space-b", a.id, b.id);
 
     expect(new GraphService(handle, "space-a").getNode(a.id)?.degree).toBe(0);
   });

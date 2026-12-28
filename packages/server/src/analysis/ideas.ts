@@ -70,7 +70,10 @@ export const PROMOTE_SUPPORT = IDEA_PROMOTE_SUPPORT;
 function supportCount(ctx: AppContext, spaceId: string, id: number): number {
   return (ctx.handle.sqlite
     .prepare(
-      `SELECT COUNT(*) AS c FROM edges WHERE space_id = ? AND target = ? AND relationship = 'supports'`,
+      `SELECT COUNT(*) AS c FROM edges e
+       JOIN nodes source ON source.id = e.source AND source.space_id = e.space_id AND source.deleted_at IS NULL
+       JOIN nodes target ON target.id = e.target AND target.space_id = e.space_id AND target.deleted_at IS NULL
+       WHERE e.space_id = ? AND e.target = ? AND e.relationship = 'supports'`,
     )
     .get(spaceId, id) as { c: number }).c;
 }
@@ -215,7 +218,7 @@ export async function splitRipeIdea(ctx: AppContext, spaceId: string): Promise<n
   for (const idea of ideas) {
     const backers = s
       .prepare(
-        `SELECT n.id, n.label, n.content FROM edges e JOIN nodes n ON n.id = e.source
+        `SELECT n.id, n.label, n.content FROM edges e JOIN nodes n ON n.id = e.source AND n.space_id = e.space_id
          WHERE e.space_id = ? AND e.target = ? AND e.relationship = 'supports' AND n.deleted_at IS NULL`,
       )
       .all(spaceId, idea.id) as { id: number; label: string; content: string }[];
@@ -346,7 +349,9 @@ export async function splitIdeaManual(
   // Partition the supporting memories by nearness to each branch's embedding.
   const embA = getEmbedding(s, id);
   const backers = s
-    .prepare(`SELECT source, weight FROM edges WHERE space_id = ? AND target = ? AND relationship = 'supports'`)
+    .prepare(`SELECT e.source, e.weight FROM edges e
+     JOIN nodes source ON source.id = e.source AND source.space_id = e.space_id AND source.deleted_at IS NULL
+     WHERE e.space_id = ? AND e.target = ? AND e.relationship = 'supports'`)
     .all(spaceId, id) as { source: number; weight: number }[];
   const edges = new EdgesRepo(ctx.handle, spaceId);
   let moved = 0;
@@ -417,9 +422,27 @@ function foldIdeaIntoSurvivor(
 
   const tx = s.transaction(() => {
     // Union every edge touching the dropped idea onto the survivor.
+    s.prepare(
+      `DELETE FROM edges
+       WHERE (source = ? OR target = ?)
+         AND NOT (
+           space_id = ?
+           AND EXISTS (
+             SELECT 1 FROM nodes other
+             WHERE other.id = CASE WHEN edges.source = ? THEN edges.target ELSE edges.source END
+               AND other.space_id = ? AND other.deleted_at IS NULL
+           )
+         )`,
+    ).run(dropId, dropId, spaceId, dropId, spaceId);
     const touching = s
-      .prepare(`SELECT source, target, relationship, weight FROM edges WHERE space_id = ? AND (source = ? OR target = ?)`)
-      .all(spaceId, dropId, dropId) as { source: number; target: number; relationship: string; weight: number }[];
+      .prepare(
+        `SELECT e.source, e.target, e.relationship, e.weight
+         FROM edges e
+         JOIN nodes other ON other.id = CASE WHEN e.source = ? THEN e.target ELSE e.source END
+           AND other.space_id = e.space_id AND other.deleted_at IS NULL
+         WHERE e.space_id = ? AND (e.source = ? OR e.target = ?)`,
+      )
+      .all(dropId, spaceId, dropId, dropId) as { source: number; target: number; relationship: string; weight: number }[];
     const existsEdge = s.prepare(
       `SELECT 1 FROM edges WHERE space_id = ? AND source = ? AND target = ? AND relationship = ?`,
     );
@@ -488,7 +511,9 @@ export function ripeIdeaIds(ctx: AppContext, spaceId: string): number[] {
   const rows = ctx.handle.sqlite
     .prepare(
       `SELECT n.id AS id,
-         (SELECT COUNT(*) FROM edges e WHERE e.space_id = n.space_id AND e.target = n.id AND e.relationship = 'supports') AS sup
+         (SELECT COUNT(*) FROM edges e
+          JOIN nodes source ON source.id = e.source AND source.space_id = e.space_id AND source.deleted_at IS NULL
+          WHERE e.space_id = n.space_id AND e.target = n.id AND e.relationship = 'supports') AS sup
        FROM nodes n WHERE n.space_id = ? AND n.deleted_at IS NULL AND n.kind = 'idea'`,
     )
     .all(spaceId) as { id: number; sup: number }[];

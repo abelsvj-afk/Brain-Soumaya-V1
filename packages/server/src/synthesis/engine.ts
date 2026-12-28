@@ -98,7 +98,7 @@ export function findCandidates(
     const emb = getEmbedding(h.sqlite, node.id);
     if (!emb) continue;
     const reachable = new Set(
-      multiHopNeighbors(h.sqlite, node.id, opts.minHops).map((x) => x.nodeId),
+      multiHopNeighbors(h.sqlite, spaceId, node.id, opts.minHops).map((x) => x.nodeId),
     );
     const hits = knn(h.sqlite, emb, opts.k + 1, spaceId).filter(
       (hit) =>

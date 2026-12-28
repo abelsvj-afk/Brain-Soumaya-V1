@@ -46,6 +46,26 @@ describe("people as entities (Cognitive Layer Phase 6)", () => {
     expect(personProfile(ctx, "legacy", goal)).toBeNull();
   });
 
+  it("does not expose a foreign source node through a malformed support edge", () => {
+    const person = Number(
+      handle.sqlite
+        .prepare(`INSERT INTO nodes (space_id, label, type, content, kind) VALUES ('space-a', 'Mara', 'person', 'Mara', 'person_entity')`)
+        .run().lastInsertRowid,
+    );
+    const foreign = Number(
+      handle.sqlite
+        .prepare(`INSERT INTO nodes (space_id, label, type, content) VALUES ('space-b', 'PRIVATE FOREIGN MEMORY', 'daily', 'private content')`)
+        .run().lastInsertRowid,
+    );
+    handle.sqlite
+      .prepare(`INSERT INTO edges (space_id, source, target, relationship, weight) VALUES ('space-a', ?, ?, 'supports', 1)`)
+      .run(foreign, person);
+
+    const profile = personProfile(ctx, "space-a", person)!;
+    expect(profile.count).toBe(0);
+    expect(profile.interactions).toEqual([]);
+  });
+
   it("reports a mixed tone when interactions are both warm and heavy", async () => {
     const id = await createCognitive(ctx, "legacy", "person_entity", "Sam", "");
     const edges = new EdgesRepo(handle, "legacy");

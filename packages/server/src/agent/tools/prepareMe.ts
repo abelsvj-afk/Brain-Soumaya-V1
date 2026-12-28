@@ -75,10 +75,10 @@ function openThreads(tc: ToolContext, subjectId: number, subjectTokens: string[]
     .prepare(
       `SELECT DISTINCT n.id AS id, n.label AS label, n.type AS type, n.kind AS kind, n.remind_at AS remind_at
        FROM edges e JOIN nodes n ON n.id = CASE WHEN e.source = ? THEN e.target ELSE e.source END
-       WHERE e.space_id = ? AND (e.source = ? OR e.target = ?)
+       WHERE e.space_id = ? AND n.space_id = ? AND (e.source = ? OR e.target = ?)
          AND n.deleted_at IS NULL AND n.superseded_at IS NULL AND (n.status IS NULL OR n.status != 'archived')`,
     )
-    .all(subjectId, tc.spaceId, subjectId, subjectId) as Omit<ThreadRow, "via">[];
+    .all(subjectId, tc.spaceId, tc.spaceId, subjectId, subjectId) as Omit<ThreadRow, "via">[];
   const byId = new Map<number, ThreadRow>(linked.map((r) => [r.id, { ...r, via: "graph connection" }]));
 
   // Literal mentions in otherwise-unlinked open items (same `mentions`

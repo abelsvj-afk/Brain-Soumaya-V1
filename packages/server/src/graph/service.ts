@@ -230,7 +230,7 @@ export class GraphService {
     // Only traverse from a node this space actually owns (edges never cross
     // spaces, but this guards a forged start id from peeking elsewhere).
     if (!this.nodes.getById(startId)) return { nodes: [], links: [] };
-    const hops = multiHopNeighbors(this.h.sqlite, startId, depth);
+    const hops = multiHopNeighbors(this.h.sqlite, this.spaceId, startId, depth);
     const ids = Array.from(new Set([startId, ...hops.map((hp) => hp.nodeId)]));
     const nodes = this.enrich(this.nodes.byIds(ids));
     // Prune to the shipped node set: traversal walks the raw edge table, so

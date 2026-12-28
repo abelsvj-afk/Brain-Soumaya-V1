@@ -108,9 +108,10 @@ export function evaluateIdentity(ctx: AppContext, spaceId: string, id: number, l
     s
       .prepare(
         `SELECT n.id, n.label FROM edges e JOIN nodes n ON n.id = e.source
-         WHERE e.space_id = ? AND e.target = ? AND e.relationship = ? AND n.deleted_at IS NULL`,
+         WHERE e.space_id = ? AND e.target = ? AND e.relationship = ?
+           AND n.space_id = ? AND n.deleted_at IS NULL`,
       )
-      .all(spaceId, id, rel) as { id: number; label: string }[];
+      .all(spaceId, id, rel, spaceId) as { id: number; label: string }[];
   const fer = grab("supports");
   const against = grab("contradicts");
   const total = fer.length + against.length;
@@ -134,9 +135,10 @@ export function cognitiveEvidence(ctx: AppContext, spaceId: string, id: number):
   const fer = s
     .prepare(
       `SELECT n.id, n.label FROM edges e JOIN nodes n ON n.id = e.source
-       WHERE e.space_id = ? AND e.target = ? AND e.relationship = 'supports' AND n.deleted_at IS NULL`,
+       WHERE e.space_id = ? AND e.target = ? AND e.relationship = 'supports'
+         AND n.space_id = ? AND n.deleted_at IS NULL`,
     )
-    .all(spaceId, id) as { id: number; label: string }[];
+    .all(spaceId, id, spaceId) as { id: number; label: string }[];
   return { for: fer, against: [], confidence: fer.length > 0 ? 1 : NEUTRAL };
 }
 

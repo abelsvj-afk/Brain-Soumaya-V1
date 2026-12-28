@@ -86,7 +86,10 @@ export const AGENT_TOOLS: AgentToolEntry[] = [
   { tool: searchMyWordsTool, isWrite: false },
   // Her own log of the worlds (world facts only). Read-only.
   { tool: searchSightingsTool, isWrite: false },
-  { tool: webLookupTool, isWrite: false },
+  // Web lookup persists a knowledge node+edge and spends Fuel. The background
+  // detector/router retains its explicit-memory automation path, but a direct
+  // conversational model call must be owner-approved before those writes.
+  { tool: webLookupTool, isWrite: true },
   { tool: checkinTool, isWrite: false },
   // Telegram Parity Phase 1 (owner decision): exact-answer READ tools — the
   // loop previously had no way to count, list people, or look up an entity,

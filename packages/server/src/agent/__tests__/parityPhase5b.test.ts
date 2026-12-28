@@ -151,7 +151,7 @@ describe("Phase 5-B registration", () => {
     // combined write set asserted here includes it; the canonical pin
     // lives in phase1.test.ts §7.
     const writes = AGENT_TOOLS.filter((e) => e.isWrite).map((e) => e.tool.name).sort();
-    expect(writes).toEqual(["capture_memory", "create_task", "dream_playback", "fire_reminder"]);
+    expect(writes).toEqual(["capture_memory", "create_task", "dream_playback", "fire_reminder", "web_lookup"]);
   });
 
   it("both are loop-only (detect never proposes them to the router)", () => {
