@@ -306,3 +306,11 @@ The `edges` table's foreign keys prove only that `source` and `target` node IDs 
 ### Verification and branch state
 - Source review confirms the HTTP route and Telegram `/link` both call `authOrCreate()`; `OWNER_SPACE_IDS` is only a progression exemption after account creation.
 - No tests/typecheck/lint/build run. Latest branch comparison: 145 ahead / 18 behind `main`, merge base `982f9db2eb3dd87911eabfe2f0ded7571ca9000a`. No rebase, merge, PR, main write, deployment, or Actions.
+
+
+## 2026-12-28 — Authentication input-boundary consistency
+
+- Added repository-level input validation in `SpacesRepo.authOrCreate()`: gamerTag and brain name must each be 2–40 characters, and passcodes must be 4–100 characters. The existing-account login floor remains four characters for compatibility; new accounts still require eight. This mirrors the HTTP Zod contract and prevents Telegram `/link` from bypassing those bounds.
+- Added Telegram regression tests for a 41-character username and a 101-character passcode.
+- The separate first-brain bootstrap exposure remains unresolved: public HTTP auth and Telegram `/link` both permit new account creation when a name is new; if `spaces` is empty while legacy rows remain, the first successful registrant can claim them. Owner decision required for a one-time bootstrap secret/invite gate.
+- No tests/typecheck/lint/build run. Current branch comparison: 148 ahead / 18 behind `main`, merge base `982f9db2eb3dd87911eabfe2f0ded7571ca9000a`. No rebase, merge, PR, main write, deployment, or Actions.
