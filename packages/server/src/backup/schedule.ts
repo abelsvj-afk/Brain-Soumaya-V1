@@ -181,7 +181,14 @@ export interface BackupRunFacts {
    * re-read (review P2-5).
    */
   latestAttemptMs: number | null;
+  /** Attempts since the current slot: how many, and whether any produced a backup. */
+  slot?: { attempts: number; good: boolean };
 }
+
+/** A slot with no good attempt is retried this long after the last one… */
+export const RETRY_AFTER_MS = 60 * 60_000;
+/** …up to this many attempts in total, so a lasting fault can't loop. */
+export const MAX_SLOT_ATTEMPTS = 4;
 
 export type BackupDecision =
   | {
@@ -203,6 +210,20 @@ export function decideBackupRun(now: Date, facts: BackupRunFacts): BackupDecisio
   const slot = scheduledSlotFor(now);
   const slotMs = slot.instant.getTime();
   if (facts.latestAttemptMs !== null && facts.latestAttemptMs >= slotMs) {
+    if (
+      facts.slot &&
+      !facts.slot.good &&
+      facts.slot.attempts < MAX_SLOT_ATTEMPTS &&
+      now.getTime() - facts.latestAttemptMs >= RETRY_AFTER_MS
+    ) {
+      return {
+        run: true,
+        trigger: "catch_up",
+        tier: slot.tier,
+        slotDateKey: slot.dateKey,
+        reason: `retry: no attempt for slot ${slot.dateKey} has succeeded yet`,
+      };
+    }
     return { run: false, reason: "current slot already has an attempt recorded" };
   }
   const lateBy = now.getTime() - slotMs;

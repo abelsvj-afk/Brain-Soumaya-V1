@@ -28,10 +28,11 @@
  * Kill switch: BACKUP_SCHEDULER=off (checked by the caller and here).
  */
 import type { DbHandle } from "../db/client.js";
-import { latestBackupAttemptCreatedMs } from "./service.js";
+import { latestBackupAttemptCreatedMs, slotAttemptFacts } from "./service.js";
 import { BackupRunBusyError, runBackupPipeline } from "./runner.js";
 import {
   decideBackupRun,
+  scheduledSlotFor,
   type BackupDecision,
   type BackupRunFacts,
 } from "./schedule.js";
@@ -77,10 +78,12 @@ export function startBackupScheduler(deps: BackupSchedulerDeps): BackupScheduler
     // wrong here (locked DB, missing table, disk error) is logged and
     // the evaluation is skipped; the next tick retries.
     try {
+      const at = now();
       const facts: BackupRunFacts = {
         latestAttemptMs: latestBackupAttemptCreatedMs(deps.handle),
+        slot: slotAttemptFacts(deps.handle, scheduledSlotFor(at).instant.getTime()),
       };
-      const decision = decideBackupRun(now(), facts);
+      const decision = decideBackupRun(at, facts);
       if (!decision.run) return decision;
       running = true;
       try {

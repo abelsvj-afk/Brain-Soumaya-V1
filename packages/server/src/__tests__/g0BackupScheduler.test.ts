@@ -582,8 +582,8 @@ describe("startBackupScheduler", () => {
   it("does not fire when the current slot already has an attempt", async () => {
     handle.sqlite
       .prepare(
-        `INSERT INTO backup_attempts (id, created_at, state, trigger)
-         VALUES ('a1', '2026-03-09T08:30:00.000Z', 'verified_local', 'manual')`,
+        `INSERT INTO backup_attempts (id, created_at, state, trigger, offvolume_outcome)
+         VALUES ('a1', '2026-03-09T08:30:00.000Z', 'verified_local', 'manual', 'not_configured')`,
       )
       .run();
     const calls: unknown[] = [];
