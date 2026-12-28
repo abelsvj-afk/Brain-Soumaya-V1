@@ -95,7 +95,12 @@ export function evalLensDetailed(
     where.push(`n.status != 'archived'`); // active / due / orphan all exclude archived
     if (state === "orphan") {
       where.push(
-        `NOT EXISTS (SELECT 1 FROM edges e WHERE e.space_id = n.space_id AND (e.source = n.id OR e.target = n.id))`,
+        `NOT EXISTS (
+          SELECT 1 FROM edges e
+          JOIN nodes other ON other.id = CASE WHEN e.source = n.id THEN e.target ELSE e.source END
+            AND other.space_id = e.space_id AND other.deleted_at IS NULL AND other.superseded_at IS NULL
+          WHERE e.space_id = n.space_id AND (e.source = n.id OR e.target = n.id)
+        )`,
       );
     }
     if (state === "due") {
