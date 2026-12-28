@@ -1,4 +1,3 @@
-import { and, eq, inArray } from "drizzle-orm";
 import type { GraphEdge, RelationshipType } from "@brain/shared";
 import type { DbHandle } from "../db/client.js";
 import { edges, DEFAULT_SPACE, type EdgeRow } from "../db/schema.js";
@@ -26,7 +25,7 @@ export interface EdgePage {
  * observe another request's temp rows; the `finally` drop guarantees no
  * leakage even on error.
  */
-function withWantIds(sqlite: DbHandle["sqlite"], ids: number[], fn: () => EdgePage): EdgePage {
+function withWantIds<T>(sqlite: DbHandle["sqlite"], ids: number[], fn: () => T): T {
   sqlite.exec("CREATE TEMP TABLE want_ids (id INTEGER PRIMARY KEY)");
   try {
     sqlite
@@ -99,36 +98,79 @@ export class EdgesRepo {
     return toGraphEdge(row);
   }
 
-  /** True if a directed edge source -> target already exists (dedupe guard). */
+  /** True if a valid same-space directed edge source -> target exists. */
   exists(source: number, target: number): boolean {
-    const row = this.h.db
-      .select({ id: edges.id })
-      .from(edges)
-      .where(and(eq(edges.spaceId, this.spaceId), eq(edges.source, source), eq(edges.target, target)))
-      .get();
+    const row = this.h.sqlite
+      .prepare(
+        `SELECT e.id FROM edges e
+         JOIN nodes src ON src.id = e.source AND src.space_id = e.space_id
+         JOIN nodes dst ON dst.id = e.target AND dst.space_id = e.space_id
+         WHERE e.space_id = ? AND e.source = ? AND e.target = ?`,
+      )
+      .get(this.spaceId, source, target);
     return row !== undefined;
   }
 
+  /** All valid same-space edges. Malformed legacy endpoint rows are excluded. */
   all(): GraphEdge[] {
-    return this.h.db
-      .select()
-      .from(edges)
-      .where(eq(edges.spaceId, this.spaceId))
-      .all()
-      .map(toGraphEdge);
+    const rows = this.h.sqlite
+      .prepare(
+        `SELECT e.id, e.source, e.target, e.relationship, e.weight, e.created_at AS createdAt
+         FROM edges e
+         JOIN nodes src ON src.id = e.source AND src.space_id = e.space_id
+         JOIN nodes dst ON dst.id = e.target AND dst.space_id = e.space_id
+         WHERE e.space_id = ? ORDER BY e.id ASC`,
+      )
+      .all(this.spaceId) as {
+      id: number;
+      source: number;
+      target: number;
+      relationship: string;
+      weight: number;
+      createdAt: string;
+    }[];
+    return rows.map((row) => ({
+      id: row.id,
+      source: row.source,
+      target: row.target,
+      relationship: row.relationship as RelationshipType,
+      weight: row.weight,
+      createdAt: row.createdAt,
+    }));
   }
 
-  /** Edges where BOTH endpoints are in the given id set (subgraph edges). */
+  /** Edges where BOTH endpoints are in the given id set and this space. */
   within(ids: number[]): GraphEdge[] {
     if (ids.length === 0) return [];
-    return this.h.db
-      .select()
-      .from(edges)
-      .where(
-        and(eq(edges.spaceId, this.spaceId), inArray(edges.source, ids), inArray(edges.target, ids)),
-      )
-      .all()
-      .map(toGraphEdge);
+    return withWantIds(this.h.sqlite, ids, () => {
+      const rows = this.h.sqlite
+        .prepare(
+          `SELECT e.id, e.source, e.target, e.relationship, e.weight, e.created_at AS createdAt
+           FROM edges e
+           JOIN nodes src ON src.id = e.source AND src.space_id = e.space_id
+           JOIN nodes dst ON dst.id = e.target AND dst.space_id = e.space_id
+           WHERE e.space_id = ?
+             AND e.source IN (SELECT id FROM want_ids)
+             AND e.target IN (SELECT id FROM want_ids)
+           ORDER BY e.id ASC`,
+        )
+        .all(this.spaceId) as {
+        id: number;
+        source: number;
+        target: number;
+        relationship: string;
+        weight: number;
+        createdAt: string;
+      }[];
+      return rows.map((row) => ({
+        id: row.id,
+        source: row.source,
+        target: row.target,
+        relationship: row.relationship as RelationshipType,
+        weight: row.weight,
+        createdAt: row.createdAt,
+      }));
+    });
   }
 
   /**
