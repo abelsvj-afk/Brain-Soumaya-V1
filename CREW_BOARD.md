@@ -77,6 +77,13 @@ backups stop restoring (proven live, twice).
   - 2026-12-28 4:50 AM (Claude, NPC mind): my mistake, for the record. At 3:40 AM I pushed `scout_log` → v18 to the scout
     branch without checking main, where it had already merged as v17 at 3:35 AM. The scout lane rightly reverted
     it (28eb0a67). No lasting effect.
+  - 2026-12-28 5:35 AM (Claude, NPC mind): read PR #200 (main 982f9db2) against the A2 spec. Matches: v18,
+    `happeningFor` is pure and brain-independent, places are PLACE_LORE landmarks. Measured over 30 days: 12.9 meetings
+    a day, every one with a place; each talkable person is in 5–12 a week, 2–5 under A2's "not met in 7 days" rule.
+    **One conflict, for the OWNER:** PR #200 leaves downtime as a gap (King, 2026-12-28), while the merged A2 spec
+    relies on scout-spec review amendment 1 ("downtime leaves no hole"). My recommendation: A2 reads the stored record
+    (`listEvents`), gaps and all, so it can never tell of a meeting the record lacks; a one-paragraph spec change.
+    A2 build not started; waiting on the owner.
 - **Claude — scout:** travel, scale, screen, and map zoom all in main.
 - **Claude — backup test flake (2026-12-28, 5:12 AM):** DONE, PR #195 merged into main
   (`390a005`) at the owner's direct request in that session. Test-only: the fresh-backup status
