@@ -181,8 +181,8 @@
  * v12 (2026-12-27): add `telegram_link_attempts` (MAY-BE-EMPTY), the
  * persistent per-chat Telegram authentication throttle table. It is
  * application state and must be included in every backup.
- * Totals at v12: 158 named tables, 157 included, 2 MUST-BE-NONEMPTY,
- * 155 MAY-BE-EMPTY, 1 excluded.
+ * Totals at v12 (with `space_progress`): 159 named tables, 158 included, 2 MUST-BE-NONEMPTY,
+ * 156 MAY-BE-EMPTY, 1 excluded.
  *
  * Classes (spec §2): "must-be-nonempty" — zero rows in a snapshot means a
  * wiped/corrupt snapshot, reject; "may-be-empty" — count is recorded in
@@ -220,7 +220,7 @@ export const BACKUP_INVENTORY_VERSION = 12;
  * The inventory version each table first appeared in, for tables added since restore began honouring it. A backup made
  * before then cannot contain the table, and must still restore; the app creates it empty at the next start.
  */
-export const TABLE_ADDED_IN: Readonly<Record<string, number>> = { telegram_link_attempts: 12 };
+export const TABLE_ADDED_IN: Readonly<Record<string, number>> = { space_progress: 12, telegram_link_attempts: 12 };
 
 export const BACKUP_TABLE_INVENTORY: Readonly<Record<string, BackupTableClass>> = {
   // ── Sources & content ──────────────────────────────────────────────

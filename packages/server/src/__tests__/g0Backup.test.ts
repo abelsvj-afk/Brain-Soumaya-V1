@@ -403,10 +403,10 @@ describe("G0 B1 snapshot + manifest + local verification", () => {
     if (!res.ok) throw new Error("backup failed");
     const path = res.attempt.snapshotPath!;
     const db = new BetterSqlite3(path);
-    db.exec("DROP TABLE telegram_link_attempts");
+    db.exec("DROP TABLE telegram_link_attempts; DROP TABLE space_progress");
     db.close();
     const bytes = fs.readFileSync(path);
-    const { telegram_link_attempts: _dropped, ...tableCounts } = res.manifest.tableCounts;
+    const { telegram_link_attempts: _a, space_progress: _p, ...tableCounts } = res.manifest.tableCounts;
     const file = { tableCounts, snapshotBytes: bytes.length, snapshotSha256: createHash("sha256").update(bytes).digest("hex") };
     const old = verifySnapshotFile(path, { ...res.manifest, ...file, inventoryVersion: 11 }, { enforceMustNonempty: false });
     expect(old.failures).toEqual([]);
