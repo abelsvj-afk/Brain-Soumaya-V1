@@ -100,7 +100,23 @@ export async function mergeMemories(
     // Photos / files move to the survivor — never orphaned.
     s.prepare(`UPDATE attachments SET node_id = ? WHERE space_id = ? AND node_id = ?`).run(keepId, spaceId, dropId);
 
-    // Reroute edges: drop the direct keep–drop links, repoint the rest, then dedupe + kill self-loops.
+    // Remove malformed cross-space rows touching the merged-away node before
+    // rerouting. Valid rows must be tagged to this space and point to another
+    // live node in this same space.
+    s.prepare(
+      `DELETE FROM edges
+       WHERE (source = ? OR target = ?)
+         AND NOT (
+           space_id = ?
+           AND EXISTS (
+             SELECT 1 FROM nodes other
+             WHERE other.id = CASE WHEN edges.source = ? THEN edges.target ELSE edges.source END
+               AND other.space_id = ? AND other.deleted_at IS NULL
+           )
+         )`,
+    ).run(dropId, dropId, spaceId, dropId, spaceId);
+
+    // Reroute valid same-space edges: drop the direct keep–drop links, repoint the rest, then dedupe + kill self-loops.
     s.prepare(
       `DELETE FROM edges WHERE space_id = ? AND ((source = ? AND target = ?) OR (source = ? AND target = ?))`,
     ).run(spaceId, keepId, dropId, dropId, keepId);
