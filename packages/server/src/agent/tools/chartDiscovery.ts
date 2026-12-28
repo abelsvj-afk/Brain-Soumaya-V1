@@ -29,7 +29,9 @@ function findDiscovery(tc: ToolContext): Candidate | null {
   const hub = s
     .prepare(
       `SELECT m.id AS id, m.label AS label, COUNT(e.id) AS c
-       FROM nodes m JOIN edges e ON e.source = m.id AND e.relationship = 'summarizes' AND e.space_id = m.space_id
+       FROM nodes m
+       JOIN edges e ON e.source = m.id AND e.relationship = 'summarizes' AND e.space_id = m.space_id
+       JOIN nodes target ON target.id = e.target AND target.space_id = e.space_id AND target.deleted_at IS NULL
        WHERE m.space_id = ? AND m.kind = 'moc' AND m.deleted_at IS NULL
        GROUP BY m.id HAVING c >= 8 ORDER BY c DESC LIMIT 1`,
     )
