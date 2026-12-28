@@ -40,6 +40,20 @@ describe("tow rig", () => {
     }
   });
 
+  // Her cruise is about 150 u/s and long hauls go faster; they must never drop back.
+  it.each([60, 30, 10])("stays out ahead of a fast ship at %i fps", (fps) => {
+    for (const speed of [20, 150, 600]) {
+      const { parts, ship, haulers } = scene();
+      const rig = makeTowRig();
+      for (let i = 0; i < fps * 8; i++) {
+        const dt = rig.before(parts, 1 / fps, false);
+        ship.position.z += speed * dt;
+        rig.after(parts, 1 / fps, true, false);
+        if (i > fps * 3) for (const h of haulers) expect(h.position.z - ship.position.z).toBeGreaterThan(17);
+      }
+    }
+  });
+
   it("sway never builds up on her heading", () => {
     const { parts, ship } = scene();
     const rig = makeTowRig();

@@ -73,7 +73,9 @@ export function makeTowRig() {
   let homing = 0; // seconds left of the homecoming
   let errandT = 0;
   const errandAt = new THREE.Vector3();
-  const homeAt = new THREE.Vector3();
+  // Her position last frame, so the craft travel with her instead of chasing.
+  const lastShip = new THREE.Vector3();
+  const moved = new THREE.Vector3();
   const rest: number[] = [];
   const sway = new THREE.Quaternion();
   let swayed = false;
@@ -103,6 +105,7 @@ export function makeTowRig() {
     if (on) {
       blend = 0;
       homing = 0;
+      lastShip.copy(parts.ship.position);
       parts.haulers.forEach((h, i) => {
         rest[i] = h.scale.x;
         h.scale.setScalar(HAULER_SCALE);
@@ -110,7 +113,6 @@ export function makeTowRig() {
     } else {
       parts.haulers.forEach((h, i) => h.scale.setScalar(rest[i] ?? 1));
       homing = calm ? 0 : 1.6;
-      homeAt.copy(parts.ship.position);
     }
   }
 
@@ -137,6 +139,8 @@ export function makeTowRig() {
     errandT = Math.max(0, errandT - dt);
     blend = Math.min(1, blend + dt * 0.6);
     nose.copy(ship.position).addScaledVector(fwd, NOSE);
+    moved.copy(ship.position).sub(lastShip);
+    lastShip.copy(ship.position);
 
     lines.forEach((line, i) => {
       const craft = haulers[i];
@@ -154,6 +158,7 @@ export function makeTowRig() {
         craft.position.lerp(aim, Math.min(1, dt * 4));
         craft.lookAt(errandAt);
       } else {
+        craft.position.add(moved);
         const f = FAN[i]!;
         aim
           .copy(ship.position)
@@ -207,7 +212,6 @@ export function makeTowRig() {
     flash.position.copy(ship.position);
     flash.scale.set(size, size, 1);
     flash.material.opacity = Math.max(0, 1 - (t - 0.65) / 0.35);
-    homeAt.copy(ship.position);
   }
 
   return { object: group, before, after, errand, isTowing: () => towing };

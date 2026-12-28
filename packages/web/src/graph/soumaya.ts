@@ -127,6 +127,7 @@ export function makeSoumaya(initialSkin = "default"): SoumayaHandle {
   hull.rotation.x = Math.PI / 2; // nose points +Z (direction of travel)
   group.add(hull);
 
+  let coldEngines = false; // the scouts are towing her
   let currentLoadedModel: THREE.Object3D | null = null;
 
   const setShipSkin = (skin: string) => {
@@ -190,6 +191,17 @@ export function makeSoumaya(initialSkin = "default"): SoumayaHandle {
         }
         
         const model = gltf.scene;
+
+        // The default hull's see-through parts are its baked-in exhaust flames.
+        // Mark them before any skin changes materials, so towing can put them out.
+        if (modelPath === "/soumaya-ship.glb") {
+          model.traverse((o: any) => {
+            if (o.isMesh && o.material?.transparent) {
+              o.userData.flame = true;
+              o.visible = !coldEngines;
+            }
+          });
+        }
         
         // If holographic, make all meshes transparent wireframes
         if (skin === "holographic") {
@@ -1670,8 +1682,12 @@ export function makeSoumaya(initialSkin = "default"): SoumayaHandle {
     speechBubble: speechBubble.sprite,
     say,
     setColdEngines: (cold: boolean) => {
+      coldEngines = cold;
       glow.visible = !cold;
       plume.visible = !cold;
+      currentLoadedModel?.traverse((o) => {
+        if (o.userData.flame) o.visible = !cold;
+      });
     },
     setTaskVisible,
     setPilotSpeed,
