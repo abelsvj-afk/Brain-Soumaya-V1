@@ -90,7 +90,7 @@ Always run `npm test` and `npm run typecheck` before committing. The web app mus
   compose repos; routes are thin and only validate + delegate.
 - **Vectors** live in the `vec_nodes` vec0 table (`db/vec.ts`), joined on node id.
   Relational schema is in `db/schema.ts`; raw bootstrap + additive migrations are
-  in `db/client.ts` (`migrateSchema` — use it for new columns so existing Fly
+  in `db/client.ts` (`migrateSchema` — use it for new columns so existing production
   volumes upgrade in place).
 - **zod schemas** in `shared/schema.ts` are reused as Gemini `responseSchema` —
   keep them flat (deep schemas are fragile with the API).
@@ -136,7 +136,7 @@ never crosses brains. Pre-existing data lives under `legacy` and is claimed by t
 
 - `api/middleware.ts`: `securityHeaders` (nosniff / DENY framing / no-referrer)
   and a dependency-free in-memory `rateLimit` on `/api` (`RATE_LIMIT_MAX`, default
-  120/min). `trust proxy` is set for correct client IPs behind Fly.
+  120/min). `trust proxy` is set for correct client IPs behind the host's proxy.
 - `express.json({ limit: "1mb" })` caps body size.
 - Every route validates its body with zod and returns 400 on bad input.
 - Central error handler in `api/server.ts` catches async rejections (Express 5).
@@ -144,45 +144,28 @@ never crosses brains. Pre-existing data lives under `legacy` and is claimed by t
 
 ## Deployment
 
-**CURRENT (2026-12-26, owner-stated): the app is hosted on Railway, not Fly.** GitHub's deployment records
-show `railway-app[bot]` running `main` at `69288bc3` as "Soumaya / production", so treat a merge to `main` as a
-production deploy. Set secrets and check disk, logs and releases in the Railway dashboard. Everything below about
-Fly (`fly deploy`, `fly secrets`, `fly.toml`, the Fly volume, the billing hold) is history: do not follow it.
+**The app is hosted on Railway.** Merging to `main` is the production deploy: Railway builds the `Dockerfile` and
+ships it (service URL `https://soumaya-production.up.railway.app`). Set secrets and check disk, logs and releases in the Railway dashboard.
+Fly was retired on 2026-12-28; older notes that mention it (`fly deploy`, `fly secrets`, a Fly volume, the billing
+hold) are history, not instructions.
 
-Single container (Fly.io): `Dockerfile` builds the web app, bakes the MiniLM
-embedding model into the image, and the Express server serves both the API and the
-static web (`WEB_DIR`). SQLite persists on a Fly volume at `/data`.
-
-**How deploys actually happen (verified 2026-06-20):** GitHub Actions is **blocked on
-this account** — runs `startup_failure` with 0 jobs (private-repo Actions minutes/
-runner unavailable), so `.github/workflows/fly-deploy.yml` never ships anything. The
-working path is a **manual `fly deploy --remote-only`** (this sandbox has no flyctl
-token or Fly network; Fly work goes through the dashboard browser). The durable fix is to
-reconnect **Fly's native GitHub auto-deploy** (Fly dashboard → app → GitHub), which
-builds the Dockerfile on push without Actions. Either way: pushing alone does NOT deploy
-right now — trigger a `fly deploy` after pushing branch changes you
-want live. Migrations must be additive + idempotent so a deploy can never crash boot on
-the existing volume (`migrateSchema`; covered by `migration.test.ts`).
-
-**Update 2026-10-28 (verified):** Fly's native GitHub auto-deploy is now ON and the deploy
-branch is `main` (created 2026-10-28 from the old deploy branch tip `7262265a`). Pushing to
-`main` now deploys automatically; latest release v273 (2026-10-28 5:09 PM EDT) is from `main`.
-The old deploy branch `claude/soumaya-second-brain-v1-m4z4hc` is no longer the mainline. The
-manual `fly deploy` path above is now a fallback, not the primary path.
+Single container: `Dockerfile` builds the web app, bakes the MiniLM embedding model into the image, and the Express
+server serves both the API and the static web (`WEB_DIR`). SQLite persists on a volume that must be mounted at
+`/data`. Migrations must be additive + idempotent so a deploy can never crash boot on the existing volume
+(`migrateSchema`; covered by `migration.test.ts`).
 
 **Owner access (2026-10-28).** The deployment owner's brain skips the worlds' progression gates (People,
 Eternity's relic gate and its three-leg chain). It is a server secret, `OWNER_SPACE_IDS` (comma-separated
-space ids; `fly secrets set OWNER_SPACE_IDS=<id>`), read per call in `auth/owner.ts`. Keyed on the space id,
+space ids; set as a Railway variable), read per call in `auth/owner.ts`. Keyed on the space id,
 NOT the gamer tag — a tag can be re-registered once its account is deleted; an id is an unguessable bearer
 key that must already exist. Unset/empty = nobody exempt (the default). Fuel is NOT waived (warp still
 costs; drift is free). Settings → Owner access shows the server's verdict and has "Copy my brain key" to
 get the id. Never commit an id; it is a credential.
 
-LLM is optional — without a key the app runs in heuristic mode. To use a key:
-`fly secrets set LLM_PROVIDER=gemini GEMINI_API_KEY=...` or
-`fly secrets set LLM_PROVIDER=openai OPENAI_API_KEY=...` (defaults to the cheap
-`gpt-4o-mini`; override with `OPENAI_MODEL`). Cloud providers degrade to the
-heuristic automatically on credit/quota errors (see ResilientLlmProvider).
+LLM is optional — without a key the app runs in heuristic mode. To use a key, set Railway variables:
+`LLM_PROVIDER=gemini` with `GEMINI_API_KEY`, or `LLM_PROVIDER=openai` with `OPENAI_API_KEY` (defaults to the cheap
+`gpt-4o-mini`; override with `OPENAI_MODEL`). Cloud providers degrade to the heuristic automatically on
+credit/quota errors (see ResilientLlmProvider).
 
 ## Agent team (current)
 
@@ -191,13 +174,13 @@ Claude is the architect/lead and the only one who signs off "Verified". The othe
 **Keep for Claude (do NOT delegate):** Red-Zone work — `packages/shared/*` types/zod, `db/*` schema + migrations, `graph/orbits.ts`, `web/src/api/client.ts`, the token/USD/Fuel guards, `space_id` multi-tenancy scoping, route contracts — plus architecture decisions, ambiguous/underspecified features, security/data-integrity, and the **final audit + "Verified by Claude" checkmark**.
 
 **BRANCH RULE (2026-10-29): every change — and every pull request's BASE — must be `main`.** On 2026-10-28 PR #125
-(Station interior) was merged into the OLD branch, not main, so it never reached Fly: GitHub's default branch
+(Station interior) was merged into the OLD branch, not main, so it was never deployed: GitHub's default branch
 setting was still `claude/soumaya-second-brain-v1-m4z4hc`, and a PR opened without choosing a base targets the
 default. (Reconciled into `main` 2026-10-29 as `3574c1b`; the old branch is now fully contained in `main`.)
 **Owner action still needed:** GitHub → Settings → Branches → default branch → `main`. Until then, ALWAYS pass
 `base: main` explicitly when opening a PR, and never merge into the old branch.
 
-The mainline branch is **`main`** (created 2026-10-28 from `7262265a`); the old deploy branch `claude/soumaya-second-brain-v1-m4z4hc` is retained but no longer the mainline. Fly deploys from `main` with auto-deploy on (see Deployment update 2026-10-28 above). The shared gate and the historical change log (`GEMINI_CHANGES.md`) still apply.
+The mainline branch is **`main`** (created 2026-10-28 from `7262265a`); the old deploy branch `claude/soumaya-second-brain-v1-m4z4hc` is retained but no longer the mainline. Railway deploys from `main` (see Deployment above). The shared gate and the historical change log (`GEMINI_CHANGES.md`) still apply.
 
 ## Verify before you build (and before you claim it works)
 
@@ -212,8 +195,8 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
    add a unit test. Decide the fix from the measured output, not from reading the code. State the
    measurement in your summary.
 2. **Rule out delivery (stale deploy / PWA service-worker / cache) before re-editing correct code.** When
-   "it didn't change," first confirm the new build is what's actually rendering (Actions is blocked → a
-   `fly deploy` must run; the service worker can serve old cached JS even on a fresh server). Never "fix"
+   "it didn't change," first confirm the new build is what's actually rendering (a Railway deploy
+   must have finished; the service worker can serve old cached JS even on a fresh server). Never "fix"
    code that measurement shows is already correct to chase a deploy/cache problem.
 
 ## Pending Validation

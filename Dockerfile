@@ -34,7 +34,7 @@ ENV NODE_ENV=production \
 # Bring over deps (with compiled better-sqlite3), source, built web, model cache
 COPY --from=builder /app /app
 
-# SQLite volume mount point (see fly.toml [[mounts]])
+# SQLite volume mount point (the host's persistent volume must be mounted here)
 RUN mkdir -p /data
 EXPOSE 8080
 

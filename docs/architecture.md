@@ -53,7 +53,7 @@ no data migration was needed for the taxonomy reshape.
 
 ### Express 5, thin routes
 
-`api/server.ts` assembles the app: `trust proxy` (Fly), `securityHeaders`, CORS,
+`api/server.ts` assembles the app: `trust proxy` (host proxy), `securityHeaders`, CORS,
 `express.json({ limit: 4mb })`, an in-memory `rateLimit` on `/api`, then the
 routes. A single central error handler catches rejected async handlers (an
 Express 5 feature). **Open** routes: `/api/health`, `/api/space` (auth),
@@ -94,7 +94,7 @@ return JSON. No business logic in routes.
   honour `INSERT OR REPLACE`, so upserts are delete-then-insert in a transaction.
 - **Bootstrap + additive migrations**: `db/client.ts`. `bootstrapSchema` creates
   everything with `CREATE TABLE IF NOT EXISTS`; `migrateSchema` adds new columns
-  idempotently (`PRAGMA table_info` → `ALTER TABLE ADD COLUMN`) so an existing Fly
+  idempotently (`PRAGMA table_info` → `ALTER TABLE ADD COLUMN`) so an existing production
   volume upgrades in place without a destructive migration. This is the mechanism
   by which the live DB never crashes boot on deploy (migrations are additive +
   idempotent; covered by `migration.test.ts`). WAL mode + `foreign_keys = ON`.
@@ -436,24 +436,21 @@ flowchart TD
 
 ## Deployment
 
-Single container, **Fly.io** (`Dockerfile`): builds the web app, bakes the MiniLM
+Single container on **Railway** (`Dockerfile`): builds the web app, bakes the MiniLM
 model into the image, Express serves both the API and the static web (`WEB_DIR`).
-SQLite persists on a Fly volume at `/data`. **GitHub Actions is blocked on this
-account** (`startup_failure`, 0 jobs) so the workflow never ships — deploys happen
-via a **manual `fly deploy --remote-only`** (delegated to `agy` from Termux, who
-holds the `FLY_API_TOKEN`). The durable fix is Fly's native GitHub auto-deploy.
-Pushing alone does **not** deploy. Migrations must stay additive + idempotent so a
-deploy can never crash boot on the existing volume (`migrateSchema`).
+SQLite persists on a volume at `/data`. Merging to `main` deploys. Migrations must stay
+additive + idempotent so a deploy can never crash boot on the existing volume
+(`migrateSchema`).
 
 LLM is optional: no key → heuristic mode. To enable, set `LLM_PROVIDER` +
-`GEMINI_API_KEY` / `OPENAI_API_KEY` as Fly secrets. Cloud providers degrade to the
+`GEMINI_API_KEY` / `OPENAI_API_KEY` as Railway variables. Cloud providers degrade to the
 heuristic automatically on credit/quota errors (`ResilientLlmProvider`).
 
 ## Risks / technical-debt notes (from the code)
 
 - **Single-process assumptions**: the rate limiter, the in-memory job-claim
   idempotency guard, and the priority/maintenance queues are per-process — correct
-  for one Fly machine; a horizontal scale-out needs Redis / a DB `claimed_at` lock
+  for one server instance; a horizontal scale-out needs Redis / a DB `claimed_at` lock
   (noted in `maintenance/agent.ts`).
 - **Embedding dim is locked** to the vec0 column width — a model change is a
   re-embed migration, not a config flip.

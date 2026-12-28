@@ -4,7 +4,7 @@
  * three-leg chain), which are earned-progression gates for everyone else.
  *
  * Configured by the OWNER_SPACE_IDS secret (comma-separated space ids),
- * read on every call so a `fly secrets set` takes effect on restart with
+ * read on every call so a changed Railway variable takes effect on restart with
  * no code change and tests can flip it per case. It is deliberately keyed
  * on the space id, not the username: a tag can be re-registered by
  * anyone once its owner deletes or renames the account, whereas a space
