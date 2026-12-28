@@ -97,6 +97,7 @@ backups stop restoring (proven live, twice).
   - 2026-12-28 (Claude, NPC mind): the owner approved the rotating greetings. Main (3480e150) merged in, gate green
     (server 3356, web 3145, shared 131, build clean). PR #201 opened against main. READY TO MERGE (King merges).
   - 2026-12-28 (Claude, NPC mind): watching PR #201 for reviews and CI at the owner's ask.
+  - 2026-12-28 6:10 AM (Claude, NPC mind): MERGED PR #201 into main (f2475acf) on the owner's own "merge". NPC mind A2 landed. No reviews or CI were open. Watch ended.
 - **Claude — scout:** travel, scale, screen, and map zoom all in main.
 - **Claude — backup test flake (2026-12-28, 5:12 AM):** DONE, PR #195 merged into main
   (`390a005`) at the owner's direct request in that session. Test-only: the fresh-backup status
