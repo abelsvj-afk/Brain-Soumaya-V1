@@ -65,22 +65,6 @@ export const BOOTSTRAP_SQL = `
     );
     CREATE INDEX IF NOT EXISTS edges_source_idx ON edges(source);
     CREATE INDEX IF NOT EXISTS edges_target_idx ON edges(target);
-    -- Edges are tenant-owned relations, not merely globally valid node IDs.
-    -- Guard direct SQL writers as well as EdgesRepo callers.
-    CREATE TRIGGER IF NOT EXISTS edges_same_space_insert_guard
-    BEFORE INSERT ON edges
-    WHEN NOT EXISTS (SELECT 1 FROM nodes WHERE id = NEW.source AND space_id = NEW.space_id)
-      OR NOT EXISTS (SELECT 1 FROM nodes WHERE id = NEW.target AND space_id = NEW.space_id)
-    BEGIN
-      SELECT RAISE(ABORT, 'edge endpoints must belong to edge space');
-    END;
-    CREATE TRIGGER IF NOT EXISTS edges_same_space_update_guard
-    BEFORE UPDATE OF space_id, source, target ON edges
-    WHEN NOT EXISTS (SELECT 1 FROM nodes WHERE id = NEW.source AND space_id = NEW.space_id)
-      OR NOT EXISTS (SELECT 1 FROM nodes WHERE id = NEW.target AND space_id = NEW.space_id)
-    BEGIN
-      SELECT RAISE(ABORT, 'edge endpoints must belong to edge space');
-    END;
     CREATE TABLE IF NOT EXISTS insights (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       space_id TEXT NOT NULL DEFAULT 'legacy',
