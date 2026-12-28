@@ -9,6 +9,7 @@ import type { ToolContext } from "../tools/types.js";
 import { validateArgs } from "../tools/validation.js";
 import { reminderTool } from "../tools/reminder.js";
 import { taskCreatorTool } from "../tools/taskCreator.js";
+import { captureMemoryTool } from "../tools/captureMemory.js";
 import { memorySearchTool } from "../tools/memorySearch.js";
 import { NodesRepo } from "../../repositories/nodes.repo.js";
 import { AGENT_TOOLS } from "../tools/registry.js";
@@ -281,6 +282,74 @@ describe("crash-safe execution", () => {
     expect(swept.retried).toBe(1);
     const row = handle.sqlite.prepare(`SELECT status FROM tool_approvals WHERE id = ?`).get(req.approvalId!) as { status: string };
     expect(row.status).toBe("executed");
+  });
+
+  it("approval recovery is isolated to the space being swept", async () => {
+    const spaceB = "other-tenant";
+    const tcB: ToolContext = { ...tc, spaceId: spaceB };
+    const privateText = "This private memory belongs only to tenant B and must never be copied into tenant A's brain.";
+
+    const capture = requestApproval(tcB, captureMemoryTool, { text: privateText }, "web:tenant-b");
+    const confirmed = confirmApproval(ctx, spaceB, "web:tenant-b", capture.approvalId!, NOW);
+    expect(confirmed.ok).toBe(true);
+
+    // A caller from tenant A cannot directly execute tenant B's approval.
+    const wrongSpaceExecution = await executeApproval(tc, confirmed.approval!);
+    expect(wrongSpaceExecution.ok).toBe(false);
+    expect(wrongSpaceExecution.error).toContain("different space");
+    const stillConfirmed = handle.sqlite
+      .prepare(`SELECT status FROM tool_approvals WHERE id = ? AND space_id = ?`)
+      .get(capture.approvalId!, spaceB) as { status: string };
+    expect(stillConfirmed.status).toBe("confirmed");
+
+    // Simulate a crash after tenant B's approval was claimed.
+    handle.sqlite.prepare(
+      `UPDATE tool_approvals
+       SET status = 'executing', decided_at = ?, execution_started_at = ?, execution_attempts = 1
+       WHERE id = ? AND space_id = ?`,
+    ).run(
+      new Date(NOW - 10 * 60_000).toISOString(),
+      new Date(NOW - 10 * 60_000).toISOString(),
+      capture.approvalId!,
+      spaceB,
+    );
+
+    // Also leave an expired pending approval in B. A's sweep must not
+    // expire it or include it in A's counts.
+    const pending = requestApproval(tcB, taskCreatorTool, { nodeId: 999999, label: "tenant B pending" }, "web:tenant-b");
+    handle.sqlite.prepare(
+      `UPDATE tool_approvals SET expires_at = ? WHERE id = ? AND space_id = ?`,
+    ).run(new Date(NOW - 60_000).toISOString(), pending.approvalId!, spaceB);
+
+    const sweptA = await sweepApprovals({ ...tc, now: NOW });
+    expect(sweptA).toEqual({ expired: 0, retried: 0, failed: 0 });
+
+    const captureAfterA = handle.sqlite
+      .prepare(`SELECT status FROM tool_approvals WHERE id = ? AND space_id = ?`)
+      .get(capture.approvalId!, spaceB) as { status: string };
+    const pendingAfterA = handle.sqlite
+      .prepare(`SELECT status FROM tool_approvals WHERE id = ? AND space_id = ?`)
+      .get(pending.approvalId!, spaceB) as { status: string };
+    expect(captureAfterA.status).toBe("executing");
+    expect(pendingAfterA.status).toBe("pending");
+
+    // B can recover and expire only its own approvals.
+    const sweptB = await sweepApprovals({ ...tcB, now: NOW });
+    expect(sweptB).toEqual({ expired: 1, retried: 1, failed: 0 });
+
+    const contentInA = handle.sqlite
+      .prepare(`SELECT COUNT(*) AS c FROM nodes WHERE space_id = ? AND content LIKE ?`)
+      .get(SPACE, "%private memory belongs only to tenant B%") as { c: number };
+    const contentInB = handle.sqlite
+      .prepare(`SELECT COUNT(*) AS c FROM nodes WHERE space_id = ? AND content LIKE ?`)
+      .get(spaceB, "%private memory belongs only to tenant B%") as { c: number };
+    expect(contentInA.c).toBe(0);
+    expect(contentInB.c).toBeGreaterThan(0);
+
+    const recovered = handle.sqlite
+      .prepare(`SELECT status FROM tool_approvals WHERE id = ? AND space_id = ?`)
+      .get(capture.approvalId!, spaceB) as { status: string };
+    expect(recovered.status).toBe("executed");
   });
 
   it("executeApproval stamps execution_started_at when it claims a row", async () => {
