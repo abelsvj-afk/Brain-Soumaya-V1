@@ -492,8 +492,8 @@ describe("G0 B1 snapshot + manifest + local verification", () => {
   });
 });
 
-describe("G0 v5 — MUST enforcement on the resolved preflight", () => {
-  it("the standard full fixture passes with enforcement ON — including the three v5 tables legitimately empty", () => {
+describe("G0 MUST enforcement on the resolved preflight", () => {
+  it("the standard full fixture passes with enforcement ON — preserving the historical v5 MAY-BE-EMPTY tables", () => {
     seedFullBrain(handle);
     const res = runBackupAttempt(handle, { dir, enforceMustNonempty: true });
     expect(res.ok).toBe(true);
