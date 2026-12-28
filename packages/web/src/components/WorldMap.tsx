@@ -1,4 +1,7 @@
-import { useMemo, useRef, useState, type PointerEvent } from "react";
+import { durationWords, scoutTravelMs, type ScoutTrip } from "@brain/shared";
+import { getScout } from "../api/scout.js";
+import { TRANSIT_MS } from "./TravelPanel.js";
+import { useMemo, useRef, useState, type PointerEvent, useEffect } from "react";
 import { Icon } from "./icons/Icon.js";
 import { useDialogA11y } from "../hooks/useDialogA11y.js";
 import { WORLDS_TRAVEL_ENABLED } from "@brain/shared";
@@ -76,6 +79,20 @@ export default function WorldMap({
       traversed: readTraversedRoutes(),
     });
   }, [travel.state]);
+
+  // Her latest scouting trip, if it was in the last day: opening the app calls
+  // her home, so the map shows how far she got.
+  const [scouted, setScouted] = useState<ScoutTrip | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void getScout().then((v) => {
+      const t = v?.out ?? v?.trips[0];
+      if (alive && t && Date.now() - Date.parse(t.departedAt) < 24 * 3_600_000) setScouted(t);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   if (!enabled) return null;
 
@@ -194,6 +211,26 @@ export default function WorldMap({
                   </g>
                 );
               })}
+              {(() => {
+                const from = nodeByKey.get("home");
+                const to = scouted ? nodeByKey.get(scouted.destination) : undefined;
+                if (!scouted || !from || !to) return null;
+                const x = from.x + (to.x - from.x) * scouted.progress;
+                const y = from.y + (to.y - from.y) * scouted.progress;
+                const said = scouted.reached
+                  ? `Her scout reached ${scouted.destinationName}`
+                  : `Her scout got ${Math.round(scouted.progress * 100)}% of the way`;
+                return (
+                  <g role="img" aria-label={said} pointerEvents="none">
+                    <line x1={from.x} y1={from.y} x2={x} y2={y} stroke="#ffe9a8" strokeWidth={1.5} strokeDasharray="2 6" />
+                    {/* Tiny on purpose: she is small against the chart. */}
+                    <path d={`M ${x} ${y - 5} l 5 5 l -5 5 l -5 -5 Z`} fill="#ffe9a8" />
+                    <text x={x} y={y - 10} textAnchor="middle" className="world-map-edge-label">
+                      ✦ her scout
+                    </text>
+                  </g>
+                );
+              })()}
               {data.nodes.map((n) => (
                 <g
                   key={n.key}
@@ -243,6 +280,12 @@ export default function WorldMap({
             <div className="world-map-detail">
               <strong>{selectedNode.name}</strong>
               <span> {selectedNode.blurb}</span>
+              {selectedNode.key !== "home" && selectedNode.key !== "eternity" && (
+                <span className="world-map-note">
+                  From Home: {TRANSIT_MS.warp / 1000} seconds by ship; {durationWords(scoutTravelMs(selectedNode.key))} for
+                  her scout alone.
+                </span>
+              )}
               {selectedNode.isCurrent ? (
                 <span className="world-map-here">You are here.</span>
               ) : selectedNode.key === "eternity" ? (
