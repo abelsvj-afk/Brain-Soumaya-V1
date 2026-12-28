@@ -45,7 +45,8 @@ backups stop restoring (proven live, twice).
 | 16 | npc_knows_you | Claude (PR #194) | in main |
 | 17 | scout_log | Claude (scout screen) | in main |
 | 18 | world_events | King (event layer) | claimed, landing |
-| 19 | — | — | **next free** |
+| 19 | scout_knacks (working name) | Claude (scout knacks) | claimed 2026-12-28, not merged. If it reaches main before `world_events`, it takes 18 and King renumbers |
+| 20 | — | — | **next free** |
 
 ## LANES — status
 
@@ -76,6 +77,17 @@ backups stop restoring (proven live, twice).
 - **ChatGPT/Codex lane:** Dec 26 repair series landing via the relay
   chat only; the Dec 26 branch itself is never merged wholesale
   (galaxy crash).
+
+## LANES — Claude (scout) update, 2026-12-28 5:12 AM
+
+- **Claude — scout towing:** DONE and merged at the owner's request. While her scout is out, Scout, Defender and
+  Escort tow her ship in the galaxy (main 4d546b3d), then a fix so they stay ahead of a moving ship and her exhaust
+  goes out (main e3f73291). Railway deploy of e3f73291 was still pending at this entry.
+- **Claude — scout knacks:** STARTED (owner: "all of it"). Order: Reading strata, Tending, Research from the spec
+  `docs/specs/soumaya-scout-travel-witness-2026-12-28.md`; then fuller return reports. Errands waits on King's event
+  layer. Branch `claude/soumaya-scout-slice0`; nothing merged without the owner's yes. Backup version claimed above.
+- **Claude — scout, waiting on King:** recording her "characters meeting" sightings needs `world_events` /
+  `meetingsIn` on main. `feat/world-events-slice1` was not on the remote at this entry.
 
 ## QUESTIONS
 
