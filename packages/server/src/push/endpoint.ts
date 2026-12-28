@@ -1,5 +1,6 @@
 import { lookup as dnsLookup } from "node:dns/promises";
 import { isIP } from "node:net";
+import type { LookupFunction } from "node:dns";
 import { Agent } from "node:https";
 
 export interface ResolvedPushEndpoint {
@@ -187,19 +188,21 @@ export async function resolvePublicPushEndpoint(
 
 /** HTTPS agent whose DNS lookup is pinned to the address already validated. */
 export function createPinnedHttpsAgent(resolved: ResolvedPushEndpoint): Agent {
-  const lookup = ((hostname: string, options: unknown, callback: (...args: any[]) => void) => {
+  const lookup: LookupFunction = (hostname, options, callback) => {
     if (normalizedHostname(hostname) !== resolved.hostname) {
-      const error = Object.assign(new Error("Push endpoint DNS pin mismatch"), { code: "ENOTFOUND" });
-      callback(error);
+      const error = Object.assign(new Error("Push endpoint DNS pin mismatch"), {
+        code: "ENOTFOUND",
+      }) as NodeJS.ErrnoException;
+      callback(error, "", 0);
       return;
     }
     const record = { address: resolved.address, family: resolved.family };
-    if (options && typeof options === "object" && "all" in options && (options as { all?: boolean }).all) {
+    if (typeof options === "object" && options !== null && "all" in options && options.all) {
       callback(null, [record]);
     } else {
       callback(null, record.address, record.family);
     }
-  }) as any;
+  };
 
   return new Agent({ lookup, keepAlive: false });
 }
