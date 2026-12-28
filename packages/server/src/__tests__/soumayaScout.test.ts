@@ -1,7 +1,7 @@
 /** Soumaya's scout — slice 1 of docs/specs/soumaya-scout-travel-witness-2026-12-28.md. */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createDb, type DbHandle } from "../db/client.js";
-import { HAPPENING_SLOT_MS, durationWords, happeningFor, scoutPhase, scoutTravelMs } from "@brain/shared";
+import { ERRANDS, NPC_CAST, STORY_BANNED, STORY_ENTRY_BY_ID, npcLocation, HAPPENING_SLOT_MS, durationWords, happeningFor, scoutPhase, scoutTravelMs } from "@brain/shared";
 import { EconomyRepo } from "../economy.js";
 import { INCLUDED_TABLES } from "../backup/inventory.js";
 import { SpacesRepo } from "../auth/spaces.js";
@@ -19,6 +19,8 @@ import {
   visitedOpenWorlds,
   STAY_MS,
   checkScout,
+  sendErrand,
+  searchSightings,
   scoutSnapshotLines,
   witnessTogether,
 } from "../soumaya/scout.js";
@@ -496,5 +498,82 @@ describe("research", () => {
     at = go(at);
     expect(notes()).toHaveLength(1); // the newer replaces the older
     expect(scoutSnapshotLines(h, "a").join("\n")).toContain("You brought back: The Missing Stratum");
+  });
+});
+
+describe("searching what she has seen", () => {
+  it("finds older sightings by word, only for this brain", () => {
+    const add = (space: string, world: string, line: string, at: string, n: number) =>
+      h.sqlite
+        .prepare(`INSERT INTO scout_log (space_id, source, trip_id, world, npc_id, slot, line, seen_at) VALUES (?, 'scout', 't', ?, ?, ?, ?, ?)`)
+        .run(space, world, `n${n}`, n, line, at);
+    add("a", "great-station", "Hesk was refuelling.", "2026-11-01T00:00:00Z", 1);
+    add("a", "deep-past", "Oru was reading.", "2026-11-02T00:00:00Z", 2);
+    add("b", "deep-past", "Hesk was asleep.", "2026-11-03T00:00:00Z", 3);
+    expect(searchSightings(h, "a", "hesk").map((s) => s.line)).toEqual(["Hesk was refuelling."]);
+    expect(searchSightings(h, "a", "deep past").map((s) => s.line)).toEqual(["Oru was reading."]);
+    expect(searchSightings(h, "a", "").map((s) => s.line)).toEqual(["Oru was reading.", "Hesk was refuelling."]);
+    expect(searchSightings(h, "a", "nobody")).toEqual([]);
+  });
+});
+
+describe("errands", () => {
+  const hesk = NPC_CAST.find((c) => c.id === "hesk")!;
+  const setup = () => {
+    visit("a", hesk.home);
+    userSeen(h, "a", T0);
+    h.sqlite
+      .prepare(`INSERT INTO scout_log (space_id, source, trip_id, world, npc_id, slot, line, seen_at) VALUES ('a', 'together', '', ?, 'hesk', 1, 'x', ?)`)
+      .run(hesk.home, new Date(T0).toISOString());
+    h.sqlite.prepare(`INSERT INTO story_finds (space_id, entry_id, found_at, source) VALUES ('a', 'obj.tin-soldier', ?, 'regard')`).run(new Date(T0).toISOString());
+  };
+  /** The first minute from T0 at which Hesk is home and is (or is not) still there on arrival. */
+  const when = (stays: boolean): number => {
+    for (let at = T0; ; at += 10 * MIN) {
+      if (npcLocation(hesk, at) === hesk.home && (npcLocation(hesk, at + scoutTravelMs(hesk.home, false)) === hesk.home) === stays) return at;
+    }
+  };
+
+  it("offers only what the user has found, for someone met together", () => {
+    expect(scoutView(h, "a", T0).errands).toEqual([]);
+    expect(sendErrand(h, "a", "hesk.soldier", T0)).toBe("closed");
+    setup();
+    expect(scoutView(h, "a", T0).errands.map((e) => e.id)).toEqual(["hesk.soldier"]);
+  });
+
+  it("brings the reply once home, never asks again, and changes no story or meeting", () => {
+    setup();
+    const at = when(true);
+    const before = everythingElse();
+    expect(sendErrand(h, "a", "hesk.soldier", at)).toBeNull();
+    const later = at + 40 * HOUR;
+    tickScout(h, "a", later);
+    const trip = scoutView(h, "a", later).trips[0]!;
+    expect(trip.errand!.reply).toContain("I polish");
+    expect(scoutView(h, "a", later).errands).toEqual([]);
+    expect(everythingElse()).toBe(before);
+  });
+
+  it("can fail, says why, and can be tried again", () => {
+    setup();
+    const at = when(false);
+    expect(sendErrand(h, "a", "hesk.soldier", at)).toBeNull();
+    const later = at + 40 * HOUR;
+    tickScout(h, "a", later);
+    const view = scoutView(h, "a", later);
+    expect(view.trips[0]!.errand).toMatchObject({ reply: null, failed: "Hesk had moved on before she got there." });
+    expect(view.errands.map((e) => e.id)).toEqual(["hesk.soldier"]);
+  });
+});
+
+describe("errand writing", () => {
+  it("is well formed: real people and entries, short, no banned wording", () => {
+    for (const e of ERRANDS) {
+      expect(NPC_CAST.some((c) => c.id === e.npc)).toBe(true);
+      expect(STORY_ENTRY_BY_ID.has(e.needs)).toBe(true);
+      expect(e.reply).not.toMatch(/\d/);
+      expect(e.reply.split(/\s+/).length).toBeLessThanOrEqual(32);
+      for (const banned of STORY_BANNED) expect(e.reply).not.toMatch(banned);
+    }
   });
 });

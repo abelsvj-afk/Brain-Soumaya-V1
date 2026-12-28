@@ -16,6 +16,7 @@ const view: ScoutView = {
   lastCheck: null,
   finds: [],
   reading: 0,
+  errands: [],
 };
 
 describe("what she brings back", () => {

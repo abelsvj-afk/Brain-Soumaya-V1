@@ -555,7 +555,7 @@ describe("agent_logs append-only", () => {
 // ---------------------------------------------------------------------------
 
 describe("agent tool set", () => {
-  it("AGENT_TOOLS is exactly the 28 approved tools (19 through Phase 4 + 8 Phase 5 extras + search_my_words, by owner decision)", () => {
+  it("AGENT_TOOLS is exactly the 29 approved tools (the 28 before, plus search_sightings from the approved scout plan)", () => {
     const names = AGENT_TOOLS.map((e) => e.tool.name).sort();
     expect(names).toEqual(
       [
@@ -583,6 +583,7 @@ describe("agent tool set", () => {
         "relationship_radar",
         "review_nudge",
         "search_my_words",
+        "search_sightings",
         "story_time",
         "surface_orphan",
         "web_lookup",

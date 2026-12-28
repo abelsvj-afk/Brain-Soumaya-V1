@@ -11,7 +11,10 @@
 import { randomUUID } from "node:crypto";
 import {
   ACTIVITY_SLOT_MS,
+  ERRANDS,
   HAPPENING_SLOT_MS,
+  errandById,
+  npcLocation,
   NPC_CAST,
   happeningFor,
   placeById,
@@ -275,6 +278,59 @@ export function sendScout(h: DbHandle, spaceId: string, destination: string, now
     .immediate();
 }
 
+const castName = (id: string): string => NPC_CAST.find((c) => c.id === id)?.name ?? "someone";
+
+/** Where the character is when she would get there; null if that is nowhere she may go. */
+function errandTarget(npc: string, open: string[], nowMs: number): string | null {
+  const member = NPC_CAST.find((c) => c.id === npc);
+  if (!member) return null;
+  const now = npcLocation(member, nowMs);
+  return open.includes(now) ? now : null;
+}
+
+/** The character was still there when she arrived. Derived, so a late tick changes nothing. */
+function metThem(t: TripRow, npc: string): boolean {
+  const member = NPC_CAST.find((c) => c.id === npc);
+  return !!member && npcLocation(member, Date.parse(t.arrives_at)) === t.destination;
+}
+
+/** Questions for characters she has met beside the user, about things the user has found, not yet answered. */
+function openErrands(h: DbHandle, spaceId: string) {
+  const known = new Set(
+    (h.sqlite.prepare(`SELECT DISTINCT npc_id FROM scout_log WHERE space_id = ? AND source = 'together'`).all(spaceId) as { npc_id: string }[]).map((r) => r.npc_id),
+  );
+  const found = new Set((h.sqlite.prepare(`SELECT entry_id FROM story_finds WHERE space_id = ?`).all(spaceId) as { entry_id: string }[]).map((r) => r.entry_id));
+  const answered = new Set(
+    (h.sqlite.prepare(`SELECT * FROM scout_trips WHERE space_id = ? AND ended_at IS NOT NULL AND reason_key LIKE 'errand:%'`).all(spaceId) as TripRow[])
+      .filter((t) => {
+        const e = errandById(t.reason_key.slice(7));
+        return e && view(t, Date.parse(t.ended_at!), []).reached && metThem(t, e.npc);
+      })
+      .map((t) => t.reason_key.slice(7)),
+  );
+  return ERRANDS.filter((e) => known.has(e.npc) && found.has(e.needs) && !answered.has(e.id));
+}
+
+export type ErrandRefusal = SendRefusal | "elsewhere";
+
+/** Send her with one question. One trip at a time, so one errand at a time. */
+export function sendErrand(h: DbHandle, spaceId: string, errandId: string, nowMs: number = Date.now()): ErrandRefusal | null {
+  return h.sqlite
+    .transaction((): ErrandRefusal | null => {
+      const s = state(h, spaceId, nowMs);
+      if (s.stopped) return "stopped";
+      if (closeIfHome(h, spaceId, nowMs)) return "out";
+      const errand = openErrands(h, spaceId).find((e) => e.id === errandId);
+      if (!errand) return "closed";
+      const destination = errandTarget(errand.npc, visitedOpenWorlds(h, spaceId), nowMs);
+      if (!destination) return "elsewhere";
+      const reason = `You asked her to put a question to ${castName(errand.npc)}.`;
+      launch(h, spaceId, s, { key: `errand:${errand.id}`, destination, reason }, nowMs);
+      return null;
+    })
+    .immediate();
+}
+
 /** One step for one brain: bring her home when the trip is over, or send her out. */
 export function tickScout(h: DbHandle, spaceId: string, nowMs: number = Date.now()): void {
   h.sqlite
@@ -326,7 +382,21 @@ function view(t: TripRow, nowMs: number, saw: string[]): ScoutTrip {
   // Furthest she got on the way out.
   const reachedTo = Math.min(...[t.ended_at ?? iso(nowMs), t.turned_at ?? iso(nowMs)].map((at) => Date.parse(at)));
   const progress = Math.min(1, Math.max(0, (reachedTo - left) / (Date.parse(t.arrives_at) - left)));
+  const errand = t.reason_key.startsWith("errand:") ? errandById(t.reason_key.slice(7)) : undefined;
+  const result = errand && {
+    question: errand.question,
+    npcName: castName(errand.npc),
+    reply: t.ended_at && progress >= 1 && metThem(t, errand.npc) ? errand.reply : null,
+    failed: !t.ended_at
+      ? null
+      : progress < 1
+        ? "She turned back before she reached them."
+        : metThem(t, errand.npc)
+          ? null
+          : `${castName(errand.npc)} had moved on before she got there.`,
+  };
   return {
+    ...(result ? { errand: result } : {}),
     id: t.id,
     destination: t.destination,
     destinationName: worldName(t.destination),
@@ -364,6 +434,10 @@ export function scoutView(h: DbHandle, spaceId: string, nowMs: number = Date.now
     trips: trips.filter((t) => t.ended_at).map((t) => view(t, nowMs, sawOn(h, spaceId, t.id))),
     together: together(h, spaceId),
     finds: knackFinds(h, spaceId, nowMs),
+    errands: openErrands(h, spaceId).map((e) => {
+      const to = errandTarget(e.npc, visited, nowMs);
+      return { id: e.id, npcName: castName(e.npc), question: e.question, destinationName: to ? worldName(to) : null };
+    }),
     reading: readingStage(h, spaceId),
     lastCheck: checks.get(spaceId) ?? null,
   };
@@ -450,6 +524,22 @@ export function setScoutStopped(h: DbHandle, spaceId: string, stopped: boolean, 
 }
 
 /** Plain facts for chat, so "what did you see?" is answered from the record. */
+/** Her log, newest first, matching every word of the query against the line or the world. */
+export function searchSightings(
+  h: DbHandle,
+  spaceId: string,
+  query: string,
+): { line: string; world: string; seenAt: string; with: "alone" | "together" }[] {
+  const wanted = query.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8);
+  const all = h.sqlite
+    .prepare(`SELECT source, world, line, seen_at FROM scout_log WHERE space_id = ? ORDER BY seen_at DESC, npc_id`)
+    .all(spaceId) as { source: string; world: string; line: string; seen_at: string }[];
+  return all
+    .map((r) => ({ line: r.line, world: worldName(r.world), seenAt: r.seen_at, with: r.source === "together" ? ("together" as const) : ("alone" as const) }))
+    .filter((r) => wanted.every((w) => `${r.line} ${r.world}`.toLowerCase().includes(w)))
+    .slice(0, 20);
+}
+
 export function scoutSnapshotLines(h: DbHandle, spaceId: string): string[] {
   const trips = h.sqlite
     .prepare(`SELECT * FROM scout_trips WHERE space_id = ? ORDER BY departed_at DESC LIMIT 3`)

@@ -4,7 +4,7 @@
  */
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { WORLD_COORDS, durationWords, scoutPhase, type ScoutTrip, type ScoutView } from "@brain/shared";
-import { recallScout, dismissScoutFind, sendScout, setScoutStopped } from "../api/scout.js";
+import { recallScout, dismissScoutFind, sendScoutErrand, sendScout, setScoutStopped } from "../api/scout.js";
 import { useDialogA11y } from "../hooks/useDialogA11y.js";
 import { WORLD_NODE_COLORS } from "../lib/worldMap.js";
 import { scoutWords } from "../lib/scoutWords.js";
@@ -196,6 +196,21 @@ const FIND_NAMES = {
   note: "A note from the quiet",
 } as const;
 
+function ErrandLines({ errand }: { errand: NonNullable<ScoutTrip["errand"]> }) {
+  return (
+    <span>
+      You asked {errand.npcName}: {errand.question}{" "}
+      {errand.reply ? (
+        <>
+          {errand.npcName} said: <q>{errand.reply}</q>
+        </>
+      ) : (
+        errand.failed
+      )}
+    </span>
+  );
+}
+
 /** For a day after she is home: where she went and what came of it. */
 function Report({ view, nowMs }: { view: ScoutView; nowMs: number }) {
   const last = view.trips[0];
@@ -212,6 +227,7 @@ function Report({ view, nowMs }: { view: ScoutView; nowMs: number }) {
             ? "She recorded nothing there."
             : `She recorded ${seen} ${seen === 1 ? "thing" : "things"} there.`}
       </span>
+      {last.errand && <ErrandLines errand={last.errand} />}
       {brought.map((f) => (
         <span key={f.tripId}>
           {FIND_NAMES[f.kind]}: <q>{f.line}</q>
@@ -285,6 +301,21 @@ export default function ScoutScreen({
     else if (r.refused) setNotice("She can’t go there right now.");
   };
 
+  const ask = async (id: string) => {
+    setBusy(true);
+    setNotice(null);
+    const r = await sendScoutErrand(id);
+    setBusy(false);
+    if (!r) {
+      setNotice("That didn’t reach the server. Try again.");
+      return;
+    }
+    onView(r.view);
+    if (r.refused === "elsewhere") setNotice("They have gone somewhere you have not been. Try again later.");
+    else if (r.refused === "out") setNotice("She is already out.");
+    else if (r.refused) setNotice("She can’t take that one right now.");
+  };
+
   return (
     <section className="scout-screen" role="dialog" aria-label="Her scout" ref={ref}>
       <header className="scout-bar">
@@ -352,6 +383,17 @@ export default function ScoutScreen({
             </div>
           )}
 
+          {!t && !view.stopped && view.errands.length > 0 && (
+            <div className="scout-card">
+              <strong>Ask someone something</strong>
+              {view.errands.map((e) => (
+                <button key={e.id} type="button" disabled={busy || !e.destinationName} onClick={() => void ask(e.id)}>
+                  {e.npcName}: {e.question} · {e.destinationName ?? "somewhere you have not been"}
+                </button>
+              ))}
+            </div>
+          )}
+
           {t && (
             <div className="scout-card">
               <strong>What she is seeing</strong>
@@ -395,6 +437,7 @@ export default function ScoutScreen({
                 <details key={trip.departedAt}>
                   <summary>{tripLine(trip)}</summary>
                   <p>{trip.reason}</p>
+                  {trip.errand && <ErrandLines errand={trip.errand} />}
                   {trip.saw.length > 0 && <Sightings lines={trip.saw} />}
                 </details>
               ))}

@@ -17,6 +17,7 @@ export * from "./npcDialogue.js";
 export * from "./placeLore.js";
 export * from "./places.js";
 export * from "./happenings.js";
+export * from "./errands.js";
 export * from "./society.js";
 export * from "./societyLife.js";
 export * from "./captains.js";
