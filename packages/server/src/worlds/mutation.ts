@@ -306,21 +306,21 @@ export async function decideWorldChange(
   }
   if (decision === "reject") {
     sqlite
-      .prepare(`UPDATE world_proposals SET status = 'rejected', decided_at = ?, decided_by = ? WHERE id = ?`)
-      .run(nowIso(), decidedBy, id);
+      .prepare(`UPDATE world_proposals SET status = 'rejected', decided_at = ?, decided_by = ? WHERE id = ? AND space_id = ?`)
+      .run(nowIso(), decidedBy, id, spaceId);
     return { ok: true, proposal: getProposal(sqlite, spaceId, id) };
   }
   if (decision === "defer") {
     sqlite
-      .prepare(`UPDATE world_proposals SET status = 'deferred', decided_at = ?, decided_by = ? WHERE id = ?`)
-      .run(nowIso(), decidedBy, id);
+      .prepare(`UPDATE world_proposals SET status = 'deferred', decided_at = ?, decided_by = ? WHERE id = ? AND space_id = ?`)
+      .run(nowIso(), decidedBy, id, spaceId);
     return { ok: true, proposal: getProposal(sqlite, spaceId, id) };
   }
   // approve: mark approved first, then apply. A failed apply leaves the
   // proposal 'approved' (M1: still standing, retryable).
   sqlite
-    .prepare(`UPDATE world_proposals SET status = 'approved', decided_at = ?, decided_by = ? WHERE id = ?`)
-    .run(nowIso(), decidedBy, id);
+    .prepare(`UPDATE world_proposals SET status = 'approved', decided_at = ?, decided_by = ? WHERE id = ? AND space_id = ?`)
+    .run(nowIso(), decidedBy, id, spaceId);
   const approved = getProposal(sqlite, spaceId, id);
   if (!approved) return { ok: false, proposal: null, error: "proposal vanished after approval" };
   const applied = await applyWorldChange(ctx, spaceId, approved);
@@ -391,7 +391,7 @@ export async function applyWorldChange(
   if (isWorldKind) {
     const invalid = validateWorldPayload(sqlite, spaceId, proposal);
     if (invalid) {
-      sqlite.prepare(`UPDATE world_proposals SET status = 'failed' WHERE id = ?`).run(proposal.id);
+      sqlite.prepare(`UPDATE world_proposals SET status = 'failed' WHERE id = ? AND space_id = ?`).run(proposal.id, spaceId);
       return { ok: false, error: invalid };
     }
   }
@@ -425,8 +425,8 @@ export async function applyWorldChange(
             );
         }
         sqlite
-          .prepare(`UPDATE world_proposals SET status = 'applied', applied_log_id = ? WHERE id = ?`)
-          .run(logId, proposal.id);
+          .prepare(`UPDATE world_proposals SET status = 'applied', applied_log_id = ? WHERE id = ? AND space_id = ?`)
+          .run(logId, proposal.id, spaceId);
         return logId;
       })();
       return { ok: true, logId };
@@ -458,8 +458,8 @@ export async function applyWorldChange(
         .run(spaceId, proposal.id, proposal.kind, proposal.title, proposal.reason, JSON.stringify(proposal.evidence));
       const logId = Number(log.lastInsertRowid);
       sqlite
-        .prepare(`UPDATE world_proposals SET status = 'applied', applied_log_id = ? WHERE id = ?`)
-        .run(logId, proposal.id);
+        .prepare(`UPDATE world_proposals SET status = 'applied', applied_log_id = ? WHERE id = ? AND space_id = ?`)
+        .run(logId, proposal.id, spaceId);
       return logId;
     })();
     return { ok: true, logId };
@@ -543,7 +543,7 @@ export function undoWorldChange(
           .prepare(`DELETE FROM world_paths WHERE space_id = ? AND edge_id = ?`)
           .run(spaceId, Number(proposal.targetId));
       }
-      sqlite.prepare(`UPDATE world_proposals SET status = 'undone' WHERE id = ?`).run(proposal.id);
+      sqlite.prepare(`UPDATE world_proposals SET status = 'undone' WHERE id = ? AND space_id = ?`).run(proposal.id, spaceId);
       return logId;
     })();
     return { ok: true, proposal: getProposal(sqlite, spaceId, id), logId };
