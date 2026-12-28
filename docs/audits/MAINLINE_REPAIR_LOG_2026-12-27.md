@@ -404,3 +404,10 @@ There is also a partial-write failure: Fuel is spent and the new knowledge node 
 Correction to the prior checkpoint: "no current public route to create malformed cross-space edges" was too broad. The background router's detector-only path is same-space, but the conversational agent loop is a separate public/model-callable path and exposes arbitrary nodeId to web_lookup. The edge-integrity findings therefore have a concrete writer path, not only a malformed-database scenario.
 
 Repair candidates: classify web_lookup as a write requiring approval, or split a truly read-only lookup from separately approved persistent capture; validate target ownership before network/Fuel/DB side effects; persist node+edge atomically. Add tests for approval gating, foreign node ID rejection, and no partial writes on failure. No source edits or tests run.
+
+
+## Agent tool side-effect classification — 2026-12-28
+
+Reviewed the full AGENT_TOOLS read/write list and corresponding tool implementations for persistent SQL writes, repository create/update calls, Fuel spends, and notification calls. `web_lookup` is the clear hidden persistent writer among tools marked `isWrite: false`: it spends Fuel, creates a persistent knowledge node, creates an edge, and sends a notification. Its conversational agentLoop path accepts model-provided arguments and executes immediately without approval, bypassing the background detector's same-space node selection. Existing phase1 tests assert web_lookup is in the offered tool set but do not assert it must be approval-gated. No second persistent user-memory writer surfaced among the other inspected conversational read tools. `story_time` is marked read but registry comments explicitly describe its first-view lore chapter persistence as a derived read-through artifact that does not edit the underlying memory; track separately from web_lookup's new persistent memory/edge write. Explicit write tools reminder, taskCreator, captureMemory, and dreamPlayback remain marked approval-gated.
+
+No source changes or tests run.
