@@ -113,6 +113,10 @@ backups stop restoring (proven live, twice).
   - 2026-12-29 (Claude, galaxy lines): new task at the owner's ask — galaxy line clutter, phone + laptop. Claiming
     `Graph3D.tsx` link rules (linkVisibility / shouldRenderLink / linkColor / linkWidth) and Views → Lines. Draft spec
     `docs/specs/calm-lines-2026-12-29.md` + `packages/web/scripts/measure-lines.ts` pushed to `claude/happy-rubin-uffh7y`.
+  - 2026-12-29 (Claude, galaxy lines): spec APPROVED by the owner (F1 8% faint, F2 top 3, F3 Calm default). BUILT and
+    pushed `e1264a45` on `claude/happy-rubin-uffh7y` (web only: `graph/calmLines.ts`, `lib/linesMode.ts`, `Graph3D.tsx`,
+    `GalaxyViews.tsx`, `.gv-lines` in index.css). Gate green (server 3,371, web 3,157, shared 131, typecheck, build).
+    Real-browser check at 412×915 + 1440×900, 0 errors. No PR yet; asking the owner.
     Measured: 1,000-body brain, tapped planet = 907 lines on a laptop / 131 on a phone. No code until the owner approves.
     Web only, no table, no backup version.
 - **Claude — scout:** travel, scale, screen, and map zoom all in main.
