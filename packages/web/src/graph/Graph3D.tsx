@@ -12,6 +12,8 @@ import ForceGraph3D from "react-force-graph-3d";
 import * as THREE from "three";
 // Pure helpers (link LOD, figurine building, GPU disposal) live in graph3dHelpers.ts
 // (Post-MVP D4 split); behaviour unchanged.
+import { CALM_MAX_DIST, FAINT_MAX_PX, FAINT_OPACITY, FAINT_WIDTH, FULL_MAX_PX, attentionRadius, segmentDistance, widthForPixels, calmTiers, screenShape, topLinesPerBody, type CalmLink, type LineTier } from "./calmLines.js";
+import { useLinesMode } from "../lib/linesMode.js";
 import { LINK_LOD_MIN, LINK_LOD_ZOOM, LINK_LOD_CUTOFF, linkEnd, linkKey, linkDrawWidth, isNodeLit, updateFigurine, disposeObject3D, isNodeCacheEntryValid, shouldApplyPixelRatio, highlightMaterialState, computeGlowFar, pickNearestIds } from "./graph3dHelpers.js";
 import { CurvedLinkGeometryCache, type LinkPositions } from "./linkTube.js";
 import {
@@ -466,6 +468,15 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
   // every render, well before React actually RUNS any effect after that render commits.
   const recomputeDetailedLinksRef = useRef<() => void>(() => {});
   const [hoverId, setHoverId] = useState<number | null>(null);
+  // Calm lines (docs/specs/calm-lines-2026-12-29.md): Views → Lines, and each line's tier (full / faint / hidden)
+  // for the current attention point. The map is recomputed at render time (each render is a link digest), never per
+  // frame; null = no calm tiers apply (All, the whole-galaxy view, or no camera yet) and the earlier rules stand.
+  const linesMode = useLinesMode();
+  const calmTiersRef = useRef<Map<string, LineTier> | null>(null);
+  /** Per drawn line, the widest it may be in Calm so it never shows thicker than FULL/FAINT_MAX_PX on screen. */
+  const calmWidthCapRef = useRef<Map<string, number> | null>(null);
+  /** Where the tiers were last decided, so a follow camera re-decides once it has moved a tenth of the radius. */
+  const calmAtRef = useRef<{ x: number; y: number; z: number; r: number } | null>(null);
   // Populate-path repair D2 (docs/repairs/galaxy-populate-render-stall.md): bumping this
   // state re-renders Graph3D so the unmemoized `linkColor` accessor re-fires through
   // three-forcegraph's cheap per-render digest — the replacement for the old
@@ -3702,6 +3713,8 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
     active: number | null = activeId,
     adj: Map<number, Set<number>> = adjacency,
   ) => {
+    const tier = calmTiersRef.current?.get(linkKey(l));
+    if (tier) return tier !== "hidden";
     const activity = getLinkActivity(l);
     const sId = linkEnd(l.source);
     const tId = linkEnd(l.target);
@@ -4376,7 +4389,10 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
       // the one gate boolean so they cannot disagree within a digest. See
       // graph3dHelpers.ts (LINK_HIDDEN_WIDTH / linkDrawWidth) and
       // linkDrawWidth.test.ts for the pinned contract.
-      const w = linkDrawWidth(shouldRenderLink(l, activeIdRef.current, adjacencyRef.current), l.weight, getLinkActivity(l));
+      const drawn = shouldRenderLink(l, activeIdRef.current, adjacencyRef.current);
+      let w = drawn && calmTiersRef.current?.get(linkKey(l)) === "faint" ? FAINT_WIDTH : linkDrawWidth(drawn, l.weight, getLinkActivity(l));
+      const cap = drawn ? calmWidthCapRef.current?.get(linkKey(l)) : undefined;
+      if (cap !== undefined) w = Math.min(w, cap);
       // Galaxy line-latch H2 fix (2026-10-21): sync the link's cached tube
       // radius from THIS width before returning it. three-forcegraph's
       // onUpdateObj evaluates this accessor immediately before comparing
@@ -4522,6 +4538,137 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
   );
   setSectorTitleIds(sectorHubIds);
 
+  // Calm lines: each body's strongest lines (owner F2), re-decided when the galaxy's data changes.
+  const calmLinksAndTop = useMemo(() => {
+    const links: CalmLink[] = (data.links as any[]).map((l) => ({
+      key: linkKey(l),
+      source: linkEnd(l.source),
+      target: linkEnd(l.target),
+      strength: (l.weight ?? 0.4) + getLinkActivity(l),
+    }));
+    return { links, top: topLinesPerBody(links) };
+    // getLinkActivity reads refs; the strongest-lines set only needs to follow the data.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data]);
+
+  /** Decide every line's tier for where the camera looks now (see calmLines.ts). Runs once per render. */
+  function recomputeCalmTiers(): void {
+    const fg = fgRef.current;
+    const camera = fg?.camera?.() as THREE.PerspectiveCamera | undefined;
+    const target = fg?.controls?.()?.target as THREE.Vector3 | undefined;
+    // Calm needs a camera; the isolate-system view draws its whole cluster as before; All and Off are not tiers.
+    if (linesMode !== "calm" || !camera || !target || cluster) {
+      calmTiersRef.current = null;
+      calmWidthCapRef.current = null;
+      calmAtRef.current = null;
+      return;
+    }
+    const dist = camera.position.distanceTo(target);
+    if (dist > CALM_MAX_DIST) {
+      calmTiersRef.current = null; // the whole-galaxy view keeps its earlier look
+      calmWidthCapRef.current = null;
+      calmAtRef.current = null;
+      return;
+    }
+    camera.updateMatrixWorld();
+    const frustum = new THREE.Frustum().setFromProjectionMatrix(
+      new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    );
+    const probe = new THREE.Vector3();
+    const inView = (a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }) => {
+      for (let t = 0; t <= 1.0001; t += 0.25) {
+        probe.set(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t);
+        if (frustum.containsPoint(probe)) return true;
+      }
+      return false;
+    };
+    const byId = nodeByIdRef.current;
+    const adj = adjacencyRef.current;
+    calmTiersRef.current = calmTiers({
+      links: calmLinksAndTop.links,
+      top: calmLinksAndTop.top,
+      pos: (id) => {
+        const n = byId.get(id);
+        return n && Number.isFinite(n.x) ? { x: n.x, y: n.y, z: n.z ?? 0 } : undefined;
+      },
+      attention: target,
+      camera: camera.position,
+      dist,
+      activeId,
+      lit: (id) => isLit(id, activeId, adj),
+      screen: screenShape(typeof window === "undefined" ? 1440 : window.innerWidth),
+      inView,
+    });
+    // Thickness caps from each drawn line's nearest point to the camera.
+    const caps = new Map<string, number>();
+    const fov = camera.fov ?? 50;
+    const heightPx = typeof window === "undefined" ? 900 : window.innerHeight;
+    for (const l of calmLinksAndTop.links) {
+      const tier = calmTiersRef.current.get(l.key);
+      if (tier !== "full" && tier !== "faint") continue;
+      const a = byId.get(l.source), b = byId.get(l.target);
+      if (!a || !b) continue;
+      const near = segmentDistance(camera.position, { x: a.x, y: a.y, z: a.z ?? 0 }, { x: b.x, y: b.y, z: b.z ?? 0 });
+      caps.set(l.key, widthForPixels(tier === "full" ? FULL_MAX_PX : FAINT_MAX_PX, near, fov, heightPx));
+    }
+    calmWidthCapRef.current = caps;
+    calmAtRef.current = { x: target.x, y: target.y, z: target.z, r: attentionRadius(dist) };
+  }
+  recomputeCalmTiers();
+
+  // Read-only probe for scripts (localStorage "soumaya.probe"="1", the same switch as the worlds' lore probe): fly to
+  // a body and count the lines in each tier, so the calm-lines check can measure a real browser. Records nothing.
+  useEffect(() => {
+    let on = false;
+    try {
+      on = localStorage.getItem("soumaya.probe") === "1";
+    } catch {
+      on = false;
+    }
+    if (!on) return;
+    (window as any).__galaxyProbe = {
+      focus: (id: number) => flyTo((dataRef.current.nodes as any[]).find((x) => x.id === id)),
+      ids: () => (dataRef.current.nodes as any[]).map((x) => x.id),
+      /** Move the camera straight back or in to `d` units from what it looks at, then let the settle digest run. */
+      distance: (d: number) => {
+        const fg = fgRef.current;
+        const cam = fg?.camera?.();
+        const target = fg?.controls?.()?.target;
+        if (!cam || !target) return;
+        const dir = cam.position.clone().sub(target).normalize();
+        cam.position.copy(target).addScaledVector(dir, d);
+        fg.controls().update?.();
+        setPulseTick((t) => t + 1);
+      },
+      lines: () => {
+        const counts = { full: 0, faint: 0, hidden: 0, total: (dataRef.current.links as any[]).length, calm: !!calmTiersRef.current };
+        for (const t of calmTiersRef.current?.values() ?? []) counts[t]++;
+        const info = fgRef.current?.renderer?.()?.info?.render;
+        return { ...counts, drawCalls: info?.calls ?? null, triangles: info?.triangles ?? null };
+      },
+    };
+    return () => {
+      delete (window as any).__galaxyProbe;
+    };
+    // flyTo is recreated each render but only reads refs; the probe needs installing once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // A follow camera (her ship, a tracked body) moves without any gesture ending, so no digest re-decides the tiers.
+  // Twice a second, if the attention point has moved a tenth of its radius, ask for one cheap digest (the same pulse
+  // tick the camera-settle path uses: no refresh, no rebuild).
+  useEffect(() => {
+    if (linesMode !== "calm") return;
+    const iv = window.setInterval(() => {
+      if (document.hidden) return;
+      const at = calmAtRef.current;
+      const target = fgRef.current?.controls?.()?.target as THREE.Vector3 | undefined;
+      if (!at || !target) return;
+      if (Math.hypot(target.x - at.x, target.y - at.y, target.z - at.z) > at.r * 0.1) setPulseTick((t) => t + 1);
+    }, 500);
+    return () => window.clearInterval(iv);
+  }, [linesMode]);
+
   return (
     <ForceGraph3D
       ref={fgRef}
@@ -4575,6 +4722,7 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
         // architecture audit) — a link failing this filter is fully excluded from
         // three-forcegraph's own tracked object set, not merely `.visible = false`'d.
         if (diag.enabled && !diag.links) return false;
+        if (linesMode === "off") return false; // Views → Lines → Off
         // Isolate-system view filters to the selected cluster.
         if (cluster && !(cluster.has(linkEnd(l.source)) && cluster.has(linkEnd(l.target)))) return false;
         // Phase 2.1 bounded Detailed-link selection (soumaya-galaxy-bounded-render-
@@ -4658,6 +4806,7 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
         // same hue) when another memory is focused.
         let opacity = 0.55 + activity * 0.4;
         if (!lit) opacity = 0.32;
+        if (calmTiersRef.current?.get(linkKey(l)) === "faint") opacity = FAINT_OPACITY;
         return `rgba(${r}, ${g}, ${b}, ${Math.min(1, opacity).toFixed(2)})`;
       }}
       linkWidth={linkWidthCb}
@@ -4667,6 +4816,9 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
       // flowing — i.e. right after Soumaya tends a link (very high activity). The GLOW
       // (above) is the persistent signal; the dots are the occasional "data in transit".
       linkDirectionalParticles={(l: any) => {
+        // A faint or hidden line carries no packets: the thread stays quiet.
+        const tier = calmTiersRef.current?.get(linkKey(l));
+        if (tier === "faint" || tier === "hidden") return 0;
         const a = getLinkActivity(l);
         if (a > 0.75) return 2; // she's actively working this connection right now
         if (a > 0.45) return 1;

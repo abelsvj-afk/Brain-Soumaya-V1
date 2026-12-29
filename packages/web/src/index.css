@@ -6078,6 +6078,10 @@ button.jn-link-row:hover { background: rgba(122,249,255,0.1); }
 .gv-chip.on { border-color: rgba(122,220,255,0.6); background: rgba(122,220,255,0.14); }
 .gv-chip.gv-all { border-style: dashed; }
 .gv-chip.gv-save-lens { border-color: rgba(185,139,255,0.4); }
+/* Views → Lines (calm-lines-2026-12-29): one labelled row; the pressed choice carries a ✓ and the .on outline. */
+.gv-lines { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0 2px; }
+.gv-lines-label { font-size: 12px; opacity: 0.75; margin-right: 2px; }
+.gv-lines .gv-chip { min-height: 44px; }
 .gv-chip.gv-save-lens:disabled { opacity: 0.6; cursor: default; }
 .gv-count { color: var(--muted); font-size: 0.72rem; font-variant-numeric: tabular-nums; }
 .gv-chip.on .gv-count { color: var(--accent); }

@@ -1,6 +1,7 @@
 # Calm lines: the galaxy's connections follow your attention
 
-**Status:** DRAFT for the owner's approval, 2026-12-29. No code until approved (Rule #1).
+**Status:** APPROVED by the owner 2026-12-29 ("Approve and build": F1 faint ≈ 8%, F2 top 3 per body, F3 Calm is the default for
+everyone). Built 2026-12-29; see "As built" at the end.
 **Asked by the owner (2026-12-29):** "once your galaxy really starts to get intense and big, it becomes cluttered … when
 you're really close up on somebody's ship, or zooming in to look closer at your planets … they just get really
 cluttered." He asked for all five proposals, **on phone and laptop alike** ("I have my laptop now").
@@ -98,8 +99,44 @@ by closeness to the attention point. Past the cap a line is hidden, so a 3,000-b
    after, and the draw call count.
 4. Owner check on his phone and laptop (added to Pending Validation in CLAUDE.md).
 
-## Open for the owner
+## Decided by the owner (2026-12-29)
 
-- **F1 — how faint is faint?** 8% opacity is my starting value. Tunable in one constant.
-- **F2 — top 3 per body at rest?** 2 is calmer, 4 is busier.
-- **F3 — default Calm for everyone?** Recommended yes; All stays one tap away in Views.
+- **F1:** faint is 8% opacity (`FAINT_OPACITY`).
+- **F2:** each body's top 3 lines at rest (`TOP_PER_BODY`).
+- **F3:** Calm is the default for everyone; All and Off are in Views → Lines.
+
+## As built (2026-12-29)
+
+Code: `packages/web/src/graph/calmLines.ts` (the pure rule, 8 tests), `lib/linesMode.ts` (the stored choice),
+`Graph3D.tsx` (tiers in a ref, recomputed once per render; `linkColor`, `linkWidthCb` and the packets read it; Off
+goes through `linkVisibility`), `components/GalaxyViews.tsx` (Views → Lines: ✓ Calm / All / Off, pressed + ✓, 44 px).
+
+**Changed from the design above, from measuring:**
+- **Thickness is clutter too.** In a real browser, close up (≈115 units), a lit line with a little activity was drawn
+  ≈50 px wide, a slab as wide as the planet. The synthetic count had called thick lines rare because it only counted
+  lines far from the lens. Calm now caps every drawn line's on-screen thickness: full ≤ 4 px, faint ≤ 1.5 px, from
+  its nearest point to the camera (`FULL_MAX_PX`, `FAINT_MAX_PX`, `widthForPixels`).
+- **The attention radius is `max(80, distance × 0.4)`** (0.6 caught too many lines at mid zoom), and full lines are
+  also capped (40 laptop / 25 phone), strongest first.
+- **Off-screen lines are hidden** in Calm; they never use up a cap. When the camera turns, the settle digest
+  re-decides them (a follow camera re-decides twice a second once it has moved a tenth of the radius).
+- **Not built: the 250 ms fade** and the per-threshold hysteresis bands. Tiers change only at digests (a gesture
+  ending, a flight landing, a selection, data), never per frame, so a wobbling camera cannot flicker them; a line
+  near a threshold can change tier between two settles. Reduced motion is unaffected (nothing animates).
+- **Not built: the lens fade over 20 units**; a line through the lens is simply hidden.
+
+**Measured with the Calm rule** (`scripts/measure-lines.ts`, synthetic, lines on screen, full / faint):
+
+| Brain | View | Phone today → Calm | Laptop today → Calm |
+| --- | --- | --- | --- |
+| 1,000 bodies | a hub at 600 | 409 → 22 / 150 | 797 → 24 / 300 |
+| 1,000 bodies | a tapped planet | 131 → 2 / 127 | 907 → 2 / 300 |
+| 1,000 bodies | her ship | 127 → 0 / 127 | 890 → 0 / 300 |
+| 3,000 bodies | a hub at 600 | 661 → 7 / 150 | 1,553 → 7 / 300 |
+| any | whole galaxy | unchanged | unchanged |
+
+**Real headless browser** (Chromium, software GL; a seeded brain of 1,000 bodies / 2,837 links, of which the app's
+overview loads 300 / 417): close to a planet, All shows two ≈50 px slabs plus two cross lines; Calm shows two thin
+lines. At 600 units, All shows a tangle of thick tubes; Calm shows 9 full + 3 faint thin lines. 0 page errors at
+412×915 and 1440×900. Draw calls are unchanged (123 → 123 close, 148 → 147 at 600): Calm changes how lines are drawn,
+not how many objects exist, so it is not a speed change.

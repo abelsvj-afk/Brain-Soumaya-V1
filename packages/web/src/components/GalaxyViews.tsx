@@ -7,6 +7,15 @@ import { getCategoryCounts, getCategoryIds, type CategoryKey } from "../api/view
 import { getSpaceId } from "../api/client.js";
 import { pushToast } from "./Toasts.js";
 import { LensChips } from "./LensChips.js";
+import { setLinesMode, useLinesMode } from "../lib/linesMode.js";
+import type { LinesMode } from "../graph/calmLines.js";
+
+/** Views → Lines (docs/specs/calm-lines-2026-12-29.md). The words say what each does; the chosen one is pressed. */
+const LINE_CHOICES: { mode: LinesMode; label: string; title: string }[] = [
+  { mode: "calm", label: "Calm", title: "Lines follow what you look at; the rest fade to faint threads" },
+  { mode: "all", label: "All", title: "Every line, as the galaxy drew them before" },
+  { mode: "off", label: "Off", title: "No lines (your connections are kept)" },
+];
 
 /**
  * Galaxy Views (mobile performance pivot) — view ONE category of the galaxy at a time instead
@@ -55,6 +64,7 @@ export function GalaxyViews({
   onExit: () => void;
   hidden?: boolean;
 }) {
+  const linesMode = useLinesMode();
   // Phase AC.1 (docs/specs/soumaya-connective-tissue-onboarding.md): the audit found this
   // collapsed-by-default with no first-run cue, despite the underlying Views/Lens split
   // already being resolved in-code (see the file header comment). Rather than adding a new
@@ -258,6 +268,15 @@ export function GalaxyViews({
           complementary tools" per this file's own header comment, so this is a real,
           coherent grouping rather than an arbitrary place to hide it. They render
           inside the same .gv-sheet as the category chips (Package B). */}
+      <div className="gv-lines" role="group" aria-label="Lines">
+        <span className="gv-lines-label">Lines</span>
+        {LINE_CHOICES.map((c) => (
+          <button key={c.mode} type="button" className={`gv-chip ${linesMode === c.mode ? "on" : ""}`} aria-pressed={linesMode === c.mode}
+            title={c.title} onClick={() => setLinesMode(c.mode)}>
+            {linesMode === c.mode ? "✓ " : ""}{c.label}
+          </button>
+        ))}
+      </div>
       <LensChips activeLens={activeView} onOpen={onOpen} onExit={onExit} hidden={!open} />
         </div>
       )}

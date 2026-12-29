@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { makeOrbitSystem } from "../src/graph/orbits.js";
 import { LINK_LOD_MIN, LINK_LOD_ZOOM, LINK_LOD_CUTOFF } from "../src/graph/graph3dHelpers.js";
 import { deriveMass } from "@brain/shared";
+import { calmTiers, topLinesPerBody, CALM_MAX_DIST } from "../src/graph/calmLines.js";
 
 let seed = 7;
 const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
@@ -39,12 +40,8 @@ function measure(label: string, g: ReturnType<typeof galaxy>) {
   // Topmost-degree node = a hub; a mid-degree node = an ordinary planet.
   const sorted = [...g.nodes].sort((a, b) => b.degree - a.degree);
   const hub = sorted[0]; const planet = sorted[Math.floor(sorted.length / 2)];
-  // Top-3 strongest per node (proposal 3).
-  const top3 = new Set<any>();
-  const perNode = new Map<number, any[]>();
-  for (const l of g.links) for (const e of [l.source, l.target]) (perNode.get(e) ?? perNode.set(e, []).get(e)!).push(l);
-  for (const [, ls] of perNode) ls.sort((a, b) => b.weight + activity(b, by) - (a.weight + activity(a, by))).slice(0, 3).forEach((l) => top3.add(l));
-
+  const calmLinks = g.links.map((l) => ({ key: `${l.source}-${l.target}`, source: l.source, target: l.target, strength: l.weight + activity(l, by) }));
+  const top = topLinesPerBody(calmLinks);
   const views = [
     { name: "whole galaxy", target: new THREE.Vector3(), dist: radius * 2.2 },
     { name: "a hub, mid zoom (600)", target: P(hub.id), dist: 600 },
@@ -60,36 +57,28 @@ function measure(label: string, g: ReturnType<typeof galaxy>) {
       const fr = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
       const dist = v.dist;
       const zoomedIn = dist < LINK_LOD_ZOOM; const close = dist < 800;
-      let thick = 0; const H = screen.aspect > 1 ? 900 : 915;
-      let todayOn = 0, nearCam = 0, attentionFull = 0, calmFull = 0, calmFaint = 0, ink = 0;
-      const R = Math.max(60, dist * 0.6); // attention radius around the look-target
+      const inView = (a: any, b: any) => { const s2 = new THREE.Vector3(); for (let t = 0; t <= 1.0001; t += 0.125) { s2.set(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t); if (fr.containsPoint(s2)) return true; } return false; };
+      const tiers = dist > CALM_MAX_DIST ? null : calmTiers({ links: calmLinks, pos: (id) => P(id), attention: v.target, camera: cam.position, dist, activeId: null, lit: () => true, top, screen: screen.aspect > 1 ? "laptop" : "phone", inView });
+      let todayOn = 0, nearCam = 0, calmFull = 0, calmFaint = 0, ink = 0;
       for (const l of g.links) {
         const a = P(l.source), b = P(l.target);
-        // On screen if any of 9 sample points is in the frustum.
-        let onScreen = false; let minCam = Infinity;
-        const s = new THREE.Vector3(); let prev: THREE.Vector2 | null = null; let len = 0;
+        if (!inView(a, b)) continue;
+        let minCam = Infinity, len = 0, prev: THREE.Vector2 | null = null;
+        const s1 = new THREE.Vector3();
         for (let t = 0; t <= 1.0001; t += 0.125) {
-          s.lerpVectors(a, b, t);
-          if (fr.containsPoint(s)) onScreen = true;
-          minCam = Math.min(minCam, s.distanceTo(cam.position));
-          const p = s.clone().project(cam); const q = new THREE.Vector2(p.x, p.y);
+          s1.lerpVectors(a, b, t);
+          minCam = Math.min(minCam, s1.distanceTo(cam.position));
+          const p = s1.clone().project(cam); const q = new THREE.Vector2(p.x, p.y);
           if (prev && p.z < 1 && Math.abs(p.x) < 3 && Math.abs(p.y) < 3) len += q.distanceTo(prev);
           prev = q;
         }
-        if (!onScreen) continue;
         const strength = l.weight + activity(l, by);
         const today = g.links.length <= LINK_LOD_MIN || zoomedIn || strength >= LINK_LOD_CUTOFF ? (activity(l, by) > 0.4 || close) : false;
-        if (!today) continue;
-        todayOn++; ink += Math.min(len, 4);
-        const w = 0.7 + l.weight * 0.9 + activity(l, by) ** 2 * 5;
-        if ((w * H) / (2 * Math.max(minCam, 1) * Math.tan((25 * Math.PI) / 180)) > 6) thick++;
-        if (minCam < Math.max(20, dist * 0.5)) nearCam++;
-        const nearTarget = Math.min(a.distanceTo(v.target), b.distanceTo(v.target)) < R;
-        if (nearTarget) attentionFull++;
-        // Calm = attention ∧ (top-3 of an end) ∧ not cutting across the lens; everything else faint.
-        if (nearTarget && top3.has(l) && minCam >= Math.max(20, dist * 0.5)) calmFull++; else calmFaint++;
+        if (today) { todayOn++; ink += Math.min(len, 4); if (minCam < Math.max(20, dist * 0.5)) nearCam++; }
+        const tier = tiers ? tiers.get(`${l.source}-${l.target}`) : today ? "full" : "hidden";
+        if (tier === "full") calmFull++; else if (tier === "faint") calmFaint++;
       }
-      console.log(`${screen.name.padEnd(16)} ${v.name.padEnd(24)} today: ${String(todayOn).padStart(5)} drawn on screen (ink ${ink.toFixed(0).padStart(4)} screen-widths, ${String(nearCam).padStart(4)} cut near the lens, ${String(thick).padStart(4)} thicker than 6 px) | calm: ${String(calmFull).padStart(4)} full, ${String(calmFaint).padStart(5)} faint`);
+      console.log(`${screen.name.padEnd(16)} ${v.name.padEnd(24)} today: ${String(todayOn).padStart(5)} drawn on screen (ink ${ink.toFixed(0).padStart(4)} screen-widths) | calm: ${String(calmFull).padStart(4)} full, ${String(calmFaint).padStart(5)} faint`);
     }
   }
 }
