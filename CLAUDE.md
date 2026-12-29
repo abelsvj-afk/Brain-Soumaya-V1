@@ -919,6 +919,16 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
   Tow (same day): while her scout is out, Scout/Defender/Escort tow her ship (`graph/towRig.ts`,
   `docs/specs/scout-tow-2026-12-28.md`). Checked headless with software rendering only; confirm smoothness, spacing and
   beam thickness on a phone, near the Sun and zoomed out.
+- **The Book redesigned (2026-12-29, owner: "redesign the book in app"; spec `docs/specs/book-redesign-2026-12-29.md`)
+  — MEASURED headless at 412×915, 360×640 and 1280×800, needs a look on the owner's phone** (StoryBook.tsx,
+  lib/storyBook.ts `skyLayout`/`skyWedges`, index.css `.book-*`): one fixed-height panel of pages (Sky · Roads · Lines ·
+  Reading · Voices for the owner only) replaces the 4,720 px scroll; a tapped light opens beside the sky (below it on a
+  phone, the sky shrinks and stays tappable; a column on wide screens), title first, with ✕ to close it; laying hides
+  the entry so the whole sky is there to choose from, with Cancel; each world keeps its own wedge sized by its entries,
+  marked by faint unnamed rays (never a name: it would say where an unfound shape is). Measured: the entry's title is on
+  screen and not covered at all three sizes (before: below the screen and under the sticky bar); every world entry in
+  its wedge (before: 72%), smallest gap 26.7. Sky positions moved once. Look at: the sky's size above an open entry on a
+  real phone, whether the rays read as groups, and the voice line now beside Listen.
 - **Fly billing hold, ongoing since 2026-08-29:** most of the above (and everything shipped since)
   still hasn't been visually verified on a real device via this app's own deploy pipeline. On
   2026-09-03 the owner sent real on-device screenshots of two screens (Observatory, the galaxy

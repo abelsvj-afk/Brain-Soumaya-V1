@@ -112,21 +112,40 @@ describe("The Book's pictures", () => {
   });
 });
 
-describe("The Book's three zones (Item 7)", () => {
-  it("has a sticky mini-nav jumping to Story, Roads & Lines, and Voices", async () => {
+describe("The Book's pages (docs/specs/book-redesign-2026-12-29.md)", () => {
+  it("shows one page at a time from a tab row: Sky, Roads, Lines, Reading — and Voices only for the owner", async () => {
     vi.spyOn(api, "getStoryBook").mockResolvedValue({ finds: [], links: [], notes: [] });
     const { container } = render(<StoryBook onClose={() => {}} />);
     await waitFor(() => expect(container.querySelectorAll(".book-point").length).toBeGreaterThan(40));
-    const nav = screen.getByRole("navigation", { name: "Book sections" });
-    expect(nav.querySelector('a[href="#book-zone-story"]')).toBeTruthy();
-    expect(nav.querySelector('a[href="#book-zone-roads"]')).toBeTruthy();
-    expect(nav.querySelector('a[href="#book-zone-voices"]')).toBeTruthy();
-    expect(container.querySelector("#book-zone-story")).toBeTruthy();
-    expect(container.querySelector("#book-zone-roads")).toBeTruthy();
-    expect(container.querySelector("#book-zone-voices")).toBeTruthy();
-    const titles = [...container.querySelectorAll(".book-zone-title")].map((h) => h.textContent);
-    expect(titles).toContain("Roads & Lines");
-    expect(titles).toContain("Voices & reading");
+    const tabs = screen.getAllByRole("tab").map((t) => t.textContent);
+    expect(tabs).toEqual(["Sky", "Roads", "Lines", "Reading"]);
+    expect(screen.getByRole("tab", { name: "Sky" }).getAttribute("aria-selected")).toBe("true");
+    fireEvent.click(screen.getByRole("tab", { name: "Reading" }));
+    expect(container.querySelector(".book-sky")).toBeNull(); // the sky's page is not stacked under the others
+    expect(screen.getByText("Read the lore to me")).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Reading" }).getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("gives the owner a Voices page and nobody else", async () => {
+    vi.spyOn(api, "getStoryBook").mockResolvedValue({ finds: [], links: [], notes: [], owner: true });
+    render(<StoryBook onClose={() => {}} />);
+    await screen.findByRole("tab", { name: "Voices" });
+    cleanup();
+    vi.spyOn(api, "getStoryBook").mockResolvedValue({ finds: [], links: [], notes: [] });
+    render(<StoryBook onClose={() => {}} />);
+    await screen.findByRole("tab", { name: "Reading" });
+    expect(screen.queryByRole("tab", { name: "Voices" })).toBeNull();
+  });
+
+  it("moves between tabs with the arrow keys", async () => {
+    vi.spyOn(api, "getStoryBook").mockResolvedValue({ finds: [], links: [], notes: [] });
+    render(<StoryBook onClose={() => {}} />);
+    const sky = await screen.findByRole("tab", { name: "Sky" });
+    fireEvent.keyDown(sky, { key: "ArrowRight" });
+    expect(screen.getByRole("tab", { name: "Roads" }).getAttribute("aria-selected")).toBe("true");
+    fireEvent.keyDown(screen.getByRole("tab", { name: "Roads" }), { key: "ArrowLeft" });
+    fireEvent.keyDown(screen.getByRole("tab", { name: "Sky" }), { key: "ArrowLeft" });
+    expect(screen.getByRole("tab", { name: "Reading" }).getAttribute("aria-selected")).toBe("true"); // wraps round
   });
 
   it("keeps the foreword behind a 'How this book works' expand — words unchanged, one tap away", async () => {
@@ -138,17 +157,43 @@ describe("The Book's three zones (Item 7)", () => {
     expect(container.querySelector(".book-how")).toBeTruthy();
   });
 
-  it("puts the selected entry's card directly under the sky, before Roads & Lines", async () => {
+  it("opens an entry beside the sky, with the sky still there to tap, and closes it again", async () => {
     vi.spyOn(api, "getStoryBook").mockResolvedValue({ finds: [find("obj.doorkeepers-nail"), find("relic.harbor-nail")], links: [], notes: [] });
     const { container } = render(<StoryBook onClose={() => {}} />);
     await waitFor(() => expect(container.querySelectorAll(".book-point.is-found").length).toBe(2));
     fireEvent.click(screen.getByLabelText(/The Doorkeeper's Nail/));
-    await waitFor(() => expect(container.querySelector(".book-card")).toBeTruthy());
-    const sky = container.querySelector(".book-sky")!;
-    const card = container.querySelector(".book-card")!;
-    const roadsZone = container.querySelector("#book-zone-roads")!;
-    expect(sky.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(card.compareDocumentPosition(roadsZone) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(container.querySelector(".book-panel.has-entry")).toBeTruthy();
+    const page = container.querySelector(".book-page-sky")!;
+    expect(page.contains(container.querySelector(".book-sky"))).toBe(true);
+    expect(page.contains(container.querySelector(".book-card"))).toBe(true);
+    // tap another light without closing anything
+    fireEvent.click(screen.getByLabelText(/Teru's Harbor Nail|Harbor Nail/));
+    expect(container.querySelector(".book-card h3")?.textContent).not.toBe("The Doorkeeper's Nail");
+    fireEvent.click(screen.getByLabelText("Close this entry"));
+    expect(container.querySelector(".book-card")).toBeNull();
+    expect(container.querySelector(".book-panel.has-entry")).toBeNull();
+  });
+
+  it("says what to do while laying one light beside another, and can be cancelled", async () => {
+    vi.spyOn(api, "getStoryBook").mockResolvedValue({ finds: [find("obj.vesh-paper-boat"), find("sight.lullaby-hollow")], links: [], notes: [] });
+    const put = vi.spyOn(api, "putStoryLink");
+    const { container } = render(<StoryBook onClose={() => {}} />);
+    await waitFor(() => expect(container.querySelectorAll(".book-point.is-found").length).toBe(2));
+    fireEvent.click(screen.getByLabelText(/Vesh's Paper Boat/));
+    fireEvent.click(screen.getByText("Lay beside another"));
+    expect(screen.getByText("Choose another light to lay beside it.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByText("Choose another light to lay beside it.")).toBeNull();
+    fireEvent.click(screen.getByLabelText(/The Lullaby's Hollow/));
+    expect(put).not.toHaveBeenCalled(); // cancelled: tapping just opens the other entry
+  });
+
+  it("draws each world's wedge as an unnamed divider — no world name on the sky", async () => {
+    vi.spyOn(api, "getStoryBook").mockResolvedValue({ finds: [], links: [], notes: [], owner: true });
+    const { container } = render(<StoryBook onClose={() => {}} />);
+    await waitFor(() => expect(container.querySelectorAll(".book-point").length).toBeGreaterThan(40));
+    expect(container.querySelectorAll(".book-wedges line").length).toBeGreaterThan(10);
+    expect(container.querySelector(".book-sky")!.textContent ?? "").toBe("");
   });
 });
 
@@ -161,6 +206,7 @@ describe("Roads in the Book", () => {
     ]);
     const put = vi.spyOn(api, "putStoryRoad").mockResolvedValue({ road: { roadId: "road.open-alcove", state: "rested", updatedAt: NOW } });
     const { container } = render(<StoryBook onClose={() => {}} />);
+    fireEvent.click(await screen.findByRole("tab", { name: "Roads" }));
     await waitFor(() => expect(screen.getByText("The Open Alcove")).toBeTruthy());
     expect(screen.getByText(/Wait until the alcove has someone resting in it/)).toBeTruthy(); // the one line it waits at
     expect(screen.getByText(/It is resting. It will keep./)).toBeTruthy();
@@ -175,6 +221,7 @@ describe("Lines in the Book", () => {
   it("names only the lit, joins two lit with a thread in words, and never counts", async () => {
     vi.spyOn(api, "getStoryBook").mockResolvedValue({ finds: [find("relic.harbor-nail"), find("sight.gatepost-lamp"), find("obj.orus-bead")], links: [], notes: [] });
     const { container } = render(<StoryBook onClose={() => {}} />);
+    fireEvent.click(await screen.findByRole("tab", { name: "Lines" }));
     await waitFor(() => expect(screen.getByText(/The Line of the Door/)).toBeTruthy());
     expect(screen.getByText("Teru · Mara")).toBeTruthy();
     expect(screen.getByText("The story joins them.")).toBeTruthy();
