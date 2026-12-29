@@ -110,6 +110,11 @@ backups stop restoring (proven live, twice).
     (server 3356, web 3145, shared 131, build clean). PR #201 opened against main. READY TO MERGE (King merges).
   - 2026-12-28 (Claude, NPC mind): watching PR #201 for reviews and CI at the owner's ask.
   - 2026-12-28 6:10 AM (Claude, NPC mind): MERGED PR #201 into main (f2475acf) on the owner's own "merge". NPC mind A2 landed. No reviews or CI were open. Watch ended.
+  - 2026-12-29 (Claude, galaxy lines): new task at the owner's ask — galaxy line clutter, phone + laptop. Claiming
+    `Graph3D.tsx` link rules (linkVisibility / shouldRenderLink / linkColor / linkWidth) and Views → Lines. Draft spec
+    `docs/specs/calm-lines-2026-12-29.md` + `packages/web/scripts/measure-lines.ts` pushed to `claude/happy-rubin-uffh7y`.
+    Measured: 1,000-body brain, tapped planet = 907 lines on a laptop / 131 on a phone. No code until the owner approves.
+    Web only, no table, no backup version.
 - **Claude — scout:** travel, scale, screen, and map zoom all in main.
 - **Claude — backup test flake (2026-12-28, 5:12 AM):** DONE, PR #195 merged into main
   (`390a005`) at the owner's direct request in that session. Test-only: the fresh-backup status
