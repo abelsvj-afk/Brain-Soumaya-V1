@@ -33,8 +33,9 @@ describe("the Book's Listen status line (Item 6)", () => {
   it("carries the not-found wording when the studio voice refuses an entry", async () => {
     vi.spyOn(api, "getStoryBook").mockResolvedValue({ finds: [find("obj.doorkeepers-nail")], links: [], notes: [] });
     render(<StoryBook onClose={() => {}} />);
+    // The voice line sits beside Listen now (docs/specs/book-redesign-2026-12-29.md), so open the entry first.
+    fireEvent.click(await screen.findByLabelText(/The Doorkeeper's Nail/));
     await waitFor(() => expect(screen.getByText(/Narrator: the studio voice\./)).toBeTruthy());
-    fireEvent.click(screen.getByLabelText(/The Doorkeeper's Nail/));
     fireEvent.click(screen.getByRole("button", { name: "Listen" }));
     await waitFor(() =>
       expect(screen.getByText(/Narrator: this device’s voice just now — you have not found that yet, so the studio voice will not read it\./)).toBeTruthy(),

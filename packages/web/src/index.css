@@ -8380,17 +8380,11 @@ body.in-transit .perf-suggest { display: none; }
 .society-reflect input { width: 24px; height: 24px; flex: 0 0 auto; margin-top: 2px; }
 
 /* The Sixteenth's Book (docs/specs/lore-storage-2026-10-30.md). Lights and shapes; never a count. */
-.book-scrim { position: fixed; inset: 0; z-index: 74; background: rgba(2, 4, 14, 0.78); display: flex; align-items: flex-start; justify-content: center; overflow-y: auto; padding: calc(var(--hud-top, 66px) + 8px) 10px 90px; }
-.book-panel { width: min(480px, 100%); background: rgba(8, 12, 28, 0.98); border: 1px solid rgba(255, 233, 168, 0.35); border-radius: 14px; padding: 14px 16px 18px; color: #e6eefc; font-size: 0.88rem; line-height: 1.45; }
-.book-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.book-head h2 { margin: 0; font-size: 1.05rem; color: #ffe9a8; }
-/* Sticky mini-nav (Item 7): three jump links, so the owner stops scrolling up and down to find a section. */
-.book-nav { position: sticky; top: 0; z-index: 2; display: flex; gap: 4px; padding: 4px 0; background: rgba(8, 12, 28, 0.98); }
-.book-nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border: 1px solid rgba(255, 233, 168, 0.4); border-radius: 999px; color: #ffe9a8; text-decoration: none; font-size: 0.82rem; }
-/* Three zones (Item 7): one 16px gap between them, a rule + heading per zone — the story, then Roads & Lines, then Voices & reading. */
-.book-zone { margin-top: 16px; }
-.book-zone + .book-zone { border-top: 1px solid rgba(255, 233, 168, 0.25); padding-top: 12px; }
-.book-zone-title { margin: 0 0 8px; font-size: 1.05rem; color: #ffe9a8; }
+/* Redesign (docs/specs/book-redesign-2026-12-29.md): a fixed-height panel of pages; only the page body scrolls, so nothing sticky covers content. */
+.book-scrim { position: fixed; inset: 0; z-index: 74; background: rgba(2, 4, 14, 0.78); display: flex; align-items: flex-start; justify-content: center; padding: calc(var(--hud-top, 66px) + 8px) 10px 12px; }
+.book-panel { box-sizing: border-box; width: min(480px, 100%); height: calc(100dvh - var(--hud-top, 66px) - 20px); display: flex; flex-direction: column; background: linear-gradient(180deg, rgba(12, 16, 34, 0.99), rgba(6, 9, 22, 0.99)); border: 1px solid rgba(255, 233, 168, 0.35); border-radius: 14px; padding: 12px 14px 10px; color: #e6eefc; font-size: 0.88rem; line-height: 1.45; box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55); }
+.book-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: 0 0 auto; padding-bottom: 8px; border-bottom: 3px double rgba(255, 233, 168, 0.35); }
+.book-head h2 { margin: 0; font-family: Georgia, "Iowan Old Style", "Palatino Linotype", serif; font-weight: 600; font-size: 1.22rem; letter-spacing: 0.01em; color: #ffe9a8; }
 .book-how summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: #ffe9a8; font-size: 0.9rem; }
 .book-how .book-foreword { margin: 4px 0 8px; }
 /* New art (Item 5): the first-open notice (words, never digits) and the gold
@@ -8398,14 +8392,13 @@ body.in-transit .perf-suggest { display: none; }
 .book-new-art { margin: 8px 0; color: #ffd36b; font-size: 0.86rem; }
 .book-new-badge { display: inline-block; margin: 0 0 8px; padding: 2px 10px; border: 1px solid rgba(255, 211, 107, 0.7); border-radius: 999px; background: rgba(255, 211, 107, 0.14); color: #ffd36b; font-size: 0.78rem; font-weight: 700; }
 .book-new-dot { fill: #ffd36b; }
-.book-new-label { fill: #ffd36b; font-size: 9px; font-style: normal; }
 .book-close { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 1px solid rgba(255, 233, 168, 0.55); border-radius: 999px; background: rgba(255, 233, 168, 0.1); color: #ffe9a8; cursor: pointer; }
 .book-lede, .book-empty, .book-foreword { margin: 8px 0; color: #b8c6e4; }
 .book-foreword { font-style: italic; line-height: 1.5; }
 .book-preview { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 4px 0; color: #ffe9a8; font-size: 0.9rem; }
 .book-preview input { width: 22px; height: 22px; }
 .book-empty { color: #ffe9a8; }
-.book-sky { width: 100%; height: auto; display: block; margin: 6px 0 0; background: radial-gradient(circle at 50% 50%, #0c1230 0%, #04060f 100%); border-radius: 10px; }
+.book-sky { display: block; width: 100%; height: 100%; min-height: 0; background: radial-gradient(ellipse at 50% 50%, #111a40 0%, #070b1e 55%, #03050d 100%); border-radius: 10px; }
 .book-point { cursor: pointer; outline: none; }
 .book-point:focus-visible .book-ring, .book-point:focus-visible circle:first-child { stroke: #ffe9a8; stroke-width: 2; }
 .book-ring { stroke: #ffe9a8; stroke-width: 1.5; }
@@ -8418,8 +8411,8 @@ body.in-transit .perf-suggest { display: none; }
 }
 .book-legend { margin: 4px 0 0; font-size: 0.72rem; color: #8fa0c4; text-align: center; }
 .book-said { min-height: 1.2em; margin: 4px 0; color: #ffd36b; text-align: center; font-size: 0.82rem; }
-.book-card { border-top: 1px solid rgba(255, 233, 168, 0.25); margin-top: 6px; padding-top: 8px; }
-.book-card h3 { margin: 0 0 2px; font-size: 1rem; color: #ffe9a8; }
+.book-card { position: relative; min-height: 0; overflow-y: auto; overscroll-behavior: contain; border: 1px solid rgba(255, 233, 168, 0.22); border-radius: 10px; background: rgba(255, 233, 168, 0.035); padding: 10px 12px 12px; }
+.book-card h3 { margin: 0 44px 2px 0; font-family: Georgia, "Iowan Old Style", "Palatino Linotype", serif; font-weight: 600; font-size: 1.08rem; color: #ffe9a8; }
 .book-meta { margin: 0 0 6px; color: #8fa0c4; font-size: 0.78rem; }
 .book-text { margin: 6px 0; font-style: italic; }
 .book-second { color: #cfe0ff; border-left: 2px solid rgba(255, 233, 168, 0.5); padding-left: 8px; }
@@ -8431,6 +8424,62 @@ body.in-transit .perf-suggest { display: none; }
 .book-note { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; color: #b8c6e4; font-size: 0.8rem; }
 .book-note textarea { width: 100%; box-sizing: border-box; background: rgba(255, 255, 255, 0.06); color: #e6eefc; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 8px; padding: 8px; font: inherit; }
 .book-save { margin-top: 6px; }
+/* Pages: a real tab row (one page at a time), each tab a 44 px target. */
+.book-tabs { flex: 0 0 auto; display: flex; gap: 4px; margin: 8px 0 6px; overflow-x: auto; scrollbar-width: none; }
+.book-tabs::-webkit-scrollbar { display: none; }
+.book-tab { flex: 1 0 auto; min-height: 44px; padding: 0 12px; border: 1px solid rgba(255, 233, 168, 0.28); border-radius: 999px; background: transparent; color: #cdbf95; font: inherit; font-size: 0.86rem; cursor: pointer; }
+.book-tab[aria-selected="true"] { background: rgba(255, 233, 168, 0.16); border-color: rgba(255, 233, 168, 0.75); color: #fff1c4; font-weight: 700; box-shadow: inset 0 -2px 0 #ffe9a8; }
+.book-tab:focus-visible { outline: 2px solid #ffe9a8; outline-offset: 2px; }
+.book-page { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 2px 8px; }
+/* The Sky page fits the panel: the sky shrinks when an entry is open beside it, it never pushes the entry off screen. */
+.book-page-sky { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
+.book-sky-top { flex: 0 0 auto; }
+.book-sky-top .book-lede { margin: 2px 0 0; font-size: 0.84rem; }
+.book-sky-top .book-how summary { min-height: 40px; font-size: 0.84rem; }
+.book-sky-top .book-new-art { margin: 2px 0 4px; }
+.book-sky-top .book-preview { min-height: 40px; margin: 0; font-size: 0.82rem; }
+.book-laying { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0; padding: 4px 4px 4px 12px; border: 1px dashed rgba(255, 211, 107, 0.7); border-radius: 999px; color: #ffd36b; font-size: 0.84rem; }
+.book-laying button { min-height: 40px; padding: 0 14px; border: 1px solid rgba(255, 211, 107, 0.6); border-radius: 999px; background: transparent; color: #ffd36b; font: inherit; cursor: pointer; }
+.book-sky-area { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.book-sky-wrap { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.book-sky-wrap .book-sky { flex: 1 1 auto; }
+.book-panel.has-entry .book-sky-wrap { flex: 0 0 34%; }
+.book-panel.has-entry .book-sky-top .book-how, .book-panel.has-entry .book-sky-top .book-lede, .book-panel.has-entry .book-legend { display: none; }
+.book-panel.has-entry .book-card { flex: 1 1 auto; }
+.book-panel.has-entry .book-sky-top .book-preview { display: none; }
+/* Laying: you are choosing in the sky, so on a narrow screen the entry steps aside and the sky takes the room. */
+.book-panel.is-laying .book-sky-wrap { flex: 1 1 auto; }
+.book-panel.is-laying .book-card { display: none; }
+.book-hint { flex: 0 0 auto; margin: 0; color: #8fa0c4; font-size: 0.8rem; text-align: center; }
+.book-said:empty { min-height: 0; margin: 0; }
+.book-card-close { position: absolute; top: 4px; right: 4px; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 999px; background: transparent; color: #ffe9a8; cursor: pointer; }
+.book-card-close:focus-visible { outline: 2px solid #ffe9a8; }
+.book-card .book-art { display: block; width: 100%; max-height: 22vh; object-fit: cover; border-radius: 8px; margin: 6px 0 8px; }
+.book-shape-words { margin: 6px 44px 6px 0; color: #b8c6e4; }
+.book-voice-card { margin: -2px 0 6px; }
+.book-wedges line { stroke: rgba(170, 190, 240, 0.26); stroke-width: 1; stroke-dasharray: 1 4; stroke-linecap: round; }
+.book-glow { pointer-events: none; transform-box: fill-box; transform-origin: center; }
+.book-point.is-found .book-glow { animation: book-twinkle 5.5s ease-in-out infinite; }
+@keyframes book-twinkle { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.18); } }
+/* Wide screens: the entry sits in a column to the right of the sky. */
+@media (min-width: 900px) {
+  .book-panel { width: min(1000px, 100%); }
+  .book-panel.has-entry .book-sky-area { flex-direction: row; }
+  .book-panel.has-entry .book-sky-wrap { flex: 1 1 auto; }
+  .book-panel.has-entry .book-card { flex: 0 0 400px; }
+  .book-panel.is-laying .book-card { display: block; }
+  .book-panel.has-entry .book-sky-top .book-preview { display: flex; }
+  .book-card .book-art { max-height: 32vh; }
+  .book-panel.has-entry .book-sky-top .book-lede, .book-panel.has-entry .book-legend, .book-panel.has-entry .book-sky-top .book-how { display: block; }
+  .book-page:not(.book-page-sky) { max-width: 640px; margin: 0 auto; width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .book-point.is-found .book-glow { animation: none; }
+}
+/* A small phone: five tabs fit without scrolling off. */
+@media (max-width: 380px) {
+  .book-tab { padding: 0 9px; font-size: 0.8rem; }
+}
 
 /* Noticing (docs/lore/DRAFT_5_THE_WEB.md): the caption while you stay still. Below the dock; never covers the HUD rails. */
 .story-notice { position: absolute; left: 50%; transform: translateX(-50%); top: calc(var(--worlds-bar-h, 127px) + 0.5rem); z-index: 31; max-width: calc(100% - 140px); margin: 0; padding: 8px 14px; border-radius: 999px; background: rgba(8, 12, 28, 0.88); border: 1px solid rgba(255, 233, 168, 0.45); color: #ffe9a8; font-size: 0.84rem; font-style: italic; text-align: center; pointer-events: none; }

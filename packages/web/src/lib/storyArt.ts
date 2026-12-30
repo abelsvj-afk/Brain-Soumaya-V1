@@ -216,3 +216,44 @@ export function countWords(n: number): string {
   if (n >= 0 && n <= 20) return ones[n]!;
   return "many";
 }
+
+/** Paintings already asked for this session, so reopening the Book downloads nothing twice. */
+const preloaded = new Set<string>();
+
+/** No speculative downloads on Data Saver or a 2G link (the same rule as the worlds' prefetch). */
+function dataIsPrecious(): boolean {
+  const c = (globalThis.navigator as unknown as { connection?: { saveData?: boolean; effectiveType?: string } } | undefined)?.connection;
+  return !!c && (c.saveData === true || c.effectiveType === "slow-2g" || c.effectiveType === "2g");
+}
+
+/**
+ * Warm the paintings of FOUND entries so a card's picture is there the moment it opens (owner, 2026-12-30:
+ * "just loaded slow"). Only found entries — an unfound entry's picture is never shown, so it is never fetched
+ * either. One at a time, after the Book has drawn, so the Book's own requests go first. Returns the urls it
+ * started (for tests).
+ */
+export function preloadStoryArt(foundIds: Iterable<string>, makeImage: () => HTMLImageElement = () => new Image()): string[] {
+  if (dataIsPrecious()) return [];
+  const urls: string[] = [];
+  for (const id of foundIds) {
+    const art = STORY_ART[id];
+    if (art && !preloaded.has(art.src)) {
+      preloaded.add(art.src);
+      urls.push(art.src);
+    }
+  }
+  const next = (i: number) => {
+    if (i >= urls.length) return;
+    const img = makeImage();
+    img.decoding = "async";
+    img.onload = img.onerror = () => next(i + 1);
+    img.src = urls[i]!;
+  };
+  next(0);
+  return urls;
+}
+
+/** Tests only: forget what was preloaded. */
+export function _resetStoryArtPreloadForTests(): void {
+  preloaded.clear();
+}
