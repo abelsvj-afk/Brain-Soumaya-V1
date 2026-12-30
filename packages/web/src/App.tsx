@@ -1661,9 +1661,25 @@ export default function App() {
   // below) — checked immediately so it appears BEFORE the Observatory/Legend reveals rather
   // than stacking with them. A returning space (key already set) never sees this again.
   // Opening sequence (owner, 2026-12-30: "the welcome card popped up before the loading screen was even done"): it
-  // waits for the HUD, which shows once the fly-in has landed (at once for lite mode, an error or an empty brain).
+  // waits for the fly-in to land. The HUD fades in over the flight's last 600 ms, so the card waits for the cinematic's
+  // own end; lite mode, an error or an empty brain have no flight and open it with the HUD. A short cap after the HUD
+  // keeps a galaxy that never reports its end from holding the card back.
+  const [introReady, setIntroReady] = useState(false);
   useEffect(() => {
-    if (!space || !loaded || !hudShown) return;
+    if (introReady || !hudShown) return;
+    if (lite || initError || emptyGalaxy) {
+      setIntroReady(true);
+      return;
+    }
+    const off = onCinematicEnded(() => setIntroReady(true));
+    const cap = window.setTimeout(() => setIntroReady(true), 2500);
+    return () => {
+      off();
+      window.clearTimeout(cap);
+    };
+  }, [introReady, hudShown, lite, initError, emptyGalaxy]);
+  useEffect(() => {
+    if (!space || !loaded || !introReady) return;
     const key = `brain.introSeen.${space.id}`;
     try {
       if (localStorage.getItem(key)) return;
@@ -1671,7 +1687,7 @@ export default function App() {
     } catch {
       /* private mode — skip the one-time framing rather than error */
     }
-  }, [space?.id, loaded, hudShown]);
+  }, [space?.id, loaded, introReady]);
 
   const dismissIntro = () => {
     setShowIntro(false);

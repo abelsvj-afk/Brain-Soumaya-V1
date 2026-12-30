@@ -1,6 +1,7 @@
 # Rendering by distance and focus, and what to replace with generated art
 
-Status: **AUDIT DONE, fix plan for the owner to approve.** No code before approval (docs/AI_ENGINEERING_WORKFLOW.md, Rule #1).
+Status: **APPROVED by the owner 2026-12-30 ("i approve minus the sun one"), the recommended answers to §6, without A2 (the
+Kling sun loop) and R4 (the far-sun glow).** Building in the §5 order, R1–R3 first.
 
 Owner (2026-12-30): "figuring out the rendering for … how things render on screen when you're at a certain distance,
 when you're up close, when you're focused on things, when you're focused on a planet, when you're up close to Soumaya …
