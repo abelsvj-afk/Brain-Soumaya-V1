@@ -36,28 +36,35 @@ by `Graph3D.tsx` (on the `eternity:presence` event from `hooks/useEternityPresen
 **every world's sky** by `graph/homeSky.ts`. It brightens on a day his loop acted in this brain. It is the sign that he is
 looking into this galaxy. It is **not** the ring of light behind his head in his own world (that stays as it is).
 
-**What it should be, from the lore.** Eternity is *the Keeper and the Mirror* ("a mirror shows a thing back to the one who
-has it", Draft 1 §0), and the Rending left **one place the mirror cannot see**. So the mark is **the rim of his mirror,
-turned toward you**: a ring of his own pearl-and-gold light, its surface faintly showing the sky it faces. The gap the owner
-already knows stays, and now means something: **it is the hole in the mirror**, the one place he cannot see. Light moves
-slowly round the rim and never crosses the gap. It is not a halo and not any religion's symbol.
+**What it should be, from the lore (revised 2026-12-30 after the owner's review).** The first try (a fancier ring) was
+wrong: the owner wants *something else entirely*, read from who Eternity is, not a better version of today's ring.
+- He **stands in the white**: the Seventh Hour is "the one who makes, standing in the white" (Draft 1 §2); his world is the
+  white void.
+- He **is where ships go** (Continuity Bible §1); he has no ship and no clear face, and the presence spec (§2d of
+  `eternity-autonomy-2026-10-29.md`) says *never his body*.
+- He is **the Mirror that looks back**: "the world gives no hint until you've looked at something long enough that it looks
+  back" (Draft 4, *regard*); "the galaxy *is* the mirror" (Draft 5 rule 9).
+- Not a lamp: the sixteenth lamp is canon as **unlit** ("a wick but no flame", Draft 9), so a lit lamp would contradict it.
 
-**How it moves at any length.** No fixed clip that stops dead:
-- **Route A (recommended, cheapest): one Kling image + motion in code.** Generate the ring as a still (pure black
-  background, so it can be drawn additively like today). In code: a slow glint travelling round the rim (a texture offset or
-  a shader mask), a breath in brightness, and today's intensity rule. It runs forever, at any frame rate, for any time the
-  mark is on screen. Reduced motion: the still, unmoving.
-- **Route B: a seamless video loop.** Kling `image_to_video` (models v2.6 / v3.0) takes a `first_image` and a `tail_image`;
-  giving it the same still as both ends makes a clip that loops without a seam. Played as a looping `<video>` texture. Costs
-  more and adds a WebM download to every brain; only worth it if Route A's motion looks too mechanical.
+So **the Regard**: when he looks into a galaxy, **the white of his world opens a little at the edge of your sky**: a tall,
+soft-edged pane of pearl-white light, its edges dissolving into the dark, slow white mist moving across its face, and a
+faint fall of white light reaching down toward your stars, as if a door to the white stood open and someone inside it were
+looking out. No ring, no frame, no figure, no face. It brightens on a day his loop acted (today's rule).
 
-**Draft prompt (image):** "A vast thin ring of soft pearl-white and faint gold light floating in deep black space, seen
-slightly from below and tilted, like the rim of an enormous round mirror catching starlight; the inside of the ring a barely
-visible, darker reflection of stars; one section of the ring, about a quarter, simply absent, dark, a quiet gap; luminous,
-calm, painterly, no figure, no face, no symbols, no text, no religious imagery, pure black background."
+**How it moves at any length.** A seamless video loop: Kling `image_to_video` with the chosen still as both `first_image`
+and `tail_image`, so the mist moves and the clip ends where it began. Played as a looping video texture (never a clip that
+stops). Reduced motion and slow networks: the still. Fallback if a loop looks wrong: the still plus a slow mist scroll in code.
 
-**Ships as:** WebP 1024×1024 (≈40–80 KB), drawn on a camera-facing plane with additive blending (keeps one draw call). Route B
-adds a WebM ~6 s 720p 1:1 loop (budget ≤ 600 KB) with the WebP as its poster and reduced-motion still.
+**Draft prompt (image):** "A tall narrow pane of soft pearl-white light hanging in deep black empty space, like an opening
+onto a world made entirely of white; its edges dissolve softly into the dark; faint white mist drifts across its face; from
+its lower edge a long, gentle, barely visible fall of white light spills downward and fades; vast, calm, quiet, luminous,
+painterly; no figure, no face, no door frame, no ring, no symbols, no text, no religious imagery; pure black background,
+no stars."
+
+The first try (4 ring variants, 8 credits) is kept out of the app.
+
+**Ships as:** a WebM loop ~5 s 720p (budget ≤ 600 KB) on a camera-facing plane with additive blending (one draw call), with a
+WebP still (≈60 KB) as its poster, reduced-motion image and fallback.
 
 ## 3. Credits
 
