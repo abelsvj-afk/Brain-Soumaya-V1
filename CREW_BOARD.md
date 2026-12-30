@@ -117,6 +117,10 @@ backups stop restoring (proven live, twice).
     pushed `e1264a45` on `claude/happy-rubin-uffh7y` (web only: `graph/calmLines.ts`, `lib/linesMode.ts`, `Graph3D.tsx`,
     `GalaxyViews.tsx`, `.gv-lines` in index.css). Gate green (server 3,371, web 3,157, shared 131, typecheck, build).
     Real-browser check at 412×915 + 1440×900, 0 errors. No PR yet; asking the owner.
+  - 2026-12-30 (Claude, startup speed): new task at the owner's ask (lag prompt every login, unseen cinematic, star
+    flicker). Measured; draft spec `docs/specs/startup-speed-2026-12-30.md` pushed on `claude/happy-rubin-uffh7y`. Will
+    touch web only: `lib/perfMonitor.ts`, App.tsx boot/Observatory timing, Graph3D (warm-up, cinematic start, line
+    visibility, a geometry leak), `nodeObject.ts`, `starfield.ts`. No server, schema or backup changes. Awaiting approval.
     Measured: 1,000-body brain, tapped planet = 907 lines on a laptop / 131 on a phone. No code until the owner approves.
     Web only, no table, no backup version.
 - **Claude — scout:** travel, scale, screen, and map zoom all in main.
