@@ -39,6 +39,7 @@ import { gameEconomyRoutes } from "./routes/gameEconomy.js";
 import { peopleRoutes } from "./routes/people.js";
 import { timelineRoutes } from "./routes/timeline.js";
 import { reviewRoutes } from "./routes/review.js";
+import { questsRoutes } from "./routes/quests.js";
 import { lensesRoutes } from "./routes/lenses.js";
 import { codexRoutes } from "./routes/codex.js";
 import { progressRoutes } from "./routes/progress.js";
@@ -194,6 +195,7 @@ export function createApp(ctx: AppContext): Express {
   app.use("/api/people", guard, peopleRoutes(ctx));
   app.use("/api/timeline", guard, timelineRoutes(ctx));
   app.use("/api/review", guard, reviewRoutes(ctx));
+  app.use("/api/quests", guard, questsRoutes(ctx));
   app.use("/api/lenses", guard, lensesRoutes(ctx));
   app.use("/api/codex", guard, codexRoutes(ctx));
   app.use("/api/progress", guard, progressRoutes(ctx));

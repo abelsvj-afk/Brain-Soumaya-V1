@@ -101,12 +101,12 @@ describe("REG-197 — grade POST idempotency", () => {
     expect(reviewState(id).count).toBe(afterFirst.count);
     expect(fuel()).toBeCloseTo(fuelAfterFirst, 5);
 
-    // A fresh key is a genuinely new grade and applies normally.
+    // A fresh key is a genuinely new grade: it counts, but the memory isn't due again yet, so it doesn't pay.
     const second = await grade(id, true, "attempt-2");
     expect(second.status).toBe(200);
     expect(second.body.duplicate).not.toBe(true);
     expect(reviewState(id).count).toBe(2);
-    expect(fuel()).toBeGreaterThan(fuelAfterFirst);
+    expect(second.body.fuelEarned).toBe(0);
   });
 
   it("a grade with no key behaves exactly as before", async () => {

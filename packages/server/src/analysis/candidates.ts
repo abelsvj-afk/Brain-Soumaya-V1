@@ -144,18 +144,26 @@ export function countCandidates(h: DbHandle, spaceId: string = DEFAULT_SPACE): n
   ).n;
 }
 
+/** `created` is false when the two were already linked. */
+export interface MadeLink {
+  a: number;
+  b: number;
+  created: boolean;
+}
+
 /** Accept a candidate → create the real edge, mark it accepted. Returns the pair. */
-export function acceptCandidate(h: DbHandle, spaceId: string, id: number): { a: number; b: number } | null {
+export function acceptCandidate(h: DbHandle, spaceId: string, id: number): MadeLink | null {
   const row = h.sqlite
     .prepare(`SELECT a, b, status FROM candidate_links WHERE id = ? AND space_id = ?`)
     .get(id, spaceId) as { a: number; b: number; status: string } | undefined;
   if (!row || row.status !== "pending") return null;
   const edges = new EdgesRepo(h, spaceId);
-  if (!edges.exists(row.a, row.b) && !edges.exists(row.b, row.a)) {
+  const created = !edges.exists(row.a, row.b) && !edges.exists(row.b, row.a);
+  if (created) {
     edges.create({ source: row.a, target: row.b, relationship: "relates_to", weight: 0.85 });
   }
   h.sqlite.prepare(`UPDATE candidate_links SET status = 'accepted' WHERE id = ? AND space_id = ?`).run(id, spaceId);
-  return { a: row.a, b: row.b };
+  return { a: row.a, b: row.b, created };
 }
 
 /** Dismiss a candidate → mark dismissed + record the rejection so it never returns. */
@@ -177,19 +185,20 @@ export function dismissCandidate(h: DbHandle, spaceId: string, id: number): bool
  * pending candidate it's marked accepted. Returns the pair, or null if either id is
  * invalid / the same.
  */
-export function manualLink(h: DbHandle, spaceId: string, a: number, b: number): { a: number; b: number } | null {
+export function manualLink(h: DbHandle, spaceId: string, a: number, b: number): MadeLink | null {
   if (a === b) return null;
   const nodes = new NodesRepo(h, spaceId);
   if (!nodes.getById(a) || !nodes.getById(b)) return null;
   const edges = new EdgesRepo(h, spaceId);
-  if (!edges.exists(a, b) && !edges.exists(b, a)) {
+  const created = !edges.exists(a, b) && !edges.exists(b, a);
+  if (created) {
     edges.create({ source: a, target: b, relationship: "relates_to", weight: 0.85 });
   }
   const [x, y] = pair(a, b);
   h.sqlite
     .prepare(`UPDATE candidate_links SET status = 'accepted' WHERE space_id = ? AND a = ? AND b = ? AND status = 'pending'`)
     .run(spaceId, x, y);
-  return { a, b };
+  return { a, b, created };
 }
 
 /**

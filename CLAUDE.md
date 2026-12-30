@@ -204,6 +204,12 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
 
 ## Pending Validation
 
+- **Recall pay and server quests (2026-12-30; spec `docs/specs/recall-pay-and-server-quests-2026-12-30.md`):** a due recall
+  pays 10 and a link you make pays 4 (ten of each a day), and the three daily cards now come from the server and pay 5 each
+  (`server/src/quests/daily.ts`, table `daily_quests`). Only the user's own act pays: a new route that captures, recalls,
+  warms or links must call `completeQuest`. Checked in a real browser at 412x915: the Observatory cards, keeping a scout
+  find, and a recall. Look at: the cards in the Progress tab, and whether 5 per card feels right.
+
 - **Panels opened behind worlds, FIXED 2026-12-26** (index.css `body.in-world .panel`): Chat, Add, Search and the dock were
   z 10 under the worlds layer's 25, so inside a world they opened unseen. Checked headless at 1000x700 and 412x915.
 

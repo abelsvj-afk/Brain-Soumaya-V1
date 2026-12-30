@@ -7,6 +7,7 @@ import { ingest, ingestWithContext } from "../ingestion/pipeline.js";
 import { buildDailyDigest } from "../synthesis/dailyDigest.js";
 import { getDailyContact } from "../analysis/dailyContact.js";
 import { EconomyRepo, EARN_MEMORY } from "../economy.js";
+import { completeQuest } from "../quests/daily.js";
 import { buffsForSpace } from "../relics/buffs.js";
 import { StreakRepo, STREAK_DAY_BONUS } from "../streak.js";
 import { SpacesRepo, UserFacingError } from "../auth/spaces.js";
@@ -746,6 +747,7 @@ export async function handleTelegramUpdate(
     const { streak, advanced } = new StreakRepo(ctx.handle, spaceId).touch();
     const fuel = EARN_MEMORY + buffsForSpace(ctx.handle, spaceId).linkEarn * linkCount + (advanced ? STREAK_DAY_BONUS : 0);
     new EconomyRepo(ctx.handle, spaceId).add(fuel);
+    completeQuest(ctx.handle, spaceId, "memory");
     const streakNote = advanced ? ` · 🔥 day ${streak.current}` : "";
     await send(chatId, formatLogConfirmation(result.nodes, linkCount, fuel, streakNote));
     return;

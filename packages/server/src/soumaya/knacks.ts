@@ -29,7 +29,7 @@ interface FindRow {
 }
 
 /** The floors: hers to show only while it is a live memory of the user's own. */
-const LIVE = `space_id = @space AND deleted_at IS NULL AND merged_into IS NULL AND superseded_at IS NULL
+export const LIVE = `space_id = @space AND deleted_at IS NULL AND merged_into IS NULL AND superseded_at IS NULL
   AND COALESCE(status, 'active') = 'active' AND COALESCE(origin, '') <> 'agent' AND COALESCE(kind, '') <> 'action'
   AND type <> 'moc' AND (expires_at IS NULL OR expires_at > @now)`;
 

@@ -3,6 +3,7 @@ import { Router } from "express";
 import { z } from "zod";
 import type { AppContext } from "../../context.js";
 import { spaceOf } from "../middleware.js";
+import { completeQuest } from "../../quests/daily.js";
 import { dismissFind } from "../../soumaya/knacks.js";
 import { scoutView, sendErrand, sendScout, setScoutStopped, teleportScout, turnScoutBack, userSeen, witnessTogether } from "../../soumaya/scout.js";
 
@@ -78,6 +79,7 @@ export function scoutRoutes(ctx: AppContext): Router {
       return;
     }
     dismissFind(ctx.handle, spaceOf(res), parsed.data.tripId);
+    completeQuest(ctx.handle, spaceOf(res), "scout", [parsed.data.tripId]);
     res.json(scoutView(ctx.handle, spaceOf(res)));
   });
 

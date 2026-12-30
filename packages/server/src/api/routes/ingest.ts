@@ -5,6 +5,7 @@ import { ingest, ingestWithContext, processActionCapture } from "../../ingestion
 import { NodesRepo } from "../../repositories/nodes.repo.js";
 import { SourcesRepo } from "../../repositories/sources.repo.js";
 import { EconomyRepo, EARN_MEMORY } from "../../economy.js";
+import { completeQuest } from "../../quests/daily.js";
 import { buffsForSpace } from "../../relics/buffs.js";
 import { StreakRepo, STREAK_DAY_BONUS } from "../../streak.js";
 import { applyCognitiveGravity } from "../../analysis/cognitive.js";
@@ -124,6 +125,7 @@ export function ingestRoutes(ctx: AppContext): Router {
       EARN_MEMORY + buffsForSpace(ctx.handle, spaceId).linkEarn * result.associativeEdges.length + (advanced ? STREAK_DAY_BONUS : 0);
     const econ = new EconomyRepo(ctx.handle, spaceId);
     econ.add(fuelEarned);
+    completeQuest(ctx.handle, spaceId, "memory");
     // A fresh memory may support an existing Mind anchor (goal/person/…) — pull it
     // into orbit right away, then let Soumaya notice any new structural connection
     // it forms and raise a question about it. Both free/offline + best-effort.

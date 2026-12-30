@@ -54,8 +54,13 @@ export function memoryStrength(row: Pick<ReviewRow, "created_at" | "last_reviewe
   return clamp(1 - frac * 0.9, 0.05, 1);
 }
 
+/** Is this memory ready to be recalled? Scheduled and past its date, or never scheduled and settled. */
+export function isDue(r: Pick<ReviewRow, "next_review_at" | "created_at">, now: number): boolean {
+  return r.next_review_at ? toMs(r.next_review_at) <= now : toMs(r.created_at) <= now - SEED_GRACE_DAYS * DAY;
+}
+
 /** Memories due for a recall nudge, most significant + weakest first. */
-export function dueForReview(ctx: AppContext, spaceId: string = DEFAULT_SPACE, now: number = Date.now(), limit = 20): ReviewRow[] {
+export function dueForReview(ctx: Pick<AppContext, "handle">, spaceId: string = DEFAULT_SPACE, now: number = Date.now(), limit = 20): ReviewRow[] {
   const rows = ctx.handle.sqlite
     .prepare(
       `SELECT id, label, content, importance, created_at, review_ease, review_interval_days,
@@ -64,12 +69,8 @@ export function dueForReview(ctx: AppContext, spaceId: string = DEFAULT_SPACE, n
        WHERE space_id = ? AND deleted_at IS NULL AND (kind IS NULL OR kind = 'memory')`,
     )
     .all(spaceId) as ReviewRow[];
-  const seedCut = now - SEED_GRACE_DAYS * DAY;
   return rows
-    .filter((r) => {
-      if (r.next_review_at) return toMs(r.next_review_at) <= now; // scheduled + due
-      return toMs(r.created_at) <= seedCut; // never scheduled but old enough to seed
-    })
+    .filter((r) => isDue(r, now))
     .sort((a, b) => (b.importance ?? 0) - (a.importance ?? 0) || memoryStrength(a, now) - memoryStrength(b, now))
     .slice(0, limit);
 }

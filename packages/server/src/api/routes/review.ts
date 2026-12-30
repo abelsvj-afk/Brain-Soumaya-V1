@@ -1,8 +1,9 @@
 import { Router } from "express";
 import { z } from "zod";
 import type { AppContext } from "../../context.js";
-import { dueForReview, gradeReview, memoryStrength } from "../../analysis/review.js";
-import { EconomyRepo } from "../../economy.js";
+import { dueForReview, gradeReview, isDue, memoryStrength } from "../../analysis/review.js";
+import { claimDailyEarn, EARN_REVIEW_DAILY_CAP, EconomyRepo } from "../../economy.js";
+import { completeQuest, questDay } from "../../quests/daily.js";
 import { buffsForSpace } from "../../relics/buffs.js";
 import { StreakRepo, STREAK_DAY_BONUS } from "../../streak.js";
 import { spaceOf } from "../middleware.js";
@@ -92,14 +93,21 @@ export function reviewRoutes(ctx: AppContext): Router {
     // not at all, so a receipt never exists without its grade and a grade
     // never exists without its receipt.
     const outcome = ctx.handle.sqlite.transaction(() => {
+      const before = ctx.handle.sqlite
+        .prepare(`SELECT created_at, next_review_at FROM nodes WHERE id = ? AND space_id = ? AND deleted_at IS NULL`)
+        .get(id, spaceId) as { created_at: string; next_review_at: string | null } | undefined;
+      const wasDue = !!before && isDue(before, now);
       const next = gradeReview(ctx, spaceId, id, remembered, now);
       if (next === null) return null;
       // Retrieval IS the point (memory is made by recall, not storage) — so a completed
       // review feeds the same loop as logging: it keeps the daily streak alive and earns
       // Fuel. This was the game layer's biggest blind spot: it rewarded storage, not recall.
       const { advanced } = new StreakRepo(ctx.handle, spaceId).touch();
-      const fuelEarned = buffsForSpace(ctx.handle, spaceId).reviewEarn + (advanced ? STREAK_DAY_BONUS : 0);
+      // Only a due memory pays, and only so many a day: grading one star on repeat must not be a fuel farm.
+      const paid = wasDue && claimDailyEarn(ctx.handle, spaceId, questDay(ctx.handle, spaceId), "review", EARN_REVIEW_DAILY_CAP);
+      const fuelEarned = (paid ? buffsForSpace(ctx.handle, spaceId).reviewEarn : 0) + (advanced ? STREAK_DAY_BONUS : 0);
       new EconomyRepo(ctx.handle, spaceId).add(fuelEarned);
+      if (wasDue) completeQuest(ctx.handle, spaceId, "recall");
       // IM-114 (additive): the interval until that next review, in whole days, so
       // the client can say "next review in ~N days" without re-deriving SM-2.
       const nextIntervalDays = Math.max(0, Math.round((Date.parse(next) - now) / 86_400_000));

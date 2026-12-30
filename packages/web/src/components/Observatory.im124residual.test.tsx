@@ -76,7 +76,6 @@ function renderObs(place?: { world: string | null; transit: boolean }) {
       spaceName="You"
       memories={[memory({ id: 1, label: "a memory" })]}
       streak={0}
-      fedToday={false}
       onCapture={vi.fn()}
       onFocus={vi.fn()}
       onOpenInsights={vi.fn()}

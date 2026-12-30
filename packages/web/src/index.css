@@ -3469,16 +3469,6 @@ button {
 /* IM-90: daily tending quests at the top of Progress. */
 .dq-wrap { margin-bottom: 12px; }
 .dq-title { margin: 0 0 6px; font-size: 0.9rem; }
-.dq-list { display: flex; flex-direction: column; gap: 6px; }
-.dq-quest {
-  display: flex; align-items: center; gap: 8px; text-align: left;
-  padding: 8px 11px; border-radius: 10px; cursor: pointer;
-  background: rgba(14, 18, 38, 0.6); border: 1px solid rgba(122, 200, 255, 0.18);
-  color: inherit; font-size: 0.82rem;
-}
-.dq-quest:hover { background: rgba(91, 214, 255, 0.12); }
-.dq-quest.done { opacity: 0.62; }
-.dq-ic { flex: 0 0 auto; }
 
 /* IM-95: fuel balance/context banner in Progress (mirrors the streak banner). */
 .fuel-banner {
@@ -3959,6 +3949,10 @@ button {
 .obs-quest:hover { background: rgba(91, 214, 255, 0.18); }
 .obs-quest.done { opacity: 0.6; color: #9fe0b8; cursor: default; }
 .obs-quest-ic { flex: 0 0 auto; font-size: 0.95rem; }
+.obs-quest-text { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+.obs-quest-fuel { flex: 0 0 auto; color: #9fd0ff; font-size: 0.76rem; }
+.obs-quest-find { flex-wrap: wrap; cursor: default; }
+.obs-quest-why { flex: 1 0 100%; font-size: 0.76rem; opacity: 0.8; }
 .obs-quests-done { color: #9fe0b8; margin-top: 6px; }
 
 /* Companion: collapsible instruction items + tidier controls. */

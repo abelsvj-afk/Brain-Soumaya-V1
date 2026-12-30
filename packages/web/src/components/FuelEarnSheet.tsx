@@ -1,4 +1,12 @@
-import type { Fuel } from "@brain/shared";
+import {
+  EARN_LINK,
+  EARN_LINK_MADE,
+  EARN_LINK_MADE_DAILY_CAP,
+  EARN_QUEST,
+  EARN_REVIEW,
+  EARN_REVIEW_DAILY_CAP,
+  type Fuel,
+} from "@brain/shared";
 
 /**
  * "Ways to earn Fuel" — a tappable cheat-sheet you reach from the fuel gauge or the
@@ -22,11 +30,13 @@ interface Row {
 
 const ROWS: Row[] = [
   { kind: "memory", icon: "＋", label: "Add a memory", amount: "+15", hint: "Your main income — add a memory and she grows the galaxy." },
-  { icon: "🔗", label: "Links you forge", amount: "+2 each", hint: "Every associative link on a logged memory pays +2." },
+  { icon: "🔗", label: "Links you make", amount: `+${EARN_LINK_MADE} each`, hint: `Accept a suggestion in Connections, or link two memories yourself. The first ${EARN_LINK_MADE_DAILY_CAP} a day pay.` },
+  { icon: "✨", label: "Links on a new memory", amount: `+${EARN_LINK} each`, hint: "When a new memory links itself to older ones." },
+  { icon: "🎯", label: "Today's tending", amount: `+${EARN_QUEST} each`, hint: "Up to three small cards a day, in the Observatory and the Progress tab." },
   { kind: "mind", icon: "🧠", label: "Add to your Mind", amount: "+6", hint: "A goal, person, skill, identity or idea — building your mind pays." },
   { kind: "action", icon: "✅", label: "Clear an action item", amount: "+3", hint: "Tick off a day-to-day to-do in the Agenda (one you didn't just create — real follow-through pays)." },
   { kind: "thought", icon: "💭", label: "Drop a quick thought", amount: "+2", hint: "Drop a fleeting thought into the mind space." },
-  { kind: "recall", icon: "🧠", label: "Recall a fading memory", amount: "+3", hint: "Do a recall in the 🧠 Recall session — it also keeps your streak alive, +2 more the first time you tend your brain each day." },
+  { kind: "recall", icon: "🧠", label: "Recall a fading memory", amount: `+${EARN_REVIEW}`, hint: `Do a recall in the 🧠 Recall session. The first ${EARN_REVIEW_DAILY_CAP} a day pay. It also keeps your streak alive, +2 more the first time you tend your brain each day.` },
   { icon: "🔥", label: "Daily streak", amount: "+2", hint: "Automatic the first time you tend your brain each day." },
   { kind: "codex", icon: "🔦", label: "Codex discoveries", amount: "+4", hint: "Your own galaxy states, discovered as you tend it — claimed the moment they're found, one-time per entry." },
   { icon: "🛰️", label: "Slow auto-refuel", amount: "+3.5/hr", hint: "The tank trickles back up to 50 on its own while you're away. The rest you earn." },
