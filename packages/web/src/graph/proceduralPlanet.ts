@@ -6,7 +6,7 @@ import * as THREE from "three";
  * each pixel and never goes blurry or faceted however close you are (no texture to magnify). One sphere + a thin atmosphere (+ rings) per body, no textures, no downloads.
  * Calm under reduced motion (no spin, no cloud drift).
  */
-export type PlanetKind = "terran" | "desert" | "gasBrown" | "gasGold" | "ice" | "lava" | "dwarf" | "star";
+export type PlanetKind = "terran" | "desert" | "gasBrown" | "gasGold" | "ice" | "lava" | "dwarf" | "star" | "rock";
 
 export interface PlanetSpec {
   kind: PlanetKind;
@@ -17,9 +17,15 @@ export interface PlanetSpec {
   rings?: boolean;
   /** World-space direction FROM the planet TOWARD its sun (any length). */
   sunDir?: readonly [number, number, number];
+  /** Lean the kind's palette toward this colour (a galaxy memory keeps its own colour up close). */
+  tint?: number;
+  /** How far toward `tint`, 0..1. */
+  tintMix?: number;
+  /** Multiplies the palette (a memory due for review stays dimmer up close). */
+  brightness?: number;
 }
 
-const KIND_INDEX: Record<PlanetKind, number> = { terran: 0, desert: 1, gasBrown: 2, gasGold: 3, ice: 4, lava: 5, dwarf: 6, star: 7 };
+const KIND_INDEX: Record<PlanetKind, number> = { terran: 0, desert: 1, gasBrown: 2, gasGold: 3, ice: 4, lava: 5, dwarf: 6, star: 7, rock: 1 };
 
 /** Per kind: three palette colours and the atmosphere's tint/strength. */
 const PALETTE: Record<PlanetKind, { a: number; b: number; c: number; air: number; airStrength: number }> = {
@@ -31,6 +37,8 @@ const PALETTE: Record<PlanetKind, { a: number; b: number; c: number; air: number
   lava: { a: 0x120807, b: 0x3a1a10, c: 0xff6a1a, air: 0xff7a35, airStrength: 0.6 },
   dwarf: { a: 0x2a0f2e, b: 0x6e2a45, c: 0xb4523f, air: 0xc0603f, airStrength: 0.4 },
   star: { a: 0xff7a1a, b: 0xffb445, c: 0xfff0b8, air: 0xffc15a, airStrength: 1.0 },
+  // An airless grey moon, drawn by the desert/rust branch (index 1) with a cold palette.
+  rock: { a: 0x3c3f46, b: 0x7b7f88, c: 0xc9ccd2, air: 0x9aa4b8, airStrength: 0.12 },
 };
 
 const NOISE = /* glsl */ `
@@ -132,6 +140,8 @@ export interface ProceduralPlanet {
   group: THREE.Group;
   /** Per-frame: spin and cloud drift. Reduced motion: call with 0 or skip. */
   update(dtMs: number): void;
+  /** World-space direction toward the sun, for a body that moves (a galaxy memory orbits it). */
+  setSunDir(x: number, y: number, z: number): void;
   dispose(): void;
 }
 
@@ -140,7 +150,14 @@ export function createProceduralPlanet(spec: PlanetSpec, opts: { reducedMotion?:
   const R = spec.diameter / 2;
   const pal = PALETTE[spec.kind];
   const sun = new THREE.Vector3(...(spec.sunDir ?? [0.55, 0.25, 0.8])).normalize();
-  const col = (h: number) => new THREE.Color(h);
+  const tint = spec.tint != null ? new THREE.Color(spec.tint) : null;
+  const mix = Math.max(0, Math.min(1, spec.tintMix ?? 0));
+  const bright = spec.brightness ?? 1;
+  const col = (h: number) => {
+    const c = new THREE.Color(h);
+    if (tint && mix > 0) c.lerp(tint, mix);
+    return c.multiplyScalar(bright);
+  };
   const group = new THREE.Group();
   const body = new THREE.Mesh(
     new THREE.SphereGeometry(R, 72, 48),
@@ -198,6 +215,10 @@ export function createProceduralPlanet(spec: PlanetSpec, opts: { reducedMotion?:
   const mat = body.material as THREE.ShaderMaterial;
   return {
     group,
+    setSunDir(x, y, z) {
+      if (x * x + y * y + z * z < 1e-9) return;
+      sun.set(x, y, z).normalize(); // every material holds this same vector
+    },
     update(dtMs) {
       if (opts.reducedMotion) return;
       mat.uniforms.uTime!.value += dtMs / 1000;

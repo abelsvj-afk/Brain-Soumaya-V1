@@ -51,6 +51,7 @@ import { selectDetailedLinks, isBoundedLinksEnabled, getDetailedLinkBudget, type
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { GraphData, GraphNode } from "@brain/shared";
 import { bodyRadius, makeNodeObject, nodeVisualCacheKey, releaseNodeTextures, setSectorTitleIds, pickSectorHubIds, applyLabelViewportScale, labelScaleForViewport, rescaleCachedLabels } from "./nodeObject.js";
+import { makeFocusPlanet } from "./focusPlanet.js";
 import { makeStarfield, makeGalaxies, makeMilkyWay } from "./starfield.js";
 import { withSkySeed } from "./homeSky.js";
 import { buildEternityHalo, type EternityHalo } from "./eternityHalo.js";
@@ -598,6 +599,9 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
   // Ref mirror for callbacks captured once (the imperative handle only rebuilds on
   // [data], so reading `activeId` there directly recalled from a stale selection).
   const activeIdRef = useRef<number | null>(null);
+  // The tapped memory alone (not hover): the one that gets the close-up planet look (focusPlanet.ts).
+  const selectedIdRef = useRef<number | null>(null);
+  selectedIdRef.current = selectedId ?? null;
   // Render-time assignment, not effect-only: the []-stable linkWidthCb below
   // reads this ref from three-forcegraph's digest, which runs post-commit via
   // the CHILD's effects — and child effects flush before this component's own,
@@ -2047,6 +2051,8 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
     let raf = 0;
     let last = performance.now() * 0.001;
     let lastFrameMs = 0; // FPS-cap gate (adaptive graphics)
+    let dtFrameMs = 16; // time since the last drawn frame (the close-up planet's spin)
+    const focusPlanet = makeFocusPlanet({ reducedMotion: () => calmMotionRef.current });
     let prevCamPos: THREE.Vector3 | null = null; // for camera-speed → starfield blur
     let starBlur = 0;
     // Stage 6: a DEDICATED (not perfStats') "did the camera move" flag for the adaptive
@@ -2090,6 +2096,7 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
       }
       const cap = gfxRef.current?.fpsCap ?? 60;
       if (nowMs - lastFrameMs < 1000 / cap - 1.5) return;
+      dtFrameMs = Math.min(100, nowMs - lastFrameMs);
       lastFrameMs = nowMs;
       // Open the frame-timing bracket AFTER the cap gate, so skipped frames (which do no
       // work) never dilute the measurement of what a real frame actually costs.
@@ -3190,6 +3197,27 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
           }
         });
 
+        // A1: the tapped memory, framed close, in the worlds' shader-planet look (focusPlanet.ts).
+        {
+          const sid = selectedIdRef.current;
+          let fObj: THREE.Object3D | null = null;
+          if (sid != null) {
+            for (const c of graphGroup.children) if (c.userData?.nodeId === sid) { fObj = c; break; }
+          }
+          const fBody = fObj ? fObj.children.find((c) => c.userData?.isMainBody) ?? null : null;
+          const fNode = sid != null ? nodeByIdRef.current.get(sid) ?? null : null;
+          const fDist = fObj ? fObj.position.distanceTo(camera.position) : Infinity;
+          focusPlanet.update(
+            fObj,
+            fBody,
+            fNode,
+            (fBody?.userData?.bodyColor as string | undefined) ?? "#9aa4b8",
+            fNode ? bodyRadius(fNode) : 0,
+            fDist,
+            dtFrameMs,
+          );
+        }
+
         // Names only: hide any that would cover a nearer one. Same throttle as the caps above.
         if (frameCount % 6 === 0) {
           const persp = camera as THREE.PerspectiveCamera;
@@ -3481,6 +3509,7 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
 
     return () => {
       cancelAnimationFrame(raf);
+      focusPlanet.clear();
       unmountDiagOverlay?.();
       engine?.dispose();
       if (finChangeHandlerRef.current) window.removeEventListener("brain-finance-changed", finChangeHandlerRef.current);
@@ -4865,6 +4894,15 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
     if (!on) return;
     (window as any).__galaxyProbe = {
       focus: (id: number) => flyTo((dataRef.current.nodes as any[]).find((x) => x.id === id)),
+      /** As a tap does: select, then fly (A1's close-up planet needs a real selection). */
+      select: (id: number) => {
+        const n = (dataRef.current.nodes as any[]).find((x) => x.id === id);
+        if (!n) return false;
+        onSelect(n);
+        flyTo(n);
+        return true;
+      },
+      focusPlanet: () => !!fgRef.current?.scene?.()?.getObjectByName("focus-planet"),
       ids: () => (dataRef.current.nodes as any[]).map((x) => x.id),
       /** Where the camera is and what it looks at (render audit R1/R2 measurements). */
       cam: () => {

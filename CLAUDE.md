@@ -967,6 +967,12 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
   of the screen height whatever its size, arriving on its sunlit side; names, her task line and speech bubble have a maximum
   size on screen and names right beside the camera fade. Look at: whether the farthest tenth of memories being just off
   screen at rest bothers you, the focus size on a real phone, and the giant planets' dark colour (A1 is the next step).
+- **A tapped memory in the planet look (2026-12-30; spec `docs/specs/rendering-by-distance-2026-12-30.md` §8, render
+  audit A1 free part) — MEASURED headless at 412×915, needs the owner's phone AND laptop** (graph/focusPlanet.ts,
+  proceduralPlanet.ts `rock`/tint/`setSunDir`, Graph3D.tsx): the selected memory, framed close, is drawn by the worlds'
+  noise shader — moons grey rock, planets land-and-sea/rust/ice, giants banded gas — in its own colour, keeping the
+  review dimming; stars and asteroids unchanged. Look at: whether the colour still reads as that memory's, and the
+  swap when you pull back (it happens past 40 body radii).
 - **Smooth frames (2026-12-30; spec `docs/specs/smooth-frames-2026-12-30.md`, owner: "no skips and freezes … definitely
   not on the phone") — MEASURED headless (CPU profiles at normal and 4× slowed CPU, draw calls, WebGL upload counts), needs
   the owner's phone AND laptop** (graph/tubeSync.ts, calmLines.ts `farViewTiers`, gltf.ts, galaxyDrifters.ts, hoverGate.ts,
