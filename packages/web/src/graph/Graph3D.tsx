@@ -985,6 +985,7 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
   const followSettleUntilRef = useRef(0);
   const shipFollowDistRef = useRef<() => number>(() => 26);
   const shipRemeasureAtRef = useRef(0);
+  const shipBaseDistRef = useRef(0); // the last measured follow distance for her hull (0 = not yet measured)
   const followSnapRef = useRef(false);
   const followKindRef = useRef<"ship" | "station" | "satellite" | "visitor" | "fleet" | "fig1" | "fig2" | null>(null);
   // Which active beacon we're cycling through with the satellite focus button.
@@ -3441,7 +3442,7 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
               // anywhere from ~0.8× to 3.5× the intended distance (measured). Ease onto it for a moment after landing.
               followSettleUntilRef.current = performance.now() + FOLLOW_SETTLE_MS;
               // Her real model may have replaced the small stand-in during the fly-in: measure her again.
-              if (followKindRef.current === "ship") followDistRef.current = shipFollowDistRef.current();
+              if (followKindRef.current === "ship") followDistRef.current = shipBaseDistRef.current = shipFollowDistRef.current();
             } else {
               // Ride along with the moving body: translate the camera by the body's
               // delta so the view stays locked instead of swinging to chase it.
@@ -3453,11 +3454,15 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
             // new distance when it has really changed.
             if (followKindRef.current === "ship" && performance.now() >= shipRemeasureAtRef.current) {
               shipRemeasureAtRef.current = performance.now() + 500;
+              // Compare against the last MEASURED distance, not the current one: a pose chosen on purpose (Level
+              // view's wide 72) must survive; a real size change scales whatever distance is in use by the same ratio.
               const fd = shipFollowDistRef.current();
-              if (Math.abs(fd - followDistRef.current) > followDistRef.current * 0.1) {
-                followDistRef.current = fd;
+              const base = shipBaseDistRef.current;
+              if (base > 0 && Math.abs(fd - base) > base * 0.1) {
+                followDistRef.current *= fd / base;
                 followSettleUntilRef.current = performance.now() + FOLLOW_SETTLE_MS;
               }
+              shipBaseDistRef.current = fd;
             }
             if (performance.now() < followSettleUntilRef.current) {
               const off = camera.position.clone().sub(sp);
@@ -4064,6 +4069,7 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
     followKindRef.current = on ? "ship" : null;
     followObjRef.current = on ? soumayaObjRef.current : null;
     followDistRef.current = on ? shipFollowDist() : 26;
+    shipBaseDistRef.current = on ? followDistRef.current : 0;
     followSnapRef.current = on;
     followObjAnchored.current = false;
     if (on) followRef.current = null;
