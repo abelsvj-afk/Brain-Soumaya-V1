@@ -9,6 +9,7 @@ import { pushToast } from "./Toasts.js";
 import { playSfx } from "../graph/sfx.js";
 import { isVoiceSupported, isVoiceEnabled, setVoiceEnabled, speak, stopSpeaking } from "../voice.js";
 import { SoumayaEye } from "./SoumayaEye.js";
+import { HerStatusLine, HerTabs, type HerPanes } from "./HerHeader.js";
 import { setOnHud, useOnHud } from "../lib/hudSoumaya.js";
 import { CompanionPanel } from "./CompanionPanel.js";
 import { MarkdownView } from "./MarkdownView.js";
@@ -74,7 +75,7 @@ function degradedCopy(reason: ChatDegradedReason): string {
     case "timeout":
       return "The cloud AI took too long to answer, so I answered with my offline mind — a simple look at your memories, not my full thinking.";
     case "budget":
-      return "This app's own AI spend cap was reached, so I answered with my offline mind — a simple look at your memories. You can raise the cap in the Soumaya tab → Advanced.";
+      return "This app's own AI spend cap was reached, so I answered with my offline mind — a simple look at your memories. You can raise the cap under Ship in her panel → Advanced.";
     case "error":
       return "The cloud AI hit a problem, so I answered with my offline mind — a simple look at your memories, not my full thinking.";
   }
@@ -233,7 +234,10 @@ export function ChatDock({
   journeyTitle,
   onConsumeJourneyContext,
   seedQuestion,
+  her,
 }: {
+  /** Her ship, scout and hangar: with these, the chat becomes her one panel. */
+  her?: HerPanes;
   spaceName?: string;
   /** CH-11: whether the brain holds any memories at all — the empty-state
    *  copy must not claim she "has read your whole galaxy" of an empty one.
@@ -421,6 +425,12 @@ export function ChatDock({
    * result. Uses the raw onClose prop, not handleClose: the end-of-chat
    * distill offer must not intercept a user who just chose to go look.
    */
+  const openTool = (tab: string) => {
+    if (tab === "hangar" && her) return her.onTab("hangar"); // it is a tab right here
+    closeAfter(() => openQuickTool(tab));
+  };
+  const tab = her?.tab ?? "talk";
+
   const closeAfter = (act: () => void) => {
     act();
     onClose();
@@ -760,7 +770,10 @@ export function ChatDock({
   const handleClose = async () => {
     if (proposals === null && !distilledRef.current && userTurns >= 2) {
       const proposed = await runDistill();
-      if (proposed) return; // keep open so the user can approve/skip
+      if (proposed) {
+        her?.onTab("talk"); // the notes to approve are in the chat
+        return; // keep open so the user can approve/skip
+      }
     }
     onClose();
   };
@@ -840,10 +853,18 @@ export function ChatDock({
   return (
     <>
     <div className="chatdock-scrim" onClick={() => void handleClose()} aria-hidden="true" />
-    <div className="chatdock" role="dialog" aria-label={`Chat with ${spaceName}`} ref={dockRef}>
+    <div className={`chatdock ${her ? "her" : ""}`} role="dialog" aria-label={`Chat with ${spaceName}`} ref={dockRef}>
       <header className="chatdock-head">
         <span className="chatdock-title">
-          <SoumayaEye live state={eyeState} mood={lastMood} size={64} /> {spaceName}
+          <SoumayaEye live state={eyeState} mood={lastMood} size={her ? 76 : 64} />{" "}
+          {her ? (
+            <span className="her-name">
+              {spaceName}
+              <HerStatusLine view={her.scoutView} />
+            </span>
+          ) : (
+            spaceName
+          )}
         </span>
         <button type="button" className="chatdock-hud-toggle" onClick={() => setOnHud(!onHud)} aria-pressed={onHud}>
           {onHud ? "On screen ✓" : "Show on screen"}
@@ -860,6 +881,14 @@ export function ChatDock({
           <span className="chatdock-close-label">Close</span>
         </button>
       </header>
+      {her && <HerTabs tab={tab} onTab={her.onTab} />}
+      {her && tab !== "talk" && (
+        <div className="her-pane" role="tabpanel" key={tab}>
+          {her.panes[tab]()}
+        </div>
+      )}
+      {/* The chat stays mounted behind the other tabs, so its draft, voice and scroll survive a switch. */}
+      <div className="her-talk" hidden={tab !== "talk"}>
       {/* The tools scroll sideways in their own row, so a narrow phone never pushes ✕ Close off the header (owner: "the x is off and
           barely visible … make the buttons in chat scrollable"). */}
         <div className="chatdock-tools" role="toolbar" aria-label="Chat tools">
@@ -976,7 +1005,7 @@ export function ChatDock({
                     key={t.tab}
                     className="pill chatdock-tool-chip"
                     role="listitem"
-                    onClick={() => closeAfter(() => openQuickTool(t.tab))}
+                    onClick={() => openTool(t.tab)}
                     title={`Open ${t.label}`}
                   >
                     {t.icon} {t.label}
@@ -992,7 +1021,7 @@ export function ChatDock({
                   key={t.tab}
                   className="pill chatdock-tool-chip"
                   role="listitem"
-                  onClick={() => { setShowQuickTools(false); closeAfter(() => openQuickTool(t.tab)); }}
+                  onClick={() => { setShowQuickTools(false); openTool(t.tab); }}
                   title={`Open ${t.label}`}
                 >
                   {t.icon} {t.label}
@@ -1258,6 +1287,8 @@ export function ChatDock({
           </button>
         </div>
       )}
+
+      </div>
 
       {showClearConfirm && (
         <ConfirmDialog

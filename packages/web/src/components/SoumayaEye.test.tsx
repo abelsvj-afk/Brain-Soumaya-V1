@@ -42,10 +42,15 @@ describe("she is the chat button", () => {
   it("shows her in place of the chat icon, and never while the chat already shows her", () => {
     const { container, rerender } = render(<ActionRail {...rail} face />);
     expect(container.querySelector(".fab-chat .soumaya-face")).not.toBeNull();
-    for (const props of [{ face: false }, { face: true, chatActive: true }, { face: true, away: true }]) {
+    for (const props of [{ face: false }, { face: true, chatActive: true }]) {
       rerender(<ActionRail {...rail} {...props} />);
       expect(container.querySelector(".fab-chat .soumaya-face")).toBeNull();
     }
-    expect(container.querySelector(".fab-chat")!.textContent).toContain("Scouting");
+  });
+
+  it("keeps her face while her scout is out, and writes what she is doing", () => {
+    const { container } = render(<ActionRail {...rail} face activity="Returning" />);
+    expect(container.querySelector(".fab-chat .soumaya-face")).not.toBeNull();
+    expect(container.querySelector(".fab-chat")!.textContent).toContain("Returning");
   });
 });

@@ -8911,7 +8911,26 @@ body.in-transit .perf-suggest { display: none; }
 .soumaya-face img, .soumaya-face video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 /* She stands where the chat button was, a little larger; centred on the old spot. */
 .fab.fab-chat.has-face { width: 60px; height: 60px; min-width: 60px; padding: 0; margin: 0 -7px -7px 0; border: 0; background: none; }
-.fab.fab-chat.has-face .fab-cap { position: absolute; bottom: 1px; left: 50%; transform: translateX(-50%); padding: 0 6px; border-radius: 999px; background: rgba(8, 11, 30, 0.82); opacity: 1; }
+.fab.fab-chat.has-face .fab-cap { position: absolute; bottom: -4px; left: 50%; z-index: 1; transform: translateX(-50%); padding: 1px 7px; border: 1px solid rgba(143, 123, 255, 0.75); border-radius: 999px; background: #0b0f2b; opacity: 1; }
+.fab.fab-chat.busy.has-face .fab-cap { border-color: #7ff2e6; }
+.fab-chat.has-face .soumaya-face img, .fab-chat.has-face .soumaya-face video { transform: scale(1.1) translateY(-5%); }
+/* Her button: an aurora rim. While her scout is doing something the rim circles her and glows; the word says what. */
+.fab.fab-chat.has-face::before, .fab.fab-chat.busy::before {
+  content: ""; position: absolute; inset: -3px; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(from 0deg, #7ff2e6, #8f7bff, #e58bd8, #ffd98a, #7ff2e6);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+  opacity: 0.85;
+}
+.fab.fab-chat.busy::before { opacity: 1; background: conic-gradient(from 0deg, rgba(127, 242, 230, 0.08), #7ff2e6 55%, #ffffff 68%, #8f7bff 82%, rgba(143, 123, 255, 0.08)); animation: soumaya-circle 2.4s linear infinite; }
+.fab.fab-chat.busy::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; pointer-events: none; box-shadow: 0 0 14px 3px rgba(127, 242, 230, 0.7); animation: soumaya-busy 2.4s ease-in-out infinite; }
+@keyframes soumaya-circle { to { transform: rotate(360deg); } }
+@keyframes soumaya-busy { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+.fab.fab-chat.busy .fab-cap { color: #bffaf3; }
+@media (prefers-reduced-motion: reduce) {
+  .fab.fab-chat.busy::before { animation: none; background: #7ff2e6; }
+  .fab.fab-chat.busy::after { animation: none; opacity: 0.7; }
+}
 .chatdock-title .soumaya-face { margin-right: 8px; }
 .chatdock-hud-toggle { margin-left: auto; margin-right: 8px; min-height: 44px; padding: 0 12px; font-size: 0.75rem; border-radius: 999px; background: transparent; color: #cfd8ff; border: 1px solid rgba(140, 170, 255, 0.35); cursor: pointer; }
 /* "About to answer": a small nod and a soft glow, the way games show a character starting to speak without lip-sync. */
@@ -8922,3 +8941,58 @@ body.in-transit .perf-suggest { display: none; }
   65% { transform: translateY(-1px); }
 }
 @media (prefers-reduced-motion: reduce) { .soumaya-face[data-look="ready"] { animation: none; } }
+
+/* Her one panel: the chat plus Ship, Scout and Hangar. Spec: docs/specs/soumaya-panel-2026-12-30.md. */
+.chatdock.her {
+  z-index: 76; /* over the title chips (70): the panel is tall enough to reach them */
+  height: min(86vh, 760px, calc(var(--vv-height, 100vh) - 96px));
+  border-radius: 22px;
+  border-color: #2c3566;
+  background: linear-gradient(180deg, #121640 0%, #090b22 38%);
+}
+@media (max-width: 560px) { .chatdock.her { height: min(86vh, calc(var(--vv-height, 100vh) - 88px)); } }
+.chatdock.her .chatdock-head {
+  border-bottom: 0;
+  gap: 8px;
+  padding: 14px 12px 10px;
+  background: radial-gradient(240px 130px at 14% 30%, rgba(127, 242, 230, 0.16), transparent);
+}
+.chatdock.her .chatdock-title { flex: 1 1 auto; min-width: 0; gap: 12px; }
+.chatdock.her .chatdock-title > :first-child {
+  flex: none;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #7ff2e6, 0 0 0 4px rgba(143, 123, 255, 0.55), 0 0 22px rgba(127, 242, 230, 0.4);
+}
+.chatdock-scrim:has(+ .chatdock.her) { z-index: 75; }
+@media (min-width: 561px) { .chatdock.her { width: min(94vw, 440px); } }
+.her-name { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 1.2rem; }
+.her-status { display: flex; flex-direction: column; gap: 6px; font-size: 0.76rem; font-weight: 400; color: #bffaf3; line-height: 1.3; }
+.her-status-track { display: block; width: min(150px, 100%); height: 5px; border-radius: 9px; background: #222a55; overflow: hidden; }
+.her-status-track i { display: block; height: 100%; border-radius: 9px; background: linear-gradient(90deg, #8f7bff, #7ff2e6); }
+.chatdock.her .chatdock-hud-toggle { flex: none; margin: 0; padding: 0 10px; }
+.chatdock.her .chatdock-close { flex: none; }
+.chatdock.her .chatdock-close-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.her-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 0 10px 8px; padding: 4px; border-radius: 999px; border: 1px solid #232b58; background: #0d1030; flex: none; }
+.her-tabs button { min-height: 44px; border: 0; border-radius: 999px; background: none; color: #a9b4e4; font: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
+.her-tabs button.on { background: linear-gradient(90deg, #3b3f9e, #1f7f86); color: #fff; box-shadow: inset 0 0 0 1px rgba(191, 250, 243, 0.55); }
+.her-talk { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.her-talk[hidden] { display: none; }
+.chatdock.her .chatdock-tools { padding: 0 10px; }
+.her-pane { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 12px 18px; }
+.her-pane .dock-body { display: flex; flex-direction: column; gap: 10px; }
+.her-pane .dock-body > h2 { margin: 2px 0; }
+.her-pane h3 { font-size: 0.7rem; letter-spacing: 0.09em; text-transform: uppercase; color: #9aaaf0; }
+.her-pane :is(.budget-box, .undertaking-card, .dock-section, .scout-card, .toggle-box, .soumaya-identity, .streak-summary) {
+  border: 1px solid #2a3363;
+  border-radius: 16px;
+  background: rgba(24, 30, 70, 0.65);
+  padding: 13px 14px;
+  margin: 0 0 2px;
+}
+.her-pane summary { min-height: 40px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+.her-pane :is(button.mini, .task-btn) { border-radius: 999px; border: 1px solid #46539a; background: rgba(70, 83, 154, 0.18); min-height: 40px; padding: 8px 14px; }
+.her-primary { min-height: 46px; width: 100%; border: 0; border-radius: 999px; background: linear-gradient(90deg, #4a48b8, #1f8f92); color: #fff; font: inherit; font-weight: 600; cursor: pointer; flex: none; }
+.scout-screen.embedded { position: static; inset: auto; z-index: auto; background: none; border: 0; display: block; padding: 0; animation: none; backdrop-filter: none; }
+.scout-screen.embedded .scout-body { padding: 0; overflow: visible; max-width: none; }
+.scout-screen.embedded .scout-chart { border: 1px solid #2a3363; }
+.scout-screen.embedded .scout-card button:not(.scout-zoom button) { border-radius: 999px; min-height: 42px; }

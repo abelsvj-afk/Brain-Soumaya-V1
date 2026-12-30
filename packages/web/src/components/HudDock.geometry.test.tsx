@@ -652,9 +652,12 @@ describe("HUD round 3 — captions live inside the footprint (source gate)", () 
       expect(nav, `NavRail caption ${cap}`).toContain(`fab-cap">${cap}`);
     }
     const actions = readRepoFile("src/components/ActionRail.tsx");
-    for (const cap of ["Add", "Briefing", "Chat", "Settings"]) {
+    for (const cap of ["Add", "Briefing", "Settings"]) {
       expect(actions, `ActionRail caption ${cap}`).toContain(`fab-cap">${cap}`);
     }
+    // The chat button's caption is what her scout is doing, or "Chat".
+    expect(actions).toContain('p.activity || "Chat"');
+    expect(actions).toContain('fab-cap">{caption}');
     expect(readRepoFile("src/components/ToolsMenu.tsx")).toContain('fab-cap">Tools');
     expect(readRepoFile("src/components/NoticingCard.tsx")).toContain('fab-cap">Notices');
   });
@@ -704,8 +707,9 @@ describe("HUD round 3 — fan captions follow the space's own name", () => {
     expect(fanTargetCaption("fig2")).toBe("Figurine");
     expect(fanTargetCaption("more")).toBe("More");
   });
-  it("App wires the ship caption from the live space name, not a literal", () => {
-    expect(appSrc).toContain('fanTargetCaption("ship", space?.name)');
+  it("her ship is no longer a Focus target: it is reached from her panel", () => {
+    expect(appSrc).not.toContain('key: "ship",');
+    expect(appSrc).toContain('handleViewInGalaxy("ship")');
   });
 });
 

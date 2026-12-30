@@ -19,3 +19,9 @@ Smaller places that drew the eye (login, welcome, Observatory, side panel) show 
 ## Revision (same day, owner)
 On the main screen and in worlds she **is** the chat button (bottom right, 60px), not a separate portrait at the top.
 "Show on screen" in the chat header turns that off and the plain Chat button returns. The separate ✕ is gone.
+
+## Revision 2 (owner)
+Her face stays on the button while her scout is out. The caption says what she is doing: Flying out, Scouting,
+Returning, or Chat when aboard. The return notice and the facts chat answers from use the same current phase.
+While she has something to report, a pulsing ring circles the button (steady under reduced motion).
+The button has an aurora rim (it circles while her scout is out) and a pill caption.

@@ -4,7 +4,6 @@ import { NodeInspector } from "./NodeInspector.js";
 import { NodeList } from "./NodeList.js";
 import { ActionsPanel } from "./ActionsPanel.js";
 import { SectorView } from "./SectorView.js";
-import { FleetPanel } from "./FleetPanel.js";
 import type { HangarViewTarget } from "./HangarPanel.js";
 import type { UnlockStats } from "@brain/shared";
 import { InboxPanel } from "./InboxPanel.js";
@@ -18,7 +17,6 @@ import { dockShortcutKey } from "../lib/dockShortcuts.js";
 
 // Loaded on demand (speed audit S2).
 const DigestPanel = lazyPanel(() => import("./DigestPanel.js").then((m) => m.DigestPanel));
-const SoumayaPanel = lazyPanel(() => import("./SoumayaPanel.js").then((m) => m.SoumayaPanel));
 const AchievementsPanel = lazyPanel(() => import("./AchievementsPanel.js").then((m) => m.AchievementsPanel));
 const LibraryPanel = lazyPanel(() => import("./LibraryPanel.js").then((m) => m.LibraryPanel));
 const CodexPanel = lazyPanel(() => import("./CodexPanel.js").then((m) => m.CodexPanel));
@@ -26,9 +24,6 @@ const MindPanel = lazyPanel(() => import("./MindPanel.js").then((m) => m.MindPan
 const WordsPanel = lazyPanel(() => import("./WordsPanel.js").then((m) => m.WordsPanel));
 const FinancePanel = lazyPanel(() => import("./FinancePanel.js").then((m) => m.FinancePanel));
 const JourneysPanel = lazyPanel(() => import("./JourneysPanel.js").then((m) => m.JourneysPanel));
-const FleetMissionsPanel = lazyPanel(() => import("./FleetMissionsPanel.js").then((m) => m.default));
-const FleetDefensePanel = lazyPanel(() => import("./FleetDefensePanel.js").then((m) => m.default));
-const HangarPanel = lazyPanel(() => import("./HangarPanel.js").then((m) => m.HangarPanel));
 
 // The dock was 13 icon tabs — it overflowed off-screen on phones and several
 // tabs were near-duplicates. Consolidated: Browse absorbs List/Library/Sectors
@@ -55,11 +50,12 @@ export type DockTab =
   | "words"
   | "actions"
   | "insights"
-  | "soumaya"
   | "inbox"
   | "awards"
   | "money"
   | "journeys"
+  // Link targets only: her ship and the Hangar live in her own panel now (App.openDockTab routes these there).
+  | "soumaya"
   | "hangar";
 
 interface Props {
@@ -138,7 +134,6 @@ export function visibleTabIds(
   const gated: Partial<Record<DockTab, boolean>> = {
     insights: signals.hasRealMemory,
     awards: signals.hasRealMemory,
-    hangar: signals.hasRealMemory,
   };
   return allTabs.filter((t) => t.id === activeTab || gated[t.id] !== false).map((t) => t.id);
 }
@@ -182,12 +177,10 @@ export const TABS: { id: DockTab; label: string; name: string }[] = [
   { id: "words", label: "🗣️", name: "Your Words" },
   { id: "actions", label: "i:agenda", name: "Agenda" },
   { id: "insights", label: "i:insights", name: "Insights" },
-  { id: "soumaya", label: "i:soumaya", name: "Soumaya" },
   { id: "inbox", label: "i:inbox", name: "Inbox" },
   { id: "awards", label: "i:progress", name: "Progress" },
   { id: "journeys", label: "i:journeys", name: "Journeys" },
   { id: "money", label: "i:money", name: "Money" },
-  { id: "hangar", label: "i:hangar", name: "Hangar" },
 ];
 
 /** Browse = one place to read your memories, three lenses over the same data. */
@@ -293,7 +286,6 @@ export function RightDock({
   const hasRealMemory = graph.nodes.some((n) => n.kind !== "action");
   const shownIds = new Set(visibleTabIds(TABS, tab, { hasRealMemory }));
   const dynamicTabs = TABS.filter((t) => shownIds.has(t.id)).map((t) => {
-    if (t.id === "soumaya") return { ...t, name: spaceName, badge: 0 };
     if (t.id === "inbox") return { ...t, badge: unseenCount };
     return { ...t, badge: 0 };
   });
@@ -413,46 +405,6 @@ export function RightDock({
           <ActionsPanel nodes={graph.nodes} onFocus={onFocus} onChanged={onDeleted} />
         )}
         {tab === "insights" && <DigestPanel onFocus={onFocus} onPromoted={onPromoted} />}
-        {tab === "soumaya" && (
-          <div className="subtab-wrap">
-            <SoumayaPanel
-              spaceName={spaceName}
-              onFocus={onFocus}
-              showShipTask={showShipTask}
-              setShowShipTask={setShowShipTask}
-              shipViewMode={shipViewMode}
-              setShipViewMode={setShipViewMode}
-              tasks={tasks}
-              onReorderTasks={onReorderTasks}
-              nodes={graph.nodes}
-            />
-            {/* IM-68: the Fleet is the most immersive element in this tab —
-                surface it OPEN and prominent, not buried behind a closed
-                <details> below the whole panel. It stays collapsible. */}
-            <details
-              className="dock-section fleet-section"
-              open={fleetOpen}
-              onToggle={(e) => setFleetOpen((e.target as HTMLDetailsElement).open)}
-            >
-              <summary>🚀 Fleet — her support craft</summary>
-              {fleetOpen && (
-                <FleetPanel getStatus={getFleetStatus ?? (() => undefined)} onFocus={onFocus} />
-              )}
-              {/* Fleet missions live inside the Fleet section, not a
-                  second fleet UI: a fleet out on a mission shows as
-                  out here, with its destination and return. */}
-              {fleetOpen && <FleetMissionsPanel />}
-            </details>
-            <details
-              className="dock-section fleet-defense-section"
-              open={defenseOpen}
-              onToggle={(e) => setDefenseOpen((e.target as HTMLDetailsElement).open)}
-            >
-              <summary>🛡️ Fleet defense — what you chose to let go</summary>
-              {defenseOpen && <FleetDefensePanel nodes={graph.nodes} />}
-            </details>
-          </div>
-        )}
         {tab === "inbox" && <InboxPanel spaceId={spaceId ?? "default"} />}
         {tab === "money" && <FinancePanel focusGoal={focusGoal} focusBill={focusBill} />}
         {tab === "journeys" && <JourneysPanel onFocus={onFocus} focusJourney={focusJourney} onAskJourney={onAskJourney} />}
@@ -479,7 +431,7 @@ export function RightDock({
               <button className={progressView === "awards" ? "on" : ""} onClick={() => setProgressView("awards")}>
                 🏆 Awards
               </button>
-              <button className="subtab-link" onClick={() => setTab("hangar")} title="Spend your unlocks">
+              <button className="subtab-link" onClick={() => window.dispatchEvent(new CustomEvent("brain-toast-action", { detail: { kind: "tab", value: "hangar" } }))} title="Spend your unlocks">
                 🛠️ Hangar →
               </button>
             </div>
@@ -489,28 +441,13 @@ export function RightDock({
                 onFocus={onFocus}
                 spaceId={spaceId}
                 onReward={() => onChanged?.(-1)}
-                onNavigate={(t) => setTab(t as DockTab)}
+                onNavigate={(t) => window.dispatchEvent(new CustomEvent("brain-toast-action", { detail: { kind: "tab", value: t } }))}
               />
             )}
             {progressView === "awards" && (
               <AchievementsPanel graph={graph} fuel={fuel ?? null} streak={streak ?? null} spaceId={spaceId ?? ""} />
             )}
           </div>
-        )}
-        {tab === "hangar" && (
-          <HangarPanel
-            spaceId={spaceId ?? ""}
-            memoriesCount={graph.nodes.filter((n) => n.kind !== "action").length}
-            onEquipChanged={() => onChanged?.(-1)}
-            unlockStats={unlockStats}
-            devUnlockAll={devUnlockAll}
-            onViewInGalaxy={onViewInGalaxy}
-            onPlayTrack={onPlayTrack}
-            currentTrackIndex={currentTrackIndex}
-            musicPlaying={musicPlaying}
-            previewTrail={previewTrail}
-            onPreviewTrail={onPreviewTrail}
-          />
         )}
       </div>
     </div>

@@ -491,7 +491,7 @@ export function SettingsPanel({
           <label className="settings-toggle">
             <span>
               Research Mode
-              <em>She spends fuel to research memories in Research Mode and forge new links. Same switch as in the 🛰️ Soumaya tab — one setting, both places.</em>
+              <em>She spends fuel to research memories in Research Mode and forge new links. Same switch as under Ship in her panel — one setting, both places.</em>
             </span>
             <button className={`switch ${researchOn ? "on" : ""}`} onClick={() => void toggleResearch()} aria-pressed={researchOn}>
               <span className="knob" />
@@ -642,7 +642,7 @@ export function SettingsPanel({
             <span>{toolHealth.length > 0 ? `${toolHealth.length} tracked · ${toolHealth.filter((t) => t.lastRanAt).length} have run` : "none recorded yet"}</span>
           </div>
           <div className="row" style={{ marginTop: "10px" }}>
-            <button className="mini" onClick={openSoumayaTab}>🛰️ Open the Soumaya tab for full logs &amp; budget controls</button>
+            <button className="mini" onClick={openSoumayaTab}>🛰️ Open Ship in her panel for full logs &amp; budget controls</button>
           </div>
         </section>
 

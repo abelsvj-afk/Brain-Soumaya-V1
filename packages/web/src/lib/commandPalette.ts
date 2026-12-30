@@ -35,7 +35,7 @@ const TAB_COMMANDS: { tab: DockTab; icon: string; name: string; keywords: string
   { tab: "mind", icon: "🧠", name: "Mind", keywords: "open go tab dock panel goals ideas cognitive" },
   { tab: "actions", icon: "✅", name: "Agenda", keywords: "open go tab dock panel actions tasks todos" },
   { tab: "insights", icon: "✨", name: "Insights", keywords: "open go tab dock panel patterns" },
-  { tab: "soumaya", icon: "🛰️", name: "Soumaya", keywords: "open go tab dock panel ops console ship" },
+  { tab: "soumaya", icon: "🛰️", name: "Soumaya's ship", keywords: "open go tab dock panel ops console ship fleet defense" },
   { tab: "inbox", icon: "🔔", name: "Inbox", keywords: "open go tab dock panel notifications" },
   { tab: "awards", icon: "🏆", name: "Progress", keywords: "open go tab dock panel awards achievements codex rank streak" },
   { tab: "journeys", icon: "🧭", name: "Journeys", keywords: "open go tab dock panel trips quests" },

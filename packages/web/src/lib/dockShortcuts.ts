@@ -10,6 +10,8 @@
  *   7 (the companion's tab) · 8 Inbox · 9 Progress · 0 Journeys · - Money ·
  *   = Hangar
  *
+ * 7 and = open her own panel (Ship, Hangar): those two are no longer dock tabs.
+ *
  * Pure helpers, unit-tested in dockShortcuts.test.ts — the same pattern as
  * lib/quickCapture.ts (IM-141/142). The caller (App.tsx's global key handler)
  * additionally guards with isTextEntryTarget + DOM checks (worlds surface,

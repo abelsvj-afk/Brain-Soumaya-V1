@@ -20,7 +20,6 @@ function readRepoFile(rel: string): string {
  *  REG-181 (HN-07): a transient trail preview reaches the galaxy scene.
  */
 const appSrc = readRepoFile("src/App.tsx");
-const dockSrc = readRepoFile("src/components/RightDock.tsx");
 
 function window_(src: string, from: string, len: number): string {
   const a = src.indexOf(from);
@@ -72,11 +71,9 @@ describe("REG-181 (HN-07) — the trail preview reaches the scene transiently", 
     expect(h).toContain("setPreviewTrail(null)");
   });
 
-  it("RightDock passes the preview state and callback down to the Hangar", () => {
-    expect(dockSrc).toContain("onPreviewTrail");
-    expect(dockSrc).toContain("previewTrail");
-    const w = window_(dockSrc, "<HangarPanel", 800);
-    expect(w).toContain("onPreviewTrail={onPreviewTrail}");
+  it("her panel passes the preview state and callback down to the Hangar", () => {
+    const w = window_(appSrc, "<HangarPanel", 900);
     expect(w).toContain("previewTrail={previewTrail}");
+    expect(w).toContain("handlePreviewTrail(value)");
   });
 });
