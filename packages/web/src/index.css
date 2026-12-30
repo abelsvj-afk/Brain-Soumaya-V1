@@ -8909,12 +8909,11 @@ body.in-transit .perf-suggest { display: none; }
 /* Soumaya's face (docs/specs/soumaya-face-2026-12-30.md). */
 .soumaya-face { position: relative; display: inline-block; flex: none; border-radius: 50%; overflow: hidden; vertical-align: middle; border: 1px solid rgba(160, 180, 255, 0.55); box-shadow: 0 0 10px rgba(140, 120, 255, 0.4); }
 .soumaya-face img, .soumaya-face video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* She stands where the chat button was, a little larger; centred on the old spot. */
+.fab.fab-chat.has-face { width: 60px; height: 60px; min-width: 60px; padding: 0; margin: 0 -7px -7px 0; border: 0; background: none; }
+.fab.fab-chat.has-face .fab-cap { position: absolute; bottom: 1px; left: 50%; transform: translateX(-50%); padding: 0 6px; border-radius: 999px; background: rgba(8, 11, 30, 0.82); opacity: 1; }
 .chatdock-title .soumaya-face { margin-right: 8px; }
 .chatdock-hud-toggle { margin-left: auto; margin-right: 8px; min-height: 44px; padding: 0 12px; font-size: 0.75rem; border-radius: 999px; background: transparent; color: #cfd8ff; border: 1px solid rgba(140, 170, 255, 0.35); cursor: pointer; }
-.hud-soumaya { position: fixed; z-index: 4; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 132px); }
-.hud-soumaya-talk { display: block; padding: 0; border: 0; background: none; border-radius: 50%; min-width: 44px; min-height: 44px; cursor: pointer; }
-.hud-soumaya-away { display: block; padding: 8px 10px; border-radius: 999px; font-size: 0.75rem; background: rgba(10, 14, 32, 0.85); border: 1px solid rgba(160, 180, 255, 0.55); color: #dfe6ff; }
-.hud-soumaya-off { position: absolute; top: -10px; left: -14px; width: 32px; height: 32px; min-height: 0; padding: 0; border-radius: 50%; background: rgba(10, 14, 32, 0.9); border: 1px solid rgba(160, 180, 255, 0.4); color: #dfe6ff; font-size: 0.75rem; }
 /* "About to answer": a small nod and a soft glow, the way games show a character starting to speak without lip-sync. */
 .soumaya-face[data-look="ready"] { animation: soumaya-nod 1.3s ease-in-out 2; }
 @keyframes soumaya-nod {
