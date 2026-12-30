@@ -468,3 +468,5 @@ backups stop restoring (proven live, twice).
   contains any fly.dev reference. The owner then fixed the phone himself ("oh ok I got
   it", 2026-12-30) — old Fly icon replaced by the Railway install. The optional Fly
   redirect was left alone (Fly billing on hold; owner's call only).
+
+- 2026-12-30 (Claude): PR #216 opened — first-run welcome card waited only for data and opened over the loading screen on the owner's phone; now waits for the fly-in (HUD). Render audit continuing (world captures running).
