@@ -980,6 +980,12 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
   fly-in (it used to land at 72 on a phone and 260 on a laptop); her trail in the worlds stops at 70 units and no longer
   sums to a white beam. Look at: whether 40% of the height is a comfortable size for her, and the trail's look in the
   Siege and the Station.
+- **Painted floors and walls in the story worlds (2026-12-30; spec `docs/specs/rendering-by-distance-2026-12-30.md` §10,
+  render audit A4) — LOOKED AT headless at 412×915 before/after, needs the owner's phone AND laptop**
+  (public/surfaces/*.webp, worldCraft.ts `SURFACE_ART`): seven seamless Kling textures (wood, plaster, flagstone, rock,
+  soil, pale stone, metal) with normal maps replace the generated surfaces once they load; the generated ones stay as the
+  fallback. Look at: pattern size per world (one number each in `SURFACE_ART`), any visible repeat on long walls, and the
+  extra 1.8 MB on a slow network.
 - **Smooth frames (2026-12-30; spec `docs/specs/smooth-frames-2026-12-30.md`, owner: "no skips and freezes … definitely
   not on the phone") — MEASURED headless (CPU profiles at normal and 4× slowed CPU, draw calls, WebGL upload counts), needs
   the owner's phone AND laptop** (graph/tubeSync.ts, calmLines.ts `farViewTiers`, gltf.ts, galaxyDrifters.ts, hoverGate.ts,
