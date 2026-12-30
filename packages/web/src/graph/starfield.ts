@@ -1,6 +1,20 @@
 import * as THREE from "three";
 
 /**
+ * Calmer stars (docs/specs/startup-speed-2026-12-30.md, owner-approved S2). The flicker people saw was not the twinkle
+ * (already a slow 12% swing) but shimmer: most stars came out under a pixel, were floored to one hard pixel, and hopped
+ * between pixels as the whole sky turned. Now:
+ * - no star is drawn smaller than STAR_MIN_PX; a star that would be smaller is drawn that size but fainter, so it gives
+ *   the same light as the one-pixel dot it used to be and no longer jumps pixel to pixel;
+ * - about TWINKLE_SHARE of stars twinkle, gently (a soft swing over 4–10 s); the rest are steady;
+ * - the sky turns half as fast (SKY_TURN rad/s);
+ * - reduced motion: no twinkle and no turn.
+ */
+export const STAR_MIN_PX = 1.5;
+export const TWINKLE_SHARE = 0.15;
+export const SKY_TURN = 0.002;
+
+/**
  * A living stellar backdrop: thousands of colored points scattered far out, on a
  * spherical shell (so it reads as a sky, never a cube) that slowly drifts and
  * twinkles instead of sitting dead-still.
@@ -12,6 +26,7 @@ export function makeStarfield(count = 6500, spread = 7000): THREE.Points {
   const phase = new Float32Array(count); // per-star twinkle phase
   const tw = new Float32Array(count); // per-star twinkle speed
   const baseSize = new Float32Array(count); // per-star base size (varied)
+  const twinkles = new Float32Array(count); // 1 = this star twinkles, 0 = steady
   const palette = [
     new THREE.Color("#ffffff"),
     new THREE.Color("#9dd9ff"),
@@ -41,8 +56,10 @@ export function makeStarfield(count = 6500, spread = 7000): THREE.Points {
     // this file touches it. Slowed by roughly an order of magnitude (52-209s per cycle —
     // slow enough that a full swing is barely perceptible in a normal viewing session)
     // so any remaining shimmer reads as gentle stellar scintillation, not animation.
-    tw[i] = 0.03 + Math.random() * 0.09;
+    // Startup speed (2026-12-30): most stars are steady; the few that twinkle do so softly over 4–10 s (2π/10..2π/4).
+    tw[i] = 0.63 + Math.random() * 0.94;
     baseSize[i] = 2.0 + Math.random() * Math.random() * 6.0; // mostly small, a few big
+    twinkles[i] = Math.random() < TWINKLE_SHARE ? 1 : 0;
   }
 
   geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
@@ -52,28 +69,35 @@ export function makeStarfield(count = 6500, spread = 7000): THREE.Points {
   geometry.setAttribute("aPhase", new THREE.BufferAttribute(phase, 1));
   geometry.setAttribute("aTw", new THREE.BufferAttribute(tw, 1));
   geometry.setAttribute("aSize", new THREE.BufferAttribute(baseSize, 1));
+  geometry.setAttribute("aTwinkle", new THREE.BufferAttribute(twinkles, 1));
 
   // Per-star twinkle + speed blur via a small ShaderMaterial. uBlur (camera speed,
   // 0..1) enlarges + softens points so stars smear past when you rush by close up.
-  const uniforms = { uTime: { value: 0 }, uBlur: { value: 0 } };
+  const uniforms = { uTime: { value: 0 }, uBlur: { value: 0 }, uMotion: { value: 1 } };
   const material = new THREE.ShaderMaterial({
     uniforms,
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
     vertexShader: `
-      attribute vec3 aColor; attribute float aPhase; attribute float aTw; attribute float aSize;
-      uniform float uTime; uniform float uBlur;
+      attribute vec3 aColor; attribute float aPhase; attribute float aTw; attribute float aSize; attribute float aTwinkle;
+      uniform float uTime; uniform float uBlur; uniform float uMotion;
       varying vec3 vColor; varying float vBright;
       void main() {
         vColor = aColor;
-        // Was 0.45-1.0 (a >2x peak-to-trough swing) — the other half of the flashing-
-        // stars bug alongside aTw above. Narrowed to a subtle 12% swing so most stars
-        // read as essentially steady, with only a faint shimmer at the slowed aTw rate.
-        vBright = 0.88 + 0.12 * (0.5 + 0.5 * sin(uTime * aTw + aPhase));
+        // Steady stars sit at a constant 0.94 (the old swing's middle). A twinkling star swings softly between 0.75 and
+        // 1.0 over 4–10 s; with reduced motion (uMotion 0) it is steady too.
+        float swing = 0.5 + 0.5 * sin(uTime * aTw + aPhase);
+        vBright = mix(0.94, 0.75 + 0.25 * swing, aTwinkle * uMotion);
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         float att = 300.0 / max(1.0, -mv.z);
-        gl_PointSize = max(1.0, aSize * att * (1.0 + uBlur * 5.0));
+        float size = aSize * att * (1.0 + uBlur * 5.0);
+        float drawn = max(${STAR_MIN_PX.toFixed(2)}, size);
+        // Same light as before: a star used to be drawn at least one pixel; one smaller than the floor is now drawn at the
+        // floor and dimmed by the area ratio to that old one-pixel-or-larger dot, so the sky is as bright as it was.
+        float was = max(1.0, size);
+        vBright *= clamp((was * was) / (drawn * drawn), 0.0, 1.0);
+        gl_PointSize = drawn;
         gl_Position = projectionMatrix * mv;
       }
     `,
@@ -98,9 +122,12 @@ export function makeStarfield(count = 6500, spread = 7000): THREE.Points {
   // does not exist in this call chain, see the regression test below). `aTw` above is
   // defined in rad/SECOND to match — do not pass raw performance.now() milliseconds here.
   // `blur` = camera-speed factor 0..1 from Graph3D.
-  stars.userData.update = (t: number, blur = 0) => {
-    stars.rotation.y = t * 0.004;
-    stars.rotation.x = Math.sin(t * 0.02) * 0.03;
+  stars.userData.update = (t: number, blur = 0, still = false) => {
+    uniforms.uMotion.value = still ? 0 : 1;
+    if (!still) {
+      stars.rotation.y = t * SKY_TURN;
+      stars.rotation.x = Math.sin(t * 0.01) * 0.03;
+    }
     uniforms.uTime.value = t;
     // ease toward the incoming blur so it ramps smoothly as she accelerates past.
     uniforms.uBlur.value += (blur - uniforms.uBlur.value) * 0.2;
@@ -186,6 +213,18 @@ export function makeMilkyWay(radius = 8600, level: "low" | "medium" | "high" = "
       }),
     );
     points.frustumCulled = false;
+    // Calmer stars: the star dust gets the same size floor as the starfield, dimmed by area so its light is unchanged.
+    (points.material as THREE.PointsMaterial).onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace("void main() {", "varying float vFloorDim;\nvoid main() {")
+        .replace(
+          "#include <logdepthbuf_vertex>",
+          `{ float sz0 = gl_PointSize; gl_PointSize = max(gl_PointSize, ${STAR_MIN_PX.toFixed(2)}); float was = max(1.0, sz0); vFloorDim = clamp((was * was) / (gl_PointSize * gl_PointSize), 0.0, 1.0); }\n#include <logdepthbuf_vertex>`,
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace("void main() {", "varying float vFloorDim;\nvoid main() {")
+        .replace("#include <opaque_fragment>", "#include <opaque_fragment>\ngl_FragColor.a *= vFloorDim;");
+    };
     return points;
   };
 
@@ -196,8 +235,8 @@ export function makeMilkyWay(radius = 8600, level: "low" | "medium" | "high" = "
   group.add(layer(haze, 0.16, 240, 0.07, 0.25)); // soft milky glow (bigger, a touch brighter)
   group.add(layer(dust, 0.1, 8, 0.6, 0.85)); // grainy stellar sea (brighter, fewer points)
   // Barely-there drift so the band feels alive without visibly wandering.
-  group.userData.update = (t: number) => {
-    group.rotation.z = t * 0.0006;
+  group.userData.update = (t: number, still = false) => {
+    if (!still) group.rotation.z = t * 0.0006;
   };
   return group;
 }

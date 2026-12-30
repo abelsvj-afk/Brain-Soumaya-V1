@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CAPS, widthForPixels, attentionRadius, calmTiers, segmentDistance, topLinesPerBody, type CalmInput, type CalmLink } from "./calmLines.js";
+import { CAPS, widthForPixels, attentionRadius, calmTiers, segmentDistance, topLinesPerBody, packetLinks, type CalmInput, type CalmLink } from "./calmLines.js";
 
 const at = (x: number, y = 0, z = 0) => ({ x, y, z });
 
@@ -91,5 +91,16 @@ describe("calm lines", () => {
     expect(near).toBeLessThan(0.5);
     expect(widthForPixels(4, 1150, 50, 900)).toBeCloseTo(near * 10);
     expect(widthForPixels(4, 0, 50, 900)).toBeGreaterThan(0);
+  });
+});
+
+describe("packetLinks (startup speed)", () => {
+  it("keeps only active lines, most active first, capped", () => {
+    const c = Array.from({ length: 60 }, (_, i) => ({ key: `k${String(i).padStart(2, "0")}`, activity: i / 60 }));
+    const s = packetLinks(c, 10);
+    expect(s.size).toBe(10);
+    expect(s.has("k59")).toBe(true);
+    expect(s.has("k49")).toBe(false);
+    expect(packetLinks([{ key: "a", activity: 0.4 }]).size).toBe(0);
   });
 });

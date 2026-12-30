@@ -12,8 +12,9 @@ import ForceGraph3D from "react-force-graph-3d";
 import * as THREE from "three";
 // Pure helpers (link LOD, figurine building, GPU disposal) live in graph3dHelpers.ts
 // (Post-MVP D4 split); behaviour unchanged.
-import { CALM_MAX_DIST, FAINT_MAX_PX, FAINT_OPACITY, FAINT_WIDTH, FULL_MAX_PX, attentionRadius, segmentDistance, widthForPixels, calmTiers, screenShape, topLinesPerBody, type CalmLink, type LineTier } from "./calmLines.js";
+import { CALM_MAX_DIST, FAINT_MAX_PX, FAINT_OPACITY, FAINT_WIDTH, FULL_MAX_PX, attentionRadius, segmentDistance, widthForPixels, calmTiers, screenShape, topLinesPerBody, packetLinks, type CalmLink, type LineTier } from "./calmLines.js";
 import { useLinesMode } from "../lib/linesMode.js";
+import { STARTUP_SETTLE_MS, isStartupSettled, markCinematicEnded, markStartupSettled, setQualityFloor } from "../lib/startupSignals.js";
 import { LINK_LOD_MIN, LINK_LOD_ZOOM, LINK_LOD_CUTOFF, linkEnd, linkKey, linkDrawWidth, isNodeLit, updateFigurine, disposeObject3D, isNodeCacheEntryValid, shouldApplyPixelRatio, highlightMaterialState, computeGlowFar, pickNearestIds } from "./graph3dHelpers.js";
 import { CurvedLinkGeometryCache, type LinkPositions } from "./linkTube.js";
 import {
@@ -82,7 +83,7 @@ import { makeSoumaya, type SoumayaHandle, type LinkTask, type RemovalTask } from
 import { makeEngineAudio } from "./engineAudio.js";
 import { playSfxSpatial } from "./sfx.js";
 import { makeSpaceStation } from "./spaceStation.js";
-import { gltfLoader, ensureKtx2Support } from "./gltf.js";
+import { gltfLoader, ensureKtx2Support, setModelWarmUp } from "./gltf.js";
 import { makeSun, SUN_RADIUS_MAX } from "./sun.js";
 import {
   clampCameraToSunFloor,
@@ -477,6 +478,8 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
   const calmWidthCapRef = useRef<Map<string, number> | null>(null);
   /** Where the tiers were last decided, so a follow camera re-decides once it has moved a tenth of the radius. */
   const calmAtRef = useRef<{ x: number; y: number; z: number; r: number } | null>(null);
+  // Startup speed: in Calm, the lines allowed to carry packets ("none" at the whole-galaxy view); null = All's earlier look.
+  const calmPacketsRef = useRef<Set<string> | "none" | null>(null);
   // Populate-path repair D2 (docs/repairs/galaxy-populate-render-stall.md): bumping this
   // state re-renders Graph3D so the unmemoized `linkColor` accessor re-fires through
   // three-forcegraph's cheap per-render digest — the replacement for the old
@@ -629,6 +632,8 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
   // While a world is up, stop the library's render loop and this component's tick; resume on return
   // (dt is clamped, so nothing jumps).
   const pausedRef = useRef(false);
+  // The model warm-up (gltf.ts) compiles into this renderer; drop it when the galaxy goes away.
+  useEffect(() => () => setModelWarmUp(null), []);
   // Eternity's presence in the home sky (spec §2d): added when the app reads his presence; brighter on a day he acted.
   const eternityHaloRef = useRef<EternityHalo | null>(null);
   useEffect(() => {
@@ -986,6 +991,12 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
   const lastStarLightScanFrameRef = useRef(-999);
   const initialFramedRef = useRef(false);
   const cinematicStartedRef = useRef(false);
+  // Startup speed (docs/specs/startup-speed-2026-12-30.md): the fly-in is posed on the first frame but only STARTS once
+  // frames are steady (the first frames compile shaders and upload textures; a 3.2 s tween over a few long frames was
+  // seen as a jump, so the cinematic was effectively never seen). The tick starts it.
+  const pendingIntroRef = useRef<{ pos: { x: number; y: number; z: number }; look: THREE.Vector3; ms: number; at: number; steady: number } | null>(null);
+  const cinematicDoneRef = useRef(false);
+  const firstFrameAtRef = useRef<number | null>(null);
   // Link keys we've already seen, so only NEW connections get drawn by Soumaya.
   const knownLinksRef = useRef<Set<string>>(new Set());
   // Node ids we've already seen, so only BRAND-NEW memories get ferried into place.
@@ -1397,6 +1408,12 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
       // defer()) get a chance to call gltfLoader().load() on a KTX2-textured model.
       // This is the earliest point in Graph3D's own init that the renderer exists.
       ensureKtx2Support(fg.renderer() as THREE.WebGLRenderer);
+      // Startup speed: compile each loaded model's materials off the frame before it is handed to its caller (gltf.ts).
+      // Only while the home galaxy is the visible scene — a world has its own renderer and must not compile here.
+      {
+        const renderer = fg.renderer() as THREE.WebGLRenderer;
+        setModelWarmUp((model) => (pausedRef.current ? Promise.resolve() : renderer.compileAsync(model, fg.camera(), scene)));
+      }
       // DIAGNOSTIC ONLY (composerBypassDiag.ts) — off by default; see that file's doc
       // comment. Patches the composer's OWN .render() to skip straight to
       // renderer.render(scene, camera), isolating whether EffectComposer's per-frame
@@ -2020,8 +2037,34 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
       beginTick();
 
       const now = nowMs * 0.001;
-      const dt = Math.min(0.05, now - last);
+      const rawGap = now - last;
+      const dt = Math.min(0.05, rawGap);
       last = now;
+
+      // Startup speed: start the posed fly-in once 5 frames in a row came in under 45 ms (a 30 fps cap still counts as
+      // steady), or after 4 s at most. Reduced motion: no fly, the camera lands on the view at once.
+      const intro = pendingIntroRef.current;
+      if (intro) {
+        intro.steady = rawGap < 0.045 ? intro.steady + 1 : 0;
+        if (intro.steady >= 5 || nowMs - intro.at > 4000) {
+          pendingIntroRef.current = null;
+          const ms = calmMotionRef.current ? 0 : intro.ms;
+          fgRef.current?.cameraPosition(intro.pos, intro.look, ms);
+          scheduleTimeout(() => {
+            const c = fgRef.current?.controls?.();
+            if (c) c.enabled = true;
+            cinematicDoneRef.current = true;
+            markCinematicEnded();
+          }, ms + 80);
+        }
+      }
+      // Startup settled: the cinematic has ended and the deferred startup work has had its time (or 30 s at most, so a
+      // cinematic that never ran cannot hold it forever). Until then frame stalls are load-in, not lag.
+      const ff = firstFrameAtRef.current;
+      if (ff !== null && !isStartupSettled()) {
+        const since = nowMs - ff;
+        if ((cinematicDoneRef.current && since >= STARTUP_SETTLE_MS) || since >= STARTUP_SETTLE_MS + 5000) markStartupSettled();
+      }
 
       // Sync tasks changes back to React UI — throttled to ~3Hz. getTasks does
       // multiple O(nodes) scans + builds arrays, and stringifying the result was
@@ -2112,7 +2155,9 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
       // (2 bad windows to descend; 5 good + 8s + camera motion to ascend) prevents
       // flapping — this is just the sampling cadence, not a rate limit on reactions.
       adaptiveSampleT -= dt;
-      if (adaptiveSampleT <= 0 && adaptiveStateRef.current) {
+      // Startup speed: the controller does not sample until startup has settled — the load-in stalls used to step quality
+      // down (and persist that lower step for the next launch) on devices that were fine once loaded.
+      if (adaptiveSampleT <= 0 && adaptiveStateRef.current && isStartupSettled()) {
         adaptiveSampleT = 2;
         const settings = getGraphics();
         // The controller only DRIVES anything in auto mode (see resolveGraphics); an
@@ -2130,6 +2175,7 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
           { workMs, targetMs, cameraMoved, now: performance.now() },
           [0, MAX_RUNG],
         );
+        setQualityFloor(adaptiveStateRef.current.rung === 0);
         if (adaptiveStateRef.current.rung !== prevRung) {
           const rungSettings = RUNG_TABLE[adaptiveStateRef.current.rung]!;
           const g = resolveGraphics(settings, rungSettings);
@@ -2187,6 +2233,7 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
       // only ever fired from data-fetch.
       if (!firstFrameDoneRef.current && (dataRef.current.nodes as any[]).length > 0) {
         firstFrameDoneRef.current = true;
+        firstFrameAtRef.current = performance.now();
         try {
           onFirstFrameRef.current?.();
         } catch {
@@ -2391,8 +2438,8 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
 
       // 1. Update background / global objects
       const s = sceneryRef.current;
-      s.starfield?.userData?.update?.(now, starBlur);
-      s.milkyway?.userData?.update?.(now);
+      s.starfield?.userData?.update?.(now, starBlur, calmMotionRef.current);
+      s.milkyway?.userData?.update?.(now, calmMotionRef.current);
       s.skybox?.userData?.update?.(now);
       s.constellations?.userData?.update?.(now);
       s.galaxies?.children.forEach((o: any) => o.userData?.update?.(now));
@@ -3667,22 +3714,14 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
       // Snap FAR away instantly (duration 0)…
       fg.cameraPosition({ x: startPos.x, y: startPos.y, z: startPos.z }, center, 0);
 
-      // Lock user controls during the cinematic fly-in to keep it smooth.
+      // Lock user controls during the cinematic fly-in to keep it smooth (released when it ends, in the tick).
       const controls = fg.controls?.();
-      if (controls) {
-        controls.enabled = false;
-        scheduleTimeout(() => {
-          controls.enabled = true;
-        }, ms + 80);
-      }
+      if (controls) controls.enabled = false;
 
-      // …then fly IN one frame later. Calling both cameraPositions in the same tick
-      // makes react-force-graph tween from the camera's OLD spot (no swoop) — the
-      // instant snap hasn't committed yet. Deferring lets the far start-pose land first,
-      // so you actually see the long cinematic descent into the galaxy.
-      scheduleTimeout(() => {
-        fgRef.current?.cameraPosition({ x: camPos.x, y: camPos.y, z: camPos.z }, center, ms);
-      }, 40);
+      // …then fly IN once frames are steady (the tick starts it: 5 steady frames, or 4 s at most). Calling both
+      // cameraPositions in the same tick makes react-force-graph tween from the camera's OLD spot (no swoop); waiting
+      // also lets the far start-pose land first, so you actually see the long cinematic descent into the galaxy.
+      pendingIntroRef.current = { pos: { x: camPos.x, y: camPos.y, z: camPos.z }, look: center.clone(), ms, at: performance.now(), steady: 0 };
       return true;
     }
 
@@ -4472,8 +4511,38 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
   const lastTubePosRef = useRef(
     new WeakMap<object, { pos: [number, number, number, number, number, number]; lastSyncMs: number }>(),
   );
+  // Packets on lines: width in half-unit steps and the flash in quarter steps, so the cached packet meshes (see
+  // linkDirectionalParticleThreeObject) stay a handful instead of one per decaying activity value.
+  const packetMeshCacheRef = useRef(new Map<string, THREE.Mesh>());
+  useEffect(
+    () => () => {
+      for (const m of packetMeshCacheRef.current.values()) {
+        m.geometry.dispose();
+        (m.material as THREE.Material).dispose();
+      }
+      packetMeshCacheRef.current.clear();
+    },
+    [],
+  );
+  const packetWidth = (l: any) => Math.round((1.4 + (l.weight ?? 0.4) * 1.8 + getLinkActivity(l) * 2.2) * 2) / 2;
+  const packetRgb = (l: any): [number, number, number] => {
+    // Match the synapse's emotion hue, pre-brightened a touch (packets read lighter), flaring toward white after a pulse.
+    const byId = nodeByIdRef.current;
+    const s = byId.get(linkEnd(l.source));
+    const t = byId.get(linkEnd(l.target));
+    const ew = ((s?.emotionalWeight ?? 0) + (t?.emotionalWeight ?? 0)) / 2;
+    const [r, g, b] = EMOTION_RGB[emotionKind(ew)].map((c) => Math.min(255, c + 25)) as [number, number, number];
+    const flash = Math.round(Math.min(0.45, getLinkActivity(l) * 0.5) * 4) / 4;
+    return [Math.round(r + (255 - r) * flash), Math.round(g + (255 - g) * flash), Math.round(b + (255 - b) * flash)];
+  };
+
   const linkPositionUpdateCb = useCallback(
     (obj: any, pos: LinkPositions, link: any) => {
+      // Startup speed: a line Calm hides is not drawn at all (an invisible object costs no draw call) and its tube is
+      // not re-fitted. Nothing is rebuilt: the same object shows again when its tier changes.
+      const hidden = calmTiersRef.current?.get(linkKey(link)) === "hidden";
+      if (obj) obj.visible = !hidden;
+      if (hidden) return true;
       const linkId = link?.id;
       // Tier: near the look-target (e.g. a focused planet's links) when zoomed
       // in — smooth where visible. Gated by camera distance so galaxy-view
@@ -4546,7 +4615,8 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
       target: linkEnd(l.target),
       strength: (l.weight ?? 0.4) + getLinkActivity(l),
     }));
-    return { links, top: topLinesPerBody(links) };
+    const raw = new Map<string, any>((data.links as any[]).map((l) => [linkKey(l), l]));
+    return { links, top: topLinesPerBody(links), raw };
     // getLinkActivity reads refs; the strongest-lines set only needs to follow the data.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);
@@ -4561,13 +4631,15 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
       calmTiersRef.current = null;
       calmWidthCapRef.current = null;
       calmAtRef.current = null;
+      calmPacketsRef.current = null;
       return;
     }
     const dist = camera.position.distanceTo(target);
     if (dist > CALM_MAX_DIST) {
-      calmTiersRef.current = null; // the whole-galaxy view keeps its earlier look
+      calmTiersRef.current = null; // the whole-galaxy view keeps its earlier look…
       calmWidthCapRef.current = null;
       calmAtRef.current = null;
+      calmPacketsRef.current = "none"; // …without packets, which are sub-pixel from out here (startup speed)
       return;
     }
     camera.updateMatrixWorld();
@@ -4612,6 +4684,10 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
       caps.set(l.key, widthForPixels(tier === "full" ? FULL_MAX_PX : FAINT_MAX_PX, near, fov, heightPx));
     }
     calmWidthCapRef.current = caps;
+    const tiers = calmTiersRef.current;
+    calmPacketsRef.current = packetLinks(
+      calmLinksAndTop.links.filter((l) => tiers.get(l.key) === "full").map((l) => ({ key: l.key, activity: getLinkActivity(calmLinksAndTop.raw.get(l.key)) })),
+    );
     calmAtRef.current = { x: target.x, y: target.y, z: target.z, r: attentionRadius(dist) };
   }
   recomputeCalmTiers();
@@ -4639,11 +4715,13 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
           let p = o, tag = "";
           while (p && !tag) { tag = p.name || p.userData?.kind || p.userData?.role || ""; p = p.parent; }
           const geo = o.geometry?.type ?? "?";
-          const key = `${kind} · ${tag || "(unnamed)"} · ${geo}`;
+          const ud = Object.keys(o.userData).filter((k) => k !== "shared").join(",");
+          const key = `${kind} · ${tag || "(unnamed)"} · ${geo} · ${o.material?.type ?? ""} · [${ud}]`;
           out[key] = (out[key] ?? 0) + 1;
         });
         return Object.entries(out).sort((a, b) => b[1] - a[1]).slice(0, 25);
       },
+      scene: () => fgRef.current?.scene?.(),
       /** Renderer totals: shader programs compiled, textures and geometries alive, last frame's draw calls. */
       gpu: () => {
         const r = fgRef.current?.renderer?.();
@@ -4839,26 +4917,40 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
         // A faint or hidden line carries no packets: the thread stays quiet.
         const tier = calmTiersRef.current?.get(linkKey(l));
         if (tier === "faint" || tier === "hidden") return 0;
+        // Startup speed: in Calm, only the few most active full lines carry packets, and none from far out.
+        const packets = calmPacketsRef.current;
+        if (packets === "none" || (packets && !packets.has(linkKey(l)))) return 0;
         const a = getLinkActivity(l);
         if (a > 0.75) return 2; // she's actively working this connection right now
         if (a > 0.45) return 1;
         return 0; // resting — the glow carries the meaning, no packets
       }}
       linkDirectionalParticleSpeed={(l: any) => 0.004 + (l.weight ?? 0.4) * 0.004 + getLinkActivity(l) * 0.006}
-      linkDirectionalParticleWidth={(l: any) => 1.4 + (l.weight ?? 0.4) * 1.8 + getLinkActivity(l) * 2.2}
+      linkDirectionalParticleWidth={packetWidth}
       linkDirectionalParticleColor={(l: any) => {
-        // Match the synapse's emotion hue, flaring toward white right after a pulse.
-        const byId = nodeByIdRef.current;
-        const s = byId.get(linkEnd(l.source));
-        const t = byId.get(linkEnd(l.target));
-        const ew = ((s?.emotionalWeight ?? 0) + (t?.emotionalWeight ?? 0)) / 2;
-        // Same palette as the line, pre-brightened a touch (packets read lighter).
-        let [r, g, b] = EMOTION_RGB[emotionKind(ew)].map((c) => Math.min(255, c + 25)) as [number, number, number];
-        const flash = Math.min(0.45, getLinkActivity(l) * 0.5);
-        r = Math.round(r + (255 - r) * flash);
-        g = Math.round(g + (255 - g) * flash);
-        b = Math.round(b + (255 - b) * flash);
+        const [r, g, b] = packetRgb(l);
         return `rgba(${r}, ${g}, ${b}, 0.95)`;
+      }}
+      // Startup speed (geometry leak): three-forcegraph builds a NEW sphere geometry + material for every packet it
+      // emits and, on removal, never disposes them (its emptyObject frees only children); periodic packets get new ones at
+      // every digest whenever a width or colour changes. Measured: renderer geometries +≈170 a minute, never flat. Handing
+      // it a clone of one cached mesh per (width, colour) means every packet shares one of a few geometries/materials —
+      // nothing new is allocated per packet, so there is nothing left to leak. Same size (radius = width / 2, the library's
+      // rounding), same resolution (4) and opacity (0.6, the library's linkOpacity × 3) as the library's own packets.
+      linkDirectionalParticleThreeObject={(l: any) => {
+        const w = Math.ceil(packetWidth(l) * 10) / 10;
+        const [r, g, b] = packetRgb(l);
+        const key = `${w}|${r},${g},${b}`;
+        let m = packetMeshCacheRef.current.get(key);
+        if (!m) {
+          m = new THREE.Mesh(
+            new THREE.SphereGeometry(w / 2, 4, 4),
+            new THREE.MeshLambertMaterial({ color: new THREE.Color(r / 255, g / 255, b / 255), transparent: true, opacity: 0.6 }),
+          );
+          m.geometry.userData.shared = true;
+          packetMeshCacheRef.current.set(key, m);
+        }
+        return m.clone();
       }}
     />
   );

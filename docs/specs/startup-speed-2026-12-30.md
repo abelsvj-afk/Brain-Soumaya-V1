@@ -1,6 +1,6 @@
 # Startup speed, the lag prompt, the opening cinematic and the stars
 
-**Status:** DRAFT for the owner's approval, 2026-12-30. No code until approved (Rule #1).
+**Status:** APPROVED by the owner 2026-12-30 ("Approve and build": S1 "Not now" kept 14 days, S2 about 15% of stars twinkle).
 **Owner's words (2026-12-30):** "every time I log into the app, no matter if I'm on a computer or a phone, I still get that
 warning … switch to performance mode … due to lag being detected"; "I never see the cinematic opening, because it's just
 too much lag and too slow when it opens"; "stars probably don't flicker as much … maybe some of them need to flicker and
@@ -73,3 +73,20 @@ laptop. The counts below do not depend on the device: they are what the app asks
 
 - **S1:** "Not now" remembered for 14 days on the device. Longer, or forever?
 - **S2:** about 15% of stars twinkling, gently. More or fewer?
+
+## As built (2026-12-30)
+
+All six steps are built. Measured on the same local brain, headless Chromium with software GL (so frame rates are not
+meaningful there; the counts and timings below are).
+
+| Step | What changed | Measured |
+| --- | --- | --- |
+| 1. Lag prompt | `lib/perfMonitor.ts`: "Not now" kept on the device 14 days (`brain.perfOfferDismissedAt`); a low streak offers only when the automatic controller is already on its cheapest step (or a fixed quality was picked). App arms it only after the galaxy's "startup settled" signal (`lib/startupSignals.ts`). The automatic controller also no longer samples before then, so load-in stalls cannot step quality down and save that lower step for the next launch. | Startup settled at 26.0 s (was: measuring from about 6 s). No prompt in any run. |
+| 2. Compile off the frame | `graph/gltf.ts`: every loaded model's materials are compiled with `renderer.compileAsync` before the caller receives it (`setModelWarmUp`, set by the home galaxy only while it is visible; at most 3 s; a failure never holds a model back). Changed from the plan: no blanket compile behind the loader, because most programs come from models that arrive after it. | Not measurable in software GL (shader compiles there are synchronous). To judge on a real device. |
+| 3. Cinematic | Posed on the first frame, started after 5 frames in a row under 45 ms (or 4 s at most); controls stay locked until it ends; the Observatory waits for its end (+0.6 s, at most 12 s). | Loader gone at 2.3 s, cinematic ran 4.4 → 8.1 s (it used to start at 0.9 s, under the fading loader). |
+| 4. Draw calls | In Calm, a hidden line's object is invisible (no rebuild); packets ride only on full lines, at most 24 (most active first), none from the whole-galaxy view. All keeps the earlier look. | Whole-galaxy view in Calm: **≈1,450 → 589–637** draw calls. ≈900 of the old calls were line packets (this brain's memories were all recent, so every line carried two). All: unchanged (≈1,440). |
+| 5. Geometry leak | It was three-forcegraph's packets: a new geometry + material per emitted packet, never disposed on removal. Packets now come from a small cache of meshes per (width, colour), with widths in half steps and the flash in quarter steps. | Renderer geometries over 40 s: **504 → 687 before, 492 → 495 after** (the 3 are one model loading). |
+| 6. Stars | Floor 1.5 px, dimmed to the light of the old one-pixel dot; 15% twinkle softly (4–10 s), the rest steady; the sky turns at 0.002 rad/s (half); reduced motion: no twinkle, no turn; the Milky Way dust has the same floor. | Total sky light in the same crop: 723,793 before vs 723,446 after (−0.05%). |
+
+Not done: the pre-existing `THREE.Color: Alpha component …` console warnings come from `graph/subAgents.ts` (fleet
+craft colours), not from this work; harmless.

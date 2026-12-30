@@ -918,6 +918,15 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
   fade (tiers change at digests only, so they cannot flicker per frame). Look at: whether 8% faint is visible at all on a
   real screen, whether the 4 px cap makes lines too thin at mid zoom, and whether a line popping between tiers after a
   gesture ends bothers you.
+- **Startup speed (2026-12-30; spec `docs/specs/startup-speed-2026-12-30.md`, owner-approved S1 14 days / S2 15%) —
+  MEASURED headless (counts/timings; software GL frame rates are meaningless), needs the owner's phone AND laptop**
+  (lib/perfMonitor.ts, lib/startupSignals.ts, App.tsx, graph/gltf.ts, Graph3D.tsx, calmLines.ts, starfield.ts): the lag
+  prompt only measures after startup settles (≈26 s) and only offers once Auto quality is already at its lowest; "Not now"
+  lasts 14 days on the device. The cinematic starts once frames are steady (≤ 4 s) after the loader is gone, and the
+  Observatory waits for its end. Models compile off the frame before they are drawn. Calm at the whole-galaxy view:
+  ≈1,450 → ≈600 draw calls (line packets capped). A packet geometry leak (+≈170 a minute) is fixed. Stars: 1.5 px floor at
+  the same light, 15% twinkle softly, the sky turns half as fast. Look at: does the prompt stay away, is the fly-in seen,
+  do the stars feel calm, and is the 4 s cinematic wait noticeable on a slow phone.
 - **Her scouting (2026-12-28, scout travel slice 1):** new Settings section (trips + stop button) and a "while you were
   away" notice. Checked headless at 1280×800 and 412×915; needs a look on the owner's phone.
   Scale (same day): the World map shows her latest trip as a tiny diamond and dashed line at the point she reached, and

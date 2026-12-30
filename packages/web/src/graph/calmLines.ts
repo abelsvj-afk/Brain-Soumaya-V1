@@ -132,3 +132,22 @@ export const FAINT_MAX_PX = 1.5;
 export function widthForPixels(px: number, dist: number, fovDeg: number, heightPx: number): number {
   return Math.max(0.02, (px * 2 * Math.max(dist, 1) * Math.tan((fovDeg * Math.PI) / 360)) / Math.max(heightPx, 1));
 }
+
+/**
+ * Startup speed (docs/specs/startup-speed-2026-12-30.md): every packet on a line is its own mesh and its own draw call.
+ * Measured on a brain whose memories were all recent: ≈900 packet meshes (two on every line) out of ≈1,400 draw calls,
+ * most of them sub-pixel at the whole-galaxy view. In Calm, packets ride only on full lines, at most PACKET_LINK_CAP of
+ * them (the most active first), and none at the whole-galaxy view. All keeps the earlier look.
+ */
+export const PACKET_LINK_CAP = 24;
+
+/** The lines allowed to carry packets: active enough to carry them at all (> 0.45), full tier, most active first. */
+export function packetLinks(candidates: { key: string; activity: number }[], cap: number = PACKET_LINK_CAP): Set<string> {
+  return new Set(
+    candidates
+      .filter((c) => c.activity > 0.45)
+      .sort((a, b) => b.activity - a.activity || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+      .slice(0, cap)
+      .map((c) => c.key),
+  );
+}
