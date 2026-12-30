@@ -160,6 +160,7 @@ import {
 } from "../graph/gardenWalk.js";
 import { portraitFit } from "../graph/worldCamera.js";
 import { WORLD_MOOD } from "../graph/worldMood.js";
+import { createWorldHorizon, sceneExtent, type HorizonSpec, type WorldHorizon } from "../graph/worldHorizon.js";
 import type { TransitScene } from "../graph/transitScene.js";
 import { createShipAvatar, type ShipAvatar } from "../graph/shipAvatar.js";
 import { createEnginePlume } from "../graph/enginePlume.js";
@@ -503,6 +504,8 @@ interface WorldSceneEntry {
   light?: WorldLightRig;
   background: number;
   fogDensity: number;
+  /** A painted horizon round the open story worlds (graph/worldHorizon.ts, render audit A5). */
+  horizon?: HorizonSpec;
   orbitRadius: number;
   orbitHeight: number;
   lookAtY: number;
@@ -2307,6 +2310,7 @@ export default function WorldsSurface({
     let sky: HomeSky | null = null;
     let lighting: AppliedLighting | null = null;
     let props: ReturnType<typeof attachWorldProps> | null = null;
+    let horizon: WorldHorizon | null = null;
     let propsDone = true;
     let propsTriedAt = 0;
     try {
@@ -2375,6 +2379,11 @@ export default function WorldsSurface({
     props = mode === "world" && !inside ? attachWorldProps(currentWorld, world.group) : null;
     propsDone = props?.place() ?? true;
     propsTriedAt = 0;
+    // The painted horizon sits just past the scene's own edge (the open story worlds only; procedural, so the edge is known now).
+    if (mode === "world" && !inside && entry?.horizon) {
+      horizon = createWorldHorizon(entry.horizon, sceneExtent(world.group), scene.fog instanceof THREE.FogExp2 ? scene.fog : null);
+      scene.add(horizon.group);
+    }
     // Her hull is shown only once it is ready (never a placeholder), so warm it before anything needs it.
     void loadSoumayaShip();
     void loadWarpGate(); // null (and the generated ring stays) until public/warp-gate.glb exists
@@ -3386,6 +3395,7 @@ export default function WorldsSurface({
     return () => {
       cancelAnimationFrame(raf);
       props?.dispose();
+      horizon?.dispose();
       renderer.domElement.removeEventListener("webglcontextlost", onContextLost);
       renderer.domElement.removeEventListener("webglcontextrestored", onContextRestored);
       window.removeEventListener("resize", onResize);
