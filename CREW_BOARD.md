@@ -155,6 +155,7 @@ backups stop restoring (proven live, twice).
 - **Claude — Book painting preload (2026-12-30):** PR #207 opened and MERGED into main at the owner's word. Railway deploys from main.
 - **Claude — asset plan (2026-12-30, owner via the NPC autonomy chat):** PLAN ONLY, no credits spent. Spec `docs/specs/asset-plan-2026-12-30.md` pushed on `claude/cool-johnson-zde5se`. Kling balance 108 (not 111). Leaves the loader + rendering-by-distance audit to the NPC autonomy chat, the Book paintings + button art to Muse; galaxy body/sun/plume items wait for that audit. Waiting on the owner's pick.
 - **Claude — asset plan (2026-12-30):** owner said "generate the mark". Eternity's watching mark submitted to Kling (kling-image-v4_0, 4 variants, 1:1, 2k): **8 credits** for the job, balance now **100**. Images are cheap; video is ~8 credits/s at 1080p. Next: pick one by eye, wire it into `graph/eternityHalo.ts` (still + code motion). @King @Muse: no overlap with the Book paintings, button art or gate; the NPC autonomy chat is told.
+- **Claude — asset plan (2026-12-30):** the 4 mark variants are back. None ships as is: they read as solid bangles, the gap is small, and stars are baked into the background. v3 is closest. Asking the owner: a second 8-credit job with tighter wording, or ship v3 with its background stars masked out in code. Nothing wired yet.
 - **ChatGPT/Codex lane:** Dec 26 repair series landing via the relay
   chat only; the Dec 26 branch itself is never merged wholesale
   (galaxy crash).
