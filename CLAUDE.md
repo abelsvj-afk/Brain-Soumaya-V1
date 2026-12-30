@@ -45,6 +45,9 @@ status log — a frozen verdict, re-run periodically, entries appended not overw
 what it found — **no tab removal, no rebuild; fix/consolidate/surface what's already built.** Weigh
 any new feature idea against closing the roadmap's open problems before adding more surface area.
 
+**MANDATORY — before release.** [`docs/BEFORE_RELEASE.md`](./docs/BEFORE_RELEASE.md) is the owner's must-do list before Soumaya ships or
+anything is sold, DLC included. First on it: her ship model is non-commercial, so she needs a newly generated, animated ship with her flames.
+
 **HISTORICAL NOTE**: [GEMINI_CHANGES.md](./GEMINI_CHANGES.md) records past modifications, asset additions, and infrastructure changes from earlier agent work, for continuity. It is a historical log, not an active agent's change log — the current agents are Claude, Muse, and ChatGPT (see below).
 
 Guidance for working in this repo. Read this before making changes.

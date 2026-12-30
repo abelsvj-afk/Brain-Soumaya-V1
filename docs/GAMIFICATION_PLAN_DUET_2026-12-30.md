@@ -976,6 +976,8 @@ Today `packages/shared/src/npcs.ts` line 48 reads `export const NPC_NEVER_WORLDS
 The Static is Regard that leaked: pieces of Eternity’s turning-toward that came loose at the tear; Eternity sees the leak and lets it drift, for reasons not yet revealed. It settles on cooled memories, where no one is looking, and it can reach every world. Soumaya’s expeditions push it back by reigniting memories, and her stats decide how deep she gets. It never touches a real memory; it only dims the game around them.
 
 > ✅ Decided (Dec 30): the Static moves on its own weekly tide and never grows because you stayed away. Draft 2’s rule for the Hush (`docs/lore/DRAFT_2_ACT_II_THE_HUSH.md`) stands, and the Static follows it too.
+>
+> ✅ Decided by the owner (Dec 30, later): the amount of Static each week is fixed. Cooled memories only decide where it lands, never how much there is, and after a few days away the first visit back starts with none near home.
 
 ### What the Static is (lore, proposed on top of the locked drafts)
 
