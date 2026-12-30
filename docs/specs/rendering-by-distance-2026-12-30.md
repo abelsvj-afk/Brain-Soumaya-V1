@@ -181,3 +181,23 @@ Notes from looking:
   1); a failed load leaves the procedural surface and allows a later retry. The offline/no-download path is unchanged.
 - **Looked at** (412×915, before/after): the Road's walls read as cracked stone, the Village path has pebbles, the Ward
   floor has grain; the Unlit Hulls, Deep Past, People and Quiet/Archive read at a sensible scale. Not seen on a phone.
+
+## 11. Built: A3 — her engine flame as a painted loop (2026-12-30)
+
+- **The art** (`packages/web/public/flame/flame.webp`, 15 KB): one Kling clip (15 credits) of an engine plume seen
+  side-on, cut by `scripts/flame/bake.py` into a 4×4 sheet of grey frames: a cross-faded loop, sparks and stars removed,
+  tapered so it is wide and white-hot at the nozzle and narrows to nothing at the tip. Kling drew a nozzle and a billowing
+  plume rather than the sharp flame asked for; cropped past the nozzle and tapered, it reads as a turbulent flame.
+- **The drawing** (`graph/flameStrip.ts`, wired into `createEngineFlame`, so the world flight, garden walk, warp and NPC
+  ships all get it): one strip lying along the flame's axis that turns about it to face the camera, playing the frames at
+  18 fps with a cross-fade. Tinted by her trail colour, white where brightest. It fades out when seen straight down the axis
+  (the chase camera's own view), where the round nozzle glow carries the look. Once it has loaded, the glow sprites past
+  the nozzle drop to 30% so they don't read as beads along it.
+- **Washout fixed for the flame**: premultiplied blending (`FLAME_COVER` 0.7) — on black it is exactly additive, over a
+  bright floor it keeps her colour instead of summing to white.
+- **Reduced motion** holds one frame (measured: 0 pixels change between shots). Until the sheet loads, or if it fails, the
+  flame is the glow sprites as before.
+- **Looked at** headless with the real module, side-on, four trails × three thrusts over black and a bright floor: a
+  continuous coloured plume with a hot core (before: a row of beads); over the bright floor pink/gold/lilac, not white;
+  frames 250 ms apart differ in about 5,000 pixels. In a world flight the chase camera looks down the axis, so the change
+  shows when the camera is turned to her side. Not seen on a phone.
