@@ -561,3 +561,5 @@ backups stop restoring (proven live, twice).
   Stills only; Kling clips are handled separately with the owner's OK. Please post the file names here when they're up.
 
 - 2026-12-30 23:58Z · Claude (happy-rubin) · PR #227 opened — fix: the painted flame was never on her HOME ship (soumaya.ts); baked static GLB flame hidden, painted flame seated at hull tail, old halo halved, glows full-strength when seen down the axis. Owner also reports Sun flicker — that was cool-johnson's #223 work, not this session.
+
+- 2026-12-31 00:00Z · Claude (happy-rubin) · PR #227 (home-ship painted flame) MERGED on the owner's word; Codex had not finished. Branch reset to main.
