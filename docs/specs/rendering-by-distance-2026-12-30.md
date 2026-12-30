@@ -201,3 +201,19 @@ Notes from looking:
   continuous coloured plume with a hot core (before: a row of beads); over the bright floor pink/gold/lilac, not white;
   frames 250 ms apart differ in about 5,000 pixels. In a world flight the chase camera looks down the axis, so the change
   shows when the camera is turned to her side. Not seen on a phone.
+
+## 12. Built: A5 — painted horizons for the open story worlds (2026-12-30)
+
+- **Which worlds**: only the open ones, where the camera can see a horizon — the Village, the Siege and the Unmade Hour.
+  The Ward and the Road are closed halls; the Long Morning is meant to have no horizon. The Unlit Hulls were tried and
+  left out: both takes drew Earth cargo ships at a harbour with lit windows, which contradicts a dark, unlit spaceship yard.
+- **The art** (`packages/web/public/horizons/`, 200 KB for three): Kling matte paintings, 21:9, two takes per world
+  (8 credits). The Village's moon was painted out (the band wraps the painting twice, so it would show two moons).
+- **The drawing** (`graph/worldHorizon.ts`, a `horizon` entry on the world's mood in `worldMood.ts`): an open cylinder just
+  past the scene's own edge (1.25× its horizontal reach, measured from the built scene; at most 7,000, inside the camera's far
+  plane), the painting going round twice, mirrored, so the two joins are the same pixels and nothing is stretched. Each
+  painting's own horizon line (measured: 0.335 / 0.252 / 0.311 from the bottom) sits at floor level, so the floor's far edge
+  meets it. It takes the world's fog by distance but never more than 55%, and its top fades into the shared starfield. Until
+  it loads, or if it fails, the world looks as before. Nothing moves.
+- **Looked at** in a real browser at 412×915: the Village shows a ridgeline with a warm glow behind its houses, the Siege a
+  warm hazy sky over the crescents, the Unmade Hour faint ridges past the floor. Not seen on a phone or laptop.

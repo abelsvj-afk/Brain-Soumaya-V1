@@ -1,4 +1,5 @@
 import type { WorldLightRig } from "./worldLighting.js";
+import type { HorizonSpec } from "./worldHorizon.js";
 import { LONG_SKY } from "./longScene.js";
 
 /**
@@ -14,6 +15,8 @@ export interface WorldMood {
   lookAtY: number;
   /** false = this world keeps its own sky (no shared starfield). */
   sky?: boolean;
+  /** A painted horizon at the fog line (render audit A5): only for the open worlds, where the camera can see one. */
+  horizon?: HorizonSpec;
 }
 
 export const WORLD_MOOD: Readonly<Record<string, WorldMood>> = {
@@ -58,18 +61,21 @@ export const WORLD_MOOD: Readonly<Record<string, WorldMood>> = {
     background: 0x0a0e14,
     fogDensity: 0.00055,
     lookAtY: 40,
+    horizon: { url: "/horizons/village.webp", line: 0.335, gain: 0.85 },
   },
   "the-unmade-hour": {
     light: { env: 0.7, hemi: { sky: 0xb8b4d8, ground: 0x3a3648, intensity: 1.0 }, key: { color: 0xf0e8ff, intensity: 1.0, from: [-150, 400, 200] } },
     background: 0x14121e,
     fogDensity: 0.0004,
     lookAtY: 30,
+    horizon: { url: "/horizons/unmade.webp", line: 0.311, gain: 0.8 },
   },
   "the-siege": {
     light: { env: 0.8, hemi: { sky: 0xd8d4e8, ground: 0x4a4638, intensity: 1.0 }, key: { color: 0xfff0d0, intensity: 1.1, from: [-200, 420, 260] } },
     background: 0x1a1620,
     fogDensity: 0.0004,
     lookAtY: 24,
+    horizon: { url: "/horizons/siege.webp", line: 0.252, gain: 0.8 },
   },
   "the-yard": {
     // Nothing in the yard is lit: a cold, one-sided night light and a little reflected sky on the steel.
