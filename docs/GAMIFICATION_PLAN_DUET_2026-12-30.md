@@ -7,7 +7,7 @@ Dec 30, 2026
 > **Build order to use:**
 > 1. Pay looking back near capture (trace with a line 12, review 10, link 4, memory 15) and move the two-minute visit’s daily cards to the server as quests.
 > 2. Traces of her, the Sunday recap, the evening mood tap, and time capsules as a kind of trace.
-> 3. Visitors who wait and bring quests, and the faction ground ledger.
+> 3. Visitors who wait and bring quests, the faction ground ledger, and the Hold screen with its shop (`docs/specs/the-hold-shop-2026-12-30.md`).
 > 4. Write the 13 unbuilt side roads.
 > 5. The First Morning opening (it needs art; ask before any Kling generation).
 > 6. Her Wisp’s three states, the regions, the Static and the Knots.
@@ -16,6 +16,7 @@ Dec 30, 2026
 > **Notices:** push on `main` already has quiet hours and a limit of one push a day in total (`packages/server/src/push/`), so the Wisp’s “she’s home” notice shares that one slot with reminders.
 >
 > **Gardener’s name:** Maren’s heir is called the Sower in this plan, because “the Tender” is already Junia’s captain title and the fleet’s Tender Squadron. The code and lore files still say the Keeper.
+> The owner decided later on Dec 30 that the lines characters speak change to the Sower too, as its own change after step 1. File names, ids and the locked lore drafts stay as they are.
 
 
 Soumaya already has most of a game; what it lacks is one loop where a memory you write turns into something in the world that waits for you and asks you to act. Read from the `main` branch (merge `ec630a6`, Dec 30 2026), read-only.
