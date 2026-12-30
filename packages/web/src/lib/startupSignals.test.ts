@@ -25,3 +25,18 @@ describe("startup signals (startup speed 2026-12-30)", () => {
     off();
   });
 });
+
+describe("HUD reveal (opening sequence 2026-12-30)", () => {
+  afterEach(() => resetStartupSignals());
+  it("latches, so the shell learns it even when it subscribes late", async () => {
+    const { markHudReveal, onHudReveal } = await import("./startupSignals.js");
+    const early = vi.fn();
+    onHudReveal(early);
+    markHudReveal();
+    markHudReveal();
+    expect(early).toHaveBeenCalledTimes(1);
+    const late = vi.fn();
+    onHudReveal(late);
+    expect(late).toHaveBeenCalledTimes(1);
+  });
+});

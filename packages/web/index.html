@@ -15,24 +15,46 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Soumaya" />
     <style>
-      #boot-fallback {
-        position: fixed; inset: 0; z-index: 9998; display: flex; flex-direction: column;
-        align-items: center; justify-content: center; gap: 16px; background: #080514;
-        color: #8ea0c4; font-family: system-ui, sans-serif;
+      /* Same picture and layout as the app's loading screen (src/components/LoaderScreen.tsx), so React taking over
+         shows no jump. */
+      #boot-fallback { position: fixed; inset: 0; z-index: 9998; background: #03050f; overflow: hidden;
+        display: flex; flex-direction: column; justify-content: flex-end; align-items: center; font-family: system-ui, sans-serif; }
+      #boot-fallback .bf-frame { position: absolute; inset: 0; }
+      #boot-fallback .bf-frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+      #boot-fallback .bf-fill { display: none; }
+      @media (min-aspect-ratio: 3/4) {
+        #boot-fallback .bf-fill { display: block; position: absolute; inset: -8%; width: 116%; height: 116%; object-fit: cover;
+          filter: blur(48px) brightness(.45) saturate(1.2); }
+        #boot-fallback .bf-frame { position: absolute; inset: 0 auto; left: 50%; transform: translateX(-50%); height: 100%;
+          aspect-ratio: 9 / 16; max-width: 100%;
+          -webkit-mask-image: linear-gradient(to right, transparent, #000 16%, #000 84%, transparent);
+          mask-image: linear-gradient(to right, transparent, #000 16%, #000 84%, transparent); }
       }
-      #boot-fallback .orb {
-        width: 54px; height: 54px; border-radius: 50%;
-        background: radial-gradient(circle at 35% 35%, #ffd98a, #ff9d3c 55%, #6a3bff);
-        box-shadow: 0 0 40px #ff9d3c88; animation: bootpulse 1.8s ease-in-out infinite;
-      }
-      @keyframes bootpulse { 0%,100% { transform: scale(.9); opacity: .8 } 50% { transform: scale(1.05); opacity: 1 } }
-      #boot-fallback p { font-size: 13px; letter-spacing: .06em; margin: 0 }
+      #boot-fallback p { position: relative; margin: 0; width: 100%; text-align: center; color: #e9d7a8; font-size: 13px;
+        letter-spacing: .14em; text-transform: uppercase; text-shadow: 0 1px 8px rgba(0,0,0,.8);
+        padding: 60px 20px max(36px, env(safe-area-inset-bottom)); box-sizing: border-box;
+        background: linear-gradient(to top, rgba(3,5,15,.85), rgba(3,5,15,0)); }
     </style>
   </head>
   <body>
     <!-- Immediate, dependency-free loader so the first paint is never blank. React
          removes this the moment it boots (window.__brainBooted). -->
-    <div id="boot-fallback"><div class="orb"></div><p>Aligning the stars…</p></div>
+    <div id="boot-fallback"><img class="bf-fill" alt="" /><div class="bf-frame"><img alt="" /></div><p>Aligning the stars…</p></div>
+    <script>
+      /* The loading art's take for this load: random, never the one shown last time (same rule as
+         src/lib/loaderPace.ts pickClip; LoaderScreen reads window.__loaderPick so React shows the same take). */
+      (function () {
+        var clips = ["a", "b"], last = null, pick;
+        try { last = localStorage.getItem("brain.loaderLast"); } catch (e) {}
+        last = last === null ? -1 : Number(last);
+        if (last >= 0 && last < clips.length) { pick = Math.floor(Math.random() * (clips.length - 1)); if (pick >= last) pick++; }
+        else pick = Math.floor(Math.random() * clips.length);
+        window.__loaderPick = pick;
+        try { localStorage.setItem("brain.loaderLast", String(pick)); } catch (e) {}
+        var imgs = document.querySelectorAll("#boot-fallback img");
+        for (var i = 0; i < imgs.length; i++) imgs[i].src = "/loader/core-" + clips[pick] + ".webp";
+      })();
+    </script>
     <div id="root"></div>
     <script>
       /*

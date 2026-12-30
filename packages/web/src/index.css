@@ -2437,8 +2437,9 @@ body,
   background: var(--bg);
   color: var(--muted);
   /* Load gate (2026-10-30): the overlay fades out once the galaxy behind it
-     has actually rendered, instead of cutting away at data-load. */
-  transition: opacity 0.35s ease;
+     has actually rendered, instead of cutting away at data-load. Opening sequence (2026-12-30): a 1.1 s fade, so the
+     fly-in is already moving underneath it (the loader unmounts at 1.2 s, App.tsx). */
+  transition: opacity 1.1s ease;
 }
 .loading.loading-lifted {
   opacity: 0;
@@ -8749,3 +8750,123 @@ body.in-transit .perf-suggest { display: none; }
 .scout-chart.zoomed { touch-action: none; }
 .scout-zoom { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 6px; }
 .scout-screen .scout-zoom button { min-width: 40px; padding: 6px 12px; background: rgba(28, 36, 72, 0.9); }
+
+/* Opening sequence (docs/specs/opening-sequence-2026-12-30.md): while the galaxy arrives and flies in, everything but
+   the galaxy and the loader waits, then fades in over the fly-in's last 600 ms. Hidden, not unmounted: nothing resets. */
+.app.intro-hold > *:not(.galaxy-stage):not(.loading) {
+  opacity: 0;
+  pointer-events: none;
+}
+/* An animation for 0.7 s only (App.tsx), so the children's own transitions are never overridden. */
+.app.intro-reveal > *:not(.galaxy-stage):not(.loading) {
+  animation: intro-hud-in 0.6s ease both;
+}
+@keyframes intro-hud-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loading,
+  .loading.loader-art.loading-lifted { transition: opacity 0.4s ease; }
+}
+
+/* The loading screen art (components/LoaderScreen.tsx; docs/specs/opening-sequence-2026-12-30.md §3). index.html's
+   first paint uses the same layout (#boot-fallback), so the hand-over shows no jump. */
+/* The art's fade waits 0.6 s so the push into the core is seen, then dissolves into the galaxy over the last 1 s
+   (the clip finishes FINISH_S = 1.6 s after ready, lib/loaderPace.ts; App unmounts it at 1.7 s). */
+.loading.loader-art.loading-lifted {
+  transition: opacity 1s ease 0.6s;
+}
+.loading.loader-art {
+  background: #03050f;
+  justify-content: flex-end;
+  gap: 0;
+}
+.loader-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+/* Phone / portrait: the art fills the screen. */
+.loader-frame {
+  position: absolute;
+  inset: 0;
+}
+.loader-media {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: opacity 0.25s ease;
+}
+.loader-media.loader-hidden {
+  opacity: 0;
+}
+.loader-fill {
+  display: none;
+}
+/* Wider than 3:4 (tablets, laptops): the art stands whole at full height, sides feathered into a blurred copy, so the
+   ring is never cropped and there are no hard bars. */
+@media (min-aspect-ratio: 3/4) {
+  .loader-fill {
+    display: block;
+    position: absolute;
+    inset: -8%;
+    width: 116%;
+    height: 116%;
+    object-fit: cover;
+    filter: blur(48px) brightness(0.45) saturate(1.2);
+  }
+  .loader-frame {
+    position: relative;
+    inset: auto;
+    height: 100%;
+    aspect-ratio: 9 / 16;
+    max-width: 100%;
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 16%, #000 84%, transparent);
+    mask-image: linear-gradient(to right, transparent, #000 16%, #000 84%, transparent);
+  }
+}
+.loader-caption {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 60px 20px max(36px, env(safe-area-inset-bottom));
+  background: linear-gradient(to top, rgba(3, 5, 15, 0.85), rgba(3, 5, 15, 0));
+}
+.loader-caption .lite-escape {
+  min-height: 44px;
+  margin-top: 0;
+}
+.loader-caption p {
+  margin: 0;
+  color: #e9d7a8;
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8);
+}
+
+/* The loading art breathes while it is not moving by itself (video not ready yet, or holding through a long stall),
+   so the screen never looks frozen (opening-sequence spec §3). The ease back when it stops is the transition. */
+.loader-stage .loader-frame {
+  transition: transform 1.2s ease, filter 1.2s ease;
+}
+.loader-stage.loader-waiting .loader-frame {
+  animation: loader-breathe 5s ease-in-out infinite;
+}
+@keyframes loader-breathe {
+  0%, 100% { transform: scale(1); filter: brightness(1); }
+  50% { transform: scale(1.035); filter: brightness(1.18); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loader-stage.loader-waiting .loader-frame { animation: none; }
+}

@@ -932,6 +932,17 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
   errors), needs a look on the owner's phone** (graph/eternityHalo.ts, public/eternity/regard.webp): the thin gold arc is gone;
   the white of his world opens at the edge of the sky as a soft rift (a Kling painting, picked by eye), mist drifting by shader,
   brighter on a day he acted, still under reduced motion, one draw call. Look at: size and brightness in the home sky and worlds.
+- **Opening sequence (2026-12-30; spec `docs/specs/opening-sequence-2026-12-30.md`, owner-approved) — MEASURED in a real
+  headless browser (412×915, 1440×900, 360×640), needs the owner's phone AND laptop** (components/LoaderScreen.tsx,
+  lib/loaderPace.ts, lib/loadProgress.ts, graph/introFlight.ts, lib/musicAutostart.ts, index.html, App.tsx, Graph3D.tsx):
+  no more HUD over a black galaxy — the loading screen stays until frames are steady (or 9 s), the HUD and toasts wait
+  for the fly-in to land. The loading screen is one of two Kling takes, picked at random and never the same twice in a
+  row; it never loops: its speed follows real loading progress, and its push into the core ends as the galaxy arrives.
+  The fly-in starts close on the sun (where the video's core was) and pulls back to the whole galaxy, frame-stepped so a
+  stall never jumps it. Music starts with the app (or on the first tap, which phones require). Look at: the speed of
+  the video on a real network, whether the video's dark core → the galaxy's bright sun reads as one shot, and the
+  laptop's feathered sides. Known, not fixed: the resting whole-galaxy view frames the farthest body, so the galaxy ends
+  small on a phone (next: the rendering-by-distance audit).
 - **Her scouting (2026-12-28, scout travel slice 1):** new Settings section (trips + stop button) and a "while you were
   away" notice. Checked headless at 1280×800 and 412×915; needs a look on the owner's phone.
   Scale (same day): the World map shows her latest trip as a tiny diamond and dashed line at the point she reached, and

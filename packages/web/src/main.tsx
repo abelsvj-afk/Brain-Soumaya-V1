@@ -3,6 +3,8 @@ import App from "./App.js";
 import { ErrorBoundary } from "./components/ErrorBoundary.js";
 import { maybeReloadForChunkError } from "./lib/chunkReload.js";
 import "./index.css";
+import { autostartMusic } from "./lib/musicAutostart.js";
+import { LOAD_STAGE, reportLoadProgress } from "./lib/loadProgress.js";
 
 // Stale-shell recovery (deploy renamed the hashed chunks; this shell is old):
 // Vite's preload helper dispatches `vite:preloadError` when a lazy chunk fails
@@ -90,3 +92,12 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
   });
 }
 
+
+// Opening sequence: the music starts with the loading screen (or on the first tap, where the browser requires one)
+// and carries on into the app; the music button turns it off, and "off" is remembered.
+reportLoadProgress(LOAD_STAGE.boot);
+try {
+  autostartMusic();
+} catch {
+  /* sound is never allowed to break boot */
+}

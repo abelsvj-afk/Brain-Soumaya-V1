@@ -116,11 +116,14 @@ export function makeSun(): THREE.Object3D {
       fallback.visible = false;
       group.add(model);
       applyRadius();
+      // The opening sequence starts on the sun, so the loading screen waits for this (Graph3D's readiness check).
+      group.userData.modelSettled = true;
     },
     undefined,
     (err) => {
       console.warn("[sun] model failed to load; using glowing fallback", err);
       noteModelFallback("The Sun model");
+      group.userData.modelSettled = true;
     },
   );
 
