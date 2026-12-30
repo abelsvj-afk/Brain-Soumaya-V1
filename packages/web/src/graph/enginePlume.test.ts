@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
-import { PLUME_POOL, PLUME_STEP, TRAIL_TINTS, createEngineFlame, createEnginePlume, plumePuffs, trailTint } from "./enginePlume.js";
+import { PLUME_LIFE_S, PLUME_MAX_LEN, PLUME_POOL, PLUME_STEP, TRAIL_TINTS, createEngineFlame, createEnginePlume, plumeLife, plumePuffs, puffOpacity, trailTint } from "./enginePlume.js";
 
 describe("plumePuffs", () => {
   it("drops nothing on the first sighting and for a parked exhaust", () => {
@@ -63,5 +63,45 @@ describe("EngineFlame", () => {
     expect(tip().position.z).toBeGreaterThan(idleZ);
     expect((tip().material as THREE.SpriteMaterial).opacity).toBeGreaterThan(idleOp);
     flame.dispose();
+  });
+});
+
+describe("trail length and brightness are capped (render audit R6)", () => {
+  it("a fast ship's trail stops at PLUME_MAX_LEN; a slow one keeps its full life", () => {
+    expect(plumeLife(20)).toBe(PLUME_LIFE_S);
+    for (const v of [300, 900, 1500]) expect(plumeLife(v) * v).toBeLessThanOrEqual(PLUME_MAX_LEN + 1e-6);
+    expect(plumeLife(0)).toBe(PLUME_LIFE_S);
+  });
+
+  it("overlapping puffs sum to about the same glow whatever their size (no white beam)", () => {
+    // Box sum (opacity × how many overlap) is the same for every size the puffs grow through; the soft glow texture
+    // makes the real peak about half of it (the measured test below).
+    const sums = [12, 14, 20, 28].map((size) => puffOpacity(1, size) * (size / PLUME_STEP));
+    for (const v of sums) expect(v).toBeCloseTo(sums[0]!, 6);
+    expect(puffOpacity(0, 10)).toBe(0);
+  });
+
+  it("measured: at burn speed the live trail is short and its summed glow stays well under white", () => {
+    const pl = createEnginePlume("blue");
+    const pos = new THREE.Vector3();
+    for (let f = 0; f < 120; f++) {
+      pos.x += 1200 / 60;
+      pl.update(1000 / 60, pos.clone());
+    }
+    const live = pl.group.children.filter((c) => c.visible) as THREE.Sprite[];
+    const tail = Math.min(...live.map((s) => s.position.x));
+    expect(pos.x - tail).toBeLessThanOrEqual(PLUME_MAX_LEN);
+    let peak = 0;
+    for (let x = tail; x <= pos.x; x += 0.5) {
+      let sum = 0;
+      for (const s of live) {
+        const h = s.scale.x / 2;
+        const d = Math.abs(s.position.x - x);
+        if (d < h) sum += (s.material as THREE.SpriteMaterial).opacity * (1 - d / h);
+      }
+      peak = Math.max(peak, sum);
+    }
+    expect(peak).toBeLessThan(0.7);
+    pl.dispose();
   });
 });

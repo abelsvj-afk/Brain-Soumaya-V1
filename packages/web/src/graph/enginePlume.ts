@@ -51,6 +51,29 @@ export function plumePuffs(last: V3 | null, exhaust: V3, step = PLUME_STEP, max 
   return { points, last: cur };
 }
 
+/**
+ * The trail's length and brightness are capped (render audit R6, docs/specs/rendering-by-distance-2026-12-30.md): puffs are
+ * dropped every PLUME_STEP and each lived PLUME_LIFE_S whatever the speed, so at burn speed the trail ran hundreds of units and its
+ * 2–4 overlapping additive puffs summed past white — a solid beam across the Siege's and the Unmade Hour's bright floors.
+ *  - LENGTH: a puff lives only as long as it takes the ship to fly PLUME_MAX_LEN (× scale) at its current speed.
+ *  - BRIGHTNESS: each puff's opacity is divided by how many puffs overlap at its size, so the summed glow stays about half (measured: 0.85 → ~0.55 at burn speed; length 128 → ≤ 70).
+ */
+export const PLUME_MAX_LEN = 70;
+export const PLUME_MIN_LIFE_S = 0.04;
+export const PLUME_COVER = 0.75;
+
+/** How long a puff dropped now should live, from the exhaust's speed (units/s). */
+export function plumeLife(speed: number, scale = 1): number {
+  if (!(speed > 0)) return PLUME_LIFE_S;
+  return Math.min(PLUME_LIFE_S, Math.max(PLUME_MIN_LIFE_S, (PLUME_MAX_LEN * scale) / speed));
+}
+
+/** One puff's opacity at life fraction `k` (1 new, 0 gone) and on-screen size `size`, so overlapping puffs sum to ~PLUME_COVER. */
+export function puffOpacity(k: number, size: number, step = PLUME_STEP): number {
+  const overlap = Math.max(1, size / step);
+  return Math.min(0.7, (PLUME_COVER / overlap) * 1.6) * Math.max(0, Math.min(1, k));
+}
+
 export interface EnginePlume {
   /** Add to the SCENE (not the ship): the puffs live in world space. */
   group: THREE.Group;
@@ -74,19 +97,24 @@ export function createEnginePlume(trail = "blue", opts: { scale?: number } = {})
     s.visible = false;
     s.raycast = () => {};
     group.add(s);
-    return { sprite: s, life: 0 };
+    return { sprite: s, life: 0, maxLife: PLUME_LIFE_S };
   });
   let last: V3 | null = null;
+  const step = PLUME_STEP * scale;
   return {
     group,
     update(dtMs, exhaust) {
       const dt = Math.max(0, dtMs) / 1000;
       if (exhaust) {
-        const r = plumePuffs(last, [exhaust.x, exhaust.y, exhaust.z]);
+        const prev = last;
+        const r = plumePuffs(last, [exhaust.x, exhaust.y, exhaust.z], step);
         last = r.last;
+        const moved = prev ? Math.hypot(exhaust.x - prev[0], exhaust.y - prev[1], exhaust.z - prev[2]) : 0;
+        const life = dt > 0 ? plumeLife(moved / dt, scale) : PLUME_LIFE_S;
         for (const p of r.points) {
           const free = puffs.find((q) => q.life <= 0) ?? puffs.reduce((a, b) => (a.life < b.life ? a : b));
-          free.life = PLUME_LIFE_S;
+          free.life = life;
+          free.maxLife = life;
           free.sprite.position.set(p[0], p[1], p[2]);
           free.sprite.visible = true;
         }
@@ -99,9 +127,9 @@ export function createEnginePlume(trail = "blue", opts: { scale?: number } = {})
           continue;
         }
         p.life -= dt;
-        const k = Math.max(0, p.life / PLUME_LIFE_S);
-        (p.sprite.material as THREE.SpriteMaterial).opacity = 0.7 * k;
+        const k = Math.max(0, p.life / p.maxLife);
         const sc = (7 + (1 - k) * 7) * scale;
+        (p.sprite.material as THREE.SpriteMaterial).opacity = puffOpacity(k, sc, step);
         p.sprite.scale.set(sc, sc, 1);
         if (p.life <= 0) p.sprite.visible = false;
       }
