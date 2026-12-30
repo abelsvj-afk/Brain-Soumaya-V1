@@ -1660,8 +1660,10 @@ export default function App() {
   // Phase M: first-launch framing, once per space ever (not per app open, like Observatory
   // below) — checked immediately so it appears BEFORE the Observatory/Legend reveals rather
   // than stacking with them. A returning space (key already set) never sees this again.
+  // Opening sequence (owner, 2026-12-30: "the welcome card popped up before the loading screen was even done"): it
+  // waits for the HUD, which shows once the fly-in has landed (at once for lite mode, an error or an empty brain).
   useEffect(() => {
-    if (!space || !loaded) return;
+    if (!space || !loaded || !hudShown) return;
     const key = `brain.introSeen.${space.id}`;
     try {
       if (localStorage.getItem(key)) return;
@@ -1669,7 +1671,7 @@ export default function App() {
     } catch {
       /* private mode — skip the one-time framing rather than error */
     }
-  }, [space?.id, loaded]);
+  }, [space?.id, loaded, hudShown]);
 
   const dismissIntro = () => {
     setShowIntro(false);
