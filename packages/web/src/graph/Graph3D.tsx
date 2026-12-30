@@ -14,7 +14,9 @@ import * as THREE from "three";
 // (Post-MVP D4 split); behaviour unchanged.
 import { CALM_MAX_DIST, FAINT_MAX_PX, FAINT_OPACITY, FAINT_WIDTH, FULL_MAX_PX, attentionRadius, segmentDistance, widthForPixels, calmTiers, screenShape, topLinesPerBody, packetLinks, type CalmLink, type LineTier } from "./calmLines.js";
 import { useLinesMode } from "../lib/linesMode.js";
-import { STARTUP_SETTLE_MS, isStartupSettled, markCinematicEnded, markStartupSettled, setQualityFloor } from "../lib/startupSignals.js";
+import { STARTUP_SETTLE_MS, isStartupSettled, markCinematicEnded, markHudReveal, markStartupSettled, setQualityFloor } from "../lib/startupSignals.js";
+import { LOAD_STAGE, reportLoadProgress } from "../lib/loadProgress.js";
+import { START_SWING, makeIntroFlight, stepIntroFlight, sunStartDistance, type IntroFlight } from "./introFlight.js";
 import { LINK_LOD_MIN, LINK_LOD_ZOOM, LINK_LOD_CUTOFF, linkEnd, linkKey, linkDrawWidth, isNodeLit, updateFigurine, disposeObject3D, isNodeCacheEntryValid, shouldApplyPixelRatio, highlightMaterialState, computeGlowFar, pickNearestIds, selectWorkNodes } from "./graph3dHelpers.js";
 import { CurvedLinkGeometryCache, type LinkPositions } from "./linkTube.js";
 import {
@@ -84,7 +86,7 @@ import { makeEngineAudio } from "./engineAudio.js";
 import { playSfxSpatial } from "./sfx.js";
 import { makeSpaceStation } from "./spaceStation.js";
 import { gltfLoader, ensureKtx2Support, setModelWarmUp } from "./gltf.js";
-import { makeSun, SUN_RADIUS_MAX } from "./sun.js";
+import { makeSun, SUN_RADIUS, SUN_RADIUS_MAX } from "./sun.js";
 import {
   clampCameraToSunFloor,
   labelOpacityNearSun,
@@ -997,7 +999,12 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
   // Startup speed (docs/specs/startup-speed-2026-12-30.md): the fly-in is posed on the first frame but only STARTS once
   // frames are steady (the first frames compile shaders and upload textures; a 3.2 s tween over a few long frames was
   // seen as a jump, so the cinematic was effectively never seen). The tick starts it.
-  const pendingIntroRef = useRef<{ pos: { x: number; y: number; z: number }; look: THREE.Vector3; ms: number; at: number; steady: number } | null>(null);
+  const pendingIntroRef = useRef<{ pos: { x: number; y: number; z: number }; start: { x: number; y: number; z: number }; sun: { x: number; y: number; z: number }; look: THREE.Vector3; ms: number } | null>(null);
+  // Opening sequence (docs/specs/opening-sequence-2026-12-30.md): the galaxy is "ready to be seen" after 10 steady frames
+  // (or 9 s after the first frame); only then does the loader lift, and the fly-in starts under its fade.
+  const flightRef = useRef<IntroFlight | null>(null);
+  const readySteadyRef = useRef(0);
+  const readyFiredRef = useRef(false);
   const cinematicDoneRef = useRef(false);
   const firstFrameAtRef = useRef<number | null>(null);
   // Link keys we've already seen, so only NEW connections get drawn by Soumaya.
@@ -2044,21 +2051,55 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
       const dt = Math.min(0.05, rawGap);
       last = now;
 
-      // Startup speed: start the posed fly-in once 5 frames in a row came in under 45 ms (a 30 fps cap still counts as
-      // steady), or after 4 s at most. Reduced motion: no fly, the camera lands on the view at once.
-      const intro = pendingIntroRef.current;
-      if (intro) {
-        intro.steady = rawGap < 0.045 ? intro.steady + 1 : 0;
-        if (intro.steady >= 5 || nowMs - intro.at > 4000) {
+      // Opening sequence: the loader stays up until the galaxy is ready to be SEEN — 10 frames in a row under 45 ms after
+      // the first one drew (models compiling, textures uploading and the first bake all show up as slow frames), or 9 s
+      // at most so a slow phone still gets in. Then the loader lifts and the fly-in starts underneath its fade, so there
+      // is never a frame with neither on screen. Before, the loader lifted on the first tick and the camera then waited,
+      // 3x too far out, in front of everyone.
+      const ffReady = firstFrameAtRef.current;
+      if (ffReady !== null && !readyFiredRef.current) {
+        readySteadyRef.current = rawGap < 0.045 ? readySteadyRef.current + 1 : 0;
+        // The loading screen paces its video by this: first frame → ready, by steady frames or by time, whichever is further.
+        const toReady = Math.max(readySteadyRef.current / 10, (nowMs - ffReady) / 9000);
+        reportLoadProgress(LOAD_STAGE.firstFrame + (LOAD_STAGE.ready - LOAD_STAGE.firstFrame) * 0.9 * Math.min(1, toReady));
+        // The shot opens close on the sun, so its real model must be in (or have failed, leaving the glow) — a flat
+        // placeholder disc read as a glitch. The 9 s cap still wins on a slow network.
+        const sunObj = sunRef.current;
+        const sunSettled = !sunObj || sunObj.userData?.modelSettled === true;
+        if ((readySteadyRef.current >= 10 && sunSettled) || nowMs - ffReady > 9000) {
+          readyFiredRef.current = true;
+          const intro = pendingIntroRef.current;
           pendingIntroRef.current = null;
-          const ms = calmMotionRef.current ? 0 : intro.ms;
-          fgRef.current?.cameraPosition(intro.pos, intro.look, ms);
-          scheduleTimeout(() => {
-            const c = fgRef.current?.controls?.();
-            if (c) c.enabled = true;
-            cinematicDoneRef.current = true;
-            markCinematicEnded();
-          }, ms + 80);
+          if (intro) {
+            flightRef.current = makeIntroFlight(intro.sun, intro.look, intro.start, intro.pos, calmMotionRef.current ? 0 : intro.ms, nowMs);
+          } else {
+            markHudReveal();
+          }
+          try {
+            onFirstFrameRef.current?.();
+          } catch {
+            /* non-fatal: the shell's own timeout still lifts the loader */
+          }
+        }
+      }
+      // The fly-in advances by frame time (clamped), not the wall clock, so a stall slows it instead of skipping it.
+      const flight = flightRef.current;
+      if (flight) {
+        const step = stepIntroFlight(flight, rawGap, nowMs);
+        const cam = fgRef.current?.camera() as THREE.PerspectiveCamera | undefined;
+        const ctl = fgRef.current?.controls?.() as { target?: THREE.Vector3; enabled?: boolean } | undefined;
+        const c = step.look;
+        if (cam) {
+          cam.position.set(step.pos.x, step.pos.y, step.pos.z);
+          cam.lookAt(c.x, c.y, c.z);
+        }
+        ctl?.target?.set(c.x, c.y, c.z);
+        if (step.revealHud) markHudReveal();
+        if (step.landed) {
+          flightRef.current = null;
+          if (ctl) ctl.enabled = true;
+          cinematicDoneRef.current = true;
+          markCinematicEnded();
         }
       }
       // Startup settled: the cinematic has ended and the deferred startup work has had its time (or 30 s at most, so a
@@ -2225,7 +2266,7 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
       // instead of the intro being lost forever.
       if (!cinematicStartedRef.current) {
         const ns = dataRef.current.nodes as any[];
-        if (ns.length > 0 && frameGalaxy(3200, undefined, true)) {
+        if (ns.length > 0 && frameGalaxy(4200, undefined, true)) {
           cinematicStartedRef.current = true;
           initialFramedRef.current = true;
         }
@@ -2237,11 +2278,9 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
       if (!firstFrameDoneRef.current && (dataRef.current.nodes as any[]).length > 0) {
         firstFrameDoneRef.current = true;
         firstFrameAtRef.current = performance.now();
-        try {
-          onFirstFrameRef.current?.();
-        } catch {
-          /* non-fatal: boot logging must never break the frame loop */
-        }
+        reportLoadProgress(LOAD_STAGE.firstFrame);
+        // onFirstFrame (which lifts the loader) now fires once the galaxy is ready to be seen — see the opening
+        // sequence block at the top of the tick — not on this first tick.
       }
 
       // Focus dim: when the camera is locked onto a body, fade the sun's glare +
@@ -2544,7 +2583,9 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
           });
           const visible = visibleLabelIdsRef.current;
           visible.clear();
-          for (let i = 0; i < Math.min(MAX_VISIBLE_LABELS, candidates.length); i++) visible.add(candidates[i]!.id);
+          // No names during the opening fly-in: close on the sun they crowd the shot; they fade in as it lands.
+          const labelCap = flightRef.current || pendingIntroRef.current ? 0 : MAX_VISIBLE_LABELS;
+          for (let i = 0; i < Math.min(labelCap, candidates.length); i++) visible.add(candidates[i]!.id);
           // Nearest-N full-fidelity cap, same sticky ranking as the label cap (see
           // pickNearestIds in graph3dHelpers.ts for why stickiness matters here).
           visibleFidelityIdsRef.current = pickNearestIds(
@@ -2718,7 +2759,8 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
             // (the whiteout shots). camSunFade is a smoothstep of camera distance
             // to the origin, so it cannot blink, and outside its band it is
             // exactly 1 — far-view titles are untouched. See sunProximity.ts.
-            child.visible = isDiagForceHidden(child) ? false : isTitleFarView && camSunFade > 0.02;
+            // No titles during the opening fly-in either (it starts close on the sun, where they crowd the shot).
+            child.visible = isDiagForceHidden(child) || flightRef.current || pendingIntroRef.current ? false : isTitleFarView && camSunFade > 0.02;
             if (child.visible) {
               const mat = child.material as THREE.SpriteMaterial;
               mat.opacity = 0.92 * camSunFade;
@@ -3701,26 +3743,23 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
     const camPos = center.clone().addScaledVector(dirv, dist);
 
     if (isIntro) {
-      // Cinematic start: position camera far away, at a steep angle, rotated around the sun
-      const startAz = az + Math.PI * 0.42; // offset yaw by ~75 degrees
-      const startEl = Math.PI * 0.38;       // steeper elevation to look down
-      const startDir = new THREE.Vector3(
-        Math.cos(startEl) * Math.sin(startAz),
-        Math.sin(startEl),
-        Math.cos(startEl) * Math.cos(startAz)
-      );
-      const startPos = center.clone().addScaledVector(startDir, dist * 3.0);
-      // Snap FAR away instantly (duration 0)…
-      fg.cameraPosition({ x: startPos.x, y: startPos.y, z: startPos.z }, center, 0);
+      // Cinematic start (opening sequence): close on the sun — at the screen's centre, filling about a third of its
+      // width, where the loading video's core was — swung a little round from the resting view; the tick pulls back
+      // from here along an arc to the whole galaxy (introFlight.ts). The sun sits at the world origin (sun.ts).
+      const sunPos = new THREE.Vector3(0, 0, 0);
+      const startAz = az + START_SWING;
+      const startDir = new THREE.Vector3(Math.cos(el) * Math.sin(startAz), Math.sin(el), Math.cos(el) * Math.cos(startAz));
+      const startR = sunStartDistance((SUN_RADIUS + SUN_RADIUS_MAX) / 2, cam.fov ?? 60, rawAspect);
+      const startPos = sunPos.clone().addScaledVector(startDir, startR);
+      // Snap to the start pose instantly, under the loader (1.8x out: the galaxy still fills part of the screen)…
+      fg.cameraPosition({ x: startPos.x, y: startPos.y, z: startPos.z }, sunPos, 0);
 
       // Lock user controls during the cinematic fly-in to keep it smooth (released when it ends, in the tick).
       const controls = fg.controls?.();
       if (controls) controls.enabled = false;
 
-      // …then fly IN once frames are steady (the tick starts it: 5 steady frames, or 4 s at most). Calling both
-      // cameraPositions in the same tick makes react-force-graph tween from the camera's OLD spot (no swoop); waiting
-      // also lets the far start-pose land first, so you actually see the long cinematic descent into the galaxy.
-      pendingIntroRef.current = { pos: { x: camPos.x, y: camPos.y, z: camPos.z }, look: center.clone(), ms, at: performance.now(), steady: 0 };
+      // …then the tick flies the arc in (introFlight.ts) once the galaxy is ready to be seen, as the loader lifts.
+      pendingIntroRef.current = { pos: { x: camPos.x, y: camPos.y, z: camPos.z }, start: { x: startPos.x, y: startPos.y, z: startPos.z }, sun: { x: sunPos.x, y: sunPos.y, z: sunPos.z }, look: center.clone(), ms };
       return true;
     }
 

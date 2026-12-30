@@ -39,6 +39,8 @@ export interface MusicState {
 
 export interface AmbientAudio {
   toggle: () => boolean; // returns new playing state
+  /** Start if the browser allows it (no gesture needed when it does); resolves whether it is playing. */
+  start: (trackIndex?: number) => Promise<boolean>;
   /** Advance to the next track (wraps). Starts playback if paused. */
   next: () => void;
   /** Jump to a specific track by index (wraps). Starts playback if paused. */
@@ -55,6 +57,8 @@ export interface AmbientAudio {
 
 const TARGET_VOLUME = 0.5; // leaves headroom so UI sounds sit clearly on top
 const KEY_INDEX = "music.track"; // remember the last track across sessions
+/** "off" once the person turns the music off; the loading screen then never starts it (lib/musicAutostart.ts). */
+export const KEY_MUSIC_WANTED = "music.autoplay";
 
 // Adaptive bed state (IM-135) — pure parameter math lives in adaptiveAudio.ts.
 
@@ -170,8 +174,35 @@ export function makeAmbientAudio(): AmbientAudio {
       fadeTo(effectiveTarget(), 1500);
       playing = true;
     }
+    // toggle is only ever a person's tap: remember the choice, so "off" stays off on the next visit.
+    try {
+      localStorage.setItem(KEY_MUSIC_WANTED, playing ? "on" : "off");
+    } catch {
+      /* ignore */
+    }
     emitTrack(state());
     return playing;
+  };
+
+  /** Opening sequence: start playing if the browser allows it, and say whether it did. Unlike toggle (a tap, where
+   *  play is allowed), this may run with no gesture yet, so it only marks itself playing once play() resolves. */
+  const start = async (trackIndex?: number): Promise<boolean> => {
+    if (playing) return true;
+    if (trackIndex !== undefined && trackIndex >= 0 && trackIndex < TRACKS.length && trackIndex !== index) {
+      index = trackIndex;
+      if (el) el.src = track().src;
+    }
+    const a = ensure();
+    try {
+      await a.play();
+    } catch {
+      return false;
+    }
+    if (playing) return true;
+    playing = true;
+    fadeTo(effectiveTarget(), 2500);
+    emitTrack(state());
+    return true;
   };
 
   /** Load a track into the single element, crossfading out then in. */
@@ -235,6 +266,7 @@ export function makeAmbientAudio(): AmbientAudio {
 
   return {
     toggle,
+    start,
     next,
     playTrack,
     setAdaptive,
@@ -251,4 +283,15 @@ export function makeAmbientAudio(): AmbientAudio {
       return TRACKS.length;
     },
   };
+}
+
+let shared: AmbientAudio | null = null;
+/** The one music player: the loading screen starts it and the app keeps it, so the music never restarts on the way in. */
+export function sharedAmbientAudio(): AmbientAudio {
+  if (!shared) shared = makeAmbientAudio();
+  return shared;
+}
+/** Tests only. */
+export function resetSharedAmbientAudio(): void {
+  shared = null;
 }

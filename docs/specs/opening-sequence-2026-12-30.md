@@ -1,6 +1,8 @@
 # Opening sequence: loader → fly-in with no black gap, and a new loading screen
 
-Status: DRAFT (2026-12-30). Owner: "the loading screen should not be clearing if it is black afterwards … the cinematic
+Status: APPROVED by the owner (2026-12-30: "finish the next task"; PR #210 merged first). Kling: one 9:16 job of 2 videos cost 128 credits; the 16:9 pair is on hold (111 left).
+
+Owner: "the loading screen should not be clearing if it is black afterwards … the cinematic
 … skips … how do we get the opening of this app perfect … use Kling to develop a new loading screen … more high tech, the
 theme of the worlds and the lore."
 
@@ -64,13 +66,34 @@ Prompt (both ratios):
 > the camera glides forward through the centre of the ring into warm golden light. No people, no spaceships, no text,
 > no flashing.
 
-**How it ships (weight matters: it is the first thing downloaded):**
-- Re-encoded here with ffmpeg to H.264 MP4 + WebM, 720p, ≤ 1.2 MB each, poster ≤ 60 KB WebP. Served immutable,
-  cached by the service worker.
-- The poster shows instantly (inline in `index.html`'s loader, so it appears before the JS bundle). The video plays over
-  it once it can play through. The loop is the first 6 s; the last 2 s (the push into light) play once, as the hand-off.
-- Data Saver / 2G / reduced motion: poster only, never the video.
-- The text stays: one short line under it ("Aligning the stars…"), legible on the art (a soft dark scrim behind it).
+**What shipped (owner, 2026-12-30: "they both look real good … randomly whenever I load into the app … it can't never be
+the same"; "it'll do that at whatever speed it has to do … if it's a slow loading, it's going to be slow; if it's a fast
+loading, it's going to be fast"):**
+- Kling generated one 9:16 pair (128 credits). **Both takes ship** (`public/loader/core-a|b.{webm,mp4,webp}`), graded
+  to the app's dark, 720×1280, whole 8 s, about 1.5 MB each (above the 1.2 MB aim: a keyframe every half second, so
+  steering the speed never stutters). The 16:9 pair is on hold (111 credits left; a pair costs 128).
+- **Random, never the same twice in a row:** `index.html` picks the take before the bundle loads (the other one than
+  `localStorage["brain.loaderLast"]`), shows its first frame at once, and leaves the pick on `window` so React shows
+  the same take (`lib/loaderPace.ts` `pickClip` is the same rule, tested).
+- **Never loops; paced by real loading:** `lib/loadProgress.ts` reports how far loading really is (code running 5% →
+  brain open 15% → memories in 35% → first frame 55% → steady frames up to 100%). `lib/loaderPace.ts` steers the
+  video's playback rate every 200 ms so its position follows that progress, holding back the last 22% (the push into
+  the core). It never stops dead while catching up, crawls (≥ 0.0625×) when it is ahead, and holds 0.6 s short of the
+  end on a long stall. Once the galaxy is ready the rest plays out in 1.6 s while the screen dissolves (the fade waits
+  0.6 s, then 1 s). Measured: fast local load = the whole clip in about 11 s; memories held back 6 s = crawled at 0.12×
+  through the wait, then caught up and ended as the galaxy arrived.
+- **The galaxy picks up the video's last frame:** the fly-in now starts close on the sun, centred, filling about a third
+  of the screen's width (where the video's core is), and pulls back along an arc to the whole galaxy
+  (`graph/introFlight.ts`: the pivot moves from the sun to the galaxy's centre, the distance grows geometrically). No
+  names or sector titles during the fly-in; the loading screen waits for the sun's real model (or its failure).
+- **Fit:** phone portrait fills the screen (cover). Wider screens show the art whole at full height in the middle, sides
+  feathered into a blurred copy of itself (no hard bars, never cropping the ring). Checked at 412×915, 1440×900, 360×640.
+- Data Saver / 2G / reduced motion: the still only. The caption ("Mapping your galaxy…") sits on a dark scrim.
+
+### 3b. Music from the start
+Music the owner had not turned off starts with the app (`lib/musicAutostart.ts`): it tries at once and, when the
+browser refuses sound before a first touch (every phone browser does), starts on that first tap or key, inside the
+gesture. Turning music off is remembered (`music.autoplay`). Data Saver: no autostart.
 
 ## 4. Not in this spec (next, measured first)
 

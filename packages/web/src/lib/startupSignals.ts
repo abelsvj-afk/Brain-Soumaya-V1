@@ -13,10 +13,12 @@
  */
 const CINEMATIC_END = "galaxy:cinematic-end";
 const STARTUP_SETTLED = "galaxy:startup-settled";
+const HUD_REVEAL = "galaxy:hud-reveal";
 
 let cinematicEnded = false;
 let startupSettled = false;
 let qualityFloor = false;
+let hudRevealed = false;
 
 function on(name: string, done: () => boolean, cb: () => void): () => void {
   if (typeof window === "undefined") return () => {};
@@ -50,6 +52,17 @@ export function onStartupSettled(cb: () => void): () => void {
   return on(STARTUP_SETTLED, () => startupSettled, cb);
 }
 
+/** Opening sequence (docs/specs/opening-sequence-2026-12-30.md): the HUD fades in over the fly-in's last moments, not
+ *  over a galaxy that is still arriving. Fired by the galaxy; the app shell also reveals on its own cap. */
+export function markHudReveal(): void {
+  if (hudRevealed) return;
+  hudRevealed = true;
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(HUD_REVEAL));
+}
+export function onHudReveal(cb: () => void): () => void {
+  return on(HUD_REVEAL, () => hudRevealed, cb);
+}
+
 export function setQualityFloor(atFloor: boolean): void {
   qualityFloor = atFloor;
 }
@@ -65,4 +78,5 @@ export function resetStartupSignals(): void {
   cinematicEnded = false;
   startupSettled = false;
   qualityFloor = false;
+  hudRevealed = false;
 }
