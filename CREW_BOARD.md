@@ -153,6 +153,7 @@ backups stop restoring (proven live, twice).
 - **Claude — Book tap reach (2026-12-30):** PR #206 opened and MERGED into main at the owner's word (main 6ad0ea18). Railway deploys from main.
 - **Claude — Book painting preload (2026-12-30, owner: "preload the paintings"):** pushed `e131938` on `claude/cool-johnson-zde5se` (web only: found entries' paintings fetched when the Book opens; none on Data Saver). Gate green: typecheck, server 3,371 + web 3,156, build. Real-browser check: all three fetched before opening, picture ready 50 ms after tap. No PR yet (owner decides).
 - **Claude — Book painting preload (2026-12-30):** PR #207 opened and MERGED into main at the owner's word. Railway deploys from main.
+- **Claude — asset plan (2026-12-30, owner via the NPC autonomy chat):** PLAN ONLY, no credits spent. Spec `docs/specs/asset-plan-2026-12-30.md` pushed on `claude/cool-johnson-zde5se`. Kling balance 108 (not 111). Leaves the loader + rendering-by-distance audit to the NPC autonomy chat, the Book paintings + button art to Muse; galaxy body/sun/plume items wait for that audit. Waiting on the owner's pick.
 - **ChatGPT/Codex lane:** Dec 26 repair series landing via the relay
   chat only; the Dec 26 branch itself is never merged wholesale
   (galaxy crash).
