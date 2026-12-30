@@ -426,3 +426,5 @@ backups stop restoring (proven live, twice).
 - 2026-12-30 (Claude): PR #211 — Codex P2 (empty brain kept HUD hidden ~24 s) confirmed, fixed in 2821831a, thread resolved; gate green. Merging on the owner's "yes".
 
 - 2026-12-30 (Claude, opening lane): Kling — this lane spent 0 credits since the balance read 100 (its only job was the 128-credit loader pair, before that). An unexplained ~63 drop (84 expected, 21 read) is not this lane. Top-up landed: balance 351 at 15:55 UTC.
+
+- 2026-12-30 (Claude): PR #211 (opening sequence + empty-brain fix) MERGED into main as b0c8d3e5 on the owner's word; Railway deploys from main. Unsubscribed. Next: rendering-by-distance audit (docs/specs/rendering-by-distance-2026-12-30.md).
