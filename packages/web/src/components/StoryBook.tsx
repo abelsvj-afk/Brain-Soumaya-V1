@@ -10,7 +10,7 @@ import { useEffect } from "react";
 import VoiceConsole from "./VoiceConsole.js";
 import BookRoads from "./BookRoads.js";
 import BookLines from "./BookLines.js";
-import { countWords, markNewArtSeen, NEW_ART_ENTRIES, readNewArtSeen, STORY_ART } from "../lib/storyArt.js";
+import { countWords, markNewArtSeen, NEW_ART_ENTRIES, preloadStoryArt, readNewArtSeen, STORY_ART } from "../lib/storyArt.js";
 import { getNarrationStatus } from "../api/story.js";
 import { sentenceAt, splitCaptionSentences } from "../lib/captions.js";
 
@@ -86,6 +86,12 @@ export default function StoryBook({ onClose, openId = null }: { onClose: () => v
   );
   const foundById = useMemo(() => new Map(finds.map((f) => [f.entryId, f])), [finds]);
   const foundSet = useMemo(() => new Set(finds.map((f) => f.entryId)), [finds]);
+  // Warm the paintings of what is really found (not the owner's preview) so a card's picture shows at once.
+  useEffect(() => {
+    if (!book.finds.length) return;
+    const t = setTimeout(() => preloadStoryArt(book.finds.map((f) => f.entryId)), 300);
+    return () => clearTimeout(t);
+  }, [book.finds]);
   const latest = !preview && finds.length ? [...finds].sort((a, b) => b.foundAt.localeCompare(a.foundAt))[0]!.entryId : null;
   // The tremor: neighbours of the newest find give a faint shimmer — never an arrow.
   const tremor = useMemo(() => {
