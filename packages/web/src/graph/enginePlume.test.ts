@@ -69,7 +69,7 @@ describe("EngineFlame", () => {
 describe("trail length and brightness are capped (render audit R6)", () => {
   it("a fast ship's trail stops at PLUME_MAX_LEN; a slow one keeps its full life", () => {
     expect(plumeLife(20)).toBe(PLUME_LIFE_S);
-    for (const v of [300, 900, 1500]) expect(plumeLife(v) * v).toBeLessThanOrEqual(PLUME_MAX_LEN + 1e-6);
+    for (const v of [300, 900, 1500, 1750, 3000, 8000]) expect(plumeLife(v) * v).toBeLessThanOrEqual(PLUME_MAX_LEN + 1e-6);
     expect(plumeLife(0)).toBe(PLUME_LIFE_S);
   });
 

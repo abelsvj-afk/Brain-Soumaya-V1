@@ -59,7 +59,9 @@ export function plumePuffs(last: V3 | null, exhaust: V3, step = PLUME_STEP, max 
  *  - BRIGHTNESS: each puff's opacity is divided by how many puffs overlap at its size, so the summed glow stays about half (measured: 0.85 → ~0.55 at burn speed; length 128 → ≤ 70).
  */
 export const PLUME_MAX_LEN = 70;
-export const PLUME_MIN_LIFE_S = 0.04;
+// Only a guard against a zero/negative life: any larger floor lets a very fast ship (Scale's 6.5 s burns between planets
+// thousands of units apart reach ~1,750 u/s and more) stretch the trail past PLUME_MAX_LEN.
+export const PLUME_MIN_LIFE_S = 1e-4;
 export const PLUME_COVER = 0.75;
 
 /** How long a puff dropped now should live, from the exhaust's speed (units/s). */
