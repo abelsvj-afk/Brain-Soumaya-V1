@@ -203,6 +203,12 @@ backups stop restoring (proven live, twice).
 
 ## RULINGS
 
+- **2026-12-30 (OWNER, recorded by Claude) — BEFORE RELEASE, never forget: Soumaya needs a new ship.** `soumaya-ship.glb` is CC-BY-NC, so
+  nothing may be sold (DLC included) while it is in the app. Generate a new ship, animate it properly and fit her engine flames to it.
+  Later, when there are enough credits; ask the owner before spending any. Full note: `docs/BEFORE_RELEASE.md`, on the local branch
+  `claude/recall-pay-and-server-quests` until that is pushed.
+- **2026-12-30 (OWNER, recorded by Claude) — Static:** the weekly amount is fixed. Cooled memories only decide where it lands, never how
+  much, and after a few days away the first visit back has none near home.
 - **2026-12-28 ~6:30 AM (OWNER) — guest access, declared honestly:** there is no
   guest tier. Holding a space ID + passcode is owner-equivalent access; the
   caller-controlled `x-actor-kind: guest` header is not a boundary, and any
