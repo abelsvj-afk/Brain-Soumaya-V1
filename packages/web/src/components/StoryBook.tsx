@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { FIRST_DOOR, STORY, WORLD_NAMES, storyNeighbours, type StoryEntry } from "@brain/shared";
 import { Icon } from "./icons/Icon.js";
 import { useDialogA11y } from "../hooks/useDialogA11y.js";
@@ -17,6 +17,8 @@ import { sentenceAt, splitCaptionSentences } from "../lib/captions.js";
 const BY_ID = new Map(STORY.entries.map((e) => [e.id, e]));
 /** The entries the sky shows, in canon order (the order of its points). */
 const LIVE = STORY.entries.filter((e) => !e.retired);
+/** How far (screen pixels) a tap on the sky reaches to find a light: 44 px across, the app's tap-target floor. */
+const TAP_REACH_PX = 22;
 /** The Book's pages (docs/specs/book-redesign-2026-12-29.md): one shows at a time. Voices is the owner's only. */
 type BookTab = "sky" | "roads" | "lines" | "reading" | "voices";
 const worldWord = (w: string) => (w === "anywhere" ? "anywhere" : (WORLD_NAMES[w] ?? w));
@@ -129,6 +131,33 @@ export default function StoryBook({ onClose, openId = null }: { onClose: () => v
     setLaying(null);
     setSaid("");
     setSelected(id);
+  };
+  // One tap handler for the whole sky. Lights sit as close as ~27 sky units, so per-light hit circles
+  // can never be 44 px on a phone (they render at 12–30 px, smaller still while an entry shrinks the
+  // sky). Instead a tap anywhere picks the nearest light within TAP_REACH_PX on screen.
+  const onSkyTap = (ev: ReactMouseEvent<SVGSVGElement>) => {
+    // A tap on a light's own mark always opens that light.
+    const hit = (ev.target as Element).closest?.("[data-entry]")?.getAttribute("data-entry");
+    if (hit) {
+      void tap(hit);
+      return;
+    }
+    // A tap on the sky between lights reaches out to the nearest one.
+    const svg = ev.currentTarget;
+    const ctm = typeof svg.getScreenCTM === "function" ? svg.getScreenCTM() : null;
+    if (!ctm || !(ctm.a > 0) || typeof DOMPoint !== "function") return;
+    const pt = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(ctm.inverse());
+    const id = nearestLight(pt.x, pt.y, Math.max(14, TAP_REACH_PX / ctm.a));
+    if (id) void tap(id);
+  };
+  const nearestLight = (x: number, y: number, reach: number): string | null => {
+    let best: string | null = null;
+    let bestD = reach * reach;
+    for (const [id, p] of layout) {
+      const d = (p.x - x) ** 2 + (p.y - y) ** 2;
+      if (d <= bestD) { bestD = d; best = id; }
+    }
+    return best;
   };
   const [mode, setMode] = useState<NarrationMode>(() => getNarrationMode());
   // A reveal while the Book is already open: show that card and re-read the Book so the new light is there.
@@ -255,7 +284,7 @@ export default function StoryBook({ onClose, openId = null }: { onClose: () => v
             )}
             <div className="book-sky-area">
               <div className="book-sky-wrap">
-                <svg className="book-sky" viewBox={`0 0 ${BOOK_W} ${BOOK_H}`} role="group" aria-label="The sky of what is kept">
+                <svg className="book-sky" viewBox={`0 0 ${BOOK_W} ${BOOK_H}`} role="group" aria-label="The sky of what is kept" onClick={onSkyTap}>
                   <defs>
                     <radialGradient id="book-glow-grad">
                       <stop offset="0%" stopColor="#ffe9a8" stopOpacity="0.55" />
@@ -294,7 +323,7 @@ export default function StoryBook({ onClose, openId = null }: { onClose: () => v
                         tabIndex={0}
                         aria-label={label}
                         aria-pressed={selected === e.id}
-                        onClick={() => void tap(e.id)}
+                        data-entry={e.id}
                         onKeyDown={(ev) => {
                           if (ev.key === "Enter" || ev.key === " ") {
                             ev.preventDefault();

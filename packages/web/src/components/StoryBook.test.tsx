@@ -2,6 +2,8 @@ import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor, fireEvent, cleanup } from "@testing-library/react";
 import StoryBook from "./StoryBook.js";
 import * as api from "../api/story.js";
+import { STORY } from "@brain/shared";
+import { skyLayout } from "../lib/storyBook.js";
 
 const NOW = new Date().toISOString();
 const find = (entryId: string) => ({ entryId, foundAt: NOW, source: "regard", lastRecalledAt: null, recallCount: 0 });
@@ -53,6 +55,35 @@ describe("The Sixteenth's Book", () => {
     const card = container.querySelector(".book-card")!.textContent ?? "";
     expect(card).toMatch(/It is warm\. It is always warm/);
     expect(card).toMatch(/another, given to a man who walked toward a seam/);
+  });
+
+  it("a tap near a light picks it: the sky reaches 22 px on screen, however small it is drawn", async () => {
+    vi.spyOn(api, "getStoryBook").mockResolvedValue({ finds: [find("obj.doorkeepers-nail")], links: [], notes: [] });
+    const { container } = render(<StoryBook onClose={() => {}} />);
+    await waitFor(() => expect(container.querySelectorAll(".book-point.is-found").length).toBe(1));
+    // The sky drawn at 0.43 of its size (an open entry on a 360x640 phone): a 14-unit hit circle is ~12 px.
+    const k = 0.43;
+    const svg = container.querySelector("svg.book-sky") as SVGSVGElement;
+    svg.getScreenCTM = () => ({ a: k, d: k, e: 0, f: 0, inverse: () => ({ a: 1 / k, d: 1 / k, e: 0, f: 0 }) }) as unknown as DOMMatrix;
+    const prev = (globalThis as { DOMPoint?: unknown }).DOMPoint;
+    (globalThis as { DOMPoint?: unknown }).DOMPoint = class {
+      constructor(public x: number, public y: number) {}
+      matrixTransform(m: { a: number; d: number; e: number; f: number }) { return { x: this.x * m.a + m.e, y: this.y * m.d + m.f }; }
+    };
+    try {
+      const all = skyLayout(STORY.entries.filter((e) => !e.retired));
+      const p = all.find((q) => q.id === "obj.doorkeepers-nail")!;
+      const near = all.filter((q) => q.id !== p.id).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]!;
+      const d = Math.hypot(p.x - near.x, p.y - near.y);
+      // 8 px off on screen, away from its nearest neighbour: outside the drawn ~6 px hit circle, inside the 22 px reach.
+      fireEvent.click(svg, { clientX: (p.x + ((p.x - near.x) / d) * (8 / k)) * k, clientY: (p.y + ((p.y - near.y) / d) * (8 / k)) * k });
+      expect(container.querySelector(".book-card")?.textContent ?? "").toMatch(/It is warm/);
+      // Far from every light: nothing opens, the open entry stays.
+      fireEvent.click(svg, { clientX: 2, clientY: 2 });
+      expect(container.querySelector(".book-card")?.textContent ?? "").toMatch(/It is warm/);
+    } finally {
+      (globalThis as { DOMPoint?: unknown }).DOMPoint = prev;
+    }
   });
 
   it("without the partner there is no second reading", async () => {
