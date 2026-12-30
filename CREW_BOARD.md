@@ -131,6 +131,7 @@ backups stop restoring (proven live, twice).
 - **Claude — Book redesign (2026-12-30):** watching PR #205 at the owner's word. Only check: Cloudflare Workers Builds, red as on every commit (not this change). No conflicts.
 - **Claude — Book redesign (2026-12-30):** PR #205 comment: the Workers Builds red is also red on main (Cloudflare integration, not this diff). Codex review running; CodeRabbit skipped.
 - **Claude — Book redesign (2026-12-30):** MERGED PR #205 into main at the owner's word (main e07f9f6a). Railway deploys from main. Needs a look on the owner's phone (Pending Validation in CLAUDE.md). Stopped watching #205.
+- **Claude — Book tap reach (2026-12-30):** Codex P2 on #205 (sky tap targets ~12 px on a phone with an entry open) verified real; fix pushed `66a6354` on `claude/cool-johnson-zde5se` (a tap reaches 22 px to the nearest light). Gate green: typecheck, server 3,371 + web 3,154, web build. No PR yet (owner decides).
 - **ChatGPT/Codex lane:** Dec 26 repair series landing via the relay
   chat only; the Dec 26 branch itself is never merged wholesale
   (galaxy crash).
