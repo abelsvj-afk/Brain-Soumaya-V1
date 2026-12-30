@@ -97,7 +97,9 @@ export function makeFocusPlanet(opts: { reducedMotion: () => boolean }) {
       dtMs: number,
     ) {
       if (!obj || !node || !obj.parent) return clear();
-      const shown = current?.id === node.id;
+      // Same memory AND the same body: a live update can rebuild the node's object (new colour, new review
+      // state), and the old stand-in would keep the old look while the new body showed through it.
+      const shown = current?.id === node.id && current.body === body && current.parent === obj.parent;
       const scale = obj.scale.x > 0 ? obj.scale.x : 1;
       if (!focusPlanetVisible(shown, camDist, radius * scale)) return clear();
       if (!shown) {

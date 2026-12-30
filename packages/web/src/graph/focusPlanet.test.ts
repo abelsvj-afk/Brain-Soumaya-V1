@@ -59,4 +59,28 @@ describe("focus planet (render audit A1)", () => {
     expect(body.visible).toBe(true);
     expect(fp.shownId()).toBeNull();
   });
+
+  it("follows a rebuilt body instead of keeping the old one hidden behind a stale planet", () => {
+    const parent = new THREE.Group();
+    const obj = new THREE.Group();
+    parent.add(obj);
+    const oldBody = new THREE.Mesh(new THREE.SphereGeometry(1), new THREE.MeshBasicMaterial());
+    obj.add(oldBody);
+    const fp = makeFocusPlanet({ reducedMotion: () => true });
+    const node = { id: 11, celestial: "moon" as const };
+    fp.update(obj, oldBody, node, "#cfd6e6", 4, 50, 16);
+    const first = parent.getObjectByName("focus-planet");
+    // A live update rebuilds the node: a new body mesh in a new object.
+    const obj2 = new THREE.Group();
+    parent.add(obj2);
+    const newBody = new THREE.Mesh(new THREE.SphereGeometry(1), new THREE.MeshBasicMaterial());
+    obj2.add(newBody);
+    fp.update(obj2, newBody, node, "#ff9ec7", 4, 50, 16);
+    expect(newBody.visible).toBe(false);
+    expect(oldBody.visible).toBe(true);
+    const planets: THREE.Object3D[] = [];
+    parent.traverse((o) => { if (o.name === "focus-planet") planets.push(o); });
+    expect(planets).toHaveLength(1);
+    expect(planets[0]).not.toBe(first);
+  });
 });
