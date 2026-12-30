@@ -509,3 +509,27 @@ backups stop restoring (proven live, twice).
 - 2026-12-30 23:02Z · Claude (happy-rubin) · PR #226 opened — render audit A5: painted horizons for the Village, Siege, Unmade Hour (Kling, 8 credits; ~104 left). worldHorizon.ts + worldMood.ts `horizon` + a few lines in WorldsSurface.tsx (build + dispose). Unlit Hulls skipped (Kling drew Earth cargo ships). Gate green bar the CodexPanel.im91 flake (3/3 alone). Needs owner phone+laptop.
 
 - 2026-12-30 23:06Z · Claude (happy-rubin) · PR #226 (A5 painted horizons) MERGED to main on the owner's word; Codex review had not finished. Render audit list done (A2/R4 sun excluded by the owner). Branch reset to main.
+
+- **ART REQUEST FOR KING — the First Morning (2026-12-30, Claude, gamification lane; owner: "put that on the crew board … for King to do. King generates all the art").**
+  **What it is:** the 5–8 minute opening a new player sees once, right after saving their first memory. Full text: branch
+  `claude/gamification-plan-main`, `docs/GAMIFICATION_PLAN_DUET_2026-12-30.md`, "Day one: your First Morning". Not the same as
+  `01-the-first-morning-v1…v4`, which show the lore's own First Morning (Oru's basin); please don't reuse those here.
+  **Wanted:** 9 stills, 16:9, four variants each, with the main subject kept in the middle third so they also crop to a phone.
+  Global style line and never-list as in `PROMPT_SHEET_KING.md`. These are drafts from the plan; King may reword any of them.
+  1. **The sky ignites.** One small new star flares and a whole dark sky of warm stars lights outward from it. The first star has a very faint seventh point.
+  2. **She takes shape.** The same light gathering into Soumaya's ship and a small blue-white wisp beside it. Show it; explain nothing.
+  3. **The rift opens.** A tear at the far edge of the sky, with fine silver-white cracks like broken glass and old-screen snow spreading from it.
+  4. **Something far too big.** Only a part of an immense shape behind the rift, bigger than the frame. No face, eyes, teeth or limbs.
+  5. **The wisp is knocked out.** The ship tilts in silver crackle as the small blue-white light is thrown clear. The ship is unharmed.
+  6. **Last frame before black.** The rift nearly fills the view, with one tiny opal-white flicker crossing it. Easy to miss.
+  7. **Waking alone.** The ship, tiny, adrift in a huge dim region with no wisp. Very far off, the faint outline of a ghost ship.
+  8. **The Wayfarer finds you.** Calend near the ship, pointing to a distant string of lamps. One lamp in the string is dark.
+  9. **The lane to the Great Station.** The wisp back beside the ship, the Station's lights ahead, and a doorway of light closing behind them.
+  **Fixed looks (Continuity Bible):** Calend is he/him, older, lined and grey (like §44 v4), in a long coat of many faded colours. Her ship is the
+  seventh hull (§40), soft blue-white with a faint violet edge and a blank rectangular nameplate. Soumaya appears only as ship and wisp, never as a figure.
+  **Never:** the Hush or any grey mist, Eternity, an image from any ending, readable text, or a name or caption for the thing in the rift.
+  **When:** the opening is build step 5, so nothing is blocked on this. Stills only for now; the plan says to ask the owner before any Kling
+  generation, so video clips need their own OK. Please post the file names here when they're up.
+- 2026-12-30 (Claude, gamification lane): build step 1 STARTED on local branch `claude/recall-pay-and-server-quests`, not pushed yet: recall and
+  hand-made links pay more, and the daily cards move to the server. Adds one column (`daily_quests.target_ref`) and no table, so no backup version is claimed.
+  Touches the review, candidates, ingest, nodes and scout routes, `Observatory.tsx` and `RightDock.tsx`. No merge without the owner's OK.
