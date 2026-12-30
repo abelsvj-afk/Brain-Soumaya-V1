@@ -106,7 +106,7 @@ describe("IM-65 — identity header from real state", () => {
     const tasks = [{ id: "t1", type: "maintenance", label: "Warming the cold belt", status: "doing" }];
     const { container } = render(<SoumayaPanel onFocus={vi.fn()} tasks={tasks} />);
     expect(await screen.findByText(/working on: Warming the cold belt/)).toBeTruthy();
-    expect(container.querySelector(".soumaya-eye")).toBeTruthy();
+    expect(container.querySelector(".soumaya-face")).toBeTruthy();
     expect(screen.getByText(/Focused/)).toBeTruthy();
   });
 

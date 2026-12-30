@@ -65,6 +65,8 @@ import { LoginScreen } from "./components/LoginScreen.js";
 import { getBackupStatus } from "./api/backup.js";
 import { reportScoutSeen } from "./api/scout.js";
 import { useScout } from "./hooks/useScout.js";
+import SoumayaOnHud from "./components/SoumayaOnHud.js";
+import { setOnHud, useOnHud } from "./lib/hudSoumaya.js";
 import ScoutBeacon from "./components/ScoutBeacon.js";
 import RegardButton from "./components/RegardButton.js";
 import ScoutScreen from "./components/ScoutScreen.js";
@@ -417,6 +419,7 @@ export default function App() {
   }, [space]);
 
   const scout = useScout(!!space);
+  const soumayaOnHud = useOnHud();
 
   // Tell the server the app is open; after an absence, say what her scout has been doing.
   useEffect(() => {
@@ -2459,6 +2462,18 @@ export default function App() {
       {/* Left-edge HUD (fuel + streak) — hidden whenever a panel/chat/Observatory is up
           so it never overlaps their content. Batch I (REG-068 / GH-15):
           one shared hide rule with the stack and the empty-galaxy cue. */}
+      {soumayaOnHud && space && !showIntro && !selected && !showReview && !showWorldMap && !showScout && !showSociety && !showBook &&
+        !showTravel && !showPalette && !showGuide && !showLenses && !showLegend && !showFuelWays && !showWealthFullscreen && !showFinanceFullscreen &&
+        !hudChromeHidden({ panel, showChat, showObs, showSettings, showConnections, showTimeline }) && (
+          <SoumayaOnHud
+            away={!!scout.view?.out}
+            onTalk={() => {
+              setShowChat(true);
+              setChatPulse(false);
+            }}
+            onRemove={() => setOnHud(false)}
+          />
+        )}
       {!hudChromeHidden({ panel, showChat, showObs, showSettings, showConnections, showTimeline }) && (
         <>
           <FuelGauge fuel={fuel} pops={fuelPops} busy={aiBusy > 0} onClick={() => setShowFuelWays(true)} loadState={fuel ? "ready" : fuelError ? "error" : "loading"} onRetry={retryFuel} />
