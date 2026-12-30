@@ -259,6 +259,85 @@ export function surfaceTextures(kind: SurfaceKind): SurfaceTextures {
   return made;
 }
 
+// ---------- painted surfaces (render audit A4) ----------
+// Generated, seamless photographs of each surface (Kling, made tileable offline: lighting evened out, edges cross-faded),
+// with a bump map drawn from their own shading. They replace the procedural textures above once they load; until then, and
+// whenever they cannot load (offline, a failed request), the procedural ones stay, so a world never waits on them.
+// `scale` keeps each pattern's real size: the photographs hold more stones/boards/panels per tile than the procedural cell.
+
+export const SURFACE_ART: Partial<Record<SurfaceKind, { scale: number }>> = {
+  wood: { scale: 0.32 },
+  flagstone: { scale: 0.45 },
+  metal: { scale: 1.5 },
+  rock: { scale: 0.7 },
+  plaster: { scale: 1 },
+  soil: { scale: 1 },
+  pale: { scale: 1 },
+};
+
+export const surfaceArtUrl = (kind: SurfaceKind, normal = false): string => `/surfaces/${kind}${normal ? "-n" : ""}.webp`;
+
+interface ArtUser {
+  mat: THREE.MeshStandardMaterial;
+  repeat: readonly [number, number];
+}
+type ArtTextures = { map: THREE.Texture; normalMap: THREE.Texture };
+const artLoaded = new Map<SurfaceKind, ArtTextures>();
+const artUsers = new Map<SurfaceKind, Set<ArtUser>>();
+const artRequested = new Set<SurfaceKind>();
+
+const canLoadArt = (): boolean =>
+  typeof document !== "undefined" && typeof Image !== "undefined" && import.meta.env?.MODE !== "test";
+
+function artTexture(t: THREE.Texture, srgb: boolean): THREE.Texture {
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 4;
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/** Puts a kind's loaded photographs on a material, keeping its repeat (scaled to the photograph's pattern size). */
+function wearArt(user: ArtUser, kind: SurfaceKind, art: ArtTextures): void {
+  const scale = SURFACE_ART[kind]?.scale ?? 1;
+  const own = (t: THREE.Texture): THREE.Texture => {
+    const c = t.clone();
+    c.repeat.set(user.repeat[0] * scale, user.repeat[1] * scale);
+    c.needsUpdate = true;
+    return c;
+  };
+  user.mat.map?.dispose();
+  user.mat.normalMap?.dispose();
+  user.mat.map = own(art.map);
+  user.mat.normalMap = own(art.normalMap);
+  user.mat.needsUpdate = true;
+}
+
+/** Starts loading a kind's photographs once; every material of that kind, made before or after, wears them when they land. */
+export function requestSurfaceArt(kind: SurfaceKind, loader?: (url: string) => Promise<THREE.Texture>): void {
+  if (artRequested.has(kind) || !SURFACE_ART[kind]) return;
+  if (!loader && !canLoadArt()) return;
+  artRequested.add(kind);
+  const load = loader ?? ((url: string) => new THREE.TextureLoader().loadAsync(url));
+  Promise.all([load(surfaceArtUrl(kind)), load(surfaceArtUrl(kind, true))])
+    .then(([map, normal]) => {
+      const art: ArtTextures = { map: artTexture(map, true), normalMap: artTexture(normal, false) };
+      artLoaded.set(kind, art);
+      for (const u of artUsers.get(kind) ?? []) wearArt(u, kind, art);
+      artUsers.delete(kind);
+    })
+    .catch(() => {
+      // Offline or missing: the procedural surface simply stays. Allow a later world to try again.
+      artRequested.delete(kind);
+    });
+}
+
+/** Test hook: forget loaded photographs. */
+export function resetSurfaceArt(): void {
+  artLoaded.clear();
+  artUsers.clear();
+  artRequested.clear();
+}
+
 export interface SurfaceOpts {
   /** Multiplies the surface's own colour (white = as authored). */
   tint?: number;
@@ -285,7 +364,7 @@ export function surfaceMaterial(kind: SurfaceKind, opts: SurfaceOpts = {}): THRE
     c.needsUpdate = true;
     return c;
   };
-  return new THREE.MeshStandardMaterial({
+  const mat = new THREE.MeshStandardMaterial({
     map: own(src.map),
     normalMap: own(src.normalMap),
     color: opts.tint ?? 0xffffff,
@@ -296,6 +375,17 @@ export function surfaceMaterial(kind: SurfaceKind, opts: SurfaceOpts = {}): THRE
     emissive: opts.emissive ?? 0x000000,
     emissiveIntensity: opts.emissiveIntensity ?? 1,
   });
+  const user: ArtUser = { mat, repeat: rep };
+  const art = artLoaded.get(kind);
+  if (art) wearArt(user, kind, art);
+  else if (SURFACE_ART[kind]) {
+    let set = artUsers.get(kind);
+    if (!set) artUsers.set(kind, (set = new Set()));
+    set.add(user);
+    mat.addEventListener("dispose", () => set!.delete(user));
+    requestSurfaceArt(kind);
+  }
+  return mat;
 }
 
 // ---------- form ----------

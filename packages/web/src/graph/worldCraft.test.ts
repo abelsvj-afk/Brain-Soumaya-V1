@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { dustMotes, groundMist, lightPools, rockWall, rolledGround, surfaceMaterial, surfaceTextures, tileFbm, type SurfaceKind } from "./worldCraft.js";
+import { SURFACE_ART, dustMotes, groundMist, lightPools, requestSurfaceArt, resetSurfaceArt, rockWall, rolledGround, surfaceArtUrl, surfaceMaterial, surfaceTextures, tileFbm, type SurfaceKind } from "./worldCraft.js";
 
 const KINDS: SurfaceKind[] = ["rock", "flagstone", "plaster", "wood", "metal", "soil", "pale", "brass", "grass"];
 
@@ -72,4 +72,49 @@ describe("world craft kit", () => {
     expect(p.isInstancedMesh).toBe(true);
     expect(p.count).toBe(3);
   });
+});
+
+describe("painted surfaces (render audit A4)", () => {
+  const flush = () => new Promise((r) => setTimeout(r, 0));
+  it("a material wears the photograph once it loads, at the pattern's own scale; later materials wear it at once", async () => {
+    resetSurfaceArt();
+    const urls: string[] = [];
+    const mat = surfaceMaterial("flagstone", { repeat: [4, 2] });
+    const procedural = mat.map;
+    requestSurfaceArt("flagstone", async (url) => {
+      urls.push(url);
+      return new THREE.Texture();
+    });
+    await flush();
+    expect(urls).toEqual([surfaceArtUrl("flagstone"), surfaceArtUrl("flagstone", true)]);
+    expect(mat.map).not.toBe(procedural);
+    const scale = SURFACE_ART.flagstone!.scale;
+    expect(mat.map!.repeat.x).toBeCloseTo(4 * scale);
+    expect(mat.map!.repeat.y).toBeCloseTo(2 * scale);
+    expect(mat.map!.colorSpace).toBe(THREE.SRGBColorSpace);
+    const later = surfaceMaterial("flagstone");
+    expect(later.map!.repeat.x).toBeCloseTo(scale);
+    resetSurfaceArt();
+  });
+
+  it("offline or missing: the procedural surface stays, and a later world may try again", async () => {
+    resetSurfaceArt();
+    const mat = surfaceMaterial("rock");
+    const procedural = mat.map;
+    let calls = 0;
+    const fail = async () => {
+      calls++;
+      throw new Error("offline");
+    };
+    requestSurfaceArt("rock", fail);
+    await flush();
+    expect(mat.map).toBe(procedural);
+    requestSurfaceArt("rock", fail);
+    await flush();
+    expect(calls).toBe(4);
+    resetSurfaceArt();
+  });
+
+  // The pictures themselves (public/surfaces/*.webp) are added with the stopped session's files; a test that each ships
+  // belongs with them.
 });
