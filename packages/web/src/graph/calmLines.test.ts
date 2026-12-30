@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CAPS, widthForPixels, attentionRadius, calmTiers, segmentDistance, topLinesPerBody, packetLinks, type CalmInput, type CalmLink } from "./calmLines.js";
+import { CAPS, frameLineWidth, FULL_MAX_PX, widthForPixels, attentionRadius, calmTiers, segmentDistance, topLinesPerBody, packetLinks, type CalmInput, type CalmLink } from "./calmLines.js";
 
 const at = (x: number, y = 0, z = 0) => ({ x, y, z });
 
@@ -122,5 +122,24 @@ describe("farViewTiers (smooth frames 2026-12-30)", () => {
     expect(FAR_MIN_PX).toBeGreaterThan(0);
     expect(tiers.get("near")).toBe("full");
     expect(tiers.get("far")).toBe("hidden");
+  });
+});
+
+describe("frameLineWidth (smooth frames round 2: the cap follows the camera every frame)", () => {
+  const fov = 50, h = 900;
+  const px = (w: number, d: number) => (w * h) / (2 * d * Math.tan((fov * Math.PI) / 360));
+  it("never draws a line wider than the full cap on screen, however close the camera comes", () => {
+    for (const near of [10, 40, 200, 1000]) { // (below ~5 units the 0.02 minimum width governs)
+      const { width, hide } = frameLineWidth(30, near, fov, h);
+      expect(hide).toBe(false);
+      // judged at the line's true nearest point, it is at most FULL_MAX_PX wide (a little less, for curve slack)
+      expect(px(width, near)).toBeLessThanOrEqual(FULL_MAX_PX + 1e-9);
+    }
+  });
+  it("leaves a thin far line alone", () => {
+    expect(frameLineWidth(0.4, 5000, fov, h).width).toBe(0.4);
+  });
+  it("does not draw a line passing through the camera", () => {
+    expect(frameLineWidth(0.4, 0.5, fov, h).hide).toBe(true);
   });
 });

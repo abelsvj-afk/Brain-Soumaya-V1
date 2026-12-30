@@ -50,19 +50,26 @@ float fbm(vec3 p){float a=.5,s=0.;for(int i=0;i<6;i++){s+=a*vnoise(p);p=p*2.03+1
 float ridged(vec3 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*(1.0-abs(vnoise(p)*2.0-1.0));p=p*2.1+9.3;a*=.5;}return s;}
 `;
 
+// Camera-relative, like three's own materials (smooth frames round 2, 2026-12-30): the galaxy's bodies sit thousands of
+// units from the origin, and building gl_Position through WORLD space (projection * view * (model * p)) carried those
+// big numbers through the vertex maths. On the owner's phone the GPU did that at reduced precision and snapped the
+// tapped planet's vertices to a coarse grid — a sphere drawn as cubes and steps. modelViewMatrix keeps every value
+// small (the camera is near what it frames). vV is the vector to the camera, turned back into world axes so the
+// fragment shaders (world-space normal and sun) are unchanged.
 const VERT = /* glsl */ `
-varying vec3 vObj; varying vec3 vN; varying vec3 vW;
-void main(){ vObj=position; vN=normalize(mat3(modelMatrix)*normal); vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }
+varying vec3 vObj; varying vec3 vN; varying vec3 vV;
+void main(){ vObj=position; vN=normalize(mat3(modelMatrix)*normal); vec4 mv=modelViewMatrix*vec4(position,1.0);
+  vV=transpose(mat3(viewMatrix))*(-mv.xyz); gl_Position=projectionMatrix*mv; }
 `;
 
 const FRAG = /* glsl */ `
 precision highp float;
-varying vec3 vObj; varying vec3 vN; varying vec3 vW;
+varying vec3 vObj; varying vec3 vN; varying vec3 vV;
 uniform int uKind; uniform float uSeed; uniform float uTime; uniform vec3 uSun;
 uniform vec3 uA; uniform vec3 uB; uniform vec3 uC; uniform vec3 uAir; uniform float uAirK;
 ${NOISE}
 void main(){
-  vec3 p = normalize(vObj); vec3 N = normalize(vN); vec3 V = normalize(cameraPosition - vW);
+  vec3 p = normalize(vObj); vec3 N = normalize(vN); vec3 V = normalize(vV);
   vec3 q = p*(0.85+0.3*fract(uSeed*1.7))+vec3(uSeed*7.3, uSeed*3.1, uSeed*5.9);
   vec3 col; vec3 emit = vec3(0.0); float spec = 0.0; float lit = 1.0;
   if (uKind==0) {            // terran: ocean, land, ice, cloud
@@ -119,14 +126,14 @@ void main(){
 `;
 
 const AIR_FRAG = /* glsl */ `
-varying vec3 vN; varying vec3 vW; uniform vec3 uAir; uniform float uAirK; uniform vec3 uSun;
-void main(){ vec3 N=normalize(vN); vec3 V=normalize(cameraPosition-vW);
+varying vec3 vN; varying vec3 vV; uniform vec3 uAir; uniform float uAirK; uniform vec3 uSun;
+void main(){ vec3 N=normalize(vN); vec3 V=normalize(vV);
   float f = pow(1.0-abs(dot(N,V)), 2.4); float day = smoothstep(-0.35,0.35,dot(N,normalize(uSun)));
   gl_FragColor = vec4(uAir, f*uAirK*(0.15+0.85*day)); }
 `;
 
 const RING_FRAG = /* glsl */ `
-varying vec3 vObj; varying vec3 vW; uniform vec3 uTint; uniform float uInner; uniform float uOuter; uniform vec3 uSun;
+varying vec3 vObj; uniform vec3 uTint; uniform float uInner; uniform float uOuter; uniform vec3 uSun;
 float h1(float x){return fract(sin(x*127.1)*43758.5453);}
 float n1(float x){float i=floor(x);float f=fract(x);f=f*f*(3.0-2.0*f);return mix(h1(i),h1(i+1.0),f);}
 void main(){ float r = length(vObj.xy); float t=(r-uInner)/(uOuter-uInner);

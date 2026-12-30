@@ -989,6 +989,15 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
   while the pointer is used. At rest on a 4× slowed CPU: ≈60 → ≈32 ms of JS per frame, ≈500 → ≈150 draw calls. A tap on a
   body after a rest still opens it (emulated Pixel 7). Look at: smoothness at rest, while orbiting, and when the Station
   appears; that lines still show where you'd expect at middle zoom; hover on desktop after the mouse rests.
+- **Smooth frames round 2 — Sun flash, line bands, blocky planet, titles over close-ups (2026-12-30, owner: "fix all of it
+  yourself"; spec `docs/specs/smooth-frames-2026-12-30.md` §Round 2) — measured from the owner's recording + headless; the
+  flash and the blocky planet did NOT reproduce headless, so the phone is the real check** (sun.ts `unlitSunMaterial`,
+  bloom.ts knee, calmLines.ts `frameLineWidth` + Graph3D `linkPositionUpdateCb`, proceduralPlanet.ts camera-relative
+  vertex shader, Graph3D `titleMapViewRef`): the Sun's surface ignores every light (look matched: centre colour
+  255/201/59 vs 255/210/62 before); lines are capped at 4 px every frame and hidden within 2 units of the camera; the
+  tapped planet's (and the worlds' planets') vertex maths is camera-relative; sector titles show only when the camera is
+  pulled back past 2,600. Look at: does the Sun still flash near it, is the tapped planet a smooth sphere, do any thick
+  bands or teal washes remain, and do titles appear when you zoom back out.
 - **Recenter back on the phone's left column (2026-12-30, owner)** (index.css phone + landscape blocks, ToolsMenu.tsx,
   App.tsx): UX review #2 had moved it into Tools; it is back above Panels (bottom 74), Music moved up to 130, below Search.
   In landscape the fuel gauge moved to the top of the right column (the left one is full).

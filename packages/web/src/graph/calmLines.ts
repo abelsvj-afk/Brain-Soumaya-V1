@@ -133,6 +133,23 @@ export function widthForPixels(px: number, dist: number, fovDeg: number, heightP
   return Math.max(0.02, (px * 2 * Math.max(dist, 1) * Math.tan((fovDeg * Math.PI) / 360)) / Math.max(heightPx, 1));
 }
 
+/** A line passing closer than this to the camera is not drawn: from inside it, any width fills the screen. */
+export const LINE_NEAR_HIDE = 2;
+/** The chord under-reads how close a curved line comes, so the per-frame cap is judged a little nearer than measured. */
+const CURVE_SLACK = 0.7;
+
+/**
+ * Smooth frames, round 2 (owner's phone, 2026-12-30): the 4 px cap was decided once per digest, from where the camera
+ * was then. A camera that moves without a gesture ending (orbiting close, a follow, the fly-in) could come right up to a
+ * line that still had its far-away width — drawn as a flat band across the screen, or, passing through the camera, a
+ * whole-screen colour wash. This caps a line every frame from its nearest point to the camera now.
+ * `near` is the camera's distance to the line's chord.
+ */
+export function frameLineWidth(width: number, near: number, fovDeg: number, heightPx: number): { width: number; hide: boolean } {
+  if (near < LINE_NEAR_HIDE) return { width, hide: true };
+  return { width: Math.min(width, widthForPixels(FULL_MAX_PX, near * CURVE_SLACK, fovDeg, heightPx)), hide: false };
+}
+
 /**
  * Startup speed (docs/specs/startup-speed-2026-12-30.md): every packet on a line is its own mesh and its own draw call.
  * Measured on a brain whose memories were all recent: ≈900 packet meshes (two on every line) out of ≈1,400 draw calls,

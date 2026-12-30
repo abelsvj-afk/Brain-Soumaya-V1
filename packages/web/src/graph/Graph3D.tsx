@@ -12,7 +12,7 @@ import ForceGraph3D from "react-force-graph-3d";
 import * as THREE from "three";
 // Pure helpers (link LOD, figurine building, GPU disposal) live in graph3dHelpers.ts
 // (Post-MVP D4 split); behaviour unchanged.
-import { CALM_MAX_DIST, farViewTiers, FAINT_MAX_PX, FAINT_OPACITY, FAINT_WIDTH, FULL_MAX_PX, attentionRadius, segmentDistance, widthForPixels, calmTiers, screenShape, topLinesPerBody, packetLinks, type CalmLink, type LineTier } from "./calmLines.js";
+import { CALM_MAX_DIST, farViewTiers, frameLineWidth, FAINT_MAX_PX, FAINT_OPACITY, FAINT_WIDTH, FULL_MAX_PX, attentionRadius, segmentDistance, widthForPixels, calmTiers, screenShape, topLinesPerBody, packetLinks, type CalmLink, type LineTier } from "./calmLines.js";
 import { useLinesMode } from "../lib/linesMode.js";
 import { STARTUP_SETTLE_MS, isStartupSettled, markCinematicEnded, markHudReveal, markStartupSettled, setQualityFloor } from "../lib/startupSignals.js";
 import { LOAD_STAGE, reportLoadProgress } from "../lib/loadProgress.js";
@@ -486,6 +486,8 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
   const calmTiersRef = useRef<Map<string, LineTier> | null>(null);
   /** Per drawn line, the widest it may be in Calm so it never shows thicker than FULL/FAINT_MAX_PX on screen. */
   const calmWidthCapRef = useRef<Map<string, number> | null>(null);
+  /** Whether the camera is pulled back far enough for sector titles (map labels) to show; see the label pass. */
+  const titleMapViewRef = useRef(true);
   /** Where the tiers were last decided, so a follow camera re-decides once it has moved a tenth of the radius. */
   const calmAtRef = useRef<{ x: number; y: number; z: number; r: number } | null>(null);
   // Startup speed: in Calm, the lines allowed to carry packets ("none" at the whole-galaxy view); null = All's earlier look.
@@ -2705,6 +2707,15 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
         // replaces neither the labels' anchor occlusion test nor the titles'
         // deliberate no-occlusion-gate design.
         const camSunFade = sunProximityFade(camera.position.length());
+        // Titles are map labels: they show only while the camera itself is pulled back (distance to what it looks at),
+        // not merely far from one hub. Framed close on a memory, a hub 2,000 units off still counted as "far" and its
+        // title, scaled to map size, hung over the close-up (owner's phone, 2026-12-30: "ROUGH DAY" over a focused planet).
+        {
+          const zoomTarget = fgRef.current?.controls?.()?.target as THREE.Vector3 | undefined;
+          const zoomDist = zoomTarget ? camera.position.distanceTo(zoomTarget) : Infinity;
+          // The same distance at which Calm hands over to the whole-galaxy view, with a band so a zoom resting there can't flicker.
+          titleMapViewRef.current = titleMapViewRef.current ? zoomDist > CALM_MAX_DIST - 200 : zoomDist > CALM_MAX_DIST + 200;
+        }
 
         graphGroup.children.forEach((o: any) => {
           if (o.userData?.nodeId == null) return;
@@ -2827,7 +2838,7 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
             // to the origin, so it cannot blink, and outside its band it is
             // exactly 1 — far-view titles are untouched. See sunProximity.ts.
             // No titles during the opening fly-in either (it starts close on the sun, where they crowd the shot).
-            child.visible = isDiagForceHidden(child) || flightRef.current || pendingIntroRef.current ? false : isTitleFarView && camSunFade > 0.02;
+            child.visible = isDiagForceHidden(child) || flightRef.current || pendingIntroRef.current ? false : isTitleFarView && titleMapViewRef.current && camSunFade > 0.02;
             if (child.visible) {
               const mat = child.material as THREE.SpriteMaterial;
               mat.opacity = 0.92 * camSunFade;
@@ -3017,7 +3028,7 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
               const labelFadeFar = o.userData?.hasSectorTitle ? MACRO_DIST + MACRO_HYST : FADE_FAR;
               // A hub's own label fades out when its sector title takes over (far view),
               // gated on the distance-only flag so it can't flicker with the LOD set.
-              const labelVis = (isTitleFarView && !isSelected) || capped || occludedBySun ? 0 : Math.min(1, Math.max(0, (labelFadeFar - dist) / (labelFadeFar - FADE_NEAR)));
+              const labelVis = (isTitleFarView && titleMapViewRef.current && !isSelected) || capped || occludedBySun ? 0 : Math.min(1, Math.max(0, (labelFadeFar - dist) / (labelFadeFar - FADE_NEAR)));
               // Package D (finding #7): compose the label's opacity with the
               // sun rules in sunProximity.ts — the camera fade (dissolve with
               // the scene when the camera is inside the glow; selected/followed
@@ -4781,7 +4792,22 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
         const cdx = mx - camera.position.x, cdy = my - camera.position.y, cdz = mz - camera.position.z;
         unitsPerPx = (Math.sqrt(cdx * cdx + cdy * cdy + cdz * cdz) * 2 * Math.tan((camera.fov * Math.PI) / 360)) / h;
       }
-      const width = linkWidthCb(link);
+      let width = linkWidthCb(link);
+      // Every frame, from where the camera is now (not only at digests): no line is drawn wider than FULL_MAX_PX on
+      // screen, and one passing through the camera is not drawn at all (the flat bands and the teal wash on the phone).
+      if (camera?.isPerspectiveCamera) {
+        const near = segmentDistance(
+          camera.position,
+          { x: pos.start.x, y: pos.start.y || 0, z: pos.start.z || 0 },
+          { x: pos.end.x, y: pos.end.y || 0, z: pos.end.z || 0 },
+        );
+        const f = frameLineWidth(width, near, camera.fov, window.innerHeight || 800);
+        if (f.hide) {
+          if (obj) obj.visible = false;
+          return true;
+        }
+        width = f.width;
+      }
 
       const last = lastTubePosRef.current.get(link);
       let driftSq: number | null = null;
