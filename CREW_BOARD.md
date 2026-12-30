@@ -121,6 +121,11 @@ backups stop restoring (proven live, twice).
     flicker). Measured; draft spec `docs/specs/startup-speed-2026-12-30.md` pushed on `claude/happy-rubin-uffh7y`. Will
     touch web only: `lib/perfMonitor.ts`, App.tsx boot/Observatory timing, Graph3D (warm-up, cinematic start, line
     visibility, a geometry leak), `nodeObject.ts`, `starfield.ts`. No server, schema or backup changes. Awaiting approval.
+  - 2026-12-30 (Claude, startup speed): owner APPROVED ("Approve and build", S1 14 days, S2 15%). Built all six steps;
+    commit 9c982828 pushed on `claude/happy-rubin-uffh7y` (stacked on calm lines). Gate green: server 3,371, web 3,166,
+    shared 131, typecheck, build. Measured: Calm whole-galaxy draw calls ~1,450 -> ~600; packet geometry leak +183/40 s ->
+    +3; cinematic now starts after the loader is gone; lag prompt measures from ~26 s. Flaky, unrelated:
+    `CodexPanel.im91` failed once under full-suite load, passes alone 3/3 and on a full rerun. No PR yet (owner not asked).
     Measured: 1,000-body brain, tapped planet = 907 lines on a laptop / 131 on a phone. No code until the owner approves.
     Web only, no table, no backup version.
 - **Claude — scout:** travel, scale, screen, and map zoom all in main.
