@@ -984,6 +984,7 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
   // R5: for a moment after a follow fly-in lands, the camera eases onto followDistRef (then it is yours to zoom).
   const followSettleUntilRef = useRef(0);
   const shipFollowDistRef = useRef<() => number>(() => 26);
+  const shipRemeasureAtRef = useRef(0);
   const followSnapRef = useRef(false);
   const followKindRef = useRef<"ship" | "station" | "satellite" | "visitor" | "fleet" | "fig1" | "fig2" | null>(null);
   // Which active beacon we're cycling through with the satellite focus button.
@@ -3446,6 +3447,17 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
               // delta so the view stays locked instead of swinging to chase it.
               camera.position.add(sp.clone().sub(followObjAnchor.current));
               followObjAnchor.current.copy(sp);
+            }
+            // Her real model can replace the stand-in AFTER follow began (an instant start under reduced motion, or a
+            // start already close, skips the landing re-measure above): check her size now and then, and ease onto the
+            // new distance when it has really changed.
+            if (followKindRef.current === "ship" && performance.now() >= shipRemeasureAtRef.current) {
+              shipRemeasureAtRef.current = performance.now() + 500;
+              const fd = shipFollowDistRef.current();
+              if (Math.abs(fd - followDistRef.current) > followDistRef.current * 0.1) {
+                followDistRef.current = fd;
+                followSettleUntilRef.current = performance.now() + FOLLOW_SETTLE_MS;
+              }
             }
             if (performance.now() < followSettleUntilRef.current) {
               const off = camera.position.clone().sub(sp);
