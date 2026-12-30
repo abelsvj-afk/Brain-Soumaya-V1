@@ -934,6 +934,18 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
   brighter on a day he acted, still under reduced motion, one draw call. Later the same day: a seamless Kling loop of it plays as a
   video texture (still = fallback/reduced motion), and the outer smoke flows by shader (Kling left it frozen; measured). Look at:
   size and brightness in the home sky and worlds, that the loop plays on the phone, and whether the side smoke reads as flowing.
+- **The Regard, round 3 — alive, unboxed, seamless, and a button to face him (2026-12-30, owner: "the sides are too subtle", "less boxed",
+  "a seamless loop", "a button on the HUD … to focus on it immediately") — MEASURED (harness + a real headless browser at 412×915), needs
+  the owner's phone AND laptop** (graph/eternityHalo.ts, homeSky.ts `regard`, components/RegardButton.tsx, Graph3D.tsx, WorldsSurface.tsx,
+  public/eternity/regard.webm|mp4; spec `docs/specs/asset-plan-2026-12-30.md` §2 round 3): a new 10 s Kling clip (30 credits) with smoke
+  flowing over the whole frame, made into a 9 s crossfade loop (seam 0.49 vs a normal frame step of up to 0.60; the old loop jumped 3× its
+  largest step). Over it, in the shader: the outer flow, a soft oval edge whose outline wobbles and climbs (no straight side, no corner),
+  pale-gold motes rising from the rift, a glint climbing the heart every ~20 s, the breath. Side motion at the same zoom: left 1.29 → 4.36,
+  right 1.92 → 6.66, bottom 1.77 → 5.35. **"✦ The Regard"** sits under the title only while he is in the sky (44 px, mark + words); at home
+  it turns the camera to face him from one side of the galaxy (the straight-through view hid him behind the Sun — measured), instantly under
+  reduced motion; in a world his sky brings him round ahead of your view. Either way he "looks back": the rift opens wider and brighter for
+  ~5 s (a steady brightening under reduced motion). Look at: whether the motes read as light rather than dust, the turn's framing in a full
+  galaxy, and the button beside her scout's beacon on a narrow phone.
 - **Opening sequence (2026-12-30; spec `docs/specs/opening-sequence-2026-12-30.md`, owner-approved) — MEASURED in a real
   headless browser (412×915, 1440×900, 360×640), needs the owner's phone AND laptop** (components/LoaderScreen.tsx,
   lib/loaderPace.ts, lib/loadProgress.ts, graph/introFlight.ts, lib/musicAutostart.ts, index.html, App.tsx, Graph3D.tsx):

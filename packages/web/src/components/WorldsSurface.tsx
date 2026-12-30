@@ -2511,6 +2511,15 @@ export default function WorldsSurface({
       camera.updateProjectionMatrix();
     };
     window.addEventListener("resize", onResize);
+    // The HUD's "✦ The Regard" button, inside a world: the shared sky brings him round ahead of your view (homeSky.regard).
+    // Worlds without the shared sky (the garden, Eternity itself, the Long Morning) have no Regard to show.
+    const onRegard = () => {
+      if (!sky) return;
+      const fwd = new THREE.Vector3();
+      camera.getWorldDirection(fwd);
+      sky.regard(fwd);
+    };
+    window.addEventListener("eternity:regard-focus", onRegard);
     // Any pointer press skips the Station arrival glide (A13) and drops
     // straight into the resting orbit — and skips a garden landing/undo
     // in progress (A6/A7/A25: tap to finish instantly at the final state).
@@ -3380,6 +3389,7 @@ export default function WorldsSurface({
       renderer.domElement.removeEventListener("webglcontextlost", onContextLost);
       renderer.domElement.removeEventListener("webglcontextrestored", onContextRestored);
       window.removeEventListener("resize", onResize);
+      window.removeEventListener("eternity:regard-focus", onRegard);
       host.removeEventListener("pointerdown", skipArrival);
       host.removeEventListener("pointerdown", onLookDown);
       host.removeEventListener("pointermove", onLookMove);

@@ -14,6 +14,8 @@ export interface EternityHalo {
   /** 0..1 — faint presence (0.35) to a day he acted (1). */
   setIntensity: (k: number) => void;
   update: (tSeconds: number, reducedMotion?: boolean) => void;
+  /** The look back: when you regard him (the HUD button), the rift opens wider and brighter for a few seconds. */
+  lookBack: () => void;
   dispose: () => void;
 }
 
@@ -39,33 +41,67 @@ void main() {
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
 
-// The mist. Two motions, both endless and both stopped under reduced motion (uTime holds):
-// - a small sway: the picture sampled twice with slow, different wobbles (the still only — the loop carries its own);
-// - a flow for the OUTER smoke (the sides and the bottom), in the still AND over the loop: Kling's loop animates the
-//   rift's heart but leaves the outer smoke nearly frozen (measured: motion 2.8 in the heart vs 0.44 at the sides), so
-//   the smoke there drifts slowly up and outward. Two copies offset by half a cycle crossfade, so the drift never resets
-//   with a jump (a standard flow-map blend). The heart is left exactly as painted.
+// Everything that brings the Regard to life is drawn here, over the picture, in the same pass (one draw call). All of it
+// follows uTime, so all of it holds still under reduced motion (the clock stops). Layers, from the lore:
+// - sway: the picture sampled twice with slow, different wobbles (the still only — the loop carries its own heart);
+// - outer flow: the side and bottom smoke drifts up and outward, endlessly (two half-cycle copies crossfade so it never
+//   jumps). Kling animates the rift's heart and leaves the outer smoke nearly frozen (measured), so this is what moves it;
+// - a breathing edge: a soft oval whose outline wobbles slowly, so the plane's straight sides and squared corners never
+//   show (owner: "less boxed");
+// - motes: pale-gold specks rise out of the rift and fade (the light he called first, still being called);
+// - a glint: a soft band of light climbs the heart about every 20 s;
+// - the breath, and the look back: a slow swell, and when you regard him (the HUD button) the rift opens wider and
+//   brighter for a few seconds (uOpen), the mirror looking back.
 const FRAG = /* glsl */ `
 uniform sampler2D uMap;
 uniform float uOpacity;
 uniform float uTime;
 uniform float uSway;
+uniform float uOpen;
 varying vec2 vUv;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float motes(vec2 uv, float t, float cells, float speed, float seed) {
+  vec2 g = vec2(uv.x * cells * 0.5, uv.y * cells - t * speed);
+  vec2 id = floor(g);
+  vec2 f = fract(g) - 0.5;
+  float h = hash(id + seed);
+  if (h < 0.8) return 0.0; // most cells are empty: a few specks, not a snowfall
+  vec2 c = vec2(hash(id + seed + 3.1) - 0.5, hash(id + seed + 7.7) - 0.5) * 0.6;
+  float life = 0.5 + 0.5 * sin(t * (0.6 + h) + h * 40.0);
+  float d = length(f - c); // a cell is about as wide as it is tall on the plane, so this is round
+  return smoothstep(0.06, 0.0, d) * life;
+}
 void main() {
-  vec2 a = vUv + uSway * vec2(sin(vUv.y * 9.0 + uTime * 0.31) * 0.006, sin(vUv.x * 7.0 + uTime * 0.23) * 0.004);
-  vec2 b = vUv + uSway * vec2(sin(vUv.y * 5.0 - uTime * 0.19) * 0.010, cos(vUv.y * 4.0 + uTime * 0.17) * 0.008);
+  // The look back opens the rift a little: sample nearer its centre line, so it reads wider.
+  vec2 uv0 = vec2(0.5 + (vUv.x - 0.5) / (1.0 + 0.35 * uOpen), vUv.y);
+  vec2 a = uv0 + uSway * vec2(sin(uv0.y * 9.0 + uTime * 0.31) * 0.006, sin(uv0.x * 7.0 + uTime * 0.23) * 0.004);
+  vec2 b = uv0 + uSway * vec2(sin(uv0.y * 5.0 - uTime * 0.19) * 0.010, cos(uv0.y * 4.0 + uTime * 0.17) * 0.008);
   vec3 base = mix(texture2D(uMap, a).rgb, texture2D(uMap, b).rgb, 0.45 * uSway);
-  float side = abs(vUv.x - 0.5);
-  float outer = max(smoothstep(0.05, 0.2, side), smoothstep(0.34, 0.1, vUv.y));
-  vec2 dir = vec2(sign(vUv.x - 0.5) * 0.35, 1.0) * 0.09;
+  float side = abs(uv0.x - 0.5);
+  float outer = max(smoothstep(0.05, 0.2, side), smoothstep(0.34, 0.1, uv0.y));
+  vec2 dir = vec2(sign(uv0.x - 0.5) * 0.35, 1.0) * 0.09;
   float p1 = fract(uTime * 0.07);
   float p2 = fract(uTime * 0.07 + 0.5);
   float w1 = 1.0 - abs(2.0 * p1 - 1.0);
-  vec2 sway = vec2(sin(vUv.y * 6.0 + uTime * 0.21), cos(vUv.x * 5.0 - uTime * 0.17)) * 0.014;
-  vec3 flow = texture2D(uMap, vUv - dir * p1 + sway).rgb * w1 + texture2D(uMap, vUv - dir * p2 - sway).rgb * (1.0 - w1);
+  vec2 sway = vec2(sin(uv0.y * 6.0 + uTime * 0.21), cos(uv0.x * 5.0 - uTime * 0.17)) * 0.014;
+  vec3 flow = texture2D(uMap, uv0 - dir * p1 + sway).rgb * w1 + texture2D(uMap, uv0 - dir * p2 - sway).rgb * (1.0 - w1);
   vec3 c = mix(base, flow, outer);
+  // The heart: a narrow band down the middle, for the glint and the motes.
+  float heart = exp(-pow((vUv.x - 0.5) / 0.07, 2.0));
+  float glintY = fract(uTime * 0.05);
+  float glint = exp(-pow((vUv.y - glintY) * 9.0, 2.0)) * heart * smoothstep(0.0, 0.15, glintY) * smoothstep(1.0, 0.8, glintY);
+  float m = motes(vUv, uTime, 14.0, 0.35, 1.0) + motes(vUv, uTime, 22.0, 0.22, 9.0) * 0.7;
+  m *= exp(-pow((vUv.x - 0.5) / 0.22, 2.0)) * smoothstep(0.02, 0.3, vUv.y);
+  c += vec3(1.0, 0.95, 0.82) * (glint * 0.35 + m * 0.55);
+  // The breathing edge: a soft oval with a slowly wobbling outline, never the plane's box.
+  vec2 p = (vUv - 0.5) * 2.0;
+  float ang = atan(p.y, p.x);
+  float wob = 0.09 * sin(ang * 3.0 + uTime * 0.21) + 0.06 * sin(ang * 5.0 - uTime * 0.13) + 0.035 * sin(ang * 8.0 + uTime * 0.3)
+    + 0.04 * sin(p.y * 6.0 - uTime * 0.4); // wisps that climb the outline
+  float r = length(p / vec2(0.78 + 0.12 * uOpen, 0.97));
+  float edge = pow(1.0 - smoothstep(0.1, 1.0, r + wob), 1.7); // a long falloff: no rim to read as a shape
   float breath = 0.9 + 0.1 * sin(uTime * 0.28);
-  gl_FragColor = vec4(c * uOpacity * breath, 1.0);
+  gl_FragColor = vec4(c * edge * uOpacity * breath * (1.0 + 0.6 * uOpen), 1.0);
   #include <colorspace_fragment>
 }`;
 
@@ -136,7 +172,7 @@ export function buildEternityHalo(radius: number, distance: number): EternityHal
     tex = null; // no loader (a test without a DOM): the plane draws black, which adds nothing
   }
   const mat = new THREE.ShaderMaterial({
-    uniforms: { uMap: { value: tex }, uOpacity: { value: regardOpacity(0.35) }, uTime: { value: 0 }, uSway: { value: 1 } },
+    uniforms: { uMap: { value: tex }, uOpacity: { value: regardOpacity(0.35) }, uTime: { value: 0 }, uSway: { value: 1 }, uOpen: { value: 0 } },
     vertexShader: VERT,
     fragmentShader: FRAG,
     transparent: true,
@@ -204,13 +240,30 @@ export function buildEternityHalo(radius: number, distance: number): EternityHal
       showVideo(false);
     }
   };
+  // The look back's envelope: up in ~0.8 s, held, then down by ~5 s. Under reduced motion it is a steady brightening that
+  // simply ends (no swell), because the clock that shapes it does not run.
+  let openAt = -Infinity;
+  let lookBackPending = false;
+  const openEnvelope = (t: number) => {
+    const s = t - openAt;
+    if (s < 0 || s > 5) return 0;
+    return Math.min(1, s / 0.8) * (s < 3 ? 1 : 1 - (s - 3) / 2);
+  };
   return {
     group,
+    lookBack() {
+      lookBackPending = true;
+    },
     setIntensity(k) {
       intensity = Math.max(0, Math.min(1, k));
       mat.uniforms.uOpacity!.value = regardOpacity(intensity);
     },
     update(t, reducedMotion) {
+      if (lookBackPending) {
+        lookBackPending = false;
+        openAt = t;
+      }
+      mat.uniforms.uOpen!.value = reducedMotion ? (t - openAt >= 0 && t - openAt < 5 ? 0.5 : 0) : openEnvelope(t);
       if (reducedMotion) {
         // The still: no mist, no breath, no loop.
         if (showingVideo) {
