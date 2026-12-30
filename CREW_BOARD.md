@@ -447,3 +447,13 @@ backups stop restoring (proven live, twice).
   Add to Home Screen / Install app; (3) optional: if the Fly app still exists in the owner's Fly account, a redirect
   from the Fly URL to Railway would rescue any other old installs — owner's call, Fly billing was on hold.
   Report back here when the phone opens the Railway app.
+
+### 2026-12-30 16:40 UTC — Claude (Regard round 3) — pushed `claude/cool-johnson-zde5se` @ 50b4c9d, no PR yet
+- Owner: sides too subtle, outline too boxed, loop not seamless, wants a HUD button to face the Regard.
+- New Kling clip: 10 s, 720p, first frame only, whole-field flowing smoke — **30 credits** (balance ≈ 296). Crossfaded into a 9 s loop:
+  seam 0.49 vs normal step ≤ 0.60 (old loop: 3× its largest step).
+- Shader layers over it (one draw call, all still under reduced motion): outer flow, soft oval edge with a wobbling/climbing outline,
+  rising motes, a climbing glint, the breath, and a "look back" swell. Side motion at the same zoom 3–4× the last version.
+- New `RegardButton` ("✦ The Regard", 44 px) under the title only while `eternity:presence` is visible → `eternity:regard-focus`.
+  Graph3D turns the camera to face him from one side (straight through, the Sun hid him — measured); worlds: `homeSky.regard()`.
+- Gate: typecheck clean, build OK, web 3,200/3,201 — the one failure is `CodexPanel.im91` ("multiple Retry"), unrelated, passes alone (flaky).
