@@ -1,0 +1,197 @@
+From 4d812dfc121f80e6ad22a853e26e18d0a9303bea Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 18:19:02 +0000
+Subject: [PATCH] Soumaya is the chat button: her portrait replaces the icon, a
+ little larger
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01FcjCDSqKhd6idwBbb2a6yg
+---
+ docs/specs/soumaya-face-2026-12-30.md         |  4 ++++
+ packages/web/src/App.tsx                      | 17 +++------------
+ packages/web/src/components/ActionRail.tsx    | 21 ++++++++++++++++---
+ .../web/src/components/SoumayaEye.test.tsx    | 14 +++++++++++++
+ packages/web/src/components/SoumayaOnHud.tsx  | 15 -------------
+ packages/web/src/index.css                    |  7 +++----
+ 6 files changed, 42 insertions(+), 36 deletions(-)
+ delete mode 100644 packages/web/src/components/SoumayaOnHud.tsx
+
+diff --git a/docs/specs/soumaya-face-2026-12-30.md b/docs/specs/soumaya-face-2026-12-30.md
+index c2128118..b3379f6b 100644
+--- a/docs/specs/soumaya-face-2026-12-30.md
++++ b/docs/specs/soumaya-face-2026-12-30.md
+@@ -15,3 +15,7 @@ made with Kling). The lore gives her ship's colours and blank nameplate but no b
+ 
+ Smaller places that drew the eye (login, welcome, Observatory, side panel) show the still portrait.
+ `SoumayaEye` keeps its name and props so those call sites do not change. No server, schema or data changes.
++
++## Revision (same day, owner)
++On the main screen and in worlds she **is** the chat button (bottom right, 60px), not a separate portrait at the top.
++"Show on screen" in the chat header turns that off and the plain Chat button returns. The separate ✕ is gone.
+diff --git a/packages/web/src/App.tsx b/packages/web/src/App.tsx
+index ff176073..da33c313 100644
+--- a/packages/web/src/App.tsx
++++ b/packages/web/src/App.tsx
+@@ -65,8 +65,7 @@ import { LoginScreen } from "./components/LoginScreen.js";
+ import { getBackupStatus } from "./api/backup.js";
+ import { reportScoutSeen } from "./api/scout.js";
+ import { useScout } from "./hooks/useScout.js";
+-import SoumayaOnHud from "./components/SoumayaOnHud.js";
+-import { setOnHud, useOnHud } from "./lib/hudSoumaya.js";
++import { useOnHud } from "./lib/hudSoumaya.js";
+ import ScoutBeacon from "./components/ScoutBeacon.js";
+ import RegardButton from "./components/RegardButton.js";
+ import ScoutScreen from "./components/ScoutScreen.js";
+@@ -2462,18 +2461,6 @@ export default function App() {
+       {/* Left-edge HUD (fuel + streak) — hidden whenever a panel/chat/Observatory is up
+           so it never overlaps their content. Batch I (REG-068 / GH-15):
+           one shared hide rule with the stack and the empty-galaxy cue. */}
+-      {soumayaOnHud && space && !showIntro && !selected && !showReview && !showWorldMap && !showScout && !showSociety && !showBook &&
+-        !showTravel && !showPalette && !showGuide && !showLenses && !showLegend && !showFuelWays && !showWealthFullscreen && !showFinanceFullscreen &&
+-        !hudChromeHidden({ panel, showChat, showObs, showSettings, showConnections, showTimeline }) && (
+-          <SoumayaOnHud
+-            away={!!scout.view?.out}
+-            onTalk={() => {
+-              setShowChat(true);
+-              setChatPulse(false);
+-            }}
+-            onRemove={() => setOnHud(false)}
+-          />
+-        )}
+       {!hudChromeHidden({ panel, showChat, showObs, showSettings, showConnections, showTimeline }) && (
+         <>
+           <FuelGauge fuel={fuel} pops={fuelPops} busy={aiBusy > 0} onClick={() => setShowFuelWays(true)} loadState={fuel ? "ready" : fuelError ? "error" : "loading"} onRetry={retryFuel} />
+@@ -3450,6 +3437,8 @@ export default function App() {
+             </button>
+           )}
+           <ActionRail
++            face={soumayaOnHud}
++            away={!!scout.view?.out}
+             onIngest={() => toggle("ingest")}
+             onObservatory={() => setShowObs(true)}
+             onChat={() => {
+diff --git a/packages/web/src/components/ActionRail.tsx b/packages/web/src/components/ActionRail.tsx
+index b2ca529a..e3640540 100644
+--- a/packages/web/src/components/ActionRail.tsx
++++ b/packages/web/src/components/ActionRail.tsx
+@@ -4,6 +4,7 @@
+  * unchanged (the music FAB + song menu and the focus-cluster stay in App).
+  */
+ import { Icon } from "./icons/Icon.js";
++import { SoumayaEye } from "./SoumayaEye.js";
+ 
+ export interface ActionRailProps {
+   onIngest: () => void;
+@@ -11,11 +12,16 @@ export interface ActionRailProps {
+   onChat: () => void;
+   chatActive: boolean;
+   chatPulse: boolean;
++  /** Her portrait stands in for the chat icon (taken off from the chat header). Never while the chat shows her. */
++  face?: boolean;
++  /** Her scout is out: the button says so. */
++  away?: boolean;
+   spaceName: string;
+   onSettings: () => void;
+ }
+ 
+ export function ActionRail(p: ActionRailProps) {
++  const face = !!p.face && !p.chatActive && !p.away;
+   return (
+     <>
+       <button className="fab fab-ingest" onClick={p.onIngest} aria-label="Add a memory" title="Add a memory (or press C anywhere — ⌘K opens the command palette)">
+@@ -28,13 +34,22 @@ export function ActionRail(p: ActionRailProps) {
+         <span className="fab-cap">Briefing</span>
+       </button>
+       <button
+-        className={`fab fab-chat ${p.chatActive ? "on" : ""} ${p.chatPulse ? "pulse" : ""}`}
++        className={`fab fab-chat ${face ? "has-face" : ""} ${p.chatActive ? "on" : ""} ${p.chatPulse ? "pulse" : ""}`}
+         onClick={p.onChat}
+         aria-label="Talk to Soumaya"
+         title={`Talk to ${p.spaceName || "Soumaya"}`}
+       >
+-        <Icon name="chat" />
+-        <span className="fab-cap">Chat</span>
++        {face ? (
++          <>
++            <SoumayaEye live size={60} />
++            <span className="fab-cap">Chat</span>
++          </>
++        ) : (
++          <>
++            <Icon name="chat" />
++            <span className="fab-cap">{p.away && p.face ? "Scouting" : "Chat"}</span>
++          </>
++        )}
+       </button>
+       <button className="fab fab-settings" onClick={p.onSettings} aria-label="Settings" title="Settings">
+         <Icon name="settings" />
+diff --git a/packages/web/src/components/SoumayaEye.test.tsx b/packages/web/src/components/SoumayaEye.test.tsx
+index 8f27095e..0562f588 100644
+--- a/packages/web/src/components/SoumayaEye.test.tsx
++++ b/packages/web/src/components/SoumayaEye.test.tsx
+@@ -1,3 +1,4 @@
++import { ActionRail } from "./ActionRail.js";
+ import { existsSync } from "node:fs";
+ import { act, cleanup, render } from "@testing-library/react";
+ import { afterEach, describe, expect, it, vi } from "vitest";
+@@ -35,3 +36,16 @@ describe("Soumaya's face", () => {
+       expect(existsSync(`${__dirname}/../../public/soumaya/${f}`), f).toBe(true);
+   });
+ });
++
++describe("she is the chat button", () => {
++  const rail = { onIngest() {}, onObservatory() {}, onChat() {}, chatActive: false, chatPulse: false, spaceName: "", onSettings() {} };
++  it("shows her in place of the chat icon, and never while the chat already shows her", () => {
++    const { container, rerender } = render(<ActionRail {...rail} face />);
++    expect(container.querySelector(".fab-chat .soumaya-face")).not.toBeNull();
++    for (const props of [{ face: false }, { face: true, chatActive: true }, { face: true, away: true }]) {
++      rerender(<ActionRail {...rail} {...props} />);
++      expect(container.querySelector(".fab-chat .soumaya-face")).toBeNull();
++    }
++    expect(container.querySelector(".fab-chat")!.textContent).toContain("Scouting");
++  });
++});
+diff --git a/packages/web/src/components/SoumayaOnHud.tsx b/packages/web/src/components/SoumayaOnHud.tsx
+deleted file mode 100644
+index 4113ff4a..00000000
+--- a/packages/web/src/components/SoumayaOnHud.tsx
++++ /dev/null
+@@ -1,15 +0,0 @@
+-/** Soumaya on the main screen while the chat is closed. Tap to talk; ✕ takes her off (bring her back from the chat). */
+-import { SoumayaEye } from "./SoumayaEye.js";
+-
+-export default function SoumayaOnHud({ away, onTalk, onRemove }: { away: boolean; onTalk: () => void; onRemove: () => void }) {
+-  return (
+-    <div className="hud-soumaya">
+-      <button type="button" className="hud-soumaya-talk" onClick={onTalk} aria-label={away ? "Soumaya is out scouting. Open chat" : "Talk to Soumaya"}>
+-        {away ? <span className="hud-soumaya-away">◆ Out scouting</span> : <SoumayaEye live size={76} />}
+-      </button>
+-      <button type="button" className="hud-soumaya-off" onClick={onRemove} aria-label="Take Soumaya off the screen">
+-        ✕
+-      </button>
+-    </div>
+-  );
+-}
+diff --git a/packages/web/src/index.css b/packages/web/src/index.css
+index 675bc8c4..38c22d56 100644
+--- a/packages/web/src/index.css
++++ b/packages/web/src/index.css
+@@ -8905,12 +8905,11 @@ body.in-transit .perf-suggest { display: none; }
+ /* Soumaya's face (docs/specs/soumaya-face-2026-12-30.md). */
+ .soumaya-face { position: relative; display: inline-block; flex: none; border-radius: 50%; overflow: hidden; vertical-align: middle; border: 1px solid rgba(160, 180, 255, 0.55); box-shadow: 0 0 10px rgba(140, 120, 255, 0.4); }
+ .soumaya-face img, .soumaya-face video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
++/* She stands where the chat button was, a little larger; centred on the old spot. */
++.fab.fab-chat.has-face { width: 60px; height: 60px; min-width: 60px; padding: 0; margin: 0 -7px -7px 0; border: 0; background: none; }
++.fab.fab-chat.has-face .fab-cap { position: absolute; bottom: 1px; left: 50%; transform: translateX(-50%); padding: 0 6px; border-radius: 999px; background: rgba(8, 11, 30, 0.82); opacity: 1; }
+ .chatdock-title .soumaya-face { margin-right: 8px; }
+ .chatdock-hud-toggle { margin-left: auto; margin-right: 8px; min-height: 44px; padding: 0 12px; font-size: 0.75rem; border-radius: 999px; background: transparent; color: #cfd8ff; border: 1px solid rgba(140, 170, 255, 0.35); cursor: pointer; }
+-.hud-soumaya { position: fixed; z-index: 4; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 132px); }
+-.hud-soumaya-talk { display: block; padding: 0; border: 0; background: none; border-radius: 50%; min-width: 44px; min-height: 44px; cursor: pointer; }
+-.hud-soumaya-away { display: block; padding: 8px 10px; border-radius: 999px; font-size: 0.75rem; background: rgba(10, 14, 32, 0.85); border: 1px solid rgba(160, 180, 255, 0.55); color: #dfe6ff; }
+-.hud-soumaya-off { position: absolute; top: -10px; left: -14px; width: 32px; height: 32px; min-height: 0; padding: 0; border-radius: 50%; background: rgba(10, 14, 32, 0.9); border: 1px solid rgba(160, 180, 255, 0.4); color: #dfe6ff; font-size: 0.75rem; }
+ /* "About to answer": a small nod and a soft glow, the way games show a character starting to speak without lip-sync. */
+ .soumaya-face[data-look="ready"] { animation: soumaya-nod 1.3s ease-in-out 2; }
+ @keyframes soumaya-nod {
+-- 
+2.43.0
+
