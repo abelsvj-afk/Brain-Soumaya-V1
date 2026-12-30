@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { STORY_ENTRIES, STORY } from "@brain/shared";
-import { BOOK_H, BOOK_W, brightness, entryWords, skyLayout } from "./storyBook.js";
+import { BOOK_H, BOOK_W, SKY_RIM, brightness, entryWords, skyLayout, skyWedges } from "./storyBook.js";
 
 describe("the Book's sky", () => {
   it("places every entry, inside the field, stably (the same for everyone)", () => {
@@ -21,6 +21,30 @@ describe("the Book's sky", () => {
     let min = Infinity;
     for (let i = 0; i < pts.length; i++) for (let k = i + 1; k < pts.length; k++) min = Math.min(min, Math.hypot(pts[i]!.x - pts[k]!.x, pts[i]!.y - pts[k]!.y));
     expect(min).toBeGreaterThanOrEqual(24);
+  });
+
+  it("holds every world's entries inside that world's own wedge, so the grouping can be seen (docs/specs/book-redesign-2026-12-29.md)", () => {
+    const live = STORY_ENTRIES.filter((e) => !e.retired);
+    const pts = new Map(skyLayout(live).map((p) => [p.id, p]));
+    const wedges = skyWedges(live);
+    // the wedges tile the whole ring, and a world with more entries gets more of it
+    expect(wedges.reduce((a, w) => a + w.span, 0)).toBeCloseTo(Math.PI * 2, 6);
+    const span = (w: string) => wedges.find((x) => x.world === w)!.span;
+    expect(span("great-station")).toBeGreaterThan(span("eternity"));
+    let inside = 0;
+    let placed = 0;
+    for (const e of live) {
+      const w = wedges.find((x) => x.world === e.world);
+      if (!w) continue; // "anywhere": the middle
+      placed++;
+      const p = pts.get(e.id)!;
+      const a = Math.atan2((p.y - BOOK_H / 2) / 1.12, (p.x - BOOK_W / 2) / 0.94);
+      const off = Math.atan2(Math.sin(a - (w.start + w.span / 2)), Math.cos(a - (w.start + w.span / 2)));
+      if (Math.abs(off) <= w.span / 2) inside++;
+    }
+    expect(placed).toBeGreaterThan(100);
+    expect(inside).toBe(placed);
+    expect(SKY_RIM).toBeGreaterThan(0);
   });
 });
 
