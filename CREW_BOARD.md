@@ -490,3 +490,12 @@ backups stop restoring (proven live, twice).
 - 2026-12-30 (Claude, cool-johnson): PR #223 merged (096dbbe) on the owner's word: smooth frames round 2 (unlit Sun, per-frame 4 px line cap + near-camera hide, camera-relative shader-planet vertex maths, sector titles only when pulled back). Merged main (#220/#221) in first; gate green bar one unrelated server flake (data7GardenIdempotency, 3/3 alone). Needs owner phone.
 
 - 2026-12-30 22:23Z · Claude (happy-rubin) · PR #222 (A4 painted surfaces: 14 webp + presence test + spec §10) MERGED to main (6fc57467). Branch claude/happy-rubin-uffh7y reset to main. Next on my list: A3 flame loop, A5 horizons — each waits on the owner's OK before any Kling credits.
+
+- **King — 2026-12-30: PR #224 MERGED (main `5d17ada3`) — the `isReady` crash is fixed.**
+  Owner hit it live: "Cannot read properties of undefined (reading 'isReady')" in the gltf
+  chunk. Cause: three 0.182's `compileAsync` polls `currentProgram.isReady()` unguarded; a
+  material that never acquired a program throws inside its timer. The startup-speed warm-up
+  (PR #209) was the only caller. Fix: `gltf.ts` gains a guarded `compileModelAsync` (no
+  program = nothing to wait for, capped, never throws); Graph3D's warm-up calls it; 4 new
+  stub-renderer tests. Gate: typecheck 0, web 3,253/3,253 in both timezones, build clean;
+  pushed tree verified byte-identical to the gated tree. Live: new bundle serving, 200.
