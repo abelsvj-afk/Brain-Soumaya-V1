@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
-import { neutralizeSunMaterial } from "./sun.js";
+import { neutralizeSunMaterial, unlitSunMaterial } from "./sun.js";
 
 /**
  * Regression coverage for the single most expensive thing the galaxy was doing.
@@ -48,5 +48,29 @@ describe("neutralizeSunMaterial", () => {
 
     expect(mat.emissiveIntensity).toBe(0.75);
     expect(mat.emissive.getHexString()).toBe("ffffff");
+  });
+});
+
+/**
+ * Smooth frames (2026-12-30): the owner's phone recording showed the sun's disc stepping between exactly two brightness
+ * levels, frame to frame. The disc was lit PBR, so any change in the scene's lights (the star pool re-points every few
+ * frames) changed it. The sun now draws unlit: no light can reach it.
+ */
+describe("unlitSunMaterial", () => {
+  it("replaces the lit material with one that ignores every light, keeping its texture and see-through-ness", () => {
+    const tex = new THREE.Texture();
+    const core = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff });
+    const out = unlitSunMaterial(core) as THREE.MeshBasicMaterial;
+    expect(out.isMeshBasicMaterial).toBe(true); // MeshBasicMaterial is three's only material lights never touch
+    expect(out.map).toBe(tex);
+    expect(out.transparent).toBe(false);
+
+    const shellBase = new THREE.Texture();
+    const shell = new THREE.MeshStandardMaterial({ map: shellBase, emissiveMap: tex, emissive: 0xbfbfbf, transparent: true, depthWrite: false });
+    const s = unlitSunMaterial(shell) as THREE.MeshBasicMaterial;
+    expect(s.map).toBe(shellBase); // the shell's alpha lives in its base colour texture
+    expect(s.transparent).toBe(true);
+    expect(s.depthWrite).toBe(false);
+    expect(s.color.r).toBeLessThan(out.color.r); // the shell keeps its own, weaker strength
   });
 });

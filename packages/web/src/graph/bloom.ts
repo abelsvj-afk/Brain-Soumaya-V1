@@ -30,6 +30,9 @@ export function addBloom(
     // into a haze; only genuinely bright cores glow now.
     opts.threshold ?? 0.82,
   );
+  // A soft knee (three's default is 0.01 — a near step): a body whose brightness sits at the threshold must not flip
+  // its whole halo on and off with a one-percent change (smooth frames, 2026-12-30).
+  (bloom.highPassUniforms as Record<string, { value: number }>)["smoothWidth"]!.value = 0.12;
   composer.addPass(bloom);
   return bloom; // returned so callers can ramp .strength (e.g. focus-dim)
 }

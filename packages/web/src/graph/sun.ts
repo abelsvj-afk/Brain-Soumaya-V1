@@ -41,6 +41,49 @@ export function neutralizeSunMaterial(mat: THREE.Material): void {
   if ("transmission" in m && m.transmission > 0) m.transmission = 0;
 }
 
+/**
+ * The sun glows by itself: its surface ignores every light in the scene (smooth frames, 2026-12-30).
+ *
+ * Its glTF materials were lit PBR plus an emissive copy of the same texture, so the disc's brightness was the emissive
+ * part PLUS whatever the scene's lights added — including the six-light star pool that is re-pointed at the nearest
+ * stars every few frames. On the owner's phone the whole disc stepped between two brightness levels, frame to frame,
+ * with nothing in between (measured from the recording), and the bloom pass amplified each step into a flash. An
+ * unlit material with a fixed gain keeps today's look (the gain was matched by measuring the disc's mean colour in a
+ * real browser before and after) and makes the disc independent of every light, so no light change can flicker it.
+ */
+export const SUN_SURFACE_GAIN = 3.2;
+/** Linear-light lift per channel (R, G, B) — see unlitSunMaterial. */
+export const SUN_SURFACE_LIFT: readonly [number, number, number] = [0.1, 0.25, 0.045];
+
+export function unlitSunMaterial(mat: THREE.Material, gain = SUN_SURFACE_GAIN): THREE.Material {
+  const m = mat as THREE.MeshStandardMaterial;
+  // The outer shell is a see-through layer whose alpha lives in its base colour texture: draw that one.
+  const map = (m.transparent ? m.map ?? m.emissiveMap : m.emissiveMap ?? m.map) ?? null;
+  // The emissive factor carries each layer's own strength (the outer shell's is ~0.75).
+  const e = m.emissive ? Math.max(m.emissive.r, m.emissive.g, m.emissive.b) : 1;
+  const basic = new THREE.MeshBasicMaterial({
+    map,
+    color: new THREE.Color(1, 1, 1).multiplyScalar(gain * (e > 0 ? e : 1)),
+    transparent: m.transparent,
+    opacity: m.opacity,
+    depthWrite: m.depthWrite,
+    side: m.side,
+  });
+  basic.name = m.name;
+  // The old lit look was paler than the texture alone (the scene's lights added a warm-white wash): a fixed lift
+  // brings that back, matched channel by channel to the measured disc colour.
+  const lift = SUN_SURFACE_LIFT.map((v) => v * (e > 0 ? e : 1));
+  basic.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <opaque_fragment>",
+      `outgoingLight += vec3(${lift.map((v) => v.toFixed(4)).join(", ")});\n#include <opaque_fragment>`,
+    );
+  };
+  basic.customProgramCacheKey = () => `sun-lift-${lift.join(",")}`;
+  m.dispose();
+  return basic;
+}
+
 export function makeSun(): THREE.Object3D {
   const group = new THREE.Group();
   let currentRadius = SUN_RADIUS;
@@ -109,9 +152,11 @@ export function makeSun(): THREE.Object3D {
         for (const clip of gltf.animations) mixer.clipAction(clip).play();
       }
       model.traverse((obj) => {
-        const mat = (obj as THREE.Mesh).material;
+        const mesh = obj as THREE.Mesh;
+        const mat = mesh.material;
         if (!mat) return;
         for (const m of Array.isArray(mat) ? mat : [mat]) neutralizeSunMaterial(m);
+        mesh.material = Array.isArray(mat) ? mat.map((m) => unlitSunMaterial(m)) : unlitSunMaterial(mat);
       });
       fallback.visible = false;
       group.add(model);
