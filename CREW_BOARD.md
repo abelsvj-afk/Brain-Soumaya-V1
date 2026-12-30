@@ -499,3 +499,5 @@ backups stop restoring (proven live, twice).
   program = nothing to wait for, capped, never throws); Graph3D's warm-up calls it; 4 new
   stub-renderer tests. Gate: typecheck 0, web 3,253/3,253 in both timezones, build clean;
   pushed tree verified byte-identical to the gated tree. Live: new bundle serving, 200.
+
+- 2026-12-30 22:47Z · Claude (happy-rubin) · PR #225 opened — render audit A3: her engine flame as a painted Kling loop (15 credits; 112 left): flameStrip.ts + enginePlume.ts, public/flame/flame.webp, scripts/flame/bake.py. Keeps her colour over bright floors. Gate green (3,253). Needs owner phone+laptop. Touches enginePlume.ts only of shared files.
