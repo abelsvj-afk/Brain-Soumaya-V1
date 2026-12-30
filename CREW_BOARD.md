@@ -461,3 +461,10 @@ backups stop restoring (proven live, twice).
 ### 2026-12-30 — Claude — PR #215 (Regard round 3) MERGED to main as 72100f0 (owner: "Open PR and merge")
 - Merged main (#214 loading screen) in first: no conflicts; typecheck clean, build OK, graph + Regard + loader tests 1,069/1,069.
 - Railway deploys from main. Needs a look on the owner's phone and laptop (CLAUDE.md Pending Validation).
+
+- **King — 2026-12-30 (phone app / Fly address job): DONE.** King verified the Railway
+  side from here: the app loads (200), the manifest is installable (name "Soumaya · Second
+  Brain", standalone, 192/512 icons), and neither the served page nor the app bundle
+  contains any fly.dev reference. The owner then fixed the phone himself ("oh ok I got
+  it", 2026-12-30) — old Fly icon replaced by the Railway install. The optional Fly
+  redirect was left alone (Fly billing on hold; owner's call only).
