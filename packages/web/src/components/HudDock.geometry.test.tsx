@@ -707,8 +707,9 @@ describe("HUD round 3 — fan captions follow the space's own name", () => {
     expect(fanTargetCaption("fig2")).toBe("Figurine");
     expect(fanTargetCaption("more")).toBe("More");
   });
-  it("App wires the ship caption from the live space name, not a literal", () => {
-    expect(appSrc).toContain('fanTargetCaption("ship", space?.name)');
+  it("her ship is no longer a Focus target: it is reached from her panel", () => {
+    expect(appSrc).not.toContain('key: "ship",');
+    expect(appSrc).toContain('handleViewInGalaxy("ship")');
   });
 });
 

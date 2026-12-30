@@ -12,7 +12,8 @@ describe("dockShortcuts — the number-row map", () => {
   });
 
   it("never drifts from RightDock's TABS order", () => {
-    expect(TABS.map((t) => t.id)).toEqual([...DOCK_TAB_ORDER]);
+    // Her ship and the Hangar moved into her panel; their keys still work and open it there.
+    expect(TABS.map((t) => t.id)).toEqual(DOCK_TAB_ORDER.filter((t) => t !== "soumaya" && t !== "hangar"));
   });
 
   it("maps the number row left-to-right, ending - (Money) and = (Hangar)", () => {

@@ -27,7 +27,6 @@ export interface ToolsMenuProps {
   onTimeline: () => void;
   onLegend: () => void;
   onWorldMap: () => void;
-  onScout?: () => void;
   /** Opens the Society (the worlds' people, factions and ordinances — a mirror of your galaxy, never a verdict). */
   onSociety?: () => void;
   /** Opens the Sixteenth's Book (the lore you have found, kept as lights in a sky — no counts, nothing lost). */
@@ -74,7 +73,6 @@ export function ToolsMenu(p: ToolsMenuProps) {
     { icon: "i:timeline", label: "Timeline", on: p.onTimeline },
     { icon: "i:legend", label: "Legend", on: p.onLegend },
     { icon: "i:planet", label: "World map", on: p.onWorldMap },
-    ...(p.onScout ? [{ icon: "i:planet", label: "Her scout", on: p.onScout }] : []),
     ...(p.onTravel ? [{ icon: "i:rocket", label: "Travel", on: p.onTravel }] : []),
     ...(p.onSociety ? [{ icon: "i:people", label: "Society", on: p.onSociety }] : []),
     ...(p.onBook ? [{ icon: "i:browse", label: "The Book", on: p.onBook }] : []),

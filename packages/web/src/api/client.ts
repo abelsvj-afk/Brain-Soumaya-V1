@@ -134,7 +134,7 @@ export function describeLlmStatus(health: Health | null): { icon: string; tone: 
       auth: `Your ${provider ?? "cloud"} API key looks invalid or was rejected.`,
       quota: `Your ${provider ?? "cloud"} account is out of credit/quota.`,
       timeout: `${provider ?? "The cloud provider"} is responding too slowly right now.`,
-      budget: "This app's own spend cap was reached (Soumaya tab → Advanced to raise it).",
+      budget: "This app's own spend cap was reached (her panel → Ship → Advanced to raise it).",
     };
     return {
       icon: "⚠️",

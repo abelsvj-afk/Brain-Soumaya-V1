@@ -128,13 +128,13 @@ describe("REG-217 — unsaved notification prefs are guarded on close", () => {
 
     let asked = false;
     (window as unknown as { confirm: () => boolean }).confirm = () => { asked = true; return false; };
-    fireEvent.click(screen.getByText(/Open the Soumaya tab/));
+    fireEvent.click(screen.getByText(/Open Ship in her panel/));
     expect(asked).toBe(true);
     expect(onClose).not.toHaveBeenCalled();
 
     // Saying yes lets the tab-switch close through.
     (window as unknown as { confirm: () => boolean }).confirm = () => true;
-    fireEvent.click(screen.getByText(/Open the Soumaya tab/));
+    fireEvent.click(screen.getByText(/Open Ship in her panel/));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 

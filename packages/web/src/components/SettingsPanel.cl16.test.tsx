@@ -95,7 +95,7 @@ describe("IM-128 — ops data + Research Mode in Settings", () => {
     expect(screen.getByText("6,789")).toBeTruthy(); // outputTokens
     expect(screen.getByText("$9.58")).toBeTruthy(); // remaining budget
     expect(screen.getByText(/2 tracked · 1 have run/)).toBeTruthy();
-    expect(screen.getByText(/Open the Soumaya tab/)).toBeTruthy(); // deep-link to the full views
+    expect(screen.getByText(/Open Ship in her panel/)).toBeTruthy(); // deep-link to the full views
   });
 
   it("Research Mode toggle writes the shared server setting and honours the result", async () => {
