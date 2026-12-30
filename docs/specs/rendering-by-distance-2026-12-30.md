@@ -217,3 +217,13 @@ Notes from looking:
   it loads, or if it fails, the world looks as before. Nothing moves.
 - **Looked at** in a real browser at 412×915: the Village shows a ridgeline with a warm glow behind its houses, the Siege a
   warm hazy sky over the crescents, the Unmade Hour faint ridges past the floor. Not seen on a phone or laptop.
+
+### 11b. Fix: the painted flame on her home ship (2026-12-30, owner: "the live app still is not showing the new flames")
+
+A3 fitted the painted flame to her ship in the worlds, the warp and the NPCs' ships, but never to her ship in the home
+galaxy (`soumaya.ts`), where the hull model's own baked, static flame kept showing. Now the home ship hides that baked
+flame (it stays marked for towing), wears the same painted flame seated at the hull's real tail (measured from its solid
+meshes; the model's bounding box reaches past the tail because of the baked flame), thrust from her speed, her trail
+colour, and out when the scouts tow her. Her old round propulsion glow is half its former size so it no longer drowns the
+flame. Seen from straight behind, where the strip fades, the glow sprites now come back to full strength (they were held
+at 30% whenever the painted flame had loaded). Looked at in a real browser at 412×915 with her ship followed.
