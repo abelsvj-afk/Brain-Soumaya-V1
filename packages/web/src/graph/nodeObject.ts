@@ -580,6 +580,26 @@ function bucketEntropy(raw: number | null | undefined): number {
  * or dropped entirely (see the comment above) — every other field is unchanged from
  * before this fix.
  */
+/** A body's radius in world units: grows with class, then with mass within the class (the mesh is scaled by it).
+ *  Shared with the camera, so a tapped body can be framed by its real size (render audit R2). */
+export function bodyRadiusFor(cls: string, mass: number): number {
+  switch (cls) {
+    case "asteroid": return 2.2 + mass * 2;
+    case "moon": return 3 + mass * 2.5;
+    case "planet": return 4 + mass * 4;
+    case "gas_giant": return 5.5 + mass * 4.5;
+    case "giant": return 6.5 + mass * 5;
+    case "star": return 6 + mass * 6;
+    case "supergiant": return 9 + mass * 7;
+    default: return 4;
+  }
+}
+/** The radius of the body drawn for `node` (see bodyRadiusFor). */
+export function bodyRadius(node: GraphNode): number {
+  const mass = nodeMass(node);
+  return bodyRadiusFor(node.celestial ?? classify(mass), mass);
+}
+
 export function nodeVisualCacheKey(node: GraphNode): string {
   // The sector-title decision changes the built label set, so it belongs in
   // the key per the contract above (a threshold change rebuilds affected nodes).
@@ -693,17 +713,7 @@ export function makeNodeObject(node: GraphNode, tier: ShaderTier = "quality"): T
   const isPlanetLike = cls === "planet" || cls === "gas_giant" || cls === "giant";
   const isRocky = cls === "moon" || cls === "asteroid";
 
-  // Size grows with class then mass within the class.
-  const SIZE: Record<string, number> = {
-    asteroid: 2.2 + mass * 2,
-    moon: 3 + mass * 2.5,
-    planet: 4 + mass * 4,
-    gas_giant: 5.5 + mass * 4.5,
-    giant: 6.5 + mass * 5,
-    star: 6 + mass * 6,
-    supergiant: 9 + mass * 7,
-  };
-  const size = SIZE[cls] ?? 4;
+  const size = bodyRadiusFor(cls, mass);
 
   // Stars/supergiants = blackbody GLSL; planets/giants = terrain+atmosphere GLSL;
   // moons/asteroids = cheap cratered rock. Any failure falls back to a solid body.

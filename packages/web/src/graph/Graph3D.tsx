@@ -50,7 +50,7 @@ import {
 import { selectDetailedLinks, isBoundedLinksEnabled, getDetailedLinkBudget, type LinkSelectionInput } from "./renderModel.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { GraphData, GraphNode } from "@brain/shared";
-import { makeNodeObject, nodeVisualCacheKey, releaseNodeTextures, setSectorTitleIds, pickSectorHubIds, applyLabelViewportScale, labelScaleForViewport, rescaleCachedLabels } from "./nodeObject.js";
+import { bodyRadius, makeNodeObject, nodeVisualCacheKey, releaseNodeTextures, setSectorTitleIds, pickSectorHubIds, applyLabelViewportScale, labelScaleForViewport, rescaleCachedLabels } from "./nodeObject.js";
 import { makeStarfield, makeGalaxies, makeMilkyWay } from "./starfield.js";
 import { withSkySeed } from "./homeSky.js";
 import { buildEternityHalo, type EternityHalo } from "./eternityHalo.js";
@@ -96,6 +96,7 @@ import {
   sunProximityFade,
 } from "./sunProximity.js";
 import { cameraDepthFromNdc, clampLabelCenter, isPhonePortraitViewport, labelHalfExtentsPx } from "./labelFrame.js";
+import { focusDistance, galaxyFitRadius, labelCapFactor, labelNearFade, sunlitDirection } from "./galaxyFraming.js";
 import { crowdedNames, type NameBox } from "./labelCrowding.js";
 import { makeOrbitSystem } from "./orbits.js";
 import { makeVisitors, type VisitorSystem } from "./visitors.js";
@@ -2914,7 +2915,7 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
           // Reviewer r4: memory labels follow the CURRENT viewport's
           // phone-portrait scale — before any skip below, so hidden/far labels
           // are already right when they come back (no-op unless it changed).
-          if (child.userData?.isLabel) applyLabelViewportScale(child, labelViewportScale);
+          if (child.userData?.isLabel && applyLabelViewportScale(child, labelViewportScale)) delete child.userData.labelCapF;
 
           // Skip individual label processing if too far, not selected, and not focused.
           // Raised from a bare MACRO_DIST to MACRO_DIST + MACRO_HYST so this can never cut a
@@ -2991,8 +2992,11 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
               // distance fade, and the occlusion test above are unchanged —
               // this only rescales the opacity of a label already visible.
               // `tmp` still holds this body's position here.
+              // Render audit R3: a name right beside the camera fades out (passing a body, following her ship); the
+              // selected/followed body keeps its name.
+              const nearFade = isSelected || id === followRef.current ? 1 : labelNearFade(dist);
               const sunOpacity = labelOpacityNearSun(
-                labelVis * 0.95,
+                labelVis * 0.95 * nearFade,
                 tmp.length(),
                 camSunFade,
                 isSelected || id === followRef.current,
@@ -3005,6 +3009,19 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
               if (child.visible) {
                 const mat = child.material as THREE.SpriteMaterial;
                 mat.opacity = sunOpacity;
+                // Render audit R3: a name never draws taller than LABEL_MAX_PX on screen (labels are sized in world
+                // units, so up close one was drawn huge and blurred across the screen). Rescales from the base size
+                // × the viewport scale; only touches the sprite when the factor changed.
+                const base = child.userData.labelBaseScale as [number, number] | undefined;
+                if (base) {
+                  const vs = (child.userData.labelViewportScale as number | undefined) ?? 1;
+                  const ps = o.scale.x > 0 ? o.scale.x : 1;
+                  const f = labelCapFactor(base[1] * vs * ps, dist, (camera as THREE.PerspectiveCamera).fov ?? 50, window.innerHeight);
+                  if (child.userData.labelCapF !== f) {
+                    child.scale.set(base[0] * vs * f, base[1] * vs * f, 1);
+                    child.userData.labelCapF = f;
+                  }
+                }
               }
               // Mobile HUD pass (round 2, S6): on phone portrait, slide the
               // label inside the dock-inset safe frame (labelFrame.ts) so
@@ -3221,6 +3238,14 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
           controls?.target,
         );
         towRig?.after(tow, dt, shipTowedRef.current, calmMotionRef.current);
+        // Render audit R3: her task pill and speech bubble are sized in world units too, so following her (camera a
+        // few dozen units away) drew "Deploying an Aura beacon" across the whole screen. Cap them on screen like names.
+        for (const [sp, maxPx] of [[soumaya.taskLabel, 30], [soumaya.speechBubble, 96]] as const) {
+          const base = sp.userData.baseScale as [number, number] | undefined;
+          if (!sp.visible || !base) continue;
+          const f = labelCapFactor(base[1], camera.position.distanceTo(sp.position), (camera as THREE.PerspectiveCamera).fov ?? 50, window.innerHeight, maxPx);
+          sp.scale.set(base[0] * f, base[1] * f, 1);
+        }
 
         // Engine audio level = focus-on-her × how fast she's moving. You hear her
         // thrusters when you're watching her fly; near-silence otherwise.
@@ -3581,13 +3606,19 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
     // tween is never clamped (see manualDrivingRef's comment).
     manualDrivingRef.current = false;
     manualSunFloorUntilRef.current = 0;
-    const D = 115; // consistent camera distance from the node
     const cam: THREE.Camera = fg.camera();
     const node = new THREE.Vector3(n.x, n.y, n.z ?? 0);
+    // Render audit R2 (galaxyFraming.ts): stop where the body fills the same share of the screen whatever its size
+    // (a fixed 115 left a moon tiny and a giant huge), and arrive on its sunlit side (the sun is at the origin) instead
+    // of wherever the camera happened to be, which often meant the night side.
+    const fovDeg = (cam as THREE.PerspectiveCamera).fov ?? 50;
+    let D = focusDistance(bodyRadius(n), fovDeg, window.innerWidth, window.innerHeight);
+    if (!Number.isFinite(D)) D = 115;
 
-    let dir = new THREE.Vector3().subVectors(cam.position, node);
-    if (dir.lengthSq() < 1e-3) dir.set(0, 0, 1);
-    dir.normalize();
+    const rawDir = new THREE.Vector3().subVectors(cam.position, node);
+    if (rawDir.lengthSq() < 1e-3) rawDir.set(0, 0, 1);
+    const lit = sunlitDirection(rawDir, node);
+    const dir = new THREE.Vector3(lit.x, lit.y, lit.z);
     const camPos = node.clone().addScaledVector(dir, D);
 
     // Offset the look-target (in screen space) so the node sits in clear sky.
@@ -3728,14 +3759,21 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
       return false;
     }
     const center = new THREE.Vector3();
-    for (const n of pts) center.add(new THREE.Vector3(n.x, n.y, n.z ?? 0));
-    center.multiplyScalar(1 / pts.length);
-    // Enclose the FURTHEST star (not the 85th percentile — that left the outer ~15% of
-    // a grown galaxy sticking out of frame, which is exactly the "recenter doesn't fit"
-    // bug). Fall back to the orbit system's own measured extent for safety.
     let radius = 1;
-    for (const n of pts) radius = Math.max(radius, center.distanceTo(new THREE.Vector3(n.x, n.y, n.z ?? 0)));
-    radius = Math.max(radius, orbitsRef.current.getRadius(), center.length() + SUN_RADIUS_MAX) * 1.06;
+    if (filter) {
+      // An isolated system or lens: enclose every member around their own centre — a system must fit whole.
+      for (const n of pts) center.add(new THREE.Vector3(n.x, n.y, n.z ?? 0));
+      center.multiplyScalar(1 / pts.length);
+      for (const n of pts) radius = Math.max(radius, center.distanceTo(new THREE.Vector3(n.x, n.y, n.z ?? 0)));
+      radius = Math.max(radius, center.length() + SUN_RADIUS_MAX) * 1.06;
+    } else {
+      // The whole galaxy (render audit R1, owner-approved 2026-12-30): centred on the sun (the world origin; the
+      // average of the memories sat in empty space beside it, so pinch-zoom headed nowhere) and fitting the 90th
+      // percentile of distances, not the farthest memory and the orbit ring: a few outliers at about 3× the median used
+      // to shrink everyone else to dots. The outermost tenth sits just off screen, a zoom-out away.
+      const dists = pts.map((n) => Math.hypot(n.x, n.y, n.z ?? 0));
+      radius = galaxyFitRadius(dists, SUN_RADIUS_MAX * 4) * 1.06;
+    }
     const cam = fg.camera() as THREE.PerspectiveCamera;
     // Land UPRIGHT: clear any camera roll (e.g. left over from following the banking ship
     // or free-orbit gymnastics) so recenter is always right-side up.
@@ -4771,6 +4809,17 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
     (window as any).__galaxyProbe = {
       focus: (id: number) => flyTo((dataRef.current.nodes as any[]).find((x) => x.id === id)),
       ids: () => (dataRef.current.nodes as any[]).map((x) => x.id),
+      /** Where the camera is and what it looks at (render audit R1/R2 measurements). */
+      cam: () => {
+        const fg = fgRef.current;
+        const c = fg?.camera?.();
+        const t = fg?.controls?.()?.target;
+        return c && t ? { pos: c.position.toArray(), target: t.toArray(), fov: (c as THREE.PerspectiveCamera).fov } : null;
+      },
+      node: (id: number) => {
+        const n = (dataRef.current.nodes as any[]).find((x) => x.id === id);
+        return n ? { pos: [n.x, n.y, n.z ?? 0], r: bodyRadius(n), cls: n.celestial } : null;
+      },
       /** Visible drawables in the scene, grouped by kind, to see what the draw calls are made of. */
       breakdown: () => {
         const sc = fgRef.current?.scene?.();
