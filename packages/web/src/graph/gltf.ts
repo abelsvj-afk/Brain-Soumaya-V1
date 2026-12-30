@@ -34,6 +34,45 @@ import { KTX2Loader } from "three/examples/jsm/loaders/KTX2Loader.js";
 let loader: GLTFLoader | null = null;
 let ktx2: KTX2Loader | null = null;
 
+/**
+ * Startup speed (docs/specs/startup-speed-2026-12-30.md): measured, ~40 shader programs compiled AFTER the galaxy first
+ * appeared, each on the frame that first drew a freshly loaded model — a stall of 50–300 ms on a real GPU, right in the
+ * window the lag prompt measured. A "warm-up" set by the home galaxy compiles a loaded model's materials off the frame
+ * (`renderer.compileAsync`, which lets the browser compile in parallel) BEFORE the caller receives the model, so the
+ * first frame that draws it no longer compiles. It is set only while the home galaxy is the visible scene; with none
+ * set (worlds, tests) loads behave exactly as before. A warm-up that fails or takes longer than WARM_MAX_MS never holds
+ * a model back.
+ */
+type WarmUp = (model: THREE.Object3D) => Promise<unknown>;
+let warmUp: WarmUp | null = null;
+const WARM_MAX_MS = 3000;
+
+export function setModelWarmUp(fn: WarmUp | null): void {
+  warmUp = fn;
+}
+
+/** Calls `deliver` once the warm-up has finished (or failed, or WARM_MAX_MS passed); at once with no warm-up. */
+export function afterWarmUp(model: THREE.Object3D | undefined, deliver: () => void): void {
+  const w = warmUp;
+  if (!w || !model) {
+    deliver();
+    return;
+  }
+  let done = false;
+  const go = () => {
+    if (done) return;
+    done = true;
+    clearTimeout(timer);
+    deliver();
+  };
+  const timer = setTimeout(go, WARM_MAX_MS);
+  try {
+    w(model).then(go, go);
+  } catch {
+    go();
+  }
+}
+
 export function gltfLoader(): GLTFLoader {
   if (loader) return loader;
   const draco = new DRACOLoader();
@@ -41,6 +80,10 @@ export function gltfLoader(): GLTFLoader {
   loader = new GLTFLoader();
   loader.setDRACOLoader(draco);
   if (ktx2) loader.setKTX2Loader(ktx2);
+  // Every call site (and loadAsync, which goes through load) gets the warm-up without changing.
+  const rawLoad = loader.load.bind(loader);
+  loader.load = (url, onLoad, onProgress, onError) =>
+    rawLoad(url, (gltf) => afterWarmUp(gltf?.scene, () => onLoad(gltf)), onProgress, onError);
   return loader;
 }
 
