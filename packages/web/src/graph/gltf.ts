@@ -38,7 +38,7 @@ let ktx2: KTX2Loader | null = null;
  * Startup speed (docs/specs/startup-speed-2026-12-30.md): measured, ~40 shader programs compiled AFTER the galaxy first
  * appeared, each on the frame that first drew a freshly loaded model — a stall of 50–300 ms on a real GPU, right in the
  * window the lag prompt measured. A "warm-up" set by the home galaxy compiles a loaded model's materials off the frame
- * (`renderer.compileAsync`, which lets the browser compile in parallel) BEFORE the caller receives the model, so the
+ * (`compileModelAsync` below, which lets the browser compile in parallel) BEFORE the caller receives the model, so the
  * first frame that draws it no longer compiles. It is set only while the home galaxy is the visible scene; with none
  * set (worlds, tests) loads behave exactly as before. A warm-up that fails or takes longer than WARM_MAX_MS never holds
  * a model back.
@@ -71,6 +71,57 @@ export function afterWarmUp(model: THREE.Object3D | undefined, deliver: () => vo
   } catch {
     go();
   }
+}
+
+/**
+ * Guarded replacement for `renderer.compileAsync` (three 0.182.0), used by the warm-up above.
+ *
+ * Why not three's own: its readiness poll reads
+ * `properties.get(material).currentProgram.isReady()` with no guard, so a material that
+ * compiled without ever acquiring a program makes the poll throw
+ * "Uncaught TypeError: Cannot read properties of undefined (reading 'isReady')" inside a
+ * timer — uncaught, and the returned promise never settles. This version treats "no
+ * program" as nothing to wait for, guards every read, and gives up at WARM_MAX_MS; it
+ * resolves in all cases and never throws, so a warm-up can never wedge or crash a load.
+ */
+export function compileModelAsync(
+  renderer: THREE.WebGLRenderer,
+  model: THREE.Object3D,
+  camera: THREE.Camera,
+  targetScene: THREE.Scene | null,
+): Promise<void> {
+  return new Promise((resolve) => {
+    let pending: Set<THREE.Material>;
+    try {
+      pending = new Set(renderer.compile(model, camera, targetScene));
+    } catch {
+      resolve();
+      return;
+    }
+    const deadline = Date.now() + WARM_MAX_MS;
+    const check = () => {
+      try {
+        pending.forEach((m) => {
+          const props = renderer.properties.get(m) as
+            | { currentProgram?: { isReady?: () => boolean } }
+            | undefined;
+          const program = props?.currentProgram;
+          if (!program || typeof program.isReady !== "function" || program.isReady()) {
+            pending.delete(m);
+          }
+        });
+      } catch {
+        resolve();
+        return;
+      }
+      if (pending.size === 0 || Date.now() >= deadline) {
+        resolve();
+        return;
+      }
+      setTimeout(check, 10);
+    };
+    check();
+  });
 }
 
 /**

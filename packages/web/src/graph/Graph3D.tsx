@@ -88,7 +88,7 @@ import { makeEngineAudio } from "./engineAudio.js";
 import { playSfxSpatial } from "./sfx.js";
 import { makeSpaceStation } from "./spaceStation.js";
 import { gateHoverRaycast } from "./hoverGate.js";
-import { gltfLoader, ensureKtx2Support, setModelWarmUp, uploadTexturesOverFrames, modelTextures } from "./gltf.js";
+import { gltfLoader, ensureKtx2Support, setModelWarmUp, compileModelAsync, uploadTexturesOverFrames, modelTextures } from "./gltf.js";
 import { makeSun, SUN_RADIUS, SUN_RADIUS_MAX } from "./sun.js";
 import {
   clampCameraToSunFloor,
@@ -1474,8 +1474,7 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
         setModelWarmUp((model) =>
           pausedRef.current
             ? Promise.resolve()
-            : renderer
-                .compileAsync(model, fg.camera(), scene)
+            : compileModelAsync(renderer, model, fg.camera(), scene)
                 // Smooth frames (docs/specs/smooth-frames-2026-12-30.md): then its textures, one per frame.
                 .then(() => uploadTexturesOverFrames(modelTextures(model), (t) => renderer.initTexture(t))),
         );
