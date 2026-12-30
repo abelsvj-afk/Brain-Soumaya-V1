@@ -790,6 +790,9 @@ export function makeNodeObject(node: GraphNode, tier: ShaderTier = "quality"): T
   // queue, defeating early-Z for all of them, all the time — see
   // docs/specs/soumaya-galaxy-large-render-forensic-audit.md §8.2).
   mesh.userData.isBody = true;
+  // The body a tapped memory's close-up planet stands in for (focusPlanet.ts), and its own colour.
+  mesh.userData.isMainBody = true;
+  mesh.userData.bodyColor = color;
   mesh.userData.pulse = {
     base: baseBrightness,
     amp: isStarLike ? 0.25 : isPlanetLike ? 0.12 : 0.06,
