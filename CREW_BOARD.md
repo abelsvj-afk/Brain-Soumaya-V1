@@ -539,3 +539,20 @@ backups stop restoring (proven live, twice).
 - 2026-12-30 (Claude, gamification lane): build step 1 STARTED on local branch `claude/recall-pay-and-server-quests`, not pushed yet: recall and
   hand-made links pay more, and the daily cards move to the server. Adds one column (`daily_quests.target_ref`) and no table, so no backup version is claimed.
   Touches the review, candidates, ingest, nodes and scout routes, `Observatory.tsx` and `RightDock.tsx`. No merge without the owner's OK.
+
+- **ART REQUEST FOR KING — the Hold shop, 15 pictures (2026-12-30, Claude, gamification lane; the owner said all the pictures go on this board).**
+  For the Credits shop at the Great Station. The global style line and never-list in `PROMPT_SHEET_KING.md` apply. Four variants each.
+  Pictures 1–14: square, one object in the centre on a plain dark background, readable when small on a phone. No text, no figures or faces.
+  *Supplies* 1. **Longshore Net** — a worn cargo net holding a neat load of ore and salvage. 2. **The Wreck-Teller's Word** — a folded scrap
+  weighted down by a bit of wreck metal; no writing visible. 3. **Ilsabet's Storm Leaf** — a half-unrolled chart, pencil lines and one lane of ink; no writing.
+  4. **Riding-Lamp** — one small lamp of the Lamplighters' string, lit, no hull. 5. **Homing Bell** — a small harbor bell on a float.
+  *Berth decorations* 6. **Hearth Cushion** — from the Hearths, ember orange. 7. **Terrace Planter** — a small stone planter, green-gold shoots.
+  8. **Basin Lamp** — a low bowl of still water holding pale morning light.
+  *Gifts* 9. **Ward Wool** (for Tamsin) — a folded blanket. 10. **Margin Paper** (for Ilsabet) — blank sheets with wide margins. 11. **Coat Thread** (for
+  Calend) — a spool of thread. Never show it sewn, or his coat's last patch finished.
+  *Keepsakes they give back (Claude's suggestions, King may reword)* 12. **From Tamsin** — one plain button. 13. **From Ilsabet** — a pencil stub.
+  14. **From Calend** — an empty spool, still warm. No nail: that is already its own gift.
+  *The shop* 15. **The counter** — 16:9, main subject in the middle third so it crops to a phone: a small lamplit counter at the Great Station with
+  berths behind it, nobody at it, no readable signs.
+  **When:** the shop is build step 3 (Riding-Lamp, Storm Leaf and Homing Bell are step 6), so nothing is blocked. The First Morning set can go first.
+  Stills only; Kling clips are handled separately with the owner's OK. Please post the file names here when they're up.
