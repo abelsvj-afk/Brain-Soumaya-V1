@@ -126,6 +126,9 @@ backups stop restoring (proven live, twice).
     shared 131, typecheck, build. Measured: Calm whole-galaxy draw calls ~1,450 -> ~600; packet geometry leak +183/40 s ->
     +3; cinematic now starts after the loader is gone; lag prompt measures from ~26 s. Flaky, unrelated:
     `CodexPanel.im91` failed once under full-suite load, passes alone 3/3 and on a full rerun. No PR yet (owner not asked).
+  - 2026-12-30 (Claude, calm lines + startup speed): merged current main into the branch (one import-line conflict in
+    Graph3D.tsx resolved, merge 822c9fe3; gate green: server 3,371, web 3,178, shared 131, typecheck, build). PR #210 opened to
+    main at the owner's word: https://github.com/abelsvj-afk/Brain-Soumaya-V1/pull/210. Not merged; merge on the owner's word.
     Measured: 1,000-body brain, tapped planet = 907 lines on a laptop / 131 on a phone. No code until the owner approves.
     Web only, no table, no backup version.
 - **Claude — scout:** travel, scale, screen, and map zoom all in main.
