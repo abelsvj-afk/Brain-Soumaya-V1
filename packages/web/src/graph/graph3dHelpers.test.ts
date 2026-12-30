@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import * as THREE from "three";
-import { linkEnd, linkKey, LINK_LOD_MIN, LINK_LOD_ZOOM, LINK_LOD_CUTOFF, isNodeLit, isNodeCacheEntryValid, shouldApplyPixelRatio, highlightMaterialState, computeGlowFar, pickNearestIds } from "./graph3dHelpers.js";
+import { linkEnd, linkKey, LINK_LOD_MIN, LINK_LOD_ZOOM, LINK_LOD_CUTOFF, isNodeLit, isNodeCacheEntryValid, shouldApplyPixelRatio, highlightMaterialState, computeGlowFar, pickNearestIds, selectWorkNodes } from "./graph3dHelpers.js";
 
 /** Locks the pure Graph3D helpers extracted in D4. (updateFigurine/disposeObject3D
  *  need a WebGL/GLTF context, so they're exercised by the app, not here.) */
@@ -268,4 +268,13 @@ describe("graph3dHelpers — isNodeLit (galaxy fluidity: ref-delivered selection
     expect(isNodeLit(42, 42, adj)).toBe(true);
     expect(isNodeLit(5, 42, adj)).toBe(false);
   });
+});
+
+
+describe("selectWorkNodes", () => {
+  const nodes = [{ id: 1 }, { id: 2 }, { id: 3 }];
+  it("returns the same array without an active cluster", () => expect(selectWorkNodes(nodes, null)).toBe(nodes));
+  it("preserves empty-cluster behavior", () => expect(selectWorkNodes(nodes, new Set())).toBe(nodes));
+  it("filters cluster members in graph order", () => expect(selectWorkNodes(nodes, new Set([3, 1]))).toEqual([{ id: 1 }, { id: 3 }]));
+  it("handles graph replacement and cluster changes", () => expect(selectWorkNodes([{ id: 4 }, { id: 5 }], new Set([5]))).toEqual([{ id: 5 }]));
 });

@@ -447,3 +447,9 @@ export function disposeObject3D(obj: THREE.Object3D): void {
     }
   });
 }
+
+
+/** Build the current lens work set. Call only when data or cluster changes. */
+export function selectWorkNodes<T extends { id: number }>(nodes: T[], cluster: ReadonlySet<number> | null): T[] {
+  return cluster && cluster.size > 0 ? nodes.filter((node) => cluster.has(node.id)) : nodes;
+}
