@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, cleanup, waitFor } from "@testing-library/react";
+import { render, screen, cleanup, waitFor, fireEvent } from "@testing-library/react";
 import type { GraphNode } from "@brain/shared";
 
 const createLens = vi.fn().mockResolvedValue({ id: 1, name: "Goals", query: { kinds: ["goal"] }, pinned: false });
@@ -134,5 +134,25 @@ describe("GalaxyViews — a failed layer load is disclosed with a retry", () => 
     screen.getByText(/retry/i).click();
     await waitFor(() => expect(screen.queryByText(/couldn't load the money sky/i)).toBeNull());
     expect(await screen.findByText("💵 Money sky")).toBeTruthy();
+  });
+});
+
+describe("Views → Lines (calm-lines-2026-12-29)", () => {
+  it("starts on Calm, and a choice is pressed, shown in words and kept on this device", async () => {
+    const seen: string[] = [];
+    const on = (e: Event) => seen.push((e as CustomEvent<string>).detail);
+    window.addEventListener("galaxy:lines-mode", on);
+    render(<GalaxyViews nodes={[goalNode(1)]} activeView={null} onOpen={vi.fn()} onExit={vi.fn()} />);
+    screen.getByText(/Views/).click();
+    const group = await screen.findByRole("group", { name: "Lines" });
+    const calm = Array.from(group.querySelectorAll("button")).find((b) => b.textContent?.includes("Calm"))!;
+    expect(calm.getAttribute("aria-pressed")).toBe("true");
+    expect(calm.textContent).toContain("✓");
+    const off = Array.from(group.querySelectorAll("button")).find((b) => b.textContent?.includes("Off"))!;
+    fireEvent.click(off);
+    await waitFor(() => expect(off.getAttribute("aria-pressed")).toBe("true"));
+    expect(localStorage.getItem("soumaya.galaxy.lines")).toBe("off");
+    expect(seen).toEqual(["off"]);
+    window.removeEventListener("galaxy:lines-mode", on);
   });
 });

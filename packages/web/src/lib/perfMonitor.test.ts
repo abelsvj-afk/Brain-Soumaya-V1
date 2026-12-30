@@ -1,6 +1,9 @@
 import { describe, it, expect, vi } from "vitest";
 import {
   createPerfMonitor,
+  dismissPerfOffer,
+  perfOfferDismissed,
+  PERF_DISMISS_DAYS,
   type PerfMonitorDeps,
 } from "./perfMonitor.js";
 
@@ -99,7 +102,7 @@ function makeEnv() {
 const FAST = 16; // ~60fps
 const SLOW = 50; // 20fps — below the 24fps threshold
 
-function setup(opts?: { suppressed?: boolean }) {
+function setup(opts?: { suppressed?: boolean; eligible?: () => boolean }) {
   const env = makeEnv();
   const onOffer = vi.fn();
   const monitor = createPerfMonitor(env.deps, {
@@ -108,6 +111,7 @@ function setup(opts?: { suppressed?: boolean }) {
     fpsThreshold: 24,
     lowWindowsNeeded: 3,
     isSuppressed: () => opts?.suppressed ?? false,
+    isEligible: opts?.eligible,
     onOffer,
   });
   return { env, monitor, onOffer };
@@ -239,5 +243,30 @@ describe("perfMonitor — sustained-lag detector", () => {
     window(env, SLOW);
     expect(onOffer).not.toHaveBeenCalled();
     expect(env.pendingFrames()).toBe(0);
+  });
+});
+
+describe("perfMonitor — offered only when nothing else helped (startup-speed 2026-12-30)", () => {
+  it("a low streak while the quality controller can still step down offers nothing and keeps watching", () => {
+    let atFloor = false;
+    const { env, monitor, onOffer } = setup({ eligible: () => atFloor });
+    monitor.arm();
+    env.advance(5000);
+    for (let i = 0; i < 6; i++) window(env, SLOW);
+    expect(onOffer).not.toHaveBeenCalled();
+    atFloor = true; // the controller has reached its cheapest step and frames are still slow
+    for (let i = 0; i < 3; i++) window(env, SLOW);
+    expect(onOffer).toHaveBeenCalledTimes(1);
+  });
+
+  it("\"Not now\" is kept on the device for 14 days, then the offer may come back", () => {
+    localStorage.clear();
+    sessionStorage.clear();
+    const t = 1_800_000_000_000;
+    expect(perfOfferDismissed(t)).toBe(false);
+    dismissPerfOffer(t);
+    sessionStorage.clear(); // a new login: the session flag is gone, the device keeps the choice
+    expect(perfOfferDismissed(t + 13 * 86_400_000)).toBe(true);
+    expect(perfOfferDismissed(t + PERF_DISMISS_DAYS * 86_400_000 + 1)).toBe(false);
   });
 });

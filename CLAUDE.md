@@ -907,6 +907,26 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
   seven days), read from the stored world-events record as it is (owner ruling: downtime stays a gap), only for worlds
   this brain has visited; the lines are shown, not voiced. Each person has 3–4 rotating `returning` greetings in
   `npcDialogue.ts` (all approved by the owner, 2026-12-28). Look at: the extra choice in the talk panel at phone width, and the wording.
+- **Calm lines (2026-12-29; spec `docs/specs/calm-lines-2026-12-29.md`, owner-approved F1–F3) — MEASURED (synthetic
+  script + a real headless browser at 412×915 and 1440×900), needs a look on the owner's phone AND laptop**
+  (graph/calmLines.ts, lib/linesMode.ts, Graph3D.tsx, GalaxyViews.tsx): lines follow what you look at, not your zoom.
+  Near the attention point each body's 3 strongest lines are full; with something selected, its lit lines are full;
+  the rest of the screen is a faint 8% thread (capped 150 phone / 300 laptop); full is capped 25 / 40; lines through
+  the lens and off screen are hidden; every drawn line is capped at 4 px on screen (faint 1.5 px), because close up a
+  line was drawn ≈50 px wide. The whole-galaxy view (> 2,600 units) and the isolate view are unchanged. Views → Lines:
+  Calm (default) / All (the earlier look exactly) / Off, stored on the device. Not built: the 250 ms fade and the lens
+  fade (tiers change at digests only, so they cannot flicker per frame). Look at: whether 8% faint is visible at all on a
+  real screen, whether the 4 px cap makes lines too thin at mid zoom, and whether a line popping between tiers after a
+  gesture ends bothers you.
+- **Startup speed (2026-12-30; spec `docs/specs/startup-speed-2026-12-30.md`, owner-approved S1 14 days / S2 15%) —
+  MEASURED headless (counts/timings; software GL frame rates are meaningless), needs the owner's phone AND laptop**
+  (lib/perfMonitor.ts, lib/startupSignals.ts, App.tsx, graph/gltf.ts, Graph3D.tsx, calmLines.ts, starfield.ts): the lag
+  prompt only measures after startup settles (≈26 s) and only offers once Auto quality is already at its lowest; "Not now"
+  lasts 14 days on the device. The cinematic starts once frames are steady (≤ 4 s) after the loader is gone, and the
+  Observatory waits for its end. Models compile off the frame before they are drawn. Calm at the whole-galaxy view:
+  ≈1,450 → ≈600 draw calls (line packets capped). A packet geometry leak (+≈170 a minute) is fixed. Stars: 1.5 px floor at
+  the same light, 15% twinkle softly, the sky turns half as fast. Look at: does the prompt stay away, is the fly-in seen,
+  do the stars feel calm, and is the 4 s cinematic wait noticeable on a slow phone.
 - **Her scouting (2026-12-28, scout travel slice 1):** new Settings section (trips + stop button) and a "while you were
   away" notice. Checked headless at 1280×800 and 412×915; needs a look on the owner's phone.
   Scale (same day): the World map shows her latest trip as a tiny diamond and dashed line at the point she reached, and

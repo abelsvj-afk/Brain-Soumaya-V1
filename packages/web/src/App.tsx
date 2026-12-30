@@ -128,6 +128,7 @@ import {
 import { lazyPanel } from "./lib/lazyPanel.js";
 import { loadHealthWithBackoff } from "./lib/healthRetry.js";
 import { createPerfMonitor, browserPerfMonitorDeps, perfOfferDismissed, dismissPerfOffer } from "./lib/perfMonitor.js";
+import { atQualityFloor, onCinematicEnded, onStartupSettled } from "./lib/startupSignals.js";
 import { Icon } from "./components/icons/Icon.js";
 
 // Loaded on demand (speed audit S2): rarely opened panels and the whole worlds layer stay out of the entry bundle.
@@ -1235,11 +1236,19 @@ export default function App() {
   // silences it for the rest of the session. The previous inline version
   // armed 8 s after mount regardless of readiness, counted hidden time as
   // ≈0 fps, and re-armed on every load — why the offer cried wolf.
-  const perfArmReady = lite ? loaded : galaxyReady || initError !== null;
+  // Startup speed (docs/specs/startup-speed-2026-12-30.md, owner-approved): with the galaxy, the monitor waits for the
+  // galaxy's "startup settled" signal (the cinematic has ended and its deferred shader/model/texture work has had
+  // 25 s), because those stalls are load-in, not lag — measured, they sat exactly in the old 6–12 s window. And it only
+  // offers when the automatic quality controller is already on its cheapest step (or the person picked a fixed
+  // quality, which the controller does not change): until then the controller is still helping.
+  const [galaxySettled, setGalaxySettled] = useState(false);
+  useEffect(() => onStartupSettled(() => setGalaxySettled(true)), []);
+  const perfArmReady = lite ? loaded : (galaxyReady && galaxySettled) || initError !== null;
   useEffect(() => {
     if (!perfArmReady) return;
     const monitor = createPerfMonitor(browserPerfMonitorDeps(), {
       isSuppressed: () => perfOfferDismissed() || getGraphics().mode === "performance",
+      isEligible: () => lite || initError !== null || getGraphics().mode !== "auto" || atQualityFloor(),
       onOffer: () => setPerfSuggest(true),
     });
     monitor.arm();
@@ -1641,14 +1650,30 @@ export default function App() {
   useEffect(() => {
     if (obsShownRef.current || !space || !loaded || showIntro) return;
 
-    // The intro animation takes ~3.2s from the point of triggering in Graph3D.
-    // Triggering now ensures it follows the intro, regardless of load time.
-    const t = window.setTimeout(() => {
+    const reveal = () => {
+      if (obsShownRef.current) return;
       obsShownRef.current = true;
       if (panel === null) setShowObs(true);
       else setObsSettled(true); // a panel's already open → Observatory won't show; release toasts
-    }, 3400);
-    return () => window.clearTimeout(t);
+    };
+    // Startup speed (2026-12-30): the Observatory used to open 3.4 s after the DATA arrived, a guess at the
+    // cinematic's end. The cinematic now waits for steady frames before it starts, so the Observatory waits for its
+    // real end, plus a breath so the last frame of the fly-in is seen. Lite mode has no galaxy and keeps the timer;
+    // a cap keeps a galaxy that never reports (a scene error) from holding the Observatory back for long.
+    if (lite) {
+      const t = window.setTimeout(reveal, 3400);
+      return () => window.clearTimeout(t);
+    }
+    let breath: number | undefined;
+    const off = onCinematicEnded(() => {
+      breath = window.setTimeout(reveal, 600);
+    });
+    const cap = window.setTimeout(reveal, 12_000);
+    return () => {
+      off();
+      window.clearTimeout(cap);
+      if (breath !== undefined) window.clearTimeout(breath);
+    };
   }, [space, loaded, panel, showIntro]);
 
   // Buffer celebratory toasts until the Observatory gate resolves (so they don't

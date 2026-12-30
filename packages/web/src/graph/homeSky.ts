@@ -92,9 +92,9 @@ export function installHomeSky(renderer: THREE.WebGLRenderer, scene: THREE.Scene
       group.position.copy(cameraPos);
       group.rotation.y = yaw;
       scene.backgroundRotation.y = yaw;
-      stars.userData.update?.(t);
+      stars.userData.update?.(t, 0, reducedMotion);
       halo.update(t, reducedMotion);
-      band.userData.update?.(t);
+      band.userData.update?.(t, reducedMotion);
     },
     dispose() {
       if (disposed) return;
