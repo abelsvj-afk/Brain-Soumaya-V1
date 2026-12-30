@@ -417,3 +417,5 @@ backups stop restoring (proven live, twice).
 - 2026-12-30 (Claude): `claude/happy-rubin-uffh7y` + loader "never static" (breathes while the video waits). Asset-
   replacement plan task (Kling, plan only, no credits spent without the owner) sent at the owner's ask to the session
   "Fix failing backup scheduler freshness test"; it writes `docs/specs/asset-plan-2026-12-30.md`.
+
+- 2026-12-30 (Claude): Opened PR #211 (opening sequence, `claude/happy-rubin-uffh7y` → main), not merged; waits for the owner.
