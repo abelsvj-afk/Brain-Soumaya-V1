@@ -107,10 +107,10 @@ No other place punishes a break: storms, Knots, caches, Reaches, roads and the h
 
 **Left for your call, each with my pick**
 
-1. **The Unison’s lock:** it’s still unlocked. I suggest locking it once the five faction long roads are written, so its conditions are real.
+1. **The Unison’s lock:** agreed in principle Dec 30: lock it as the secret ending once the five faction stories are written, if it still fits the lore then. Not locked yet.
 2. **Your home sky in In Her Place:** ✅ agreed Dec 30: it stays in colour.
 3. **Soumaya in the Held Breath:** ✅ agreed Dec 30: she stays aboard.
-4. **The name the Held Breath:** it reuses a lore phrase for her missing verse. I suggest keeping it, because you become that gap.
+4. **The name the Held Breath:** agreed Dec 30: the Held Breath is the name for the kept state.
 
 ## Rewards: growth, power and style
 
@@ -220,7 +220,7 @@ You agreed on the call: the opening is the question and the Unison is the answer
 | The Wayfarer closes a doorway of light behind you as you leave the region | The Second Door |
 | A tiny opal-white flicker crosses the rift in the last frame before you black out | The Unison |
 
-**Flag for your call:** the opal-white flicker is the colour of the Witness Without a Name, so sharp-eyed players may connect it to her early. My pick is to keep it, because it hints without explaining.
+**Flag for your call:** the opal-white flicker is the colour of the Witness Without a Name, so sharp-eyed players may connect it to her early. You agreed on Dec 30 to keep it, because it hints without explaining.
 
 ### The rest of the first week
 
@@ -560,7 +560,7 @@ After the ending you are kept where she was, and the game side turns into one qu
 
 **How it differs from Mistaken:** Mistaken is loud. You’re powerful, the Static follows you and the world hunts you. The Held Breath is silent. You have no power and no enemies, because nobody can see you, and the only way forward is to reach out through your own memories until someone reaches back.
 
-**Flags for your call:** ✅ you agreed on Dec 30 to keep Soumaya aboard with you, rather than sealed in the Archive, and to keep your home galaxy in colour, per the Act II rule. The name the Held Breath uses a lore phrase on purpose; say if you’d rather it stayed only the hymn’s.
+**Flags for your call:** ✅ you agreed on Dec 30 to keep Soumaya aboard with you, rather than sealed in the Archive, and to keep your home galaxy in colour, per the Act II rule. You agreed on Dec 30 to call it the Held Breath.
 
 **The road back, the Long Unsaying**
 
