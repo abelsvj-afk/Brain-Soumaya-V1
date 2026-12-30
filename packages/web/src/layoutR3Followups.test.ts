@@ -21,12 +21,13 @@ function landscapeBlock(): string {
 afterEach(() => { document.documentElement.style.removeProperty(NOTICES_BOTTOM_VAR); });
 
 describe("Reviewer r3 phone polish", () => {
-  it("landscape: fuel gauge hangs from the bottom, ending above Music (128px)", () => {
+  it("landscape: fuel gauge sits atop the right column, clear of the full left column", () => {
     const b = landscapeBlock();
-    expect(b).toMatch(/\.fuel-gauge \{\s*top: auto;\s*bottom: calc\(128px/);
-    expect(b).toContain(".fuel-gauge .fg-tube { height: 72px; }");
-    // Music keeps its on-screen slot (owner request).
-    expect(b).toContain(".fab-music { bottom: calc(74px");
+    expect(b).toMatch(/\.fuel-gauge \{\s*top: 64px;\s*bottom: auto;\s*left: auto;\s*right: calc\(12px/);
+    expect(b).toContain(".fuel-gauge .fg-tube { height: 34px; }");
+    // Music and Recenter keep their on-screen slots (owner requests).
+    expect(b).toContain(".fab-music { bottom: calc(130px");
+    expect(b).toContain(".fab-recenter { bottom: calc(74px");
   });
   it("landscape: the Add sheet header (title + ×) is sticky", () => {
     expect(landscapeBlock()).toMatch(/\.ingest \.panel-head \{\s*position: sticky;/);

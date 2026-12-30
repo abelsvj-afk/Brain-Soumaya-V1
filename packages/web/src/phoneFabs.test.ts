@@ -16,14 +16,15 @@ function block(marker: string, endMarker: string): string {
 }
 
 const portrait = () => block("6 — UX review #2: a phone keeps", "7 — The Views sheet");
-const landscape = () => block("@media (max-height: 500px) and (orientation: landscape) {\n  .fab-recenter", "/* Header notices go top-RIGHT");
+const landscape = () => block("@media (max-height: 500px) and (orientation: landscape) {\n  .fab-observatory", "/* Header notices go top-RIGHT");
 
 describe("owner request: zoom and music stay on screen on phones", () => {
   for (const [name, get] of [["portrait", portrait], ["landscape", landscape]] as const) {
-    it(`${name}: zoom +/− and music are not hidden; recenter/briefing/settings still fold`, () => {
+    it(`${name}: zoom +/−, music and recenter are not hidden; briefing/settings still fold`, () => {
       const b = get();
       const hidden = b.match(/([^{}]*)\{ display: none; \}/)?.[1] ?? "";
-      expect(hidden).toContain(".fab-recenter");
+      // Recenter is back on screen above Panels (owner, 2026-12-30); Briefing/Settings still fold into Tools.
+      expect(hidden).not.toContain(".fab-recenter");
       expect(hidden).toContain(".fab-settings");
       expect(hidden).not.toContain(".fab-zoom-in");
       expect(hidden).not.toContain(".fab-zoom-out");
@@ -31,14 +32,15 @@ describe("owner request: zoom and music stay on screen on phones", () => {
       // each restored button gets its own slot, clear of Add (18) and Chat (74)
       expect(b).toMatch(/\.fab-zoom-out \{ bottom: calc\(130px/);
       expect(b).toMatch(/\.fab-zoom-in \{ bottom: calc\(186px/);
-      expect(b).toMatch(/\.fab-music \{ bottom: calc\(74px/);
+      expect(b).toMatch(/\.fab-recenter \{ bottom: calc\(74px/);
+      expect(b).toMatch(/\.fab-music \{ bottom: calc\(130px/);
     });
   }
-  it("Tools no longer duplicates zoom or music", () => {
+  it("Tools no longer duplicates zoom, music or recenter", () => {
     expect(tools).not.toMatch(/label: "Zoom in"/);
     expect(tools).not.toMatch(/label: "Zoom out"/);
     expect(tools).not.toMatch(/Music on|Music off/);
-    expect(tools).toMatch(/label: "Recenter"/);
+    expect(tools).not.toMatch(/label: "Recenter"/); // on screen again, so not duplicated in Tools
   });
   it("portrait hides header notices while Add or the dock is open (× was covered)", () => {
     expect(portrait()).toMatch(/\.app:has\(\.dock, \.ingest\) \.notifications-bar \{ display: none; \}/);
