@@ -9,6 +9,8 @@ import {
   labelNearFade,
   percentile,
   sunlitDirection,
+  shipFollowDistance,
+  SHIP_HEIGHT_SHARE,
 } from "./galaxyFraming.js";
 
 const projectedDiameterPx = (r: number, dist: number, fov: number, h: number) =>
@@ -61,5 +63,21 @@ describe("galaxy framing (render audit R1–R3)", () => {
     expect(labelCapFactor(worldH, 2000, 50, 900)).toBe(1);
     expect(labelNearFade(10)).toBe(0);
     expect(labelNearFade(100)).toBe(1);
+  });
+});
+
+describe("R5: her ship framed alike on phone and laptop", () => {
+  it("her hull covers about the same share of the screen height on both", () => {
+    const r = 9.4;
+    const share = (W: number, H: number) => {
+      const d = shipFollowDistance(r, 50, W, H);
+      return (2 * r) / (2 * d * Math.tan((50 * Math.PI) / 360));
+    };
+    const laptop = share(1440, 900);
+    const phone = share(412, 915);
+    expect(laptop).toBeCloseTo(SHIP_HEIGHT_SHARE, 3);
+    // The phone is narrow, so its width caps it a little smaller; never wider than the screen.
+    expect(phone).toBeGreaterThan(laptop * 0.75);
+    expect((phone * 915) / 412).toBeLessThanOrEqual(0.75 + 1e-6);
   });
 });

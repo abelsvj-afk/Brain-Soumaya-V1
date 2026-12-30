@@ -52,6 +52,22 @@ export function focusDistance(radius: number, fovDeg: number, viewW: number, vie
   return Math.max(FOCUS_MIN_DIST, (radius * h) / (targetPx * tanHalf));
 }
 
+/** R5: following her ship, her hull's bounding sphere (her full length) spans this share of the screen height — seen from behind she reads about a third of that… */
+export const SHIP_HEIGHT_SHARE = 0.4;
+/** …but never more than this share of the width (a phone is narrow). */
+export const SHIP_WIDTH_SHARE = 0.75;
+/** Closest the follow camera sits, in world units. */
+export const SHIP_MIN_DIST = 8;
+
+/** R5: follow distance for a hull of bounding `radius`, so she reads the same size on any screen shape. */
+export function shipFollowDistance(radius: number, fovDeg: number, viewW: number, viewH: number): number {
+  const w = viewW > 0 ? viewW : 1;
+  const h = viewH > 0 ? viewH : 1;
+  const targetPx = Math.min(SHIP_HEIGHT_SHARE * h, SHIP_WIDTH_SHARE * w);
+  const tanHalf = Math.tan(((fovDeg > 0 ? fovDeg : 50) * Math.PI) / 360);
+  return Math.max(SHIP_MIN_DIST, (radius * h) / (targetPx * tanHalf));
+}
+
 type V3 = { x: number; y: number; z: number };
 
 /** R2: how sunlit the arrival view must be: cos of the angle between "camera from body" and "sun from body". */

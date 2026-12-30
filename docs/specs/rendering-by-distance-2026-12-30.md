@@ -152,3 +152,18 @@ Notes from looking:
   a soft terminator, a cloudy land-and-sea planet, and two banded giants. 0 page errors. Needs the owner's
   phone and laptop.
 - **Not done:** the Kling texture set (A1's paid half) — only if this still reads too plain.
+
+## 9. Built: R5 + R6 — her ship framed alike, her trail capped (2026-12-30)
+
+- **R5, following her ship** (`Graph3D.tsx` `toggleFollowShipImpl`, `galaxyFraming.ts` `shipFollowDistance`): the
+  follow distance comes from her hull's bounding radius (visible meshes only, measured 9.4 units) and the screen's
+  shape — her full length spans 40% of the screen height, never more than 75% of its width. Measured a second cause on
+  the way: the fly-in aimed at where she WAS, and she moves during it, so the camera landed at 72 (phone) and 260
+  (laptop) when it was aiming for 26. After landing the camera now eases onto the intended distance for 1.4 s
+  (`FOLLOW_SETTLE_MS`), then it is yours to zoom. Measured headless: phone 59.9 (wanted 59.9), laptop 50.2 (wanted
+  50.3); her hull reads about the same size on both. The old fixed 26 put her side-on length at 1.8× a phone's width.
+- **R6, her trail in the worlds** (`enginePlume.ts`): a puff lives only as long as it takes her to fly 70 units at her
+  current speed, and each puff's opacity is divided by how many overlap. Measured on the real module, peak summed
+  glow 0.85 → 0.55 and live trail length 128 → ≤ 57 at burn speed. In the Siege (412×915) the solid white beam is now a
+  short soft glow. The long vertical light in the Unmade Hour is the scene's own "held note" column, not her trail
+  (the audit's §2 note misread part of it).

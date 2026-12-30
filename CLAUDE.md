@@ -973,6 +973,13 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
   noise shader — moons grey rock, planets land-and-sea/rust/ice, giants banded gas — in its own colour, keeping the
   review dimming; stars and asteroids unchanged. Look at: whether the colour still reads as that memory's, and the
   swap when you pull back (it happens past 40 body radii).
+- **Her ship framed alike + her trail capped (2026-12-30; spec `docs/specs/rendering-by-distance-2026-12-30.md` §9, render
+  audit R5/R6) — MEASURED headless at 412×915 and 1440×900, needs the owner's phone AND laptop** (Graph3D.tsx
+  `toggleFollowShipImpl` + follow settle, galaxyFraming.ts `shipFollowDistance`, enginePlume.ts `plumeLife`/`puffOpacity`):
+  following her, the camera sits at a distance set by her hull size and the screen's shape and eases onto it after the
+  fly-in (it used to land at 72 on a phone and 260 on a laptop); her trail in the worlds stops at 70 units and no longer
+  sums to a white beam. Look at: whether 40% of the height is a comfortable size for her, and the trail's look in the
+  Siege and the Station.
 - **Smooth frames (2026-12-30; spec `docs/specs/smooth-frames-2026-12-30.md`, owner: "no skips and freezes … definitely
   not on the phone") — MEASURED headless (CPU profiles at normal and 4× slowed CPU, draw calls, WebGL upload counts), needs
   the owner's phone AND laptop** (graph/tubeSync.ts, calmLines.ts `farViewTiers`, gltf.ts, galaxyDrifters.ts, hoverGate.ts,
