@@ -1,4 +1,4 @@
-From 6655501f98303a82b636d374d30e230a023fc831 Mon Sep 17 00:00:00 2001
+From 4fb180cd7bda514f665a1ffb599a8c47a8ed5781 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 16:05:14 +0000
 Subject: [PATCH] Soumaya has a face: her portrait replaces the eye, in the
@@ -14125,7 +14125,7 @@ index 00000000..8f27095e
 +  });
 +});
 diff --git a/packages/web/src/components/SoumayaEye.tsx b/packages/web/src/components/SoumayaEye.tsx
-index 7d000774..fdc7bce4 100644
+index 7d000774..c5ea3681 100644
 --- a/packages/web/src/components/SoumayaEye.tsx
 +++ b/packages/web/src/components/SoumayaEye.tsx
 @@ -1,97 +1,81 @@
@@ -14168,8 +14168,8 @@ index 7d000774..fdc7bce4 100644
 +/** Any take but the one she just used. */
 +export function nextTake(random = Math.random): (typeof READY_TAKES)[number] {
 +  const others = READY_TAKES.map((_, i) => i).filter((i) => i !== lastTake);
-+  lastTake = others[Math.floor(random() * others.length)];
-+  return READY_TAKES[lastTake];
++  lastTake = others[Math.floor(random() * others.length)]!;
++  return READY_TAKES[lastTake]!;
 +}
 +
 +export function lookFor(state: EyeState, mood: ChatMood): Look {
