@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { glowTexture } from "./shipHeat.js";
+import { createFlameStrip } from "./flameStrip.js";
 import type { V3 } from "./worldFlight.js";
 
 /**
@@ -170,12 +171,23 @@ export interface EngineFlame {
 
 const FLAME_SEGMENTS = 4;
 
+/** Length of the painted flame out of the nozzle at thrust 0..1, before the ship's scale (her hull is about 12 long). */
+export function flameStripLength(thrust: number): number {
+  const t = Math.min(1, Math.max(0, thrust));
+  return 4 + 14 * t;
+}
+
 export function createEngineFlame(trail = "blue", opts: { scale?: number } = {}): EngineFlame {
   const scale = opts.scale ?? 1;
   const tex = glowTexture();
   const group = new THREE.Group();
   group.name = "engine-flame";
   const tint = trailTint(trail);
+  // The painted flame (render audit A3) lies along the axis; the glow sprites below stay as its hot nozzle and as the
+  // whole flame seen end-on or before the sheet has loaded. Added first so the last child is still the tip glow.
+  let level = 0;
+  const strip = createFlameStrip(tint, () => apply(level));
+  group.add(strip.mesh);
   const segs = Array.from({ length: FLAME_SEGMENTS }, () => {
     const s = new THREE.Sprite(
       new THREE.SpriteMaterial({ map: tex, color: tint.clone(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, fog: false }),
@@ -184,15 +196,19 @@ export function createEngineFlame(trail = "blue", opts: { scale?: number } = {})
     group.add(s);
     return s;
   });
-  const apply = (level: number) => {
-    const t = Math.min(1, Math.max(0, level));
+  const apply = (to: number) => {
+    level = to;
+    const t = Math.min(1, Math.max(0, to));
+    // With the painted flame showing, the glows past the nozzle would read as beads along it: keep them faint.
+    const painted = strip.mesh.visible;
     segs.forEach((s, i) => {
       const f = i / (FLAME_SEGMENTS - 1); // 0 at the nozzle, 1 at the tip
       s.position.set(0, 0, (1 + i * 2.6 * (0.4 + t)) * scale);
       const size = (6 - f * 3.2) * (0.5 + 0.9 * t) * scale;
       s.scale.set(size, size, 1);
-      (s.material as THREE.SpriteMaterial).opacity = (0.9 - f * 0.55) * Math.min(1, 0.25 + t);
+      (s.material as THREE.SpriteMaterial).opacity = (0.9 - f * 0.55) * Math.min(1, 0.25 + t) * (painted && i > 0 ? 0.3 : 1);
     });
+    strip.set(flameStripLength(t) * scale, (3 + 3 * t) * scale, 0.3 + 0.7 * t);
   };
   apply(0);
   return {
@@ -201,9 +217,11 @@ export function createEngineFlame(trail = "blue", opts: { scale?: number } = {})
     setTrail(t) {
       trailTint(t, tint);
       for (const s of segs) (s.material as THREE.SpriteMaterial).color.copy(tint);
+      strip.setTint(tint);
     },
     dispose() {
       for (const s of segs) (s.material as THREE.SpriteMaterial).dispose();
+      strip.dispose();
       tex.dispose();
       group.removeFromParent();
     },
