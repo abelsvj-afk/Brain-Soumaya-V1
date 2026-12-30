@@ -474,3 +474,4 @@ backups stop restoring (proven live, twice).
 - 2026-12-30 (Claude): PR #216 merged (828d9fd) on the owner's word: welcome card waits for the cinematic end (Codex finding fixed); render plan approved without the sun items (A2, R4). Starting R1-R3.
 - 2026-12-30 (Claude): PR #217 opened — render audit R1-R3 (galaxy framing by p90 around the sun, one focus size from the sunlit side, capped names/ship labels). Measured headless; needs owner phone+laptop. Next: A1 free part + ship/flame (R5/R6).
 - 2026-12-30 (Claude): PR #217 merged (1a5dc3b) on the owner's word: render audit R1-R3 (plus Codex fix: label cap by anchor distance). Next: A1 free part (shader-planet look for focused bodies), then R5/R6.
+- 2026-12-30 (Claude): PR #218 opened — render audit A1 free part: a tapped memory up close in the worlds' shader-planet look (own colour + review dimming kept; stars/asteroids unchanged). Measured headless; needs owner phone+laptop. Next: R5/R6.
