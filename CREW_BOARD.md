@@ -470,3 +470,4 @@ backups stop restoring (proven live, twice).
   redirect was left alone (Fly billing on hold; owner's call only).
 
 - 2026-12-30 (Claude): PR #216 opened — first-run welcome card waited only for data and opened over the loading screen on the owner's phone; now waits for the fly-in (HUD). Render audit continuing (world captures running).
+- 2026-12-30 (Claude): Render audit written (docs/specs/rendering-by-distance-2026-12-30.md, on PR #216 branch): fixes R1-R6, asset candidates A1-A6; waiting on the owner's decisions. Spends no Kling credits.
