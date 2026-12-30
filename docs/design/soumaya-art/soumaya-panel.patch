@@ -1,0 +1,1185 @@
+From 532cad1a943bb0b5bd53ca07748bc7df983c917b Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 21:51:56 +0000
+Subject: [PATCH] One Soumaya panel: Talk, Ship, Scout and Hangar behind her
+ button
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01FcjCDSqKhd6idwBbb2a6yg
+---
+ CLAUDE.md                                     |   6 +
+ docs/specs/soumaya-panel-2026-12-30.md        |  10 ++
+ packages/shared/src/guide.ts                  |   6 +-
+ packages/web/src/App.batchO.test.ts           |   9 +-
+ packages/web/src/App.tsx                      | 106 ++++++++++++------
+ packages/web/src/api/client.ts                |   2 +-
+ packages/web/src/components/ChatDock.tsx      |  43 ++++++-
+ packages/web/src/components/HelpPanel.tsx     |  22 ++--
+ packages/web/src/components/HerHeader.tsx     |  59 ++++++++++
+ packages/web/src/components/HerPanel.test.tsx |  32 ++++++
+ packages/web/src/components/HerShipPane.tsx   |  39 +++++++
+ .../src/components/HudDock.geometry.test.tsx  |   5 +-
+ packages/web/src/components/RightDock.test.ts |  14 +--
+ packages/web/src/components/RightDock.tsx     |  71 +-----------
+ packages/web/src/components/ScoutScreen.tsx   |  21 ++--
+ .../components/SettingsPanel.batchP.test.tsx  |   4 +-
+ .../components/SettingsPanel.cl16.test.tsx    |   2 +-
+ packages/web/src/components/SettingsPanel.tsx |   4 +-
+ packages/web/src/components/ToolsMenu.tsx     |   2 -
+ packages/web/src/index.css                    |  55 +++++++++
+ packages/web/src/lib/commandPalette.ts        |   2 +-
+ packages/web/src/lib/dockShortcuts.test.ts    |   3 +-
+ packages/web/src/lib/dockShortcuts.ts         |   2 +
+ 23 files changed, 362 insertions(+), 157 deletions(-)
+ create mode 100644 docs/specs/soumaya-panel-2026-12-30.md
+ create mode 100644 packages/web/src/components/HerHeader.tsx
+ create mode 100644 packages/web/src/components/HerPanel.test.tsx
+ create mode 100644 packages/web/src/components/HerShipPane.tsx
+
+diff --git a/CLAUDE.md b/CLAUDE.md
+index e389883d..ab6e6af1 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -1008,6 +1008,12 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
+   screen and not covered at all three sizes (before: below the screen and under the sticky bar); every world entry in
+   its wedge (before: 72%), smallest gap 26.7. Sky positions moved once. Look at: the sky's size above an open entry on a
+   real phone, whether the rays read as groups, and the voice line now beside Listen.
++- **Her one panel (2026-12-30; spec `docs/specs/soumaya-panel-2026-12-30.md`, owner-approved) — MEASURED in a real
++  headless browser at 412×915 and 1440×900, needs the owner's phone AND laptop** (ChatDock.tsx, HerHeader.tsx,
++  HerShipPane.tsx, App.tsx `openHer`/`openDockTab`): her button opens one panel with Talk, Ship, Scout and Hangar; the
++  Soumaya and Hangar dock tabs, Tools → Her scout and the Focus fan's ship moved into it (old links and keys 7 and =
++  land there). Look at: whether the header feels crowded beside "On screen", and Recenter as the way to stop following
++  her ship.
+ - **Fly billing hold, ongoing since 2026-08-29:** most of the above (and everything shipped since)
+   still hasn't been visually verified on a real device via this app's own deploy pipeline. On
+   2026-09-03 the owner sent real on-device screenshots of two screens (Observatory, the galaxy
+diff --git a/docs/specs/soumaya-panel-2026-12-30.md b/docs/specs/soumaya-panel-2026-12-30.md
+new file mode 100644
+index 00000000..1a7b9815
+--- /dev/null
++++ b/docs/specs/soumaya-panel-2026-12-30.md
+@@ -0,0 +1,10 @@
++# One Soumaya panel (owner-approved)
++
++Mock-up: docs/design/soumaya-art/soumaya-panel-mockup.png on claude/soumaya-second-brain-v1-m4z4hc. Everything about her in one place, opened by her button.
++Header: portrait, name, what she is doing now with progress, close.
++Tabs: **Talk** (today's chat and its tools) · **Ship** (show her in the galaxy, camera, task label, fleet, missions,
++defense, what she is working on, her log) · **Scout** (today's scout screen) · **Hangar** (hull, trail, music, figurines).
++Moves out of: the Soumaya and Hangar tabs in Panels, "Her scout" in Tools, "her ship" in the Focus fan (the station,
++fleet, beacons, visitors and figurines stay there). Money, Journeys, Mind and the rest stay in Panels.
++Every control that exists today keeps working; nothing is removed, only moved. Reduced motion honoured; no meaning by colour alone.
++Build order: shell + Talk, then Ship, Scout, Hangar, each checked at phone and laptop width.
+diff --git a/packages/shared/src/guide.ts b/packages/shared/src/guide.ts
+index 8bdde9b5..4460b91d 100644
+--- a/packages/shared/src/guide.ts
++++ b/packages/shared/src/guide.ts
+@@ -130,7 +130,7 @@ export const GUIDE_TOPICS: readonly GuideTopic[] = [
+   { id: "links", lane: "remember", question: "How do memories get linked?", answer: "New memories are linked by themselves when they are about the same thing. Weaker matches wait in Connections for you to accept or turn down. You can also link two by hand from a memory's details.", words: "link links linked connect connection connections constellation", action: act("Open Connections", "open", "connections") },
+   { id: "dimming", lane: "remember", question: "Why are some stars going dim?", answer: "Nobody has been back to them for a while. Opening one warms it. Recall goes further: it asks you to remember first and then shows you, which is what makes a memory last.", words: "dim dimming star stars fading cooling cold recall review due", action: act("Open Recall", "open", "review") },
+   { id: "teach-her", lane: "ask", question: "How do I change how Soumaya behaves?", answer: "Open chat and go to Companion. Custom Instructions are roles you write for her, like a coach or an editor, and she picks whichever fits. Knowledge is where you give her documents to answer from.", words: "instruction instructions role roles behave behaviour personality companion knowledge document teach customize", action: act("Open chat", "chat") },
+-  { id: "telegram", lane: "ask", question: "Can I talk to her outside the app?", answer: "Yes, on Telegram. Open the Soumaya tab and look for \"Talk to me on Telegram\". Once it is linked you can send her thoughts and questions from there.", words: "telegram phone text message outside bot link", action: act("Open the Soumaya tab", "tab", "soumaya") },
++  { id: "telegram", lane: "ask", question: "Can I talk to her outside the app?", answer: "Yes, on Telegram. Tap her face, open Ship, and look for \"Talk to me on Telegram\". Once it is linked you can send her thoughts and questions from there.", words: "telegram phone text message outside bot link", action: act("Open her panel", "tab", "soumaya") },
+   { id: "reminder", lane: "ask", question: "How do I get reminded of something?", answer: "Add it in the Agenda tab with a time. It lands in your Inbox when it is due.", words: "remind reminder reminders reminded alarm agenda task todo due", action: act("Open Agenda", "tab", "actions") },
+   { id: "journey", lane: "life", question: "What is a Journey for?", answer: "It is a chapter of your life, like a move, a course or getting well. Link memories, tasks and money to it and they are kept together, and you can see how far you have come.", words: "journey journeys chapter goal project progress", action: act("Open Journeys", "tab", "journeys") },
+   { id: "money", lane: "life", question: "Where do I start with money?", answer: "Add your bills and your income in the Money tab. With both in, Safe to Spend tells you what is left after what is coming. You can paste text or a photo instead of typing it all.", words: "money bill bills budget income spend spending safe afford finance debt", action: act("Open Money", "tab", "money") },
+@@ -142,7 +142,7 @@ export const GUIDE_TOPICS: readonly GuideTopic[] = [
+   { id: "folk", lane: "story", question: "What do the people in the worlds do?", answer: "Talk to them more than once. They remember you, say more each time, and some will offer you a road to walk. A road waits as long as you like. The ones you take are kept in the Book.", words: "npc people talk road roads quest quests meet character characters traveller", action: act("Open the Book", "open", "book") },
+   { id: "stuck-story", lane: "story", question: "What if I'm stuck in the story?", answer: "Read back through what you found: things in the Book often point at each other, and you can tie two together yourself. Some finds open a way somewhere else, so look at Travel again after a new one. Or ask here for a clue.", words: "stuck lost progress story clue hint door way", action: act("Open the Book", "open", "book") },
+   { id: "just-look", lane: "around", question: "Can I just look around?", answer: "Yes. Nothing here runs out. Calm mode in the Tools menu clears the screen, Flashback brings you a memory you weren't expecting, and Timeline plays your life in order.", words: "relax calm look wander explore experience music tour", action: act("Open the Timeline", "open", "timeline") },
+-  { id: "make-yours", lane: "around", question: "How do I change how my ship looks?", answer: "The Hangar tab has ships, trails and structures. They unlock as your brain grows, and each one says what it needs.", words: "ship hangar trail customize unlock unlocks skin look megastructure", action: act("Open the Hangar", "tab", "hangar") },
++  { id: "make-yours", lane: "around", question: "How do I change how my ship looks?", answer: "Tap her face and open Hangar: it has ships, trails and structures. They unlock as your brain grows, and each one says what it needs.", words: "ship hangar trail customize unlock unlocks skin look megastructure", action: act("Open the Hangar", "tab", "hangar") },
+   { id: "legend", lane: "around", question: "What do the colours and shapes mean?", answer: "The Legend, in the Tools menu, explains them. In short: colour is the kind of memory, and size is how much it matters and how connected it is.", words: "colour color colours colors shape shapes mean meaning legend size planet star", action: act("Open the Legend", "open", "legend") },
+ ];
+ 
+@@ -212,7 +212,7 @@ export function buildGuide(f: GuideFacts, meetings: Readonly<Record<string, numb
+     lane("ask", "i:chat", "Ask Soumaya", "Your assistant. She answers from your own memories and can do things for you.", [
+       step(f.reminders < 1, "first-reminder", "Set a reminder", "Add it in Agenda with a time. It lands in your Inbox when it is due.", act("Open Agenda", "tab", "actions")),
+       step(f.instructions < 1, "first-role", "Give her a role", "In chat, open Companion and write one, like \"be my study coach\". She uses it when it fits.", act("Open chat", "chat")),
+-      step(!f.telegram, "telegram", "Take her with you", "Link Telegram from the Soumaya tab, and you can send her thoughts from anywhere.", act("Open the Soumaya tab", "tab", "soumaya")),
++      step(!f.telegram, "telegram", "Take her with you", "Link Telegram under Ship in her panel, and you can send her thoughts from anywhere.", act("Open her panel", "tab", "soumaya")),
+     ], "Ask her anything about your life, or how something in the app works.", act("Open chat", "chat")),
+     lane("life", "i:journeys", "Your life", "Journeys, tasks and money: the things you are working toward.", [
+       step(f.journeys < 1, "first-journey", "Start a Journey", "Name one chapter you are in right now, like a move, a course or getting well.", act("Open Journeys", "tab", "journeys")),
+diff --git a/packages/web/src/App.batchO.test.ts b/packages/web/src/App.batchO.test.ts
+index ee3b6d72..3c27c503 100644
+--- a/packages/web/src/App.batchO.test.ts
++++ b/packages/web/src/App.batchO.test.ts
+@@ -20,7 +20,6 @@ function readRepoFile(rel: string): string {
+  *  REG-181 (HN-07): a transient trail preview reaches the galaxy scene.
+  */
+ const appSrc = readRepoFile("src/App.tsx");
+-const dockSrc = readRepoFile("src/components/RightDock.tsx");
+ 
+ function window_(src: string, from: string, len: number): string {
+   const a = src.indexOf(from);
+@@ -72,11 +71,9 @@ describe("REG-181 (HN-07) — the trail preview reaches the scene transiently",
+     expect(h).toContain("setPreviewTrail(null)");
+   });
+ 
+-  it("RightDock passes the preview state and callback down to the Hangar", () => {
+-    expect(dockSrc).toContain("onPreviewTrail");
+-    expect(dockSrc).toContain("previewTrail");
+-    const w = window_(dockSrc, "<HangarPanel", 800);
+-    expect(w).toContain("onPreviewTrail={onPreviewTrail}");
++  it("her panel passes the preview state and callback down to the Hangar", () => {
++    const w = window_(appSrc, "<HangarPanel", 900);
+     expect(w).toContain("previewTrail={previewTrail}");
++    expect(w).toContain("handlePreviewTrail(value)");
+   });
+ });
+diff --git a/packages/web/src/App.tsx b/packages/web/src/App.tsx
+index e308b8da..6a189e6c 100644
+--- a/packages/web/src/App.tsx
++++ b/packages/web/src/App.tsx
+@@ -70,6 +70,7 @@ import { useOnHud } from "./lib/hudSoumaya.js";
+ import ScoutBeacon from "./components/ScoutBeacon.js";
+ import RegardButton from "./components/RegardButton.js";
+ import ScoutScreen from "./components/ScoutScreen.js";
++import type { HerTab } from "./components/HerHeader.js";
+ import { Toasts, pushToast, cleanupNotifications, setToastsPaused, setToastsQuiet, type ToastAction } from "./components/Toasts.js";
+ import { PerfHUD } from "./components/PerfHUD.js";
+ import { setFocusCalm } from "./graph/motion.js";
+@@ -137,6 +138,8 @@ import { atQualityFloor, onCinematicEnded, onHudReveal, onStartupSettled } from
+ import { Icon } from "./components/icons/Icon.js";
+ 
+ // Loaded on demand (speed audit S2): rarely opened panels and the whole worlds layer stay out of the entry bundle.
++const HerShipPane = lazyPanel(() => import("./components/HerShipPane.js").then((m) => m.default));
++const HangarPanel = lazyPanel(() => import("./components/HangarPanel.js").then((m) => m.HangarPanel));
+ const SettingsPanel = lazyPanel(() => import("./components/SettingsPanel.js").then((m) => m.SettingsPanel));
+ const ConnectionsPanel = lazyPanel(() => import("./components/ConnectionsPanel.js").then((m) => m.ConnectionsPanel));
+ const TimelineView = lazyPanel(() => import("./components/TimelineView.js").then((m) => m.TimelineView));
+@@ -225,6 +228,8 @@ export default function App() {
+   const [streak, setStreak] = useState<Streak | null>(null);
+   // Floating chat with Soumaya (opened by the 💬 FAB).
+   const [showChat, setShowChat] = useState(false);
++  // Which tab of her panel is open (the chat button opens Talk).
++  const [herTab, setHerTab] = useState<HerTab>("talk");
+   // Phase Y/Z: one-shot proactive → Chat handoff. Set only from a real toast click
+   // (`kind:"chat"` action carrying `"<source>:<id>"`), consumed by ChatDock on the
+   // very next message it actually sends, then cleared — never replayed, never
+@@ -245,6 +250,7 @@ export default function App() {
+   // inherit a stale journey scope.
+   useEffect(() => {
+     if (!showChat) {
++      setHerTab("talk"); // the next open starts in the conversation
+       setPendingJourneyId(null);
+       setPendingJourneyTitle(null);
+     }
+@@ -261,7 +267,6 @@ export default function App() {
+   // The world map overlay (Rev 116) and the world it should focus the
+   // travel panel on when the map hands the traveller over.
+   const [showWorldMap, setShowWorldMap] = useState(false);
+-  const [showScout, setShowScout] = useState(false);
+   const [showSociety, setShowSociety] = useState(false);
+   const [showBook, setShowBook] = useState(false);
+   const [bookOpenId, setBookOpenId] = useState<string | null>(null);
+@@ -1823,6 +1828,19 @@ export default function App() {
+     setObsSettled(true);
+     setAwayDigest(null); // the away report rode the Observatory — it's been seen
+   }, []);
++  /** Everything about her is one panel, the chat: open it on a tab. */
++  const openHer = useCallback((t: HerTab) => {
++    setPanel(null);
++    setHerTab(t);
++    setShowChat(true);
++  }, []);
++  /** A request for a dock tab. Her old tabs live in her panel now, so every older link still lands. */
++  const openDockTab = useCallback((t: string) => {
++    if (t === "soumaya") return openHer("ship");
++    if (t === "hangar") return openHer("hangar");
++    setTab(t as DockTab);
++    setPanel("dock");
++  }, [openHer]);
+ 
+   // The away report renders INSIDE the Observatory now (one arrival screen, not
+   // two stacked "welcome back" pop-ups). Once it has actually been shown, advance
+@@ -2053,7 +2071,7 @@ export default function App() {
+       const a = (e as CustomEvent).detail as { kind: string; value?: string | number; text?: string } | undefined;
+       if (!a) return;
+       if (a.kind === "focus" && a.value != null) { focus(Number(a.value)); }
+-      else if (a.kind === "tab" && a.value != null) { dismissObs(); setTab(String(a.value) as any); setPanel("dock"); }
++      else if (a.kind === "tab" && a.value != null) { dismissObs(); openDockTab(String(a.value)); }
+       // Verb 1 (Tend a plot): the Help card's "Travel to Growing Place"
+       // Try-It — the same travel-focus mechanism the world map uses.
+       else if (a.kind === "travel" && a.value != null) { openTravel(a.value ? String(a.value) : null); }
+@@ -2076,6 +2094,7 @@ export default function App() {
+         // "<source>:<id>") is a seed question from an escape hatch —
+         // prefill the chat input with the text already typed.
+         else if (typeof a.value === "string" && a.value) setChatSeed({ text: a.value, nonce: Date.now() });
++        setHerTab("talk");
+         setShowChat(true);
+       }
+     };
+@@ -2112,6 +2131,11 @@ export default function App() {
+         if (panel !== null && panel !== "dock") return;
+         if (document.querySelector(".worlds-surface, .panel:not(.dock), [aria-modal='true']")) return;
+         const hasRealMemory = (view?.nodes ?? []).some((n) => n.kind !== "action");
++        if (dockTab === "soumaya" || (dockTab === "hangar" && hasRealMemory)) {
++          e.preventDefault();
++          openDockTab(dockTab);
++          return;
++        }
+         if (!visibleTabIds(TABS, tab, { hasRealMemory }).includes(dockTab)) return;
+         e.preventDefault();
+         if (panel === "dock" && tab === dockTab) setPanel(null);
+@@ -2178,8 +2202,7 @@ export default function App() {
+         default:
+           if (cmd.id.startsWith("tab:")) {
+             dismissObs();
+-            setTab(cmd.id.slice(4) as DockTab);
+-            setPanel("dock");
++            openDockTab(cmd.id.slice(4));
+           }
+       }
+     },
+@@ -2540,8 +2563,7 @@ export default function App() {
+           focus(node.id);
+         }}
+         onSoumayaClick={() => {
+-          setTab("soumaya"); // tapping her ship opens her ops console (chat is the 💬 FAB)
+-          setPanel("dock");
++          openHer("ship"); // tapping her ship opens her panel on Ship
+           setFollowShip(true);
+           setFollowStation(false);
+           setFollowSatellite(false);
+@@ -2751,16 +2773,13 @@ export default function App() {
+         </div>
+       )}
+ 
+-      {space && showScout && (
+-        <ScoutScreen view={scout.view} onView={scout.setView} onClose={() => setShowScout(false)} onFuelSpent={retryFuel} />
+-      )}
+ 
+       <header className="brand">
+         <h1>
+           {space?.name ?? "Soumaya"} <span className="sep">·</span> Second Brain
+         </h1>
+         <div className="brand-row">
+-          <ScoutBeacon view={scout.view} onOpen={() => setShowScout(true)} />
++          <ScoutBeacon view={scout.view} onOpen={() => openHer("scout")} />
+           <RegardButton />
+           {(health || healthUnknown || loaded) && (
+             <span className="status">
+@@ -2836,8 +2855,7 @@ export default function App() {
+           spaceId={space?.id}
+           onFocusNode={goTo}
+           onOpenTab={(t) => {
+-            setTab(t);
+-            setPanel("dock");
++            openDockTab(t);
+           }}
+           onEarnFuel={() => setShowFuelWays(true)}
+         />
+@@ -3123,7 +3141,6 @@ export default function App() {
+               markLegendSeen();
+             }}
+             onWorldMap={() => setShowWorldMap(true)}
+-            onScout={() => setShowScout(true)}
+             onSociety={WORLDS_TRAVEL_ENABLED ? () => setShowSociety(true) : undefined}
+             onBook={WORLDS_TRAVEL_ENABLED ? () => setShowBook(true) : undefined}
+             onTravel={WORLDS_TRAVEL_ENABLED ? () => openTravel() : undefined}
+@@ -3172,25 +3189,6 @@ export default function App() {
+               onClick: () => void;
+             };
+             const targets: FanTarget[] = [
+-              {
+-                key: "ship",
+-                className: `fab focus-item ${followShip ? "on" : ""}`,
+-                ariaLabel: `Focus ${space?.name ?? "Soumaya"}`,
+-                title: `Focus ${space?.name ?? "Soumaya"}'s ship`,
+-                icon: "🛸",
+-                caption: fanTargetCaption("ship", space?.name),
+-                onClick: () => {
+-                  setLoreDismissed(false);
+-                  setFollowShip(graphRef.current?.toggleFollowShip() ?? false);
+-                  setFollowStation(false);
+-                  setFollowSatellite(false);
+-                  setFollowVisitor(false);
+-                  setFollowFig1(false);
+-                  setFollowFig2(false);
+-                  setFocusMenuOpen(false);
+-                  setFanPage(0);
+-                },
+-              },
+               {
+                 key: "station",
+                 className: `fab focus-item ${followStation ? "on" : ""}`,
+@@ -3526,6 +3524,46 @@ export default function App() {
+         <ChatDock
+           spaceName={space.name}
+           hasMemories={data.nodes.length > 0}
++          her={{
++            tab: herTab,
++            onTab: setHerTab,
++            scoutView: scout.view,
++            panes: {
++              ship: () => (
++                <HerShipPane
++                  spaceName={space.name}
++                  graph={view}
++                  onFocus={(id) => { setShowChat(false); void focus(id); }}
++                  showShipTask={showShipTask}
++                  setShowShipTask={setShowShipTask}
++                  shipViewMode={shipViewMode}
++                  setShipViewMode={setShipViewMode}
++                  tasks={tasks}
++                  onReorderTasks={handleReorderTasks}
++                  getFleetStatus={() => graphRef.current?.getFleetStatus()}
++                  onShowShip={() => { setShowChat(false); handleViewInGalaxy("ship"); }}
++                />
++              ),
++              scout: () => (
++                <ScoutScreen embedded view={scout.view} onView={scout.setView} onClose={() => setHerTab("talk")} onFuelSpent={retryFuel} />
++              ),
++              hangar: () => (
++                <HangarPanel
++                  spaceId={space.id}
++                  memoriesCount={view.nodes.filter((n) => n.kind !== "action").length}
++                  onEquipChanged={() => handleChanged(-1)}
++                  unlockStats={unlockStats}
++                  devUnlockAll={devUnlockAll}
++                  onViewInGalaxy={(target) => { setShowChat(false); handleViewInGalaxy(target); }}
++                  onPlayTrack={playSong}
++                  currentTrackIndex={musicTrack?.index ?? null}
++                  musicPlaying={music}
++                  previewTrail={previewTrail}
++                  onPreviewTrail={(value) => { if (value) setShowChat(false); handlePreviewTrail(value); }}
++                />
++              ),
++            },
++          }}
+           onClose={() => { setShowChat(false); setChatSeed(null); }}
+           seedQuestion={chatSeed}
+           onFocus={(id) => focus(id)}
+@@ -3585,8 +3623,7 @@ export default function App() {
+           onEnter={dismissObs}
+           onOpenTab={(t) => {
+             dismissObs();
+-            setTab(t as any);
+-            setPanel("dock");
++            openDockTab(t);
+           }}
+           onSearch={() => {
+             dismissObs();
+@@ -3692,6 +3729,7 @@ export default function App() {
+             // Journey id instead of a proactive source. No new scoping system.
+             setPendingJourneyId(j.id);
+             setPendingJourneyTitle(j.title);
++            setHerTab("talk");
+             setShowChat(true);
+             pushToast(`🧭 Opening chat about "${j.title}"`, "🧭", 3500);
+           }}
+diff --git a/packages/web/src/api/client.ts b/packages/web/src/api/client.ts
+index 13336bd1..0cf62b1a 100644
+--- a/packages/web/src/api/client.ts
++++ b/packages/web/src/api/client.ts
+@@ -134,7 +134,7 @@ export function describeLlmStatus(health: Health | null): { icon: string; tone:
+       auth: `Your ${provider ?? "cloud"} API key looks invalid or was rejected.`,
+       quota: `Your ${provider ?? "cloud"} account is out of credit/quota.`,
+       timeout: `${provider ?? "The cloud provider"} is responding too slowly right now.`,
+-      budget: "This app's own spend cap was reached (Soumaya tab → Advanced to raise it).",
++      budget: "This app's own spend cap was reached (her panel → Ship → Advanced to raise it).",
+     };
+     return {
+       icon: "⚠️",
+diff --git a/packages/web/src/components/ChatDock.tsx b/packages/web/src/components/ChatDock.tsx
+index 15c15aab..cb40a966 100644
+--- a/packages/web/src/components/ChatDock.tsx
++++ b/packages/web/src/components/ChatDock.tsx
+@@ -9,6 +9,7 @@ import { pushToast } from "./Toasts.js";
+ import { playSfx } from "../graph/sfx.js";
+ import { isVoiceSupported, isVoiceEnabled, setVoiceEnabled, speak, stopSpeaking } from "../voice.js";
+ import { SoumayaEye } from "./SoumayaEye.js";
++import { HerStatusLine, HerTabs, type HerPanes } from "./HerHeader.js";
+ import { setOnHud, useOnHud } from "../lib/hudSoumaya.js";
+ import { CompanionPanel } from "./CompanionPanel.js";
+ import { MarkdownView } from "./MarkdownView.js";
+@@ -74,7 +75,7 @@ function degradedCopy(reason: ChatDegradedReason): string {
+     case "timeout":
+       return "The cloud AI took too long to answer, so I answered with my offline mind — a simple look at your memories, not my full thinking.";
+     case "budget":
+-      return "This app's own AI spend cap was reached, so I answered with my offline mind — a simple look at your memories. You can raise the cap in the Soumaya tab → Advanced.";
++      return "This app's own AI spend cap was reached, so I answered with my offline mind — a simple look at your memories. You can raise the cap under Ship in her panel → Advanced.";
+     case "error":
+       return "The cloud AI hit a problem, so I answered with my offline mind — a simple look at your memories, not my full thinking.";
+   }
+@@ -233,7 +234,10 @@ export function ChatDock({
+   journeyTitle,
+   onConsumeJourneyContext,
+   seedQuestion,
++  her,
+ }: {
++  /** Her ship, scout and hangar: with these, the chat becomes her one panel. */
++  her?: HerPanes;
+   spaceName?: string;
+   /** CH-11: whether the brain holds any memories at all — the empty-state
+    *  copy must not claim she "has read your whole galaxy" of an empty one.
+@@ -421,6 +425,12 @@ export function ChatDock({
+    * result. Uses the raw onClose prop, not handleClose: the end-of-chat
+    * distill offer must not intercept a user who just chose to go look.
+    */
++  const openTool = (tab: string) => {
++    if (tab === "hangar" && her) return her.onTab("hangar"); // it is a tab right here
++    closeAfter(() => openQuickTool(tab));
++  };
++  const tab = her?.tab ?? "talk";
++
+   const closeAfter = (act: () => void) => {
+     act();
+     onClose();
+@@ -760,7 +770,10 @@ export function ChatDock({
+   const handleClose = async () => {
+     if (proposals === null && !distilledRef.current && userTurns >= 2) {
+       const proposed = await runDistill();
+-      if (proposed) return; // keep open so the user can approve/skip
++      if (proposed) {
++        her?.onTab("talk"); // the notes to approve are in the chat
++        return; // keep open so the user can approve/skip
++      }
+     }
+     onClose();
+   };
+@@ -840,10 +853,18 @@ export function ChatDock({
+   return (
+     <>
+     <div className="chatdock-scrim" onClick={() => void handleClose()} aria-hidden="true" />
+-    <div className="chatdock" role="dialog" aria-label={`Chat with ${spaceName}`} ref={dockRef}>
++    <div className={`chatdock ${her ? "her" : ""}`} role="dialog" aria-label={`Chat with ${spaceName}`} ref={dockRef}>
+       <header className="chatdock-head">
+         <span className="chatdock-title">
+-          <SoumayaEye live state={eyeState} mood={lastMood} size={64} /> {spaceName}
++          <SoumayaEye live state={eyeState} mood={lastMood} size={her ? 76 : 64} />{" "}
++          {her ? (
++            <span className="her-name">
++              {spaceName}
++              <HerStatusLine view={her.scoutView} />
++            </span>
++          ) : (
++            spaceName
++          )}
+         </span>
+         <button type="button" className="chatdock-hud-toggle" onClick={() => setOnHud(!onHud)} aria-pressed={onHud}>
+           {onHud ? "On screen ✓" : "Show on screen"}
+@@ -860,6 +881,14 @@ export function ChatDock({
+           <span className="chatdock-close-label">Close</span>
+         </button>
+       </header>
++      {her && <HerTabs tab={tab} onTab={her.onTab} />}
++      {her && tab !== "talk" && (
++        <div className="her-pane" role="tabpanel" key={tab}>
++          {her.panes[tab]()}
++        </div>
++      )}
++      {/* The chat stays mounted behind the other tabs, so its draft, voice and scroll survive a switch. */}
++      <div className="her-talk" hidden={tab !== "talk"}>
+       {/* The tools scroll sideways in their own row, so a narrow phone never pushes ✕ Close off the header (owner: "the x is off and
+           barely visible … make the buttons in chat scrollable"). */}
+         <div className="chatdock-tools" role="toolbar" aria-label="Chat tools">
+@@ -976,7 +1005,7 @@ export function ChatDock({
+                     key={t.tab}
+                     className="pill chatdock-tool-chip"
+                     role="listitem"
+-                    onClick={() => closeAfter(() => openQuickTool(t.tab))}
++                    onClick={() => openTool(t.tab)}
+                     title={`Open ${t.label}`}
+                   >
+                     {t.icon} {t.label}
+@@ -992,7 +1021,7 @@ export function ChatDock({
+                   key={t.tab}
+                   className="pill chatdock-tool-chip"
+                   role="listitem"
+-                  onClick={() => { setShowQuickTools(false); closeAfter(() => openQuickTool(t.tab)); }}
++                  onClick={() => { setShowQuickTools(false); openTool(t.tab); }}
+                   title={`Open ${t.label}`}
+                 >
+                   {t.icon} {t.label}
+@@ -1259,6 +1288,8 @@ export function ChatDock({
+         </div>
+       )}
+ 
++      </div>
++
+       {showClearConfirm && (
+         <ConfirmDialog
+           title="Clear this conversation?"
+diff --git a/packages/web/src/components/HelpPanel.tsx b/packages/web/src/components/HelpPanel.tsx
+index ee5dce32..7a75409e 100644
+--- a/packages/web/src/components/HelpPanel.tsx
++++ b/packages/web/src/components/HelpPanel.tsx
+@@ -65,7 +65,7 @@ const CATEGORIES: {
+       { icon: "⊙", title: "Recenter focal lock", body: "Click the recenter icon to release any active focus targets, re-frame the entire galaxy at the center of your screen, and restore default camera distances.", tags: ["recenter", "focus", "focal", "reset"] },
+       { icon: "🎯", title: "Focus & isolate a memory", body: "Click any memory to focus it and read its details. From the details panel you can 'isolate' its system — hiding the rest of the galaxy so you see just that memory and everything orbiting it, the cleanest way to study one cluster.", tags: ["focus", "isolate", "system", "cluster", "select"] },
+       { icon: "🛸", title: "Focus Companion's ship", body: "Click the focus ship button (or select the companion ship in space) to lock the camera directly onto her flight path. The camera will follow her automatically, allowing you to inspect her tending tasks.", tags: ["ship", "camera", "follow", "focal"] },
+-      { icon: "🎥", title: "Cockpit vs Orbit camera", body: "In the Soumaya tab (🛰️) you can switch her follow camera between Orbit Follow (a cinematic chase view) and Cockpit Lock (ride along from the ship itself). Cockpit makes her maintenance runs feel like flying the galaxy first-person.", tags: ["cockpit", "camera", "view", "first-person", "orbit"] },
++      { icon: "🎥", title: "Cockpit vs Orbit camera", body: "Under Ship in her panel (tap her face) you can switch her follow camera between Orbit Follow (a cinematic chase view) and Cockpit Lock (ride along from the ship itself). Cockpit makes her maintenance runs feel like flying the galaxy first-person.", tags: ["cockpit", "camera", "view", "first-person", "orbit"] },
+       { icon: "🌐", title: "Focus the Waystation", body: "Snap your camera focal lock onto Waystation Soumaya-Prime, the central megastructure orbiting the galaxy.", tags: ["station", "structure", "orbit", "focal"] },
+       { icon: "🪐", title: "Visit your Megastructures", body: "Background figurines you've unlocked (and the black-hole Singularity) sit far out in deep space. Enable their HUD focus button in the Hangar, then tap it to fly all the way out and see your monuments up close — including ones you're still working toward.", tags: ["figurine", "megastructure", "focus", "blackhole", "singularity", "monument"] },
+       { icon: "🛰️", title: "Jump to Aura beacons", body: "Click the beacon hotkeys or click a beacon physically in space. Beacons take orbit over memories going cold, giving you quick jumping points to stars that need tending.", tags: ["beacon", "jump", "cooling", "tending"] },
+@@ -174,16 +174,16 @@ const CATEGORIES: {
+     items: [
+       { icon: "⛽", title: "Celestial Fuel (& how to earn it)", body: "A free energy currency earned by actively tending your brain — logging a memory (+15), each link forged (+2), adding to your Mind: a goal/person/skill/identity/idea (+6), capturing a thought (+2), clearing an agenda item (+3), your daily streak (+2) and Codex discoveries (+4). It also trickles back on its own (3.5/hour) up to 50; filling the rest of the 200 tank takes real tending. TAP the fuel gauge (or the low-fuel banner) to open '⛽ Ways to earn Fuel' — a cheat-sheet where every row is a button that takes you straight to the thing that earns it. Soumaya spends fuel on her ambitious extra work — Research Mode research, sector charting, web look-ups (2 per job) — spends pop in red on the gauge. Her core maintenance and the living galaxy always run free.", tags: ["fuel", "economy", "tending", "energy", "spend", "earn", "regen", "ways to earn", "gauge", "mind", "thought"] },
+       { icon: "🔥", title: "Daily streak & nebula shields", body: "Feed your brain a memory each day and your streak climbs — the 🔥 ember on the left edge shows it, flickering 'at risk' on days you haven't logged yet. Miss a day and it normally resets, BUT you bank NEBULA SHIELDS (🛡️, shown on the ember): each shield forgives ONE missed day so your streak survives — a broken streak is data, not punishment. You start with two and earn one back for every 7-day run. Gentle by design.", tags: ["streak", "shield", "nebula", "freeze", "daily", "forgive", "ember"] },
+-      { icon: "🔬", title: "Research Mode", body: "Toggle Research Mode in the Soumaya tab (🛰️), next to the fuel it spends — the same switch also lives in Settings. It's private to YOUR brain — flipping it never affects anyone else on the deployment. When active, she consumes fuel to scan the frontier of your graph, searching for isolated ideas and forging new links.", tags: ["research", "mode", "toggle", "gaps", "connections"], tryIt: { label: "🛰️ Open Soumaya", action: { kind: "tab", value: "soumaya" } } },
++      { icon: "🔬", title: "Research Mode", body: "Toggle Research Mode under Ship in her panel (tap her face), next to the fuel it spends — the same switch also lives in Settings. It's private to YOUR brain — flipping it never affects anyone else on the deployment. When active, she consumes fuel to scan the frontier of your graph, searching for isolated ideas and forging new links.", tags: ["research", "mode", "toggle", "gaps", "connections"], tryIt: { label: "🛰️ Open her ship", action: { kind: "tab", value: "soumaya" } } },
+       { icon: "🛸", title: "Her research may ask YOU questions", body: "When Research Mode research finds gaps only you can fill, she pauses and leaves clarifying questions on the memory (a 🛸 card in its Details tab, plus an alert chip up top). Answer them and she completes the research with your context folded in.", tags: ["research", "questions", "clarify", "answer", "details"] },
+-      { icon: "📋", title: "Active Flight Tasks", body: "The Soumaya tab (🛰️) lists her Active Flight Tasks — what she's doing now, what's planned next, and what just finished. You can reorder the planned queue (↑/↓) to steer which memory she visits first.", tags: ["tasks", "queue", "reorder", "flight", "plan"] },
+-      { icon: "🔧", title: "Autonomous systems (a real health check)", body: "The Soumaya tab's '🔧 Autonomous systems' box shows exactly when each of her background tools last actually ran — reminders, task creation, orphan surfacing, recall nudges, check-ins, web lookups, weekly review, Codex charting, bill-risk warnings — 'never yet' or 'Xh/Xd ago', pulled straight from the real log. If something you expect her to be doing shows 'never yet', that's a genuine signal something's off, not a guess.", tags: ["diagnostics", "health", "tools", "autonomous", "systems", "last ran"] },
++      { icon: "📋", title: "Active Flight Tasks", body: "Ship in her panel (tap her face) lists her Active Flight Tasks — what she's doing now, what's planned next, and what just finished. You can reorder the planned queue (↑/↓) to steer which memory she visits first.", tags: ["tasks", "queue", "reorder", "flight", "plan"] },
++      { icon: "🔧", title: "Autonomous systems (a real health check)", body: "Her panel's Ship tab's '🔧 Autonomous systems' box shows exactly when each of her background tools last actually ran — reminders, task creation, orphan surfacing, recall nudges, check-ins, web lookups, weekly review, Codex charting, bill-risk warnings — 'never yet' or 'Xh/Xd ago', pulled straight from the real log. If something you expect her to be doing shows 'never yet', that's a genuine signal something's off, not a guess.", tags: ["diagnostics", "health", "tools", "autonomous", "systems", "last ran"] },
+       { icon: "🎯", title: "Her undertakings (multi-day arcs)", body: "Beyond minute-to-minute tasks, Soumaya commits to multi-day UNDERTAKINGS — a five-day arc with a visible progress bar in her tab ('Day 3 of 5 — Warming the cold belt'). She might warm your drifting cold memories, chart your densest sector, or weave your loneliest notes into the graph. It's autonomy with a story: she begins one, works it a little each day, and announces when it's done. Free — it rides the upkeep she already does.", tags: ["undertaking", "arc", "multi-day", "project", "autonomy", "progress", "narrative"] },
+-      { icon: "🚀", title: "The Fleet section", body: "Inside the Soumaya tab (🛰️), open '🚀 Fleet — her support craft' for the roster: each unit's role, live status dot, and lore. Visitor activity (which memories alien craft frequent) shows per-row 👽 counts in Browse instead.", tags: ["fleet", "roster", "status", "units", "visitors"] },
++      { icon: "🚀", title: "The Fleet section", body: "Under Ship in her panel (tap her face), open '🚀 Fleet — her support craft' for the roster: each unit's role, live status dot, and lore. Visitor activity (which memories alien craft frequent) shows per-row 👽 counts in Browse instead.", tags: ["fleet", "roster", "status", "units", "visitors"] },
+       { icon: "👽", title: "Visitors (alien drifters)", body: "Small alien craft wander in over time, drawn to your most gravitationally interesting memories. Each Browse row shows its 👽 visit count — a passive signal of which parts of your mind attract attention. Tap a visitor in the 3D view to see its lore card.", tags: ["visitors", "aliens", "drifters", "activity", "browse"] },
+       { icon: "🚨", title: "Alert chips (top bar)", body: "Urgent states surface as chips along the top: low fuel, the cloud AI degraded/on cooldown, research questions waiting for your answers, and overdue action items. Tap a chip to jump straight to the fix.", tags: ["alerts", "chips", "low fuel", "degraded", "overdue", "notifications"] },
+-      { icon: "📱", title: "Telegram bridge", body: "Link a Telegram chat to your brain from the Soumaya tab (🛰️ → Telegram) and you can /log memories or ask questions from your phone's messenger; she also pushes a daily digest there. Logging via Telegram earns the same fuel and advances the same streak as the app.", tags: ["telegram", "bot", "link", "mobile", "digest", "log"] },
+-      { icon: "💵", title: "API budget (deployment-wide)", body: "The Soumaya tab's API-budget meter tracks the shared cloud-AI spend estimate for the whole deployment. Changing the budget or resetting the meter requires the ADMIN_TOKEN secret — it's the owner's control, not per-brain. When the budget runs out, everyone degrades gracefully to the offline heuristic until it's raised.", tags: ["budget", "usd", "api", "admin", "spend", "meter"], tryIt: { label: "🛰️ Open Soumaya", action: { kind: "tab", value: "soumaya" } } },
++      { icon: "📱", title: "Telegram bridge", body: "Link a Telegram chat to your brain from her panel (her face → Ship → Telegram) and you can /log memories or ask questions from your phone's messenger; she also pushes a daily digest there. Logging via Telegram earns the same fuel and advances the same streak as the app.", tags: ["telegram", "bot", "link", "mobile", "digest", "log"] },
++      { icon: "💵", title: "API budget (deployment-wide)", body: "The API-budget meter under Ship in her panel tracks the shared cloud-AI spend estimate for the whole deployment. Changing the budget or resetting the meter requires the ADMIN_TOKEN secret — it's the owner's control, not per-brain. When the budget runs out, everyone degrades gracefully to the offline heuristic until it's raised.", tags: ["budget", "usd", "api", "admin", "spend", "meter"], tryIt: { label: "🛰️ Open her ship", action: { kind: "tab", value: "soumaya" } } },
+       { icon: "🎯", title: "How she prioritizes research", body: "Soumaya doesn't research at random. She scores under-connected memories by how consequential they are — strong emotion, being caught in a contradiction, identity statements, long-term goals, recurring themes — and researches the most meaningful blind spot first, skipping low-signal one-offs entirely so fuel is never wasted on noise. When a research job actually runs, it shows up in her activity log as a Research entry — the picking itself isn't logged, and if a job never runs (Research off, or out of fuel), nothing appears at all.", tags: ["research", "priority", "score", "decision", "emotion", "identity", "goals"] },
+       { icon: "🔔", title: "She announces her decisions", body: "Whenever Soumaya chooses to do something consequential — Research Mode research on a memory, fuse two duplicates, chart a sector, or write the daily log — she announces it with a notification (a toast that also lands in your Inbox 🔔). Routine patrols and pruning stay quiet. So you're always aware of the meaningful moves she's making, not just discovering them afterward in her activity log.", tags: ["notification", "decision", "awareness", "toast", "inbox", "research", "announce"] },
+       { icon: "🛸", title: "Fleet: Companion Starpilot", body: "Your main autonomous vessel — Soumaya herself. She flies between hubs, bridges semantic gaps, prunes duplicate notes, and writes the daily Captain's Log summarizing the evolution of your galaxy.", tags: ["ship", "starpilot", "maintenance", "log", "soumaya"] },
+@@ -199,7 +199,7 @@ const CATEGORIES: {
+     icon: "🏆",
+     desc: "Unlock custom hulls and trails, mount deep-space megastructures, earn badges, and tune your preferences.",
+     items: [
+-      { icon: "🛠️", title: "The Hangar Customizer", body: "Open the Hangar tab (🛠️) to customize your companion's ship. Swap the hull skin (Default Scout, Organic Specimen, Fusion Core Destroyer, Holographic Sentinel) — each earned through play — and pick an exhaust trail.", tags: ["hangar", "skins", "hull", "ship", "customization"], tryIt: { label: "🛠️ Open Hangar", action: { kind: "tab", value: "hangar" } } },
++      { icon: "🛠️", title: "The Hangar Customizer", body: "Open Hangar in her panel (tap her face) to customize your companion's ship. Swap the hull skin (Default Scout, Organic Specimen, Fusion Core Destroyer, Holographic Sentinel) — each earned through play — and pick an exhaust trail.", tags: ["hangar", "skins", "hull", "ship", "customization"], tryIt: { label: "🛠️ Open Hangar", action: { kind: "tab", value: "hangar" } } },
+       { icon: "✨", title: "Engine trails", body: "Choose your companion's cosmic exhaust trail. Blue Nebula is default; Hyperdrive Neon, Solar Gold and Void Purple unlock through achievements (Consistent Pilot, Sector Pioneer, Grand Restorer).", tags: ["trail", "exhaust", "neon", "gold", "purple", "color"] },
+       { icon: "🏆", title: "Achievements (Progress tab → Awards)", body: "Awards are FEATS — things you actively did: weave 25+ connections, keep every memory warm (Keeper of the Flame), hold a tending streak (Consistent Pilot), restore cold memories (Grand Restorer), deploy beacons, build a 5-memory path. Simple discoveries (first memory, first link, star class…) live in the Codex instead, and your memory COUNT is celebrated once, by Pilot Rank — no more triple toasts for one milestone. The Progress tab (🏆) holds both: the 📖 Codex chip and the 🏆 Awards chip (with your rank + streak banner), plus a shortcut to the Hangar to spend your unlocks.", tags: ["achievements", "badges", "awards", "unlocks", "progress", "feats", "rank"], tryIt: { label: "🏆 Open Progress", action: { kind: "tab", value: "awards" } } },
+       { icon: "🪐", title: "Deep-space megastructures", body: "Unlock colossal background figurines and mount them in two slots far out in space: the Solar Monument (100 memories), Dyson Megastructure (250), plus achievement-gated ones — Quantum Singularity Core, Synapse Hyper-Array and Aegis Shield Spire. Enable each one's HUD focus button to fly out and admire it.", tags: ["figurine", "megastructure", "dyson", "monument", "slots"] },
+@@ -257,13 +257,13 @@ const CATEGORIES: {
+       { icon: "⌨️", title: "Moving around with a keyboard", body: "Inside a world: arrow keys or A and D turn the view, W and S move closer and back, Shift with the up or down arrow tilts, F flies to the middle of the view, and R puts the view back.", tags: ["keyboard", "keys", "wasd", "arrows", "move", "fly", "computer", "laptop"] },
+       { icon: "🎮", title: "Playing inside the worlds", body: "The worlds are places your memories live, and there are real things to do in them. Tend a plot in the Growing Place. Travel between worlds and hunt the relics that glimmer there. Take work from the Station's board. Meet the Captains, read the Book, and stand with the fleet when it defends your sky. Each one is a real action on your real memories — never just an animation. Do them in any order, or ignore them entirely; your brain works fine without them.", tags: ["play", "game", "worlds", "overview", "tend", "travel", "relic", "commission", "captains", "book", "defense"] },
+       { icon: "🌱", title: "Tend a plot", body: "In Growing Place, every plot is one of your memories and every path is a link between two. Soumaya suggests three plots that have gone quiet. Pick one and tend it: add a line, link it to another memory, or just sit with it. The plot warms and glows. Tending with an edit earns fuel like Mind work. Just visiting warms the plot but earns nothing — so looking is never farmed.", tags: ["tend", "garden", "growing place", "plot", "warm", "cooling", "fuel"], tryIt: { label: "🌱 Travel to Growing Place", action: { kind: "travel", value: "growing-place" } } },
+-      { icon: "✦", title: "Her scouting", body: "While the app is closed for a while, Soumaya can go out from your ship to a world you have already visited, for a reason she tells you. The trip out, an hour there and the trip back all take real time, and she keeps flying while you watch. While she is out, your Scout, Defender and Escort tow her ship in the galaxy and carry on her rounds. On a trip to the Deep Past she reads a layer and brings back a rubbing of a story you have not found, or a memory of yours worth revisiting; tap Not this one to have her drop it. With Research Mode on, the AI picks which memory from the few the app already allows, seeing their titles only. Once she has met someone beside you, she can carry them a question about something you have found; they may have moved on before she gets there. In the Growing Place she points out a memory going cold, and in time a Journey slowing; tending it is up to you. In Quiet she leaves one note linking two things, with the reason. When she is home, her screen sums up the trip, and you can ask her about it in chat. While she is aboard you can send her to any world you have visited. Call her back to let her fly home for free, or spend your fuel to teleport her aboard at once. Without the ship she is small and slow, taking hours where your ship takes seconds; the World map shows how far she got. She only uses your fuel when you tap Teleport; she never moves your ship or unlocks anything. She records who was there and what they were doing, on her trips and when you are in a world together; ask her what she saw. Open her screen from the ◆ marker under the title, or Tools → Her scout: the live route (zoom with + and −, pinch or drag; Find her jumps to her light), what she sees, past trips and the stop button.", tags: ["scout", "soumaya", "away", "trip", "worlds"] },
++      { icon: "✦", title: "Her scouting", body: "While the app is closed for a while, Soumaya can go out from your ship to a world you have already visited, for a reason she tells you. The trip out, an hour there and the trip back all take real time, and she keeps flying while you watch. While she is out, your Scout, Defender and Escort tow her ship in the galaxy and carry on her rounds. On a trip to the Deep Past she reads a layer and brings back a rubbing of a story you have not found, or a memory of yours worth revisiting; tap Not this one to have her drop it. With Research Mode on, the AI picks which memory from the few the app already allows, seeing their titles only. Once she has met someone beside you, she can carry them a question about something you have found; they may have moved on before she gets there. In the Growing Place she points out a memory going cold, and in time a Journey slowing; tending it is up to you. In Quiet she leaves one note linking two things, with the reason. When she is home, her screen sums up the trip, and you can ask her about it in chat. While she is aboard you can send her to any world you have visited. Call her back to let her fly home for free, or spend your fuel to teleport her aboard at once. Without the ship she is small and slow, taking hours where your ship takes seconds; the World map shows how far she got. She only uses your fuel when you tap Teleport; she never moves your ship or unlocks anything. She records who was there and what they were doing, on her trips and when you are in a world together; ask her what she saw. Open her screen from the ◆ marker under the title, or her face → Scout: the live route (zoom with + and −, pinch or drag; Find her jumps to her light), what she sees, past trips and the stop button.", tags: ["scout", "soumaya", "away", "trip", "worlds"] },
+       { icon: "🧳", title: "Travel and fuel", body: "The Travel board (Tools → Travel) lists the worlds and what each trip takes. Warp gets you there in moments and burns fuel — farther worlds burn more. Drift is always free, but the crossing takes longer. Either way, you can change your mind shortly after setting out, free. Fuel isn't bought: you earn it by using your brain — adding and tending memories, reviewing what's due, finding things. A world whose gate is closed says right on its row what opens it.", tags: ["travel", "warp", "drift", "fuel", "worlds", "board", "journey"], tryIt: { label: "🧳 Travel to the Great Station", action: { kind: "travel", value: "great-station" } } },
+       { icon: "✨", title: "Finding and holding relics", body: "Old things rest in the worlds. When one is near, a row appears over the world — “Something glimmers…” Look closer to settle beside it, or feel for it to test the trail; stay with the moment and the relic is yours. Sometimes a stirring is already astir — a trail that was charted for you — and the row says so. Everything you find is held in your Codex, in the Relics section, with its story.", tags: ["relic", "glimmer", "find", "hunt", "codex", "stirring", "look closer", "feel for it"], tryIt: { label: "⚓ Travel to the Great Station", action: { kind: "travel", value: "great-station" } } },
+       { icon: "📋", title: "The Station's board", body: "The Great Station keeps a board of work that's actually waiting — open Board from the Station's dock. It has four kinds: Link, Review, Journey step, Inbox item. The board invents nothing: each kind opens the surface where that work already lives — review what's due, take the next step on a journey, clear an inbox item, or connect something to a journey (links live on a journey's card). It's a signpost, not a quest log: no fake commissions, and the board itself promises no rewards.", tags: ["commission", "board", "station", "work", "link", "review", "journey step", "inbox"], tryIt: { label: "⚓ Travel to the Great Station", action: { kind: "travel", value: "great-station" } } },
+       { icon: "📖", title: "The Book", body: "The Book (Tools → The Book) is the story of your sky, drawn as a night sky of its own. What you have found shines as a light; what you haven't is only a shape in the dark — no counts, no percentages, nothing “locked”. Open a light to read its piece, and hear it read aloud if you like. Lay two lights beside each other and, if the story joins them, a thread appears between them. Nothing in the Book can be lost.", tags: ["book", "story", "read", "listen", "lights", "thread", "lore"] },
+       { icon: "🧭", title: "Captains", body: "Captains are travellers who live in the worlds — they fly between them, work their own plans, and keep their own ledgers. Open Captains at the Great Station or at Scale to see where each one is right now (a captain in transit is shown honestly, with the leg they're on), what they're doing, and their why-log in their own words. You can ask each captain three questions — what are you doing, have we met, where are you headed — and you hold their stop and resume switches. Some captains aren't flying yet; the panel says which, plainly. At the Station the panel also carries the Chronicle, the running record of their deeds.", tags: ["captains", "travellers", "npc", "chronicle", "questions", "station", "scale"], tryIt: { label: "⚓ Travel to the Great Station", action: { kind: "travel", value: "great-station" } } },
+-      { icon: "🛡️", title: "Fleet Defense", body: "Sometimes something you chose to release draws a purge fleet from another world, and Soumaya and her fleet defend your galaxy. Fleet Defense lives in the Soumaya tab, beside the Fleet roster. The board is calm and turn-based — three lanes, the invaders stepping closer — and she can hold it on her own, or you can take the helm; there's a practice board too. Defending is free, and losing costs nothing: the fleet disperses, what you released stays released, and no memory is ever touched. A purge takes only what was offered.", tags: ["fleet", "defense", "purge", "release", "defend", "invaders", "practice"], tryIt: { label: "🛰️ Open Soumaya", action: { kind: "tab", value: "soumaya" } } },
++      { icon: "🛡️", title: "Fleet Defense", body: "Sometimes something you chose to release draws a purge fleet from another world, and Soumaya and her fleet defend your galaxy. Fleet Defense lives under Ship in her panel, beside the Fleet roster. The board is calm and turn-based — three lanes, the invaders stepping closer — and she can hold it on her own, or you can take the helm; there's a practice board too. Defending is free, and losing costs nothing: the fleet disperses, what you released stays released, and no memory is ever touched. A purge takes only what was offered.", tags: ["fleet", "defense", "purge", "release", "defend", "invaders", "practice"], tryIt: { label: "🛰️ Open her ship", action: { kind: "tab", value: "soumaya" } } },
+     ]
+   }
+ ];
+@@ -284,7 +284,7 @@ const CATEGORY_TRY_IT: Record<string, { label: string; action: { kind: string; v
+   structure: { label: "📚 Open Browse", action: { kind: "tab", value: "list" } },
+   talk: { label: "💬 Open chat", action: { kind: "chat" } },
+   explore: { label: "✨ Open Insights", action: { kind: "tab", value: "insights" } },
+-  fleet: { label: "🛰️ Open Soumaya", action: { kind: "tab", value: "soumaya" } },
++  fleet: { label: "🛰️ Open her ship", action: { kind: "tab", value: "soumaya" } },
+   hangar: { label: "🛠️ Open Hangar", action: { kind: "tab", value: "hangar" } },
+   money: { label: "💵 Open Money", action: { kind: "tab", value: "money" } },
+   journeys: { label: "🧭 Open Journeys", action: { kind: "tab", value: "journeys" } },
+diff --git a/packages/web/src/components/HerHeader.tsx b/packages/web/src/components/HerHeader.tsx
+new file mode 100644
+index 00000000..7d404f7b
+--- /dev/null
++++ b/packages/web/src/components/HerHeader.tsx
+@@ -0,0 +1,59 @@
++import { durationWords, scoutPhase, type ScoutView } from "@brain/shared";
++import { useEffect, useState, type ReactNode } from "react";
++import { scoutActivity } from "../lib/scoutWords.js";
++
++export type HerTab = "talk" | "ship" | "scout" | "hangar";
++export const HER_TABS: { id: HerTab; label: string }[] = [
++  { id: "talk", label: "Talk" },
++  { id: "ship", label: "Ship" },
++  { id: "scout", label: "Scout" },
++  { id: "hangar", label: "Hangar" },
++];
++
++/** What her panel needs besides the chat. The panes are rendered only when their tab is open. */
++export interface HerPanes {
++  tab: HerTab;
++  onTab: (t: HerTab) => void;
++  scoutView: ScoutView | null;
++  panes: Record<Exclude<HerTab, "talk">, () => ReactNode>;
++}
++
++/** What she is doing now, in words, with how far through the leg she is (0..1, null when aboard). */
++export function herStatus(view: ScoutView | null, nowMs: number): { text: string; progress: number | null } {
++  const doing = scoutActivity(view, nowMs);
++  if (!view?.out || !doing) return { text: "With you", progress: null };
++  const p = scoutPhase(view.out, nowMs);
++  const leg = p.phase === "out" ? `to ${view.out.destinationName}` : p.phase === "there" ? view.out.destinationName : `${durationWords(p.msLeft)} left`;
++  return { text: `${doing} · ${leg}`, progress: p.phase === "back" ? 1 - p.at : p.at };
++}
++
++export function HerStatusLine({ view }: { view: ScoutView | null }) {
++  const [nowMs, setNowMs] = useState(() => Date.now());
++  useEffect(() => {
++    const id = window.setInterval(() => setNowMs(Date.now()), 5000);
++    return () => window.clearInterval(id);
++  }, []);
++  const s = herStatus(view, nowMs);
++  return (
++    <span className="her-status">
++      <span role="status">{s.text}</span>
++      {s.progress !== null && (
++        <span className="her-status-track" aria-hidden="true">
++          <i style={{ width: `${Math.round(s.progress * 100)}%` }} />
++        </span>
++      )}
++    </span>
++  );
++}
++
++export function HerTabs({ tab, onTab }: { tab: HerTab; onTab: (t: HerTab) => void }) {
++  return (
++    <div className="her-tabs" role="tablist" aria-label="Soumaya">
++      {HER_TABS.map((t) => (
++        <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? "on" : ""} onClick={() => onTab(t.id)}>
++          {t.label}
++        </button>
++      ))}
++    </div>
++  );
++}
+diff --git a/packages/web/src/components/HerPanel.test.tsx b/packages/web/src/components/HerPanel.test.tsx
+new file mode 100644
+index 00000000..d8aec0b1
+--- /dev/null
++++ b/packages/web/src/components/HerPanel.test.tsx
+@@ -0,0 +1,32 @@
++// @vitest-environment happy-dom
++import { describe, it, expect, vi, afterEach } from "vitest";
++import { cleanup, fireEvent, render, screen } from "@testing-library/react";
++import { useState } from "react";
++import { HerTabs, herStatus, type HerTab } from "./HerHeader.js";
++import { TABS } from "./RightDock.js";
++
++afterEach(cleanup);
++
++describe("her one panel", () => {
++  it("has four named tabs and reports the chosen one", () => {
++    const onTab = vi.fn();
++    function Host() {
++      const [tab, set] = useState<HerTab>("talk");
++      return <HerTabs tab={tab} onTab={(t) => { set(t); onTab(t); }} />;
++    }
++    render(<Host />);
++    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Talk", "Ship", "Scout", "Hangar"]);
++    fireEvent.click(screen.getByRole("tab", { name: "Scout" }));
++    expect(onTab).toHaveBeenCalledWith("scout");
++    expect(screen.getByRole("tab", { name: "Scout" }).getAttribute("aria-selected")).toBe("true");
++  });
++
++  it("says she is with you when the scout is aboard", () => {
++    expect(herStatus(null, Date.now())).toEqual({ text: "With you", progress: null });
++  });
++
++  it("her old dock tabs are gone", () => {
++    expect(TABS.map((t) => t.id)).not.toContain("soumaya");
++    expect(TABS.map((t) => t.id)).not.toContain("hangar");
++  });
++});
+diff --git a/packages/web/src/components/HerShipPane.tsx b/packages/web/src/components/HerShipPane.tsx
+new file mode 100644
+index 00000000..305c9b79
+--- /dev/null
++++ b/packages/web/src/components/HerShipPane.tsx
+@@ -0,0 +1,39 @@
++/** Her ship: what she is working on, her log, the fleet and fleet defense (moved here from the Soumaya tab in Panels). */
++import { useState, type ComponentProps } from "react";
++import type { GraphData } from "@brain/shared";
++import { FleetPanel } from "./FleetPanel.js";
++import { lazyPanel } from "../lib/lazyPanel.js";
++
++const SoumayaPanel = lazyPanel(() => import("./SoumayaPanel.js").then((m) => m.SoumayaPanel));
++const FleetMissionsPanel = lazyPanel(() => import("./FleetMissionsPanel.js").then((m) => m.default));
++const FleetDefensePanel = lazyPanel(() => import("./FleetDefensePanel.js").then((m) => m.default));
++
++type Props = Omit<ComponentProps<typeof SoumayaPanel>, "nodes"> & {
++  graph: GraphData;
++  getFleetStatus?: ComponentProps<typeof FleetPanel>["getStatus"];
++  /** Close the panel and follow her ship in the galaxy. */
++  onShowShip: () => void;
++};
++
++export default function HerShipPane({ graph, getFleetStatus, onShowShip, ...panel }: Props) {
++  const [fleetOpen, setFleetOpen] = useState(true);
++  const [defenseOpen, setDefenseOpen] = useState(false);
++  return (
++    <div className="dock-body subtab-wrap">
++      <button type="button" className="her-primary" onClick={onShowShip}>
++        ◎ Show her ship in the galaxy
++      </button>
++      <SoumayaPanel {...panel} nodes={graph.nodes} />
++      <details className="dock-section fleet-section" open={fleetOpen} onToggle={(e) => setFleetOpen((e.target as HTMLDetailsElement).open)}>
++        <summary>🚀 Fleet — her support craft</summary>
++        {fleetOpen && <FleetPanel getStatus={getFleetStatus ?? (() => undefined)} onFocus={panel.onFocus} />}
++        {/* A fleet out on a mission shows as out here, with its destination and return. */}
++        {fleetOpen && <FleetMissionsPanel />}
++      </details>
++      <details className="dock-section fleet-defense-section" open={defenseOpen} onToggle={(e) => setDefenseOpen((e.target as HTMLDetailsElement).open)}>
++        <summary>🛡️ Fleet defense — what you chose to let go</summary>
++        {defenseOpen && <FleetDefensePanel nodes={graph.nodes} />}
++      </details>
++    </div>
++  );
++}
+diff --git a/packages/web/src/components/HudDock.geometry.test.tsx b/packages/web/src/components/HudDock.geometry.test.tsx
+index d492d4cc..dd62961c 100644
+--- a/packages/web/src/components/HudDock.geometry.test.tsx
++++ b/packages/web/src/components/HudDock.geometry.test.tsx
+@@ -707,8 +707,9 @@ describe("HUD round 3 — fan captions follow the space's own name", () => {
+     expect(fanTargetCaption("fig2")).toBe("Figurine");
+     expect(fanTargetCaption("more")).toBe("More");
+   });
+-  it("App wires the ship caption from the live space name, not a literal", () => {
+-    expect(appSrc).toContain('fanTargetCaption("ship", space?.name)');
++  it("her ship is no longer a Focus target: it is reached from her panel", () => {
++    expect(appSrc).not.toContain('key: "ship",');
++    expect(appSrc).toContain('handleViewInGalaxy("ship")');
+   });
+ });
+ 
+diff --git a/packages/web/src/components/RightDock.test.ts b/packages/web/src/components/RightDock.test.ts
+index c4c76e75..eb1fe6e2 100644
+--- a/packages/web/src/components/RightDock.test.ts
++++ b/packages/web/src/components/RightDock.test.ts
+@@ -7,20 +7,17 @@ const ALL: { id: DockTab }[] = [
+   { id: "mind" },
+   { id: "actions" },
+   { id: "insights" },
+-  { id: "soumaya" },
+   { id: "inbox" },
+   { id: "awards" },
+   { id: "journeys" },
+   { id: "money" },
+-  { id: "hangar" },
+ ];
+ 
+ describe("visibleTabIds (Progressive Discovery gating)", () => {
+-  it("hides insights/awards/hangar for a brand-new, empty brain", () => {
++  it("hides insights/awards for a brand-new, empty brain", () => {
+     const shown = visibleTabIds(ALL, "details", { hasRealMemory: false });
+     expect(shown).not.toContain("insights");
+     expect(shown).not.toContain("awards");
+-    expect(shown).not.toContain("hangar");
+   });
+ 
+   it("never hides journeys, even with no data at all — no other UI can create the first one", () => {
+@@ -30,30 +27,27 @@ describe("visibleTabIds (Progressive Discovery gating)", () => {
+ 
+   it("keeps the always-core tabs regardless of readiness signals", () => {
+     const shown = visibleTabIds(ALL, "details", { hasRealMemory: false });
+-    for (const id of ["details", "list", "mind", "actions", "soumaya", "inbox", "money"] as const) {
++    for (const id of ["details", "list", "mind", "actions", "inbox", "money"] as const) {
+       expect(shown).toContain(id);
+     }
+   });
+ 
+-  it("reveals awards and hangar once there's a real (non-action) memory", () => {
++  it("reveals awards once there's a real (non-action) memory", () => {
+     const shown = visibleTabIds(ALL, "details", { hasRealMemory: true });
+     expect(shown).toContain("awards");
+-    expect(shown).toContain("hangar");
+   });
+ 
+   // IM-62: Insights used to require an already-synthesized insight, which
+   // hid the tab's own scans — the only way to create the first insight —
+   // from every new user. It now shares the has-memories gate: reachable as
+   // soon as there is a real memory to scan, before any insight exists.
+-  it("reveals insights on the same has-memories condition as awards/hangar (IM-62)", () => {
++  it("reveals insights on the same has-memories condition as awards (IM-62)", () => {
+     const withMemory = visibleTabIds(ALL, "details", { hasRealMemory: true });
+     expect(withMemory).toContain("insights");
+     expect(withMemory).toContain("awards");
+-    expect(withMemory).toContain("hangar");
+     const empty = visibleTabIds(ALL, "details", { hasRealMemory: false });
+     expect(empty).not.toContain("insights");
+     expect(empty).not.toContain("awards");
+-    expect(empty).not.toContain("hangar");
+   });
+ 
+   it("never hides the currently active tab, even if its gate isn't earned yet", () => {
+diff --git a/packages/web/src/components/RightDock.tsx b/packages/web/src/components/RightDock.tsx
+index fdf3b723..5852e1e9 100644
+--- a/packages/web/src/components/RightDock.tsx
++++ b/packages/web/src/components/RightDock.tsx
+@@ -4,7 +4,6 @@ import { NodeInspector } from "./NodeInspector.js";
+ import { NodeList } from "./NodeList.js";
+ import { ActionsPanel } from "./ActionsPanel.js";
+ import { SectorView } from "./SectorView.js";
+-import { FleetPanel } from "./FleetPanel.js";
+ import type { HangarViewTarget } from "./HangarPanel.js";
+ import type { UnlockStats } from "@brain/shared";
+ import { InboxPanel } from "./InboxPanel.js";
+@@ -18,7 +17,6 @@ import { dockShortcutKey } from "../lib/dockShortcuts.js";
+ 
+ // Loaded on demand (speed audit S2).
+ const DigestPanel = lazyPanel(() => import("./DigestPanel.js").then((m) => m.DigestPanel));
+-const SoumayaPanel = lazyPanel(() => import("./SoumayaPanel.js").then((m) => m.SoumayaPanel));
+ const AchievementsPanel = lazyPanel(() => import("./AchievementsPanel.js").then((m) => m.AchievementsPanel));
+ const LibraryPanel = lazyPanel(() => import("./LibraryPanel.js").then((m) => m.LibraryPanel));
+ const CodexPanel = lazyPanel(() => import("./CodexPanel.js").then((m) => m.CodexPanel));
+@@ -26,9 +24,6 @@ const MindPanel = lazyPanel(() => import("./MindPanel.js").then((m) => m.MindPan
+ const WordsPanel = lazyPanel(() => import("./WordsPanel.js").then((m) => m.WordsPanel));
+ const FinancePanel = lazyPanel(() => import("./FinancePanel.js").then((m) => m.FinancePanel));
+ const JourneysPanel = lazyPanel(() => import("./JourneysPanel.js").then((m) => m.JourneysPanel));
+-const FleetMissionsPanel = lazyPanel(() => import("./FleetMissionsPanel.js").then((m) => m.default));
+-const FleetDefensePanel = lazyPanel(() => import("./FleetDefensePanel.js").then((m) => m.default));
+-const HangarPanel = lazyPanel(() => import("./HangarPanel.js").then((m) => m.HangarPanel));
+ 
+ // The dock was 13 icon tabs — it overflowed off-screen on phones and several
+ // tabs were near-duplicates. Consolidated: Browse absorbs List/Library/Sectors
+@@ -55,11 +50,12 @@ export type DockTab =
+   | "words"
+   | "actions"
+   | "insights"
+-  | "soumaya"
+   | "inbox"
+   | "awards"
+   | "money"
+   | "journeys"
++  // Link targets only: her ship and the Hangar live in her own panel now (App.openDockTab routes these there).
++  | "soumaya"
+   | "hangar";
+ 
+ interface Props {
+@@ -138,7 +134,6 @@ export function visibleTabIds(
+   const gated: Partial<Record<DockTab, boolean>> = {
+     insights: signals.hasRealMemory,
+     awards: signals.hasRealMemory,
+-    hangar: signals.hasRealMemory,
+   };
+   return allTabs.filter((t) => t.id === activeTab || gated[t.id] !== false).map((t) => t.id);
+ }
+@@ -182,12 +177,10 @@ export const TABS: { id: DockTab; label: string; name: string }[] = [
+   { id: "words", label: "🗣️", name: "Your Words" },
+   { id: "actions", label: "i:agenda", name: "Agenda" },
+   { id: "insights", label: "i:insights", name: "Insights" },
+-  { id: "soumaya", label: "i:soumaya", name: "Soumaya" },
+   { id: "inbox", label: "i:inbox", name: "Inbox" },
+   { id: "awards", label: "i:progress", name: "Progress" },
+   { id: "journeys", label: "i:journeys", name: "Journeys" },
+   { id: "money", label: "i:money", name: "Money" },
+-  { id: "hangar", label: "i:hangar", name: "Hangar" },
+ ];
+ 
+ /** Browse = one place to read your memories, three lenses over the same data. */
+@@ -293,7 +286,6 @@ export function RightDock({
+   const hasRealMemory = graph.nodes.some((n) => n.kind !== "action");
+   const shownIds = new Set(visibleTabIds(TABS, tab, { hasRealMemory }));
+   const dynamicTabs = TABS.filter((t) => shownIds.has(t.id)).map((t) => {
+-    if (t.id === "soumaya") return { ...t, name: spaceName, badge: 0 };
+     if (t.id === "inbox") return { ...t, badge: unseenCount };
+     return { ...t, badge: 0 };
+   });
+@@ -413,46 +405,6 @@ export function RightDock({
+           <ActionsPanel nodes={graph.nodes} onFocus={onFocus} onChanged={onDeleted} />
+         )}
+         {tab === "insights" && <DigestPanel onFocus={onFocus} onPromoted={onPromoted} />}
+-        {tab === "soumaya" && (
+-          <div className="subtab-wrap">
+-            <SoumayaPanel
+-              spaceName={spaceName}
+-              onFocus={onFocus}
+-              showShipTask={showShipTask}
+-              setShowShipTask={setShowShipTask}
+-              shipViewMode={shipViewMode}
+-              setShipViewMode={setShipViewMode}
+-              tasks={tasks}
+-              onReorderTasks={onReorderTasks}
+-              nodes={graph.nodes}
+-            />
+-            {/* IM-68: the Fleet is the most immersive element in this tab —
+-                surface it OPEN and prominent, not buried behind a closed
+-                <details> below the whole panel. It stays collapsible. */}
+-            <details
+-              className="dock-section fleet-section"
+-              open={fleetOpen}
+-              onToggle={(e) => setFleetOpen((e.target as HTMLDetailsElement).open)}
+-            >
+-              <summary>🚀 Fleet — her support craft</summary>
+-              {fleetOpen && (
+-                <FleetPanel getStatus={getFleetStatus ?? (() => undefined)} onFocus={onFocus} />
+-              )}
+-              {/* Fleet missions live inside the Fleet section, not a
+-                  second fleet UI: a fleet out on a mission shows as
+-                  out here, with its destination and return. */}
+-              {fleetOpen && <FleetMissionsPanel />}
+-            </details>
+-            <details
+-              className="dock-section fleet-defense-section"
+-              open={defenseOpen}
+-              onToggle={(e) => setDefenseOpen((e.target as HTMLDetailsElement).open)}
+-            >
+-              <summary>🛡️ Fleet defense — what you chose to let go</summary>
+-              {defenseOpen && <FleetDefensePanel nodes={graph.nodes} />}
+-            </details>
+-          </div>
+-        )}
+         {tab === "inbox" && <InboxPanel spaceId={spaceId ?? "default"} />}
+         {tab === "money" && <FinancePanel focusGoal={focusGoal} focusBill={focusBill} />}
+         {tab === "journeys" && <JourneysPanel onFocus={onFocus} focusJourney={focusJourney} onAskJourney={onAskJourney} />}
+@@ -479,7 +431,7 @@ export function RightDock({
+               <button className={progressView === "awards" ? "on" : ""} onClick={() => setProgressView("awards")}>
+                 🏆 Awards
+               </button>
+-              <button className="subtab-link" onClick={() => setTab("hangar")} title="Spend your unlocks">
++              <button className="subtab-link" onClick={() => window.dispatchEvent(new CustomEvent("brain-toast-action", { detail: { kind: "tab", value: "hangar" } }))} title="Spend your unlocks">
+                 🛠️ Hangar →
+               </button>
+             </div>
+@@ -489,7 +441,7 @@ export function RightDock({
+                 onFocus={onFocus}
+                 spaceId={spaceId}
+                 onReward={() => onChanged?.(-1)}
+-                onNavigate={(t) => setTab(t as DockTab)}
++                onNavigate={(t) => window.dispatchEvent(new CustomEvent("brain-toast-action", { detail: { kind: "tab", value: t } }))}
+               />
+             )}
+             {progressView === "awards" && (
+@@ -497,21 +449,6 @@ export function RightDock({
+             )}
+           </div>
+         )}
+-        {tab === "hangar" && (
+-          <HangarPanel
+-            spaceId={spaceId ?? ""}
+-            memoriesCount={graph.nodes.filter((n) => n.kind !== "action").length}
+-            onEquipChanged={() => onChanged?.(-1)}
+-            unlockStats={unlockStats}
+-            devUnlockAll={devUnlockAll}
+-            onViewInGalaxy={onViewInGalaxy}
+-            onPlayTrack={onPlayTrack}
+-            currentTrackIndex={currentTrackIndex}
+-            musicPlaying={musicPlaying}
+-            previewTrail={previewTrail}
+-            onPreviewTrail={onPreviewTrail}
+-          />
+-        )}
+       </div>
+     </div>
+   );
+diff --git a/packages/web/src/components/ScoutScreen.tsx b/packages/web/src/components/ScoutScreen.tsx
+index 3dfa34d9..78cdea48 100644
+--- a/packages/web/src/components/ScoutScreen.tsx
++++ b/packages/web/src/components/ScoutScreen.tsx
+@@ -245,14 +245,17 @@ export default function ScoutScreen({
+   onView,
+   onClose,
+   onFuelSpent,
++  embedded = false,
+ }: {
+   view: ScoutView | null;
+   onView: (v: ScoutView) => void;
+   onClose: () => void;
+   onFuelSpent: () => void;
++  /** Inside her panel: no dialog of its own (the panel holds focus and Escape) and no second Close. */
++  embedded?: boolean;
+ }) {
+   const ref = useRef<HTMLElement | null>(null);
+-  useDialogA11y(ref, onClose);
++  useDialogA11y(ref, onClose, !embedded);
+   const [nowMs, setNowMs] = useState(() => Date.now());
+   const [choosing, setChoosing] = useState(false);
+   const [busy, setBusy] = useState(false);
+@@ -317,13 +320,15 @@ export default function ScoutScreen({
+   };
+ 
+   return (
+-    <section className="scout-screen" role="dialog" aria-label="Her scout" ref={ref}>
+-      <header className="scout-bar">
+-        <h3>Her scout</h3>
+-        <button type="button" onClick={onClose}>
+-          <Icon name="close" size={18} /> Close
+-        </button>
+-      </header>
++    <section className={embedded ? "scout-screen embedded" : "scout-screen"} role={embedded ? undefined : "dialog"} aria-label="Her scout" ref={ref}>
++      {!embedded && (
++        <header className="scout-bar">
++          <h3>Her scout</h3>
++          <button type="button" onClick={onClose}>
++            <Icon name="close" size={18} /> Close
++          </button>
++        </header>
++      )}
+       {!view ? (
+         <p role="status">Looking for her…</p>
+       ) : (
+diff --git a/packages/web/src/components/SettingsPanel.batchP.test.tsx b/packages/web/src/components/SettingsPanel.batchP.test.tsx
+index 7d9cfdc1..f0ef9e09 100644
+--- a/packages/web/src/components/SettingsPanel.batchP.test.tsx
++++ b/packages/web/src/components/SettingsPanel.batchP.test.tsx
+@@ -128,13 +128,13 @@ describe("REG-217 — unsaved notification prefs are guarded on close", () => {
+ 
+     let asked = false;
+     (window as unknown as { confirm: () => boolean }).confirm = () => { asked = true; return false; };
+-    fireEvent.click(screen.getByText(/Open the Soumaya tab/));
++    fireEvent.click(screen.getByText(/Open Ship in her panel/));
+     expect(asked).toBe(true);
+     expect(onClose).not.toHaveBeenCalled();
+ 
+     // Saying yes lets the tab-switch close through.
+     (window as unknown as { confirm: () => boolean }).confirm = () => true;
+-    fireEvent.click(screen.getByText(/Open the Soumaya tab/));
++    fireEvent.click(screen.getByText(/Open Ship in her panel/));
+     expect(onClose).toHaveBeenCalledTimes(1);
+   });
+ 
+diff --git a/packages/web/src/components/SettingsPanel.cl16.test.tsx b/packages/web/src/components/SettingsPanel.cl16.test.tsx
+index 17d60992..5d01f9c5 100644
+--- a/packages/web/src/components/SettingsPanel.cl16.test.tsx
++++ b/packages/web/src/components/SettingsPanel.cl16.test.tsx
+@@ -95,7 +95,7 @@ describe("IM-128 — ops data + Research Mode in Settings", () => {
+     expect(screen.getByText("6,789")).toBeTruthy(); // outputTokens
+     expect(screen.getByText("$9.58")).toBeTruthy(); // remaining budget
+     expect(screen.getByText(/2 tracked · 1 have run/)).toBeTruthy();
+-    expect(screen.getByText(/Open the Soumaya tab/)).toBeTruthy(); // deep-link to the full views
++    expect(screen.getByText(/Open Ship in her panel/)).toBeTruthy(); // deep-link to the full views
+   });
+ 
+   it("Research Mode toggle writes the shared server setting and honours the result", async () => {
+diff --git a/packages/web/src/components/SettingsPanel.tsx b/packages/web/src/components/SettingsPanel.tsx
+index 084ebd09..c19d832f 100644
+--- a/packages/web/src/components/SettingsPanel.tsx
++++ b/packages/web/src/components/SettingsPanel.tsx
+@@ -491,7 +491,7 @@ export function SettingsPanel({
+           <label className="settings-toggle">
+             <span>
+               Research Mode
+-              <em>She spends fuel to research memories in Research Mode and forge new links. Same switch as in the 🛰️ Soumaya tab — one setting, both places.</em>
++              <em>She spends fuel to research memories in Research Mode and forge new links. Same switch as under Ship in her panel — one setting, both places.</em>
+             </span>
+             <button className={`switch ${researchOn ? "on" : ""}`} onClick={() => void toggleResearch()} aria-pressed={researchOn}>
+               <span className="knob" />
+@@ -642,7 +642,7 @@ export function SettingsPanel({
+             <span>{toolHealth.length > 0 ? `${toolHealth.length} tracked · ${toolHealth.filter((t) => t.lastRanAt).length} have run` : "none recorded yet"}</span>
+           </div>
+           <div className="row" style={{ marginTop: "10px" }}>
+-            <button className="mini" onClick={openSoumayaTab}>🛰️ Open the Soumaya tab for full logs &amp; budget controls</button>
++            <button className="mini" onClick={openSoumayaTab}>🛰️ Open Ship in her panel for full logs &amp; budget controls</button>
+           </div>
+         </section>
+ 
+diff --git a/packages/web/src/components/ToolsMenu.tsx b/packages/web/src/components/ToolsMenu.tsx
+index d5511bca..8398cfbb 100644
+--- a/packages/web/src/components/ToolsMenu.tsx
++++ b/packages/web/src/components/ToolsMenu.tsx
+@@ -27,7 +27,6 @@ export interface ToolsMenuProps {
+   onTimeline: () => void;
+   onLegend: () => void;
+   onWorldMap: () => void;
+-  onScout?: () => void;
+   /** Opens the Society (the worlds' people, factions and ordinances — a mirror of your galaxy, never a verdict). */
+   onSociety?: () => void;
+   /** Opens the Sixteenth's Book (the lore you have found, kept as lights in a sky — no counts, nothing lost). */
+@@ -74,7 +73,6 @@ export function ToolsMenu(p: ToolsMenuProps) {
+     { icon: "i:timeline", label: "Timeline", on: p.onTimeline },
+     { icon: "i:legend", label: "Legend", on: p.onLegend },
+     { icon: "i:planet", label: "World map", on: p.onWorldMap },
+-    ...(p.onScout ? [{ icon: "i:planet", label: "Her scout", on: p.onScout }] : []),
+     ...(p.onTravel ? [{ icon: "i:rocket", label: "Travel", on: p.onTravel }] : []),
+     ...(p.onSociety ? [{ icon: "i:people", label: "Society", on: p.onSociety }] : []),
+     ...(p.onBook ? [{ icon: "i:browse", label: "The Book", on: p.onBook }] : []),
+diff --git a/packages/web/src/index.css b/packages/web/src/index.css
+index 8fc3a2a2..6416e64c 100644
+--- a/packages/web/src/index.css
++++ b/packages/web/src/index.css
+@@ -8941,3 +8941,58 @@ body.in-transit .perf-suggest { display: none; }
+   65% { transform: translateY(-1px); }
+ }
+ @media (prefers-reduced-motion: reduce) { .soumaya-face[data-look="ready"] { animation: none; } }
++
++/* Her one panel: the chat plus Ship, Scout and Hangar. Spec: docs/specs/soumaya-panel-2026-12-30.md. */
++.chatdock.her {
++  z-index: 76; /* over the title chips (70): the panel is tall enough to reach them */
++  height: min(86vh, 760px, calc(var(--vv-height, 100vh) - 96px));
++  border-radius: 22px;
++  border-color: #2c3566;
++  background: linear-gradient(180deg, #121640 0%, #090b22 38%);
++}
++@media (max-width: 560px) { .chatdock.her { height: min(86vh, calc(var(--vv-height, 100vh) - 88px)); } }
++.chatdock.her .chatdock-head {
++  border-bottom: 0;
++  gap: 8px;
++  padding: 14px 12px 10px;
++  background: radial-gradient(240px 130px at 14% 30%, rgba(127, 242, 230, 0.16), transparent);
++}
++.chatdock.her .chatdock-title { flex: 1 1 auto; min-width: 0; gap: 12px; }
++.chatdock.her .chatdock-title > :first-child {
++  flex: none;
++  border-radius: 50%;
++  box-shadow: 0 0 0 2px #7ff2e6, 0 0 0 4px rgba(143, 123, 255, 0.55), 0 0 22px rgba(127, 242, 230, 0.4);
++}
++.chatdock-scrim:has(+ .chatdock.her) { z-index: 75; }
++@media (min-width: 561px) { .chatdock.her { width: min(94vw, 440px); } }
++.her-name { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 1.2rem; }
++.her-status { display: flex; flex-direction: column; gap: 6px; font-size: 0.76rem; font-weight: 400; color: #bffaf3; line-height: 1.3; }
++.her-status-track { display: block; width: min(150px, 100%); height: 5px; border-radius: 9px; background: #222a55; overflow: hidden; }
++.her-status-track i { display: block; height: 100%; border-radius: 9px; background: linear-gradient(90deg, #8f7bff, #7ff2e6); }
++.chatdock.her .chatdock-hud-toggle { flex: none; margin: 0; padding: 0 10px; }
++.chatdock.her .chatdock-close { flex: none; }
++.chatdock.her .chatdock-close-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
++.her-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 0 10px 8px; padding: 4px; border-radius: 999px; border: 1px solid #232b58; background: #0d1030; flex: none; }
++.her-tabs button { min-height: 44px; border: 0; border-radius: 999px; background: none; color: #a9b4e4; font: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
++.her-tabs button.on { background: linear-gradient(90deg, #3b3f9e, #1f7f86); color: #fff; box-shadow: inset 0 0 0 1px rgba(191, 250, 243, 0.55); }
++.her-talk { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
++.her-talk[hidden] { display: none; }
++.chatdock.her .chatdock-tools { padding: 0 10px; }
++.her-pane { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 12px 18px; }
++.her-pane .dock-body { display: flex; flex-direction: column; gap: 10px; }
++.her-pane .dock-body > h2 { margin: 2px 0; }
++.her-pane h3 { font-size: 0.7rem; letter-spacing: 0.09em; text-transform: uppercase; color: #9aaaf0; }
++.her-pane :is(.budget-box, .undertaking-card, .dock-section, .scout-card, .toggle-box, .soumaya-identity, .streak-summary) {
++  border: 1px solid #2a3363;
++  border-radius: 16px;
++  background: rgba(24, 30, 70, 0.65);
++  padding: 13px 14px;
++  margin: 0 0 2px;
++}
++.her-pane summary { min-height: 40px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
++.her-pane :is(button.mini, .task-btn) { border-radius: 999px; border: 1px solid #46539a; background: rgba(70, 83, 154, 0.18); min-height: 40px; padding: 8px 14px; }
++.her-primary { min-height: 46px; width: 100%; border: 0; border-radius: 999px; background: linear-gradient(90deg, #4a48b8, #1f8f92); color: #fff; font: inherit; font-weight: 600; cursor: pointer; flex: none; }
++.scout-screen.embedded { position: static; inset: auto; z-index: auto; background: none; border: 0; display: block; padding: 0; animation: none; backdrop-filter: none; }
++.scout-screen.embedded .scout-body { padding: 0; overflow: visible; max-width: none; }
++.scout-screen.embedded .scout-chart { border: 1px solid #2a3363; }
++.scout-screen.embedded .scout-card button:not(.scout-zoom button) { border-radius: 999px; min-height: 42px; }
+diff --git a/packages/web/src/lib/commandPalette.ts b/packages/web/src/lib/commandPalette.ts
+index 986eaab9..50504870 100644
+--- a/packages/web/src/lib/commandPalette.ts
++++ b/packages/web/src/lib/commandPalette.ts
+@@ -35,7 +35,7 @@ const TAB_COMMANDS: { tab: DockTab; icon: string; name: string; keywords: string
+   { tab: "mind", icon: "🧠", name: "Mind", keywords: "open go tab dock panel goals ideas cognitive" },
+   { tab: "actions", icon: "✅", name: "Agenda", keywords: "open go tab dock panel actions tasks todos" },
+   { tab: "insights", icon: "✨", name: "Insights", keywords: "open go tab dock panel patterns" },
+-  { tab: "soumaya", icon: "🛰️", name: "Soumaya", keywords: "open go tab dock panel ops console ship" },
++  { tab: "soumaya", icon: "🛰️", name: "Soumaya's ship", keywords: "open go tab dock panel ops console ship fleet defense" },
+   { tab: "inbox", icon: "🔔", name: "Inbox", keywords: "open go tab dock panel notifications" },
+   { tab: "awards", icon: "🏆", name: "Progress", keywords: "open go tab dock panel awards achievements codex rank streak" },
+   { tab: "journeys", icon: "🧭", name: "Journeys", keywords: "open go tab dock panel trips quests" },
+diff --git a/packages/web/src/lib/dockShortcuts.test.ts b/packages/web/src/lib/dockShortcuts.test.ts
+index 64946a4b..d23b29d9 100644
+--- a/packages/web/src/lib/dockShortcuts.test.ts
++++ b/packages/web/src/lib/dockShortcuts.test.ts
+@@ -12,7 +12,8 @@ describe("dockShortcuts — the number-row map", () => {
+   });
+ 
+   it("never drifts from RightDock's TABS order", () => {
+-    expect(TABS.map((t) => t.id)).toEqual([...DOCK_TAB_ORDER]);
++    // Her ship and the Hangar moved into her panel; their keys still work and open it there.
++    expect(TABS.map((t) => t.id)).toEqual(DOCK_TAB_ORDER.filter((t) => t !== "soumaya" && t !== "hangar"));
+   });
+ 
+   it("maps the number row left-to-right, ending - (Money) and = (Hangar)", () => {
+diff --git a/packages/web/src/lib/dockShortcuts.ts b/packages/web/src/lib/dockShortcuts.ts
+index 2ca16fb2..0b04cb4e 100644
+--- a/packages/web/src/lib/dockShortcuts.ts
++++ b/packages/web/src/lib/dockShortcuts.ts
+@@ -10,6 +10,8 @@
+  *   7 (the companion's tab) · 8 Inbox · 9 Progress · 0 Journeys · - Money ·
+  *   = Hangar
+  *
++ * 7 and = open her own panel (Ship, Hangar): those two are no longer dock tabs.
++ *
+  * Pure helpers, unit-tested in dockShortcuts.test.ts — the same pattern as
+  * lib/quickCapture.ts (IM-141/142). The caller (App.tsx's global key handler)
+  * additionally guards with isTextEntryTarget + DOM checks (worlds surface,
+-- 
+2.43.0
+
