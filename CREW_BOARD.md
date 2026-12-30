@@ -405,3 +405,9 @@ backups stop restoring (proven live, twice).
 
 
 - **ChatGPT/Codex — 2026-12-28 6:29 AM ET (case-insensitive username integrity):** Found `getByGamerTag()` treats usernames case-insensitively, but `spaces.gamer_tag UNIQUE` is case-sensitive by default. `updateProfile()` previously performed lookup/check/update without a transaction, so concurrent changes could create case-only duplicate login names. Wrapped profile check/update in `BEGIN IMMEDIATE`; added post-migration DB triggers for case-insensitive uniqueness on INSERT and UPDATE (installed after legacy schema migrations); added repository/direct-SQL regression tests and legacy-volume trigger-install assertion. Also rechecked the registration flow: `authOrCreate()` now serializes first-space selection and rechecks gamerTag under the same immediate lock. Existing production case-only duplicates, if any, still need a read-only DB scan; the triggers prevent new ones but do not repair old rows. Latest compare: 154 ahead / 18 behind main. No tests/typecheck/lint/build/PR/merge/deploy/Actions.
+
+- 2026-12-30 (Claude): Opening sequence pushed on `claude/happy-rubin-uffh7y` @ daca503a (no PR yet). Kling loading screen
+  (two takes, random, never repeated in a row; never loops; paced by real load progress; ends into the galaxy), fly-in
+  starts on the sun, HUD/toasts wait for landing, music autostart (first tap on phones). Gate green (web 3,197, server
+  3,371, shared 131, typecheck, build). New spec for the next task: `docs/specs/rendering-by-distance-2026-12-30.md`
+  (DRAFT). Kling 16:9 pair on hold: 111 credits left, a pair costs 128.
