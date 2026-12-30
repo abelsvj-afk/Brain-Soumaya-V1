@@ -435,3 +435,15 @@ backups stop restoring (proven live, twice).
 - 2026-12-30 (Claude): Kling 16:9 loader pair made (128 cr, owner-approved). PR #214 opened: wide loader for laptops + steady pacing that builds into the push (owner feedback on #211). Phone app "not working" — awaiting owner description. Render audit paused mid-way (galaxy states captured).
 
 - 2026-12-30 (Claude): PR #214 (wide laptop loader + steady pacing) MERGED into main as b3fb11e8 on the owner's word.
+
+- 2026-12-30 (Claude) — **JOB FOR KING / MUSE (owner-assigned): phone app points at the dead Fly address.**
+  Owner's phone home-screen app opens "brain-soumaya-v1.fly.dev … currently unavailable". Cause: the icon was installed
+  from the old Fly URL; Fly was retired 2026-12-28. The app code no longer references fly.dev (checked: no hits in
+  packages/web or packages/server/src). Laptop works on Railway.
+  Do: (1) in a cloud browser, confirm https://soumaya-production.up.railway.app loads, signs in, and offers
+  install / Add to Home Screen (manifest + service worker OK, no fly.dev anywhere in what it serves);
+  (2) walk the owner through the phone: delete the old icon → open the Railway URL in the phone browser → sign in with
+  the same name + passcode (or the brain key from laptop Settings → Owner access; never paste it in chat) →
+  Add to Home Screen / Install app; (3) optional: if the Fly app still exists in the owner's Fly account, a redirect
+  from the Fly URL to Railway would rescue any other old installs — owner's call, Fly billing was on hold.
+  Report back here when the phone opens the Railway app.
