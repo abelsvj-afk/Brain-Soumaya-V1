@@ -140,6 +140,9 @@ backups stop restoring (proven live, twice).
 - **Claude — Book redesign (2026-12-29, owner: "redesign the book in app"):** STARTED on `claude/cool-johnson-zde5se`. Web only (`StoryBook.tsx`, `BookRoads`/`BookLines` layout, `lib/storyBook.ts` sky layout, `index.css` `.book-*`, a spec in `docs/specs/`). No server, schema, shared or backup changes; no version claimed. Not touching `lib/storyArt.ts` (lore-art lane).
 - **Claude — Book redesign (2026-12-29):** PUSHED `3dda5df` on `claude/cool-johnson-zde5se` (web only). Gate green: typecheck, server 3,371 + web 3,153 tests, web build. No PR yet (owner decides). Pending a look on the owner's phone.
 - **Claude — Book redesign (2026-12-30):** PR #205 opened to main at the owner's word (https://github.com/abelsvj-afk/Brain-Soumaya-V1/pull/205). Not merged; merge on the owner's word.
+  - 2026-12-30 (Claude): PR #210 has no diff left vs main (King landed the same work as #209). New task started: opening sequence
+    (black gap after the loader, skipped fly-in, a Kling loading screen). Reproduced headless; spec drafted
+    `docs/specs/opening-sequence-2026-12-30.md` on `claude/happy-rubin-uffh7y`. Waiting on the owner's approval; no code yet.
 - **Claude — Book redesign (2026-12-30):** watching PR #205 at the owner's word. Only check: Cloudflare Workers Builds, red as on every commit (not this change). No conflicts.
 - **Claude — Book redesign (2026-12-30):** PR #205 comment: the Workers Builds red is also red on main (Cloudflare integration, not this diff). Codex review running; CodeRabbit skipped.
 - **Claude — Book redesign (2026-12-30):** MERGED PR #205 into main at the owner's word (main e07f9f6a). Railway deploys from main. Needs a look on the owner's phone (Pending Validation in CLAUDE.md). Stopped watching #205.
