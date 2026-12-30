@@ -132,3 +132,23 @@ Notes from looking:
   thousands away); the galaxy reads as glows and orbits. It is now about 1.6× bigger on screen; more would mean drawing
   far memories bigger (a separate decision).
 - R3 also caps her task line (30 px) and speech bubble (96 px), which were the "…loying an Aura bea…" text.
+
+## 8. Built: A1, free part — a tapped memory in the planet look (2026-12-30)
+
+- **What:** the ONE selected memory, while the camera is within 40 body radii (hidden past 48, so no flicker
+  at the edge), is drawn by the worlds' noise shader (`graph/proceduralPlanet.ts`) instead of its cheap
+  galaxy shader. `graph/focusPlanet.ts` picks the look by class, by id so a memory always looks the same:
+  moon → grey rock (new `rock` palette on the existing desert branch); planet → land-and-sea, rust or ice;
+  gas giant / giant → banded gas (some with rings). Stars keep their blackbody shader; asteroids keep their
+  jagged shape.
+- **Nothing the body said is lost:** the palette leans 40% toward the memory's own colour, and a memory due
+  for review keeps the same dimming as far away (never below ~55%, never colour alone). The lit side tracks
+  the sun as the body orbits (`setSunDir`).
+- **Cost:** one extra sphere (+ thin atmosphere, rings on some), only while one memory is tapped and close.
+  The galaxy's own bodies are unchanged; the body's mesh is hidden while the planet shows and still answers
+  taps.
+- **Measured** (headless, 412×915, the 300-memory test brain, moon 966 / planet 33 / gas giant 13 /
+  giant 159): before, a white ball with stamped craters and three dark brown spheres; after, a grey moon with
+  a soft terminator, a cloudy land-and-sea planet, and two banded giants. 0 page errors. Needs the owner's
+  phone and laptop.
+- **Not done:** the Kling texture set (A1's paid half) — only if this still reads too plain.
