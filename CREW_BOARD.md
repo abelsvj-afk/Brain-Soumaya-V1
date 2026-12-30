@@ -203,6 +203,9 @@ backups stop restoring (proven live, twice).
 
 ## RULINGS
 
+- **2026-12-30 (OWNER, recorded by Claude) — Kling clips for the game (First Morning, the Hold shop):** King's picture comes first and the clip starts
+  from it. The owner is asked before every clip, with the cost and the balance, and sees the result before any retry. Whoever makes the clip logs
+  the credits here. Balance read at 104 on 2026-12-30.
 - **2026-12-30 (OWNER, recorded by Claude) — BEFORE RELEASE, never forget: Soumaya needs a new ship.** `soumaya-ship.glb` is CC-BY-NC, so
   nothing may be sold (DLC included) while it is in the app. Generate a new ship, animate it properly and fit her engine flames to it.
   Later, when there are enough credits; ask the owner before spending any. Full note: `docs/BEFORE_RELEASE.md`, on the local branch
