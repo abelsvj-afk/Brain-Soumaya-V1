@@ -110,3 +110,25 @@ Each job is confirmed with the owner before it is charged.
 3. **Focus size:** about a fifth of the screen height (recommended), smaller, or larger.
 4. **Order:** as in §5, or something else first.
 5. **Kling:** approve A2 (the sun loop, est. 25–40 credits) now, or after the code fixes ship.
+
+## 7. Built: R1–R3 (2026-12-30)
+
+`graph/galaxyFraming.ts` (pure, unit-tested) + `Graph3D.tsx`, `nodeObject.ts` (`bodyRadius`), `soumayaHelpers.ts`.
+Measured in a real headless browser with the app's measuring hook (`__galaxyProbe.cam()` / `.node(id)`, new):
+
+| | Phone 412×915 | Laptop 1440×900 |
+| --- | --- | --- |
+| R1 resting distance (was) | **81,700** (≈134,000) | **53,700** (≈88,000) |
+| R1 looks at | the sun (was the average position, in empty space) | the sun |
+| R2 moon r 3.4: share of screen height (was ≈4%) | 0.22 | 0.24 |
+| R2 giant r 9.2 (was ≈40%) | 0.19 | 0.21 |
+| R2 how sunlit the arrival view is (cos, min 0.35) | 0.37–0.40 | 0.36–0.46 |
+| R3 following her ship | task line at normal size, no giant names | same |
+
+Notes from looking:
+- The giant still reads dark after arriving on its lit side: its own colour is a dark brown. That is the look of the
+  body (A1), not the camera.
+- From the resting view a memory is still under a pixel at both sizes (bodies are 2–16 units across, the camera tens of
+  thousands away); the galaxy reads as glows and orbits. It is now about 1.6× bigger on screen; more would mean drawing
+  far memories bigger (a separate decision).
+- R3 also caps her task line (30 px) and speech bubble (96 px), which were the "…loying an Aura bea…" text.

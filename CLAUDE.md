@@ -960,6 +960,13 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
   speed gradually into the push instead of jumping (spec §3c). The first-run welcome card now waits for the fly-in to land (it
   opened over the loading screen on the owner's phone). Known, not fixed: the resting whole-galaxy view frames the farthest body, so the galaxy ends
   small on a phone (next: the rendering-by-distance audit).
+- **Render audit R1–R3 (2026-12-30; spec `docs/specs/rendering-by-distance-2026-12-30.md`, owner-approved without the sun
+  items) — MEASURED in a real headless browser at 412×915 and 1440×900, needs the owner's phone AND laptop**
+  (graph/galaxyFraming.ts, Graph3D.tsx, nodeObject.ts `bodyRadius`, soumayaHelpers.ts): the whole-galaxy view fits 90% of
+  memories around the sun (phone camera ≈134,000 → 81,700; laptop ≈88,000 → 53,700); a tapped memory fills about a fifth
+  of the screen height whatever its size, arriving on its sunlit side; names, her task line and speech bubble have a maximum
+  size on screen and names right beside the camera fade. Look at: whether the farthest tenth of memories being just off
+  screen at rest bothers you, the focus size on a real phone, and the giant planets' dark colour (A1 is the next step).
 - **Her scouting (2026-12-28, scout travel slice 1):** new Settings section (trips + stop button) and a "while you were
   away" notice. Checked headless at 1280×800 and 412×915; needs a look on the owner's phone.
   Scale (same day): the World map shows her latest trip as a tiny diamond and dashed line at the point she reached, and
