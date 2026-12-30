@@ -957,7 +957,8 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
   the video on a real network, whether the video's dark core → the galaxy's bright sun reads as one shot, and the
   laptop's feathered sides. **Revised the same day after the owner's first look:** laptops/desktops now get a wide
   (16:9) Kling take filling the screen, and the ring always turns at a visible pace (slower on a long load) and builds
-  speed gradually into the push instead of jumping (spec §3c). Known, not fixed: the resting whole-galaxy view frames the farthest body, so the galaxy ends
+  speed gradually into the push instead of jumping (spec §3c). The first-run welcome card now waits for the fly-in to land (it
+  opened over the loading screen on the owner's phone). Known, not fixed: the resting whole-galaxy view frames the farthest body, so the galaxy ends
   small on a phone (next: the rendering-by-distance audit).
 - **Her scouting (2026-12-28, scout travel slice 1):** new Settings section (trips + stop button) and a "while you were
   away" notice. Checked headless at 1280×800 and 412×915; needs a look on the owner's phone.
