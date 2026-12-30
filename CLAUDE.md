@@ -927,6 +927,11 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
   ≈1,450 → ≈600 draw calls (line packets capped). A packet geometry leak (+≈170 a minute) is fixed. Stars: 1.5 px floor at
   the same light, 15% twinkle softly, the sky turns half as fast. Look at: does the prompt stay away, is the fly-in seen,
   do the stars feel calm, and is the 4 s cinematic wait noticeable on a slow phone.
+- **Eternity's mark is now "the Regard" (2026-12-30; spec `docs/specs/asset-plan-2026-12-30.md` §2, owner: "something else
+  entirely … read the lore") — MEASURED in a headless browser (texture loads, frames 11 s apart differ = the mist moves, 0
+  errors), needs a look on the owner's phone** (graph/eternityHalo.ts, public/eternity/regard.webp): the thin gold arc is gone;
+  the white of his world opens at the edge of the sky as a soft rift (a Kling painting, picked by eye), mist drifting by shader,
+  brighter on a day he acted, still under reduced motion, one draw call. Look at: size and brightness in the home sky and worlds.
 - **Opening sequence (2026-12-30; spec `docs/specs/opening-sequence-2026-12-30.md`, owner-approved) — MEASURED in a real
   headless browser (412×915, 1440×900, 360×640), needs the owner's phone AND laptop** (components/LoaderScreen.tsx,
   lib/loaderPace.ts, lib/loadProgress.ts, graph/introFlight.ts, lib/musicAutostart.ts, index.html, App.tsx, Graph3D.tsx):
