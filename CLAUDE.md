@@ -957,8 +957,16 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
   the video on a real network, whether the video's dark core → the galaxy's bright sun reads as one shot, and the
   laptop's feathered sides. **Revised the same day after the owner's first look:** laptops/desktops now get a wide
   (16:9) Kling take filling the screen, and the ring always turns at a visible pace (slower on a long load) and builds
-  speed gradually into the push instead of jumping (spec §3c). Known, not fixed: the resting whole-galaxy view frames the farthest body, so the galaxy ends
+  speed gradually into the push instead of jumping (spec §3c). The first-run welcome card now waits for the fly-in to land (it
+  opened over the loading screen on the owner's phone). Known, not fixed: the resting whole-galaxy view frames the farthest body, so the galaxy ends
   small on a phone (next: the rendering-by-distance audit).
+- **Render audit R1–R3 (2026-12-30; spec `docs/specs/rendering-by-distance-2026-12-30.md`, owner-approved without the sun
+  items) — MEASURED in a real headless browser at 412×915 and 1440×900, needs the owner's phone AND laptop**
+  (graph/galaxyFraming.ts, Graph3D.tsx, nodeObject.ts `bodyRadius`, soumayaHelpers.ts): the whole-galaxy view fits 90% of
+  memories around the sun (phone camera ≈134,000 → 81,700; laptop ≈88,000 → 53,700); a tapped memory fills about a fifth
+  of the screen height whatever its size, arriving on its sunlit side; names, her task line and speech bubble have a maximum
+  size on screen and names right beside the camera fade. Look at: whether the farthest tenth of memories being just off
+  screen at rest bothers you, the focus size on a real phone, and the giant planets' dark colour (A1 is the next step).
 - **Smooth frames (2026-12-30; spec `docs/specs/smooth-frames-2026-12-30.md`, owner: "no skips and freezes … definitely
   not on the phone") — MEASURED headless (CPU profiles at normal and 4× slowed CPU, draw calls, WebGL upload counts), needs
   the owner's phone AND laptop** (graph/tubeSync.ts, calmLines.ts `farViewTiers`, gltf.ts, galaxyDrifters.ts, hoverGate.ts,
@@ -970,7 +978,8 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
   appears; that lines still show where you'd expect at middle zoom; hover on desktop after the mouse rests.
 - **Recenter back on the phone's left column (2026-12-30, owner)** (index.css phone + landscape blocks, ToolsMenu.tsx,
   App.tsx): UX review #2 had moved it into Tools; it is back above Panels (bottom 74), Music moved up to 130, below Search.
-  Checked headless at 412×915. Look at: the left column on the phone.
+  In landscape the fuel gauge moved to the top of the right column (the left one is full).
+  Checked headless at 412×915 and 915×412. Look at: the left column on the phone, the gauge in landscape.
 - **Her scouting (2026-12-28, scout travel slice 1):** new Settings section (trips + stop button) and a "while you were
   away" notice. Checked headless at 1280×800 and 412×915; needs a look on the owner's phone.
   Scale (same day): the World map shows her latest trip as a tiny diamond and dashed line at the point she reached, and

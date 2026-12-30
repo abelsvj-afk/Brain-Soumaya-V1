@@ -141,7 +141,7 @@ describe("IM-17/IM-13 WelcomeIntro", () => {
   it("has galaxy star language, names the Add button, and shows her eye", () => {
     const { container } = render(<WelcomeIntro companionName="Luna" onClose={() => {}} />);
     expect(container.querySelector(".welcome-stars")).toBeTruthy();
-    expect(container.querySelector(".soumaya-eye")).toBeTruthy();
+    expect(container.querySelector(".soumaya-face")).toBeTruthy();
     expect(screen.getAllByText("Add a memory", { exact: false }).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText(/becomes a star/).length).toBeGreaterThanOrEqual(1);
   });

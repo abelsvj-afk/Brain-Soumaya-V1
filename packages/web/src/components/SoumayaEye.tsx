@@ -1,97 +1,81 @@
-import { useEffect, useRef, useState } from "react";
+/**
+ * Soumaya's face (docs/specs/soumaya-face-2026-12-30.md). The name is from when she was drawn as an eye;
+ * the props are unchanged. Small places get her still portrait. `live` (chat header, HUD) plays the look
+ * that matches what she is doing. Her lips never move as speech.
+ */
+import { useEffect, useState } from "react";
 import type { ChatMood } from "@brain/shared";
 
-/**
- * Soumaya's eye — a living avatar for the chat. An almond eye that BLINKS on a
- * natural random rhythm, dilates while she's listening to the mic, drifts side to
- * side while she's thinking, and shifts iris colour with the emotional register of
- * her last reply (matching the galaxy's link palette: gold = joyful, green =
- * neutral, indigo = heavy). Pure SVG + CSS — no assets, no per-frame JS beyond a
- * blink timer.
- */
 export type EyeState = "idle" | "listening" | "thinking";
+export type Look = "calm" | "thinking" | "ready" | "happy" | "concerned";
 
-/** Iris colour per mood — the same emotional palette the links use. */
-const MOOD_COLOR: Record<ChatMood, string> = {
-  happy: "#ffcd46", // warm gold
-  excited: "#ffb246",
-  warm: "#ffd98c",
-  thoughtful: "#46f58c", // resting synapse green
-  neutral: "#46f58c",
-  concerned: "#7af9ff", // cool attentive cyan
-  sad: "#9686ff", // heavy indigo
-};
+/** How long she holds "about to answer" once the reply is in. */
+export const READY_MS = 2600;
+
+/** Takes of "about to answer" (same held lips, different head and eye movement), so it never reads as one loop. */
+export const READY_TAKES = ["ready", "ready2", "ready3"] as const;
+let lastTake = -1;
+/** Any take but the one she just used. */
+export function nextTake(random = Math.random): (typeof READY_TAKES)[number] {
+  const others = READY_TAKES.map((_, i) => i).filter((i) => i !== lastTake);
+  lastTake = others[Math.floor(random() * others.length)]!;
+  return READY_TAKES[lastTake]!;
+}
+
+export function lookFor(state: EyeState, mood: ChatMood): Look {
+  if (state === "thinking") return "thinking";
+  if (state === "listening") return "calm";
+  if (mood === "happy" || mood === "excited" || mood === "warm") return "happy";
+  if (mood === "concerned" || mood === "sad") return "concerned";
+  return "calm";
+}
+
+const stillOnly = (): boolean =>
+  typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 export function SoumayaEye({
   state = "idle",
   mood = "neutral",
   size = 30,
+  live = false,
 }: {
   state?: EyeState;
   mood?: ChatMood;
   size?: number;
+  live?: boolean;
 }) {
-  const [blink, setBlink] = useState(false);
-  const timer = useRef<number | null>(null);
-
-  // Natural blinking: a quick double-blink sometimes, on a 2.6–6.5s rhythm.
+  // Leaving "thinking" shows "ready" briefly before the reply's mood.
+  const [was, setWas] = useState(state);
+  const [take, setTake] = useState<string | null>(null);
+  if (was !== state) {
+    setWas(state);
+    setTake(was === "thinking" && state === "idle" ? nextTake() : null);
+  }
   useEffect(() => {
-    let alive = true;
-    const schedule = () => {
-      const wait = 2600 + Math.random() * 3900;
-      timer.current = window.setTimeout(() => {
-        if (!alive) return;
-        setBlink(true);
-        window.setTimeout(() => {
-          if (!alive) return;
-          setBlink(false);
-          if (Math.random() < 0.25) {
-            window.setTimeout(() => alive && setBlink(true), 140);
-            window.setTimeout(() => alive && setBlink(false), 280);
-          }
-        }, 130);
-        schedule();
-      }, wait);
-    };
-    schedule();
-    return () => {
-      alive = false;
-      if (timer.current) window.clearTimeout(timer.current);
-    };
-  }, []);
+    if (!take) return;
+    const t = window.setTimeout(() => setTake(null), READY_MS);
+    return () => window.clearTimeout(t);
+  }, [take]);
 
-  const color = MOOD_COLOR[mood] ?? MOOD_COLOR.neutral;
-  const w = size;
-  const h = Math.round(size * 0.62);
+  const look: Look = take ? "ready" : lookFor(state, mood);
+  const clip = take ?? look;
 
   return (
-    <span
-      className={`soumaya-eye ${state} ${blink ? "blink" : ""}`}
-      style={{ width: w, height: h, ["--iris" as string]: color }}
-      aria-hidden="true"
-    >
-      <svg viewBox="0 0 100 62" width={w} height={h}>
-        {/* Sclera (almond) */}
-        <path
-          className="eye-sclera"
-          d="M2 31 Q 50 -12 98 31 Q 50 74 2 31 Z"
-          fill="rgba(10,14,32,0.9)"
-          stroke="rgba(140,170,255,0.45)"
-          strokeWidth="2.5"
+    <span className={`soumaya-face ${state}`} data-look={look} style={{ width: size, height: size }} aria-hidden="true">
+      <img src="/soumaya/still.webp" alt="" width={size} height={size} />
+      {live && !stillOnly() && (
+        <video
+          key={clip}
+          src={`/soumaya/${clip}.mp4`}
+          autoPlay
+          muted
+          playsInline
+          loop={look !== "ready"}
+          disablePictureInPicture
+          // A browser that cannot play it leaves the still picture showing.
+          onError={(e) => (e.currentTarget.hidden = true)}
         />
-        {/* Iris + pupil (drift while thinking, dilate while listening) */}
-        <g className="eye-iris-group">
-          <circle className="eye-iris" cx="50" cy="31" r="17" fill="var(--iris)" opacity="0.92" />
-          <circle className="eye-pupil" cx="50" cy="31" r="8" fill="#060814" />
-          <circle cx="44" cy="25" r="3.4" fill="rgba(255,255,255,0.85)" />
-        </g>
-        {/* Eyelid — scales down over the eye for the blink */}
-        <path
-          className="eye-lid"
-          d="M2 31 Q 50 -12 98 31 Q 50 74 2 31 Z"
-          fill="#0b0f24"
-        />
-      </svg>
+      )}
     </span>
   );
 }

@@ -41,7 +41,8 @@ describe("Reviewer r4 follow-ups", () => {
   it("Graph3D re-reads the phone-portrait check each frame and applies the label scale", () => {
     expect(graph).toMatch(/let IS_PHONE_PORTRAIT = isPhonePortraitViewport/);
     expect(graph).toMatch(/IS_PHONE_PORTRAIT = isPhonePortraitViewport\(window\.innerWidth, window\.innerHeight\)/);
-    expect(graph).toContain("if (child.userData?.isLabel) applyLabelViewportScale(child, labelViewportScale);");
+    // Render audit R3: the same per-frame call, now also resetting the on-screen size cap when the scale changed.
+    expect(graph).toContain("if (child.userData?.isLabel && applyLabelViewportScale(child, labelViewportScale)) delete child.userData.labelCapF;");
   });
   it("--notices-bottom is cleared when the banner measures 0 (hidden)", () => {
     const el = document.createElement("div");

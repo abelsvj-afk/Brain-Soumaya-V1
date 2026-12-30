@@ -9,6 +9,7 @@ import { pushToast } from "./Toasts.js";
 import { playSfx } from "../graph/sfx.js";
 import { isVoiceSupported, isVoiceEnabled, setVoiceEnabled, speak, stopSpeaking } from "../voice.js";
 import { SoumayaEye } from "./SoumayaEye.js";
+import { setOnHud, useOnHud } from "../lib/hudSoumaya.js";
 import { CompanionPanel } from "./CompanionPanel.js";
 import { MarkdownView } from "./MarkdownView.js";
 import { ConfirmDialog } from "./ConfirmDialog.js";
@@ -290,6 +291,7 @@ export function ChatDock({
   const [messages, setMessages] = useState<ChatMessage[]>(() => readStoredMessages());
   const [input, setInput] = useState(seedQuestion?.text ?? "");
   const [busy, setBusy] = useState(false);
+  const onHud = useOnHud();
   const [listening, setListening] = useState(false);
   const [speakOn, setSpeakOn] = useState(isVoiceEnabled());
   // Her persona controls (About Me / roles / knowledge) — a view inside the chat,
@@ -841,8 +843,11 @@ export function ChatDock({
     <div className="chatdock" role="dialog" aria-label={`Chat with ${spaceName}`} ref={dockRef}>
       <header className="chatdock-head">
         <span className="chatdock-title">
-          <SoumayaEye state={eyeState} mood={lastMood} size={30} /> {spaceName}
+          <SoumayaEye live state={eyeState} mood={lastMood} size={64} /> {spaceName}
         </span>
+        <button type="button" className="chatdock-hud-toggle" onClick={() => setOnHud(!onHud)} aria-pressed={onHud}>
+          {onHud ? "On screen ✓" : "Show on screen"}
+        </button>
         {/* The one way out is a real, prominent ✕ Close (owner: "soumaya chat has no x"): a bordered 44 px button, not a
             header tool lookalike. Escape and a tap on the dimmed outside close it too. */}
         <button
@@ -1105,7 +1110,6 @@ export function ChatDock({
                   working Stop (AbortController). A 3s wait and a hung request
                   no longer look the same. */}
               <div className="chatdock-bubble typing" role="status" aria-live="polite">
-                <SoumayaEye state="thinking" mood={lastMood} size={24} />
                 <span className="chatdock-typing-stage">{typingStage}</span>
                 <span className="chatdock-typing-dots" aria-hidden="true">
                   <i />

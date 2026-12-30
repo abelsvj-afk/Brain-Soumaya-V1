@@ -65,11 +65,13 @@ export function makeTaskLabel() {
       scroll = true;
       tex.repeat.x = MAXW / widthUnits;
       sprite.scale.set(MAXW, HU, 1);
+      sprite.userData.baseScale = [MAXW, HU];
     } else {
       scroll = false;
       tex.repeat.x = 1;
       tex.offset.x = 0;
       sprite.scale.set(widthUnits, HU, 1);
+      sprite.userData.baseScale = [widthUnits, HU];
     }
   };
 
@@ -171,6 +173,8 @@ export function makeSpeechBubble() {
     tex.needsUpdate = true;
     const worldH = HU * (h / 120);
     sprite.scale.set((canvas.width / h) * worldH, worldH, 1);
+    // The unscaled size; Graph3D caps it on screen each frame (render audit R3).
+    sprite.userData.baseScale = [(canvas.width / h) * worldH, worldH];
   };
 
   return { sprite, draw };

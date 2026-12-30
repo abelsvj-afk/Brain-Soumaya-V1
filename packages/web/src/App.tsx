@@ -65,6 +65,8 @@ import { LoginScreen } from "./components/LoginScreen.js";
 import { getBackupStatus } from "./api/backup.js";
 import { reportScoutSeen } from "./api/scout.js";
 import { useScout } from "./hooks/useScout.js";
+import SoumayaOnHud from "./components/SoumayaOnHud.js";
+import { setOnHud, useOnHud } from "./lib/hudSoumaya.js";
 import ScoutBeacon from "./components/ScoutBeacon.js";
 import RegardButton from "./components/RegardButton.js";
 import ScoutScreen from "./components/ScoutScreen.js";
@@ -417,6 +419,7 @@ export default function App() {
   }, [space]);
 
   const scout = useScout(!!space);
+  const soumayaOnHud = useOnHud();
 
   // Tell the server the app is open; after an absence, say what her scout has been doing.
   useEffect(() => {
@@ -1661,8 +1664,26 @@ export default function App() {
   // Phase M: first-launch framing, once per space ever (not per app open, like Observatory
   // below) — checked immediately so it appears BEFORE the Observatory/Legend reveals rather
   // than stacking with them. A returning space (key already set) never sees this again.
+  // Opening sequence (owner, 2026-12-30: "the welcome card popped up before the loading screen was even done"): it
+  // waits for the fly-in to land. The HUD fades in over the flight's last 600 ms, so the card waits for the cinematic's
+  // own end; lite mode, an error or an empty brain have no flight and open it with the HUD. A short cap after the HUD
+  // keeps a galaxy that never reports its end from holding the card back.
+  const [introReady, setIntroReady] = useState(false);
   useEffect(() => {
-    if (!space || !loaded) return;
+    if (introReady || !hudShown) return;
+    if (lite || initError || emptyGalaxy) {
+      setIntroReady(true);
+      return;
+    }
+    const off = onCinematicEnded(() => setIntroReady(true));
+    const cap = window.setTimeout(() => setIntroReady(true), 2500);
+    return () => {
+      off();
+      window.clearTimeout(cap);
+    };
+  }, [introReady, hudShown, lite, initError, emptyGalaxy]);
+  useEffect(() => {
+    if (!space || !loaded || !introReady) return;
     const key = `brain.introSeen.${space.id}`;
     try {
       if (localStorage.getItem(key)) return;
@@ -1670,7 +1691,7 @@ export default function App() {
     } catch {
       /* private mode — skip the one-time framing rather than error */
     }
-  }, [space?.id, loaded]);
+  }, [space?.id, loaded, introReady]);
 
   const dismissIntro = () => {
     setShowIntro(false);
@@ -2441,6 +2462,18 @@ export default function App() {
       {/* Left-edge HUD (fuel + streak) — hidden whenever a panel/chat/Observatory is up
           so it never overlaps their content. Batch I (REG-068 / GH-15):
           one shared hide rule with the stack and the empty-galaxy cue. */}
+      {soumayaOnHud && space && !showIntro && !selected && !showReview && !showWorldMap && !showScout && !showSociety && !showBook &&
+        !showTravel && !showPalette && !showGuide && !showLenses && !showLegend && !showFuelWays && !showWealthFullscreen && !showFinanceFullscreen &&
+        !hudChromeHidden({ panel, showChat, showObs, showSettings, showConnections, showTimeline }) && (
+          <SoumayaOnHud
+            away={!!scout.view?.out}
+            onTalk={() => {
+              setShowChat(true);
+              setChatPulse(false);
+            }}
+            onRemove={() => setOnHud(false)}
+          />
+        )}
       {!hudChromeHidden({ panel, showChat, showObs, showSettings, showConnections, showTimeline }) && (
         <>
           <FuelGauge fuel={fuel} pops={fuelPops} busy={aiBusy > 0} onClick={() => setShowFuelWays(true)} loadState={fuel ? "ready" : fuelError ? "error" : "loading"} onRetry={retryFuel} />
