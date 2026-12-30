@@ -167,3 +167,17 @@ Notes from looking:
   glow 0.85 → 0.55 and live trail length 128 → ≤ 57 at burn speed. In the Siege (412×915) the solid white beam is now a
   short soft glow. The long vertical light in the Unmade Hour is the scene's own "held note" column, not her trail
   (the audit's §2 note misread part of it).
+
+## 10. Built: A4 — painted floors and walls for the story worlds (2026-12-30)
+
+- **Seven Kling textures** (`packages/web/public/surfaces/`): wood, plaster, flagstone, rock, soil, pale stone and
+  metal, picked from 13 generations (26 credits). Each was made tileable by
+  `scripts/surfaces/seamless.py` (flatten the low-frequency light, then a smoothstep cross-fade across each edge) and
+  given a normal map from its high-passed luminance. Colour maps 1024 px, normal maps 512 px, 1.8 MB in all. Measured:
+  the raw images' wrap seams differed by up to 48 (flagstone) and 44 (metal) against an interior of 7–25; after the
+  step every wrap sits at the interior level (3–11).
+- **Wiring** (`worldCraft.ts` `SURFACE_ART`, `requestSurfaceArt`): a world's surface keeps its procedural texture until
+  the picture loads, then wears it at that pattern's own scale (wood 0.32, flagstone 0.45, metal 1.5, rock 0.7, the rest
+  1); a failed load leaves the procedural surface and allows a later retry. The offline/no-download path is unchanged.
+- **Looked at** (412×915, before/after): the Road's walls read as cracked stone, the Village path has pebbles, the Ward
+  floor has grain; the Unlit Hulls, Deep Past, People and Quiet/Archive read at a sensible scale. Not seen on a phone.

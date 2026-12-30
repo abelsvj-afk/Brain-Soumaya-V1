@@ -115,6 +115,11 @@ describe("painted surfaces (render audit A4)", () => {
     resetSurfaceArt();
   });
 
-  // The pictures themselves (public/surfaces/*.webp) are added with the stopped session's files; a test that each ships
-  // belongs with them.
+  it("every kind with a photograph ships its files", async () => {
+    const { existsSync } = await import("node:fs");
+    const { resolve } = await import("node:path");
+    for (const kind of Object.keys(SURFACE_ART) as SurfaceKind[]) {
+      for (const n of [false, true]) expect(existsSync(resolve(__dirname, "../../public", surfaceArtUrl(kind, n).slice(1)))).toBe(true);
+    }
+  });
 });
