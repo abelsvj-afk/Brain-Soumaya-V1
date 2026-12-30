@@ -3016,7 +3016,12 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
                 if (base) {
                   const vs = (child.userData.labelViewportScale as number | undefined) ?? 1;
                   const ps = o.scale.x > 0 ? o.scale.x : 1;
-                  const f = labelCapFactor(base[1] * vs * ps, dist, (camera as THREE.PerspectiveCamera).fov ?? 50, window.innerHeight);
+                  // Sized from the label's own anchor (it sits above the body), not the body's centre: approaching along
+                  // that offset, the anchor is nearer than the body and would draw past the cap (Codex review, PR #217).
+                  const anchor = (child.userData.labelBasePos as THREE.Vector3 | undefined) ?? child.position;
+                  labelProjScratch.set(tmp.x + anchor.x * ps, tmp.y + anchor.y * ps, tmp.z + anchor.z * ps);
+                  const anchorDist = camera.position.distanceTo(labelProjScratch);
+                  const f = labelCapFactor(base[1] * vs * ps, anchorDist, (camera as THREE.PerspectiveCamera).fov ?? 50, window.innerHeight);
                   if (child.userData.labelCapF !== f) {
                     child.scale.set(base[0] * vs * f, base[1] * vs * f, 1);
                     child.userData.labelCapF = f;
