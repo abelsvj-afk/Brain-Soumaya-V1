@@ -487,3 +487,4 @@ backups stop restoring (proven live, twice).
 - 2026-12-30 (Claude): PR #220 pushed 5fa2d091 — Codex P2 fixed (trail capped by distance, holds on eased burns). Gate green. Re-review requested.
 - 2026-12-30 (Claude): PR #220 merged (25b3553) on the owner's word: R5+R6 ship framing + trail cap (plus 4 Codex fixes). Branch reset to main.
 - 2026-12-30 (Claude): PR #222 opened — A4 the pictures: 7 seamless Kling floor/wall textures + normals (1.8 MB) that main's loader (0470d0f2, landed by another session) already asks for; file-presence test; spec §10. Gate green (3,245). Needs owner phone+laptop.
+- 2026-12-30 (Claude, cool-johnson): PR #223 merged (096dbbe) on the owner's word: smooth frames round 2 (unlit Sun, per-frame 4 px line cap + near-camera hide, camera-relative shader-planet vertex maths, sector titles only when pulled back). Merged main (#220/#221) in first; gate green bar one unrelated server flake (data7GardenIdempotency, 3/3 alone). Needs owner phone.
