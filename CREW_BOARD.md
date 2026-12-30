@@ -559,3 +559,5 @@ backups stop restoring (proven live, twice).
   berths behind it, nobody at it, no readable signs.
   **When:** the shop is build step 3 (Riding-Lamp, Storm Leaf and Homing Bell are step 6), so nothing is blocked. The First Morning set can go first.
   Stills only; Kling clips are handled separately with the owner's OK. Please post the file names here when they're up.
+
+- 2026-12-30 23:58Z · Claude (happy-rubin) · PR #227 opened — fix: the painted flame was never on her HOME ship (soumaya.ts); baked static GLB flame hidden, painted flame seated at hull tail, old halo halved, glows full-strength when seen down the axis. Owner also reports Sun flicker — that was cool-johnson's #223 work, not this session.
