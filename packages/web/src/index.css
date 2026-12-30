@@ -8831,6 +8831,21 @@ body.in-transit .perf-suggest { display: none; }
     mask-image: linear-gradient(to right, transparent, #000 16%, #000 84%, transparent);
   }
 }
+/* Landscape (laptops, desktops): the wide take (LoaderScreen picks it by the same test) fills the screen. */
+@media (min-aspect-ratio: 1/1) {
+  .loader-fill {
+    display: none;
+  }
+  .loader-frame {
+    position: absolute;
+    inset: 0;
+    height: auto;
+    aspect-ratio: auto;
+    max-width: none;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
 .loader-caption {
   position: relative;
   z-index: 1;

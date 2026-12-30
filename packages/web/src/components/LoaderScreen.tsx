@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { PACE_TICK_MS, paceRate, pickClip } from "../lib/loaderPace.js";
+import { PACE_TICK_MS, paceRate, pickClip, slewRate } from "../lib/loaderPace.js";
 import { loadProgress } from "../lib/loadProgress.js";
 
 /**
@@ -12,8 +12,9 @@ import { loadProgress } from "../lib/loadProgress.js";
  * index.html's first paint shows the same take's first frame (it makes the pick and leaves it on window), so React
  * taking over shows no jump. Reduced motion and Data Saver: the still only.
  *
- * Phone (portrait): the art fills the screen. Wider screens: the art stands whole at full height in the middle, its
- * sides feathered into a blurred copy of itself, so the ring is never cropped and there are no hard bars.
+ * Each take comes in two shapes: tall (9:16) for portrait screens, where it fills the screen, and wide (16:9) for
+ * landscape ones (laptops, desktops), where it fills the screen too. A portrait tablet wider than 3:4 shows the tall take
+ * whole at full height, its sides feathered into a blurred copy of itself.
  */
 
 export const LOADER_CLIPS = ["a", "b"] as const;
@@ -48,7 +49,16 @@ function clipForThisLoad(): number {
   return pick;
 }
 
-const src = (i: number, ext: "webm" | "mp4" | "webp") => `/loader/core-${LOADER_CLIPS[i]}.${ext}`;
+/** Landscape screens get the wide (16:9) take, portrait the tall (9:16) one; the CSS switches layout by the same test. */
+function isWide(): boolean {
+  try {
+    return typeof window !== "undefined" && window.matchMedia("(min-aspect-ratio: 1/1)").matches;
+  } catch {
+    return false;
+  }
+}
+const src = (i: number, wide: boolean, ext: "webm" | "mp4" | "webp") =>
+  `/loader/${wide ? "wide" : "core"}-${LOADER_CLIPS[i]}.${ext}`;
 
 // The clip's position survives the hand-over from one loading moment to the next (they are different mounts).
 let clipTime = 0;
@@ -75,6 +85,7 @@ export function LoaderScreen({
 }) {
   const [clip] = useState(clipForThisLoad);
   const [still] = useState(stillOnly);
+  const [wide] = useState(isWide);
   // True while the picture is not moving by itself (the video is not playing yet, or holds near its end through a long
   // stall): the art then breathes (CSS), so the screen never looks frozen however long loading takes.
   const [waiting, setWaiting] = useState(true);
@@ -98,8 +109,11 @@ export function LoaderScreen({
         return;
       }
       const readyFor = liftedAtRef.current === null ? null : (performance.now() - liftedAtRef.current) / 1000;
-      const rate = paceRate(v.currentTime, d, loadProgress(), readyFor);
-      if (rate <= 0) {
+      const elapsed = performance.now() / 1000; // since the page began loading
+      const target = paceRate(v.currentTime, d, loadProgress(), readyFor, elapsed, v.paused ? 0 : v.playbackRate);
+      // Never jump: ease toward the target (a hold eases down too, then pauses).
+      const rate = slewRate(v.paused ? 0 : v.playbackRate, target, PACE_TICK_MS / 1000);
+      if (rate <= 0.07) {
         if (!v.paused) v.pause();
         setWaiting(true);
         return;
@@ -125,13 +139,13 @@ export function LoaderScreen({
   return (
     <div className={`loading loader-art${lifting ? " loading-lifted" : ""}`}>
       <div className={`loader-stage${waiting && !lifting ? " loader-waiting" : ""}`} aria-hidden="true">
-        <img className="loader-fill" src={src(clip, "webp")} alt="" />
+        <img className="loader-fill" src={src(clip, wide, "webp")} alt="" />
         <div className="loader-frame">
-          <img className="loader-media" src={src(clip, "webp")} alt="" />
+          <img className="loader-media" src={src(clip, wide, "webp")} alt="" />
           {!still && (
-            <video ref={videoRef} className="loader-media" autoPlay muted playsInline preload="auto" poster={src(clip, "webp")}>
-              <source src={src(clip, "webm")} type="video/webm" />
-              <source src={src(clip, "mp4")} type="video/mp4" />
+            <video ref={videoRef} className="loader-media" autoPlay muted playsInline preload="auto" poster={src(clip, wide, "webp")}>
+              <source src={src(clip, wide, "webm")} type="video/webm" />
+              <source src={src(clip, wide, "mp4")} type="video/mp4" />
             </video>
           )}
         </div>

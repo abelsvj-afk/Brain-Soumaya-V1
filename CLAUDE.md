@@ -955,7 +955,9 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
   The fly-in starts close on the sun (where the video's core was) and pulls back to the whole galaxy, frame-stepped so a
   stall never jumps it. Music starts with the app (or on the first tap, which phones require). Look at: the speed of
   the video on a real network, whether the video's dark core → the galaxy's bright sun reads as one shot, and the
-  laptop's feathered sides. Known, not fixed: the resting whole-galaxy view frames the farthest body, so the galaxy ends
+  laptop's feathered sides. **Revised the same day after the owner's first look:** laptops/desktops now get a wide
+  (16:9) Kling take filling the screen, and the ring always turns at a visible pace (slower on a long load) and builds
+  speed gradually into the push instead of jumping (spec §3c). Known, not fixed: the resting whole-galaxy view frames the farthest body, so the galaxy ends
   small on a phone (next: the rendering-by-distance audit).
 - **Her scouting (2026-12-28, scout travel slice 1):** new Settings section (trips + stop button) and a "while you were
   away" notice. Checked headless at 1280×800 and 412×915; needs a look on the owner's phone.
