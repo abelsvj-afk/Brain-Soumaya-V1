@@ -65,6 +65,7 @@ import { LoginScreen } from "./components/LoginScreen.js";
 import { getBackupStatus } from "./api/backup.js";
 import { reportScoutSeen } from "./api/scout.js";
 import { useScout } from "./hooks/useScout.js";
+import { scoutActivity, scoutNotice } from "./lib/scoutWords.js";
 import { useOnHud } from "./lib/hudSoumaya.js";
 import ScoutBeacon from "./components/ScoutBeacon.js";
 import RegardButton from "./components/RegardButton.js";
@@ -428,11 +429,7 @@ export default function App() {
       void reportScoutSeen().then((r) => {
         const t = r?.returned;
         if (!t) return;
-        const what = !t.endedAt
-          ? `Her scout is out: ${t.destinationName}.`
-          : t.reached
-            ? `While you were away she went to ${t.destinationName}.`
-            : `She turned back ${Math.round(t.progress * 100)}% of the way to ${t.destinationName}.`;
+        const what = scoutNotice(t, Date.now());
         pushToast(`${what} ${t.reason}${t.saw[0] ? ` ${t.saw[0]}` : ""}`, "✦", 10000);
       });
     };
@@ -3437,7 +3434,7 @@ export default function App() {
           )}
           <ActionRail
             face={soumayaOnHud}
-            away={!!scout.view?.out}
+            activity={scoutActivity(scout.view, Date.now())}
             onIngest={() => toggle("ingest")}
             onObservatory={() => setShowObs(true)}
             onChat={() => {

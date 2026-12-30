@@ -1,4 +1,22 @@
-import { durationWords, scoutPhase, type ScoutView } from "@brain/shared";
+import { durationWords, scoutPhase, type ScoutTrip, type ScoutView } from "@brain/shared";
+
+/** One or two words for the button under her face; null when she is aboard. */
+export function scoutActivity(view: ScoutView | null, nowMs: number): "Flying out" | "Scouting" | "Returning" | null {
+  if (!view?.out) return null;
+  const { phase } = scoutPhase(view.out, nowMs);
+  return phase === "out" ? "Flying out" : phase === "there" ? "Scouting" : phase === "back" ? "Returning" : null;
+}
+
+/** What to say about her latest trip when the user comes back: what she is doing now, not what she set out to do. */
+export function scoutNotice(t: ScoutTrip, nowMs: number): string {
+  const { phase, msLeft } = scoutPhase(t, nowMs);
+  if (phase === "out") return `Her scout is flying out to ${t.destinationName}.`;
+  if (phase === "there") return `Her scout is scouting ${t.destinationName}.`;
+  if (phase === "back") return `Her scout is returning from ${t.destinationName}, ${durationWords(msLeft)} left.`;
+  return t.reached
+    ? `While you were away she went to ${t.destinationName}.`
+    : `She turned back ${Math.round(t.progress * 100)}% of the way to ${t.destinationName}.`;
+}
 
 /** Where she is, in a few words. */
 export function scoutWords(view: ScoutView, nowMs: number): string {

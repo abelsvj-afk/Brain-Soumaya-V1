@@ -14,14 +14,15 @@ export interface ActionRailProps {
   chatPulse: boolean;
   /** Her portrait stands in for the chat icon (taken off from the chat header). Never while the chat shows her. */
   face?: boolean;
-  /** Her scout is out: the button says so. */
-  away?: boolean;
+  /** What her scout is doing, written under her; null when aboard. Her face stays either way. */
+  activity?: string | null;
   spaceName: string;
   onSettings: () => void;
 }
 
 export function ActionRail(p: ActionRailProps) {
-  const face = !!p.face && !p.chatActive && !p.away;
+  const face = !!p.face && !p.chatActive;
+  const caption = p.activity || "Chat";
   return (
     <>
       <button className="fab fab-ingest" onClick={p.onIngest} aria-label="Add a memory" title="Add a memory (or press C anywhere — ⌘K opens the command palette)">
@@ -34,20 +35,20 @@ export function ActionRail(p: ActionRailProps) {
         <span className="fab-cap">Briefing</span>
       </button>
       <button
-        className={`fab fab-chat ${face ? "has-face" : ""} ${p.chatActive ? "on" : ""} ${p.chatPulse ? "pulse" : ""}`}
+        className={`fab fab-chat ${face ? "has-face" : ""} ${p.activity ? "busy" : ""} ${p.chatActive ? "on" : ""} ${p.chatPulse ? "pulse" : ""}`}
         onClick={p.onChat}
-        aria-label="Talk to Soumaya"
+        aria-label={p.activity ? `Talk to Soumaya. ${p.activity}` : "Talk to Soumaya"}
         title={`Talk to ${p.spaceName || "Soumaya"}`}
       >
         {face ? (
           <>
             <SoumayaEye live size={60} />
-            <span className="fab-cap">Chat</span>
+            <span className="fab-cap">{caption}</span>
           </>
         ) : (
           <>
             <Icon name="chat" />
-            <span className="fab-cap">{p.away && p.face ? "Scouting" : "Chat"}</span>
+            <span className="fab-cap">{caption}</span>
           </>
         )}
       </button>

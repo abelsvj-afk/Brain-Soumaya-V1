@@ -19,6 +19,7 @@ import {
   happeningFor,
   placeById,
   STORY_ROADS,
+  durationWords,
   scoutPhase,
   scoutTeleportCost,
   scoutTravelMs,
@@ -540,6 +541,15 @@ export function searchSightings(
     .slice(0, 20);
 }
 
+/** What she is doing this minute, so chat never says she is still out there once she has turned for home. */
+function nowWords(t: ScoutTrip, nowMs: number): string {
+  const { phase, msLeft } = scoutPhase(t, nowMs);
+  if (phase === "out") return `flying out, not there yet (${durationWords(msLeft)} to go).`;
+  if (phase === "there") return "there, looking.";
+  if (phase === "back") return `on your way back to the user (${durationWords(msLeft)} left). Do not say you are still scouting.`;
+  return "back aboard.";
+}
+
 export function scoutSnapshotLines(h: DbHandle, spaceId: string): string[] {
   const trips = h.sqlite
     .prepare(`SELECT * FROM scout_trips WHERE space_id = ? ORDER BY departed_at DESC LIMIT 3`)
@@ -554,6 +564,7 @@ export function scoutSnapshotLines(h: DbHandle, spaceId: string): string[] {
   for (const t of trips) {
     const saw = sawOn(h, spaceId, t.id);
     lines.push(`  · Scouting alone, ${t.departed_at.slice(0, 16)}Z, to ${worldName(t.destination)}. Why: ${t.reason}`);
+    if (!t.ended_at) lines.push(`    Right now: ${nowWords(view(t, Date.now(), []), Date.now())}`);
     lines.push(`    ${saw.length > 0 ? `You saw: ${saw.join(" ")}` : "You recorded nothing there."}`);
   }
   for (const f of brought) lines.push(`  · You brought back: ${f.line} (${f.why})`);
