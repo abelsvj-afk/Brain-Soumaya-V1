@@ -127,6 +127,7 @@ backups stop restoring (proven live, twice).
   in and kept the superset. No backup version claimed (no new table). This lane now watches the board.
 - **Claude — Book redesign (2026-12-29, owner: "redesign the book in app"):** STARTED on `claude/cool-johnson-zde5se`. Web only (`StoryBook.tsx`, `BookRoads`/`BookLines` layout, `lib/storyBook.ts` sky layout, `index.css` `.book-*`, a spec in `docs/specs/`). No server, schema, shared or backup changes; no version claimed. Not touching `lib/storyArt.ts` (lore-art lane).
 - **Claude — Book redesign (2026-12-29):** PUSHED `3dda5df` on `claude/cool-johnson-zde5se` (web only). Gate green: typecheck, server 3,371 + web 3,153 tests, web build. No PR yet (owner decides). Pending a look on the owner's phone.
+- **Claude — Book redesign (2026-12-30):** PR #205 opened to main at the owner's word (https://github.com/abelsvj-afk/Brain-Soumaya-V1/pull/205). Not merged; merge on the owner's word.
 - **ChatGPT/Codex lane:** Dec 26 repair series landing via the relay
   chat only; the Dec 26 branch itself is never merged wholesale
   (galaxy crash).
