@@ -1318,6 +1318,14 @@ export default function App() {
   // diagnostics. 12 s matches the boot watchdog convention in index.html. The
   // loader can never trap the pilot: first frame, timeout, initError (the
   // recovery screen replaces it), or the overlay's own lite escape hatch.
+  // An empty brain has nothing to draw or fly in to (the galaxy's first-frame signal needs memories), so the loader
+  // lifts and the HUD shows at once instead of waiting out the 12 s / 24 s backstops.
+  const emptyGalaxy = galaxyWillMount && data.nodes.length === 0;
+  useEffect(() => {
+    if (!emptyGalaxy) return;
+    if (!galaxyReady) liftLoadGate("first-frame");
+    setHudShown(true);
+  }, [emptyGalaxy, galaxyReady, liftLoadGate]);
   useEffect(() => {
     if (!galaxyWillMount || galaxyReady) return;
     const t = window.setTimeout(() => liftLoadGate("timeout"), 12_000);
