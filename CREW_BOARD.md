@@ -411,3 +411,7 @@ backups stop restoring (proven live, twice).
   starts on the sun, HUD/toasts wait for landing, music autostart (first tap on phones). Gate green (web 3,197, server
   3,371, shared 131, typecheck, build). New spec for the next task: `docs/specs/rendering-by-distance-2026-12-30.md`
   (DRAFT). Kling 16:9 pair on hold: 111 credits left, a pair costs 128.
+
+- 2026-12-30 (Claude): `claude/happy-rubin-uffh7y` + loader "never static" (breathes while the video waits). Asset-
+  replacement plan task (Kling, plan only, no credits spent without the owner) sent at the owner's ask to the session
+  "Fix failing backup scheduler freshness test"; it writes `docs/specs/asset-plan-2026-12-30.md`.
