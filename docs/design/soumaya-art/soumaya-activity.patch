@@ -1,0 +1,265 @@
+From c2879a984eed773968907f035ae58eb8d74bc432 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 18:48:29 +0000
+Subject: [PATCH] Her face stays on the chat button; show what her scout is
+ doing now
+
+Caption and a pulsing ring follow the current phase; the return notice and
+chat facts no longer say she is scouting once she is on her way back.
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01FcjCDSqKhd6idwBbb2a6yg
+---
+ docs/specs/soumaya-face-2026-12-30.md         |  5 +++++
+ packages/server/src/soumaya/scout.ts          | 11 ++++++++++
+ packages/web/src/App.tsx                      |  9 +++------
+ packages/web/src/components/ActionRail.tsx    | 15 +++++++-------
+ .../src/components/HudDock.geometry.test.tsx  |  5 ++++-
+ .../web/src/components/SoumayaEye.test.tsx    |  9 +++++++--
+ packages/web/src/index.css                    |  4 ++++
+ packages/web/src/lib/scoutWords.test.ts       | 18 +++++++++++++++++
+ packages/web/src/lib/scoutWords.ts            | 20 ++++++++++++++++++-
+ 9 files changed, 79 insertions(+), 17 deletions(-)
+ create mode 100644 packages/web/src/lib/scoutWords.test.ts
+
+diff --git a/docs/specs/soumaya-face-2026-12-30.md b/docs/specs/soumaya-face-2026-12-30.md
+index b3379f6b..368fe35c 100644
+--- a/docs/specs/soumaya-face-2026-12-30.md
++++ b/docs/specs/soumaya-face-2026-12-30.md
+@@ -19,3 +19,8 @@ Smaller places that drew the eye (login, welcome, Observatory, side panel) show
+ ## Revision (same day, owner)
+ On the main screen and in worlds she **is** the chat button (bottom right, 60px), not a separate portrait at the top.
+ "Show on screen" in the chat header turns that off and the plain Chat button returns. The separate ✕ is gone.
++
++## Revision 2 (owner)
++Her face stays on the button while her scout is out. The caption says what she is doing: Flying out, Scouting,
++Returning, or Chat when aboard. The return notice and the facts chat answers from use the same current phase.
++While she has something to report, a pulsing ring circles the button (steady under reduced motion).
+diff --git a/packages/server/src/soumaya/scout.ts b/packages/server/src/soumaya/scout.ts
+index 4cf7affd..3bc1e3de 100644
+--- a/packages/server/src/soumaya/scout.ts
++++ b/packages/server/src/soumaya/scout.ts
+@@ -19,6 +19,7 @@ import {
+   happeningFor,
+   placeById,
+   STORY_ROADS,
++  durationWords,
+   scoutPhase,
+   scoutTeleportCost,
+   scoutTravelMs,
+@@ -540,6 +541,15 @@ export function searchSightings(
+     .slice(0, 20);
+ }
+ 
++/** What she is doing this minute, so chat never says she is still out there once she has turned for home. */
++function nowWords(t: ScoutTrip, nowMs: number): string {
++  const { phase, msLeft } = scoutPhase(t, nowMs);
++  if (phase === "out") return `flying out, not there yet (${durationWords(msLeft)} to go).`;
++  if (phase === "there") return "there, looking.";
++  if (phase === "back") return `on your way back to the user (${durationWords(msLeft)} left). Do not say you are still scouting.`;
++  return "back aboard.";
++}
++
+ export function scoutSnapshotLines(h: DbHandle, spaceId: string): string[] {
+   const trips = h.sqlite
+     .prepare(`SELECT * FROM scout_trips WHERE space_id = ? ORDER BY departed_at DESC LIMIT 3`)
+@@ -554,6 +564,7 @@ export function scoutSnapshotLines(h: DbHandle, spaceId: string): string[] {
+   for (const t of trips) {
+     const saw = sawOn(h, spaceId, t.id);
+     lines.push(`  · Scouting alone, ${t.departed_at.slice(0, 16)}Z, to ${worldName(t.destination)}. Why: ${t.reason}`);
++    if (!t.ended_at) lines.push(`    Right now: ${nowWords(view(t, Date.now(), []), Date.now())}`);
+     lines.push(`    ${saw.length > 0 ? `You saw: ${saw.join(" ")}` : "You recorded nothing there."}`);
+   }
+   for (const f of brought) lines.push(`  · You brought back: ${f.line} (${f.why})`);
+diff --git a/packages/web/src/App.tsx b/packages/web/src/App.tsx
+index a6c5b1e2..e308b8da 100644
+--- a/packages/web/src/App.tsx
++++ b/packages/web/src/App.tsx
+@@ -65,6 +65,7 @@ import { LoginScreen } from "./components/LoginScreen.js";
+ import { getBackupStatus } from "./api/backup.js";
+ import { reportScoutSeen } from "./api/scout.js";
+ import { useScout } from "./hooks/useScout.js";
++import { scoutActivity, scoutNotice } from "./lib/scoutWords.js";
+ import { useOnHud } from "./lib/hudSoumaya.js";
+ import ScoutBeacon from "./components/ScoutBeacon.js";
+ import RegardButton from "./components/RegardButton.js";
+@@ -428,11 +429,7 @@ export default function App() {
+       void reportScoutSeen().then((r) => {
+         const t = r?.returned;
+         if (!t) return;
+-        const what = !t.endedAt
+-          ? `Her scout is out: ${t.destinationName}.`
+-          : t.reached
+-            ? `While you were away she went to ${t.destinationName}.`
+-            : `She turned back ${Math.round(t.progress * 100)}% of the way to ${t.destinationName}.`;
++        const what = scoutNotice(t, Date.now());
+         pushToast(`${what} ${t.reason}${t.saw[0] ? ` ${t.saw[0]}` : ""}`, "✦", 10000);
+       });
+     };
+@@ -3437,7 +3434,7 @@ export default function App() {
+           )}
+           <ActionRail
+             face={soumayaOnHud}
+-            away={!!scout.view?.out}
++            activity={scoutActivity(scout.view, Date.now())}
+             onIngest={() => toggle("ingest")}
+             onObservatory={() => setShowObs(true)}
+             onChat={() => {
+diff --git a/packages/web/src/components/ActionRail.tsx b/packages/web/src/components/ActionRail.tsx
+index e3640540..37252349 100644
+--- a/packages/web/src/components/ActionRail.tsx
++++ b/packages/web/src/components/ActionRail.tsx
+@@ -14,14 +14,15 @@ export interface ActionRailProps {
+   chatPulse: boolean;
+   /** Her portrait stands in for the chat icon (taken off from the chat header). Never while the chat shows her. */
+   face?: boolean;
+-  /** Her scout is out: the button says so. */
+-  away?: boolean;
++  /** What her scout is doing, written under her; null when aboard. Her face stays either way. */
++  activity?: string | null;
+   spaceName: string;
+   onSettings: () => void;
+ }
+ 
+ export function ActionRail(p: ActionRailProps) {
+-  const face = !!p.face && !p.chatActive && !p.away;
++  const face = !!p.face && !p.chatActive;
++  const caption = p.activity || "Chat";
+   return (
+     <>
+       <button className="fab fab-ingest" onClick={p.onIngest} aria-label="Add a memory" title="Add a memory (or press C anywhere — ⌘K opens the command palette)">
+@@ -34,20 +35,20 @@ export function ActionRail(p: ActionRailProps) {
+         <span className="fab-cap">Briefing</span>
+       </button>
+       <button
+-        className={`fab fab-chat ${face ? "has-face" : ""} ${p.chatActive ? "on" : ""} ${p.chatPulse ? "pulse" : ""}`}
++        className={`fab fab-chat ${face ? "has-face" : ""} ${p.activity ? "busy" : ""} ${p.chatActive ? "on" : ""} ${p.chatPulse ? "pulse" : ""}`}
+         onClick={p.onChat}
+-        aria-label="Talk to Soumaya"
++        aria-label={p.activity ? `Talk to Soumaya. ${p.activity}` : "Talk to Soumaya"}
+         title={`Talk to ${p.spaceName || "Soumaya"}`}
+       >
+         {face ? (
+           <>
+             <SoumayaEye live size={60} />
+-            <span className="fab-cap">Chat</span>
++            <span className="fab-cap">{caption}</span>
+           </>
+         ) : (
+           <>
+             <Icon name="chat" />
+-            <span className="fab-cap">{p.away && p.face ? "Scouting" : "Chat"}</span>
++            <span className="fab-cap">{caption}</span>
+           </>
+         )}
+       </button>
+diff --git a/packages/web/src/components/HudDock.geometry.test.tsx b/packages/web/src/components/HudDock.geometry.test.tsx
+index 13d24e27..d492d4cc 100644
+--- a/packages/web/src/components/HudDock.geometry.test.tsx
++++ b/packages/web/src/components/HudDock.geometry.test.tsx
+@@ -652,9 +652,12 @@ describe("HUD round 3 — captions live inside the footprint (source gate)", ()
+       expect(nav, `NavRail caption ${cap}`).toContain(`fab-cap">${cap}`);
+     }
+     const actions = readRepoFile("src/components/ActionRail.tsx");
+-    for (const cap of ["Add", "Briefing", "Chat", "Settings"]) {
++    for (const cap of ["Add", "Briefing", "Settings"]) {
+       expect(actions, `ActionRail caption ${cap}`).toContain(`fab-cap">${cap}`);
+     }
++    // The chat button's caption is what her scout is doing, or "Chat".
++    expect(actions).toContain('p.activity || "Chat"');
++    expect(actions).toContain('fab-cap">{caption}');
+     expect(readRepoFile("src/components/ToolsMenu.tsx")).toContain('fab-cap">Tools');
+     expect(readRepoFile("src/components/NoticingCard.tsx")).toContain('fab-cap">Notices');
+   });
+diff --git a/packages/web/src/components/SoumayaEye.test.tsx b/packages/web/src/components/SoumayaEye.test.tsx
+index 0562f588..90586532 100644
+--- a/packages/web/src/components/SoumayaEye.test.tsx
++++ b/packages/web/src/components/SoumayaEye.test.tsx
+@@ -42,10 +42,15 @@ describe("she is the chat button", () => {
+   it("shows her in place of the chat icon, and never while the chat already shows her", () => {
+     const { container, rerender } = render(<ActionRail {...rail} face />);
+     expect(container.querySelector(".fab-chat .soumaya-face")).not.toBeNull();
+-    for (const props of [{ face: false }, { face: true, chatActive: true }, { face: true, away: true }]) {
++    for (const props of [{ face: false }, { face: true, chatActive: true }]) {
+       rerender(<ActionRail {...rail} {...props} />);
+       expect(container.querySelector(".fab-chat .soumaya-face")).toBeNull();
+     }
+-    expect(container.querySelector(".fab-chat")!.textContent).toContain("Scouting");
++  });
++
++  it("keeps her face while her scout is out, and writes what she is doing", () => {
++    const { container } = render(<ActionRail {...rail} face activity="Returning" />);
++    expect(container.querySelector(".fab-chat .soumaya-face")).not.toBeNull();
++    expect(container.querySelector(".fab-chat")!.textContent).toContain("Returning");
+   });
+ });
+diff --git a/packages/web/src/index.css b/packages/web/src/index.css
+index 8701d0a5..da20dbcd 100644
+--- a/packages/web/src/index.css
++++ b/packages/web/src/index.css
+@@ -8912,6 +8912,10 @@ body.in-transit .perf-suggest { display: none; }
+ /* She stands where the chat button was, a little larger; centred on the old spot. */
+ .fab.fab-chat.has-face { width: 60px; height: 60px; min-width: 60px; padding: 0; margin: 0 -7px -7px 0; border: 0; background: none; }
+ .fab.fab-chat.has-face .fab-cap { position: absolute; bottom: 1px; left: 50%; transform: translateX(-50%); padding: 0 6px; border-radius: 999px; background: rgba(8, 11, 30, 0.82); opacity: 1; }
++/* A ring circles her while her scout is doing something; the word under her says what. */
++.fab.fab-chat.busy::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid #7ff2e6; pointer-events: none; animation: soumaya-busy 1.8s ease-in-out infinite; }
++@keyframes soumaya-busy { 0%, 100% { opacity: 0.45; box-shadow: 0 0 4px rgba(127, 242, 230, 0.4); } 50% { opacity: 1; box-shadow: 0 0 16px 3px rgba(127, 242, 230, 0.85); } }
++@media (prefers-reduced-motion: reduce) { .fab.fab-chat.busy::after { animation: none; opacity: 1; } }
+ .chatdock-title .soumaya-face { margin-right: 8px; }
+ .chatdock-hud-toggle { margin-left: auto; margin-right: 8px; min-height: 44px; padding: 0 12px; font-size: 0.75rem; border-radius: 999px; background: transparent; color: #cfd8ff; border: 1px solid rgba(140, 170, 255, 0.35); cursor: pointer; }
+ /* "About to answer": a small nod and a soft glow, the way games show a character starting to speak without lip-sync. */
+diff --git a/packages/web/src/lib/scoutWords.test.ts b/packages/web/src/lib/scoutWords.test.ts
+new file mode 100644
+index 00000000..7f7efc44
+--- /dev/null
++++ b/packages/web/src/lib/scoutWords.test.ts
+@@ -0,0 +1,18 @@
++import { describe, expect, it } from "vitest";
++import type { ScoutTrip, ScoutView } from "@brain/shared";
++import { scoutActivity, scoutNotice } from "./scoutWords.js";
++
++const at = (h: number) => Date.UTC(2026, 0, 1, h);
++const trip = {
++  destinationName: "Scale", departedAt: new Date(at(0)).toISOString(), arrivesAt: new Date(at(2)).toISOString(),
++  leavesAt: new Date(at(3)).toISOString(), homeAt: new Date(at(5)).toISOString(), turnedBack: false, endedAt: null,
++} as ScoutTrip;
++const view = { out: trip } as ScoutView;
++
++describe("what she is doing now", () => {
++  it("follows the phase, in the caption and in the notice", () => {
++    expect([1, 2.5, 4, 6].map((h) => scoutActivity(view, at(h)))).toEqual(["Flying out", "Scouting", "Returning", null]);
++    expect(scoutNotice(trip, at(4))).toBe("Her scout is returning from Scale, 1 h left.");
++    expect(scoutNotice({ ...trip, turnedBack: true }, at(1))).toContain("returning");
++  });
++});
+diff --git a/packages/web/src/lib/scoutWords.ts b/packages/web/src/lib/scoutWords.ts
+index 6d7e7ef3..1d192e0c 100644
+--- a/packages/web/src/lib/scoutWords.ts
++++ b/packages/web/src/lib/scoutWords.ts
+@@ -1,4 +1,22 @@
+-import { durationWords, scoutPhase, type ScoutView } from "@brain/shared";
++import { durationWords, scoutPhase, type ScoutTrip, type ScoutView } from "@brain/shared";
++
++/** One or two words for the button under her face; null when she is aboard. */
++export function scoutActivity(view: ScoutView | null, nowMs: number): "Flying out" | "Scouting" | "Returning" | null {
++  if (!view?.out) return null;
++  const { phase } = scoutPhase(view.out, nowMs);
++  return phase === "out" ? "Flying out" : phase === "there" ? "Scouting" : phase === "back" ? "Returning" : null;
++}
++
++/** What to say about her latest trip when the user comes back: what she is doing now, not what she set out to do. */
++export function scoutNotice(t: ScoutTrip, nowMs: number): string {
++  const { phase, msLeft } = scoutPhase(t, nowMs);
++  if (phase === "out") return `Her scout is flying out to ${t.destinationName}.`;
++  if (phase === "there") return `Her scout is scouting ${t.destinationName}.`;
++  if (phase === "back") return `Her scout is returning from ${t.destinationName}, ${durationWords(msLeft)} left.`;
++  return t.reached
++    ? `While you were away she went to ${t.destinationName}.`
++    : `She turned back ${Math.round(t.progress * 100)}% of the way to ${t.destinationName}.`;
++}
+ 
+ /** Where she is, in a few words. */
+ export function scoutWords(view: ScoutView, nowMs: number): string {
+-- 
+2.43.0
+
