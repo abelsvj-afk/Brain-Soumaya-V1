@@ -659,9 +659,37 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
       }
       eternityHaloRef.current.setIntensity(d.intensity ?? 0.35);
     };
+    // The HUD's "✦ The Regard" button (asset plan §2, round 3): turn the camera to face him across the galaxy, and he looks
+    // back. Only while the galaxy is showing (a world answers the same event in its own sky).
+    const onFocus = () => {
+      const halo = eternityHaloRef.current;
+      const fg = fgRef.current;
+      if (!halo || !fg || pausedRef.current) return;
+      // A one-shot turn, not a follow: the same hand-off as flyToGalaxyEntity.
+      manualDrivingRef.current = false;
+      manualSunFloorUntilRef.current = 0;
+      followRef.current = null;
+      followObjRef.current = null;
+      followKindRef.current = null;
+      const at = new THREE.Vector3();
+      halo.group.getWorldPosition(at);
+      // Stand on the far side of the galaxy from him, a little below its plane and off to one side, and look up toward him: the line of
+      // sight clears the Sun (measured: it once hid him exactly), the galaxy sits in the lower part of the view, and the
+      // orbit pivot stays near the galaxy (so dragging afterwards still turns round your memories).
+      const flat = new THREE.Vector3(at.x, 0, at.z);
+      if (flat.lengthSq() < 1e-6) flat.set(0, 0, -1);
+      flat.normalize();
+      const side = new THREE.Vector3(-flat.z, 0, flat.x); // off to one side, so the Sun is not straight in the way
+      const pos = flat.clone().multiplyScalar(-3000).addScaledVector(side, 2200).add(new THREE.Vector3(0, -400, 0));
+      const target = pos.clone().lerp(at, 0.4);
+      fg.cameraPosition({ x: pos.x, y: pos.y, z: pos.z }, { x: target.x, y: target.y, z: target.z }, calmMotionRef.current ? 0 : 1600);
+      halo.lookBack();
+    };
     window.addEventListener("eternity:presence", onPresence);
+    window.addEventListener("eternity:regard-focus", onFocus);
     return () => {
       window.removeEventListener("eternity:presence", onPresence);
+      window.removeEventListener("eternity:regard-focus", onFocus);
       const scene = fgRef.current?.scene?.() as THREE.Scene | undefined;
       if (eternityHaloRef.current) {
         scene?.remove(eternityHaloRef.current.group);

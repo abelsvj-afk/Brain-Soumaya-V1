@@ -66,6 +66,7 @@ import { getBackupStatus } from "./api/backup.js";
 import { reportScoutSeen } from "./api/scout.js";
 import { useScout } from "./hooks/useScout.js";
 import ScoutBeacon from "./components/ScoutBeacon.js";
+import RegardButton from "./components/RegardButton.js";
 import ScoutScreen from "./components/ScoutScreen.js";
 import { Toasts, pushToast, cleanupNotifications, setToastsPaused, setToastsQuiet, type ToastAction } from "./components/Toasts.js";
 import { PerfHUD } from "./components/PerfHUD.js";
@@ -2743,6 +2744,7 @@ export default function App() {
         </h1>
         <div className="brand-row">
           <ScoutBeacon view={scout.view} onOpen={() => setShowScout(true)} />
+          <RegardButton />
           {(health || healthUnknown || loaded) && (
             <span className="status">
               {memCountShown} {memCountShown === 1 ? "memory" : "memories"}

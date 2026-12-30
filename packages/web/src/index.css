@@ -8870,3 +8870,20 @@ body.in-transit .perf-suggest { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .loader-stage.loader-waiting .loader-frame { animation: none; }
 }
+
+/* "✦ The Regard": beside her scout's beacon under the title, only while he is in the sky. 44 px tall to tap. */
+.regard-button {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 4px 14px;
+  border: 1px solid rgba(255, 248, 228, 0.45);
+  border-radius: 999px;
+  background: rgba(8, 11, 30, 0.7);
+  color: #f4f1ff;
+  font-size: 12px;
+  cursor: pointer;
+}
+.regard-button-mark { color: #fff6dc; }

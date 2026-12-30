@@ -55,6 +55,12 @@ export interface HomeSky {
   group: THREE.Group;
   /** Keep the sky at infinity and twinkle. `yaw` turns the whole sky (the warp swings it round the ship). */
   update: (cameraPos: THREE.Vector3, t: number, yaw?: number, reducedMotion?: boolean) => void;
+  /**
+   * Regard him (the HUD button) from inside a world. A world's camera circles a point inside the world and cannot tilt up
+   * into the sky, so instead the Regard comes round to sit just above and ahead of where you are looking, and looks back.
+   * `forward` is the camera's view direction in world space.
+   */
+  regard: (forward: THREE.Vector3) => void;
   dispose: () => void;
 }
 
@@ -86,8 +92,21 @@ export function installHomeSky(renderer: THREE.WebGLRenderer, scene: THREE.Scene
     }
   }
   let disposed = false;
+  const haloDist = halo.group.position.length();
   return {
     group,
+    regard(forward) {
+      // Into the sky's own frame (it turns by `yaw` about the vertical), a little above the line of sight.
+      const local = forward.clone().setY(0);
+      if (local.lengthSq() < 1e-6) local.set(0, 0, -1);
+      local.normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), -group.rotation.y);
+      local.y = 0.3;
+      local.normalize().multiplyScalar(haloDist);
+      halo.group.position.copy(local);
+      // Face the sky's centre (the camera): the plane's +z toward the origin, as Object3D.lookAt does for a mesh.
+      halo.group.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(new THREE.Vector3(), local, new THREE.Vector3(0, 1, 0)));
+      halo.lookBack();
+    },
     update(cameraPos, t, yaw = 0, reducedMotion = false) {
       group.position.copy(cameraPos);
       group.rotation.y = yaw;

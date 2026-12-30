@@ -61,6 +61,24 @@ motion 2.8 in the heart vs 0.44 at the sides), which the owner spotted. A shader
 outward, endlessly (two half-cycle-offset copies crossfade, so it never jumps), and leaves the heart as painted. Measured in
 a headless render with the breath divided out: sides/bottom 0.6–1.2 → 1.3–1.9 against the heart's 1.8.
 
+**Round 3 (owner, after seeing it live, 2026-12-30):** "the sides are too subtle", "it should be a seamless loop", "it's
+boxed … less rectangular", and "a button on the HUD whenever the Regard is there, to focus on it immediately".
+- *Measured:* the loop point jumps 0.355 (mean grey change) while the largest normal step is 0.113, so there is a visible pop. Kling's
+  first-and-last-frame mode also eases the motion to a stop at both ends.
+- *Loop:* a new 10 s clip with the still as its first frame only, asked for smoke flowing over the whole frame at an even pace
+  (30 credits). It is made seamless here by crossfading its last second into its first (a standard crossfade loop), checked by
+  the same measure: the seam must be no bigger than a normal step.
+- *Less boxed:* the shader multiplies the picture by a soft oval whose edge wobbles slowly (still under reduced motion), so the
+  plane's straight edges and the baked fade's squared corners never show.
+- *Brought to life (owner: "figure out what animations you can layer over the top"):* all in the shader, one draw call, all stopped by
+  reduced motion: the outer flow; the breathing, climbing outline; pale-gold motes rising out of the rift (the light still being called);
+  a glint that climbs the heart about every 20 s; the slow breath; and the look back when you regard him.
+- *Focus button:* a "✦ The Regard" chip in the brand row under the title, shown only while he is present (the same
+  `eternity:presence` signal that adds him to the sky), 44 px tall, words plus a mark (never colour alone). In the home galaxy it
+  turns the camera to face him from one side of the galaxy (looking straight through the centre put the Sun in front of him, measured), one-shot, no follow-lock, instant under reduced motion; Recenter returns. He looks back: the rift opens wider and brighter for about 5 s.
+  In a world the camera circles a point inside the world and cannot tilt up into the sky, so there the Regard is brought round to
+  sit ahead of your current view instead.
+
 **Draft prompt (image):** "A tall narrow pane of soft pearl-white light hanging in deep black empty space, like an opening
 onto a world made entirely of white; its edges dissolve softly into the dark; faint white mist drifts across its face; from
 its lower edge a long, gentle, barely visible fall of white light spills downward and fades; vast, calm, quiet, luminous,

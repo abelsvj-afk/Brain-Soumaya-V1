@@ -100,4 +100,25 @@ describe("Eternity's halo (spec §2d)", () => {
     expect(sky.group.getObjectByName("eternity-halo")).toBeTruthy();
     sky.dispose();
   });
+
+  it("looks back when regarded, and settles again (still a soft step under reduced motion)", () => {
+    const h = buildEternityHalo(100, 1000);
+    const mat = (h.group.children[0] as THREE.Mesh).material as THREE.ShaderMaterial;
+    h.update(10);
+    expect(mat.uniforms.uOpen!.value).toBe(0);
+    h.lookBack();
+    h.update(10);
+    h.update(11.5);
+    expect(mat.uniforms.uOpen!.value).toBe(1);
+    h.update(16);
+    expect(mat.uniforms.uOpen!.value).toBe(0);
+    h.lookBack();
+    h.update(20, true);
+    expect(mat.uniforms.uOpen!.value).toBe(0.5);
+    h.update(26, true);
+    expect(mat.uniforms.uOpen!.value).toBe(0);
+    // The outline is a soft oval in the shader, never the plane's box.
+    expect(mat.fragmentShader).toContain("float edge");
+    h.dispose();
+  });
 });
