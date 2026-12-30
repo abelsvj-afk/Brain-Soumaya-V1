@@ -433,3 +433,5 @@ backups stop restoring (proven live, twice).
 - **Claude — 2026-12-30:** PR #213 (the Regard moves: seamless Kling loop + outer smoke flow) MERGED at the owner's "Open PR and merge". Kling balance ~326.
 
 - 2026-12-30 (Claude): Kling 16:9 loader pair made (128 cr, owner-approved). PR #214 opened: wide loader for laptops + steady pacing that builds into the push (owner feedback on #211). Phone app "not working" — awaiting owner description. Render audit paused mid-way (galaxy states captured).
+
+- 2026-12-30 (Claude): PR #214 (wide laptop loader + steady pacing) MERGED into main as b3fb11e8 on the owner's word.
