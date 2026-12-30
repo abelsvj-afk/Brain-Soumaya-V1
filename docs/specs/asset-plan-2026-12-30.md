@@ -51,9 +51,11 @@ soft-edged pane of pearl-white light, its edges dissolving into the dark, slow w
 faint fall of white light reaching down toward your stars, as if a door to the white stood open and someone inside it were
 looking out. No ring, no frame, no figure, no face. It brightens on a day his loop acted (today's rule).
 
-**How it moves at any length.** A seamless video loop: Kling `image_to_video` with the chosen still as both `first_image`
-and `tail_image`, so the mist moves and the clip ends where it began. Played as a looping video texture (never a clip that
-stops). Reduced motion and slow networks: the still. Fallback if a loop looks wrong: the still plus a slow mist scroll in code.
+**How it moves at any length (as built).** The picked still (second try, v1: a soft vertical rift, mist, a fall of light) is
+drawn on one camera-facing plane; a small shader samples it twice with slow, different sways so the mist drifts while the
+rift holds its place, and the whole breathes ±10 % over ~22 s. It never stops, because it is not a clip. Reduced motion: the
+still. A seamless Kling video loop (same still as first and last frame) stays optional if the code motion reads too subtle on
+a phone; it was not made.
 
 **Draft prompt (image):** "A tall narrow pane of soft pearl-white light hanging in deep black empty space, like an opening
 onto a world made entirely of white; its edges dissolve softly into the dark; faint white mist drifts across its face; from
@@ -63,8 +65,8 @@ no stars."
 
 The first try (4 ring variants, 8 credits) is kept out of the app.
 
-**Ships as:** a WebM loop ~5 s 720p (budget ≤ 600 KB) on a camera-facing plane with additive blending (one draw call), with a
-WebP still (≈60 KB) as its poster, reduced-motion image and fallback.
+**Ships as:** `public/eternity/regard.webp`, 432×768, 5 KB, edges faded to true black (no border on an additive plane), one
+draw call. The 2k original is kept at `docs/lore/art/eternity-regard-v1.png`, out of the app.
 
 ## 3. Credits
 
