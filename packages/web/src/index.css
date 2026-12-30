@@ -8911,11 +8911,26 @@ body.in-transit .perf-suggest { display: none; }
 .soumaya-face img, .soumaya-face video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 /* She stands where the chat button was, a little larger; centred on the old spot. */
 .fab.fab-chat.has-face { width: 60px; height: 60px; min-width: 60px; padding: 0; margin: 0 -7px -7px 0; border: 0; background: none; }
-.fab.fab-chat.has-face .fab-cap { position: absolute; bottom: 1px; left: 50%; transform: translateX(-50%); padding: 0 6px; border-radius: 999px; background: rgba(8, 11, 30, 0.82); opacity: 1; }
-/* A ring circles her while her scout is doing something; the word under her says what. */
-.fab.fab-chat.busy::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid #7ff2e6; pointer-events: none; animation: soumaya-busy 1.8s ease-in-out infinite; }
-@keyframes soumaya-busy { 0%, 100% { opacity: 0.45; box-shadow: 0 0 4px rgba(127, 242, 230, 0.4); } 50% { opacity: 1; box-shadow: 0 0 16px 3px rgba(127, 242, 230, 0.85); } }
-@media (prefers-reduced-motion: reduce) { .fab.fab-chat.busy::after { animation: none; opacity: 1; } }
+.fab.fab-chat.has-face .fab-cap { position: absolute; bottom: -4px; left: 50%; z-index: 1; transform: translateX(-50%); padding: 1px 7px; border: 1px solid rgba(143, 123, 255, 0.75); border-radius: 999px; background: #0b0f2b; opacity: 1; }
+.fab.fab-chat.busy.has-face .fab-cap { border-color: #7ff2e6; }
+.fab-chat.has-face .soumaya-face img, .fab-chat.has-face .soumaya-face video { transform: scale(1.1) translateY(-5%); }
+/* Her button: an aurora rim. While her scout is doing something the rim circles her and glows; the word says what. */
+.fab.fab-chat.has-face::before, .fab.fab-chat.busy::before {
+  content: ""; position: absolute; inset: -3px; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(from 0deg, #7ff2e6, #8f7bff, #e58bd8, #ffd98a, #7ff2e6);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+  opacity: 0.85;
+}
+.fab.fab-chat.busy::before { opacity: 1; background: conic-gradient(from 0deg, rgba(127, 242, 230, 0.08), #7ff2e6 55%, #ffffff 68%, #8f7bff 82%, rgba(143, 123, 255, 0.08)); animation: soumaya-circle 2.4s linear infinite; }
+.fab.fab-chat.busy::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; pointer-events: none; box-shadow: 0 0 14px 3px rgba(127, 242, 230, 0.7); animation: soumaya-busy 2.4s ease-in-out infinite; }
+@keyframes soumaya-circle { to { transform: rotate(360deg); } }
+@keyframes soumaya-busy { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+.fab.fab-chat.busy .fab-cap { color: #bffaf3; }
+@media (prefers-reduced-motion: reduce) {
+  .fab.fab-chat.busy::before { animation: none; background: #7ff2e6; }
+  .fab.fab-chat.busy::after { animation: none; opacity: 0.7; }
+}
 .chatdock-title .soumaya-face { margin-right: 8px; }
 .chatdock-hud-toggle { margin-left: auto; margin-right: 8px; min-height: 44px; padding: 0 12px; font-size: 0.75rem; border-radius: 999px; background: transparent; color: #cfd8ff; border: 1px solid rgba(140, 170, 255, 0.35); cursor: pointer; }
 /* "About to answer": a small nod and a soft glow, the way games show a character starting to speak without lip-sync. */

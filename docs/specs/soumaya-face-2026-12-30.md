@@ -24,3 +24,4 @@ On the main screen and in worlds she **is** the chat button (bottom right, 60px)
 Her face stays on the button while her scout is out. The caption says what she is doing: Flying out, Scouting,
 Returning, or Chat when aboard. The return notice and the facts chat answers from use the same current phase.
 While she has something to report, a pulsing ring circles the button (steady under reduced motion).
+The button has an aurora rim (it circles while her scout is out) and a pill caption.
