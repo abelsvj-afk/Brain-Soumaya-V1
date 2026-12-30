@@ -1,8 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { existsSync, statSync } from "node:fs";
 import { resolve } from "node:path";
-import { buildEternityHalo, REGARD_SRC } from "./eternityHalo.js";
+import { _resetRegardVideoForTests, buildEternityHalo, REGARD_SRC, REGARD_VIDEO_SRCS } from "./eternityHalo.js";
 import { installHomeSky } from "./homeSky.js";
 
 describe("Eternity's halo (spec §2d)", () => {
@@ -40,6 +40,59 @@ describe("Eternity's halo (spec §2d)", () => {
     expect(existsSync(resolve(__dirname, "../../public/eternity/regard.webp"))).toBe(true);
     expect(statSync(resolve(__dirname, "../../public/eternity/regard.webp")).size).toBeLessThan(150_000);
     h.dispose();
+  });
+  it("the moving Regard: a small seamless loop, played muted inline, shared by every sky, and dropped under reduced motion", async () => {
+    for (const v of REGARD_VIDEO_SRCS) {
+      const file = resolve(__dirname, "../../public", "." + v.src);
+      expect(existsSync(file)).toBe(true);
+      expect(statSync(file).size).toBeLessThan(600_000);
+    }
+    _resetRegardVideoForTests();
+    const created: HTMLVideoElement[] = [];
+    const realCreate = document.createElement.bind(document);
+    const spy = vi.spyOn(document, "createElement").mockImplementation(((tag: string) => {
+      const el = realCreate(tag);
+      if (tag === "video") {
+        const v = el as HTMLVideoElement;
+        let paused = true;
+        Object.defineProperty(v, "paused", { get: () => paused });
+        Object.defineProperty(v, "readyState", { get: () => 4 });
+        v.play = vi.fn(() => {
+          paused = false;
+          return Promise.resolve();
+        });
+        v.pause = vi.fn(() => {
+          paused = true;
+        });
+        created.push(v);
+      }
+      return el;
+    }) as typeof document.createElement);
+    try {
+      const home = buildEternityHalo(3200, 10500);
+      const world = buildEternityHalo(2200, 7000);
+      expect(created).toHaveLength(1); // one loop decodes for both skies
+      const v = created[0]!;
+      expect(v.muted && v.loop && v.playsInline).toBe(true);
+      const mat = (h: typeof home) => (h.group.getObjectByName("eternity-regard") as THREE.Mesh).material as THREE.ShaderMaterial;
+      home.update(1, false);
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(mat(home).uniforms.uMap!.value).toBeInstanceOf(THREE.VideoTexture);
+      expect(mat(home).uniforms.uSway!.value).toBe(0); // the loop carries its own mist
+      world.update(1, false); // the other sky picks up the loop already playing
+      expect(mat(world).uniforms.uMap!.value).toBeInstanceOf(THREE.VideoTexture);
+      expect(v.play).toHaveBeenCalledTimes(1);
+      // Reduced motion: back to the still, the loop paused.
+      home.update(2, true);
+      expect(mat(home).uniforms.uMap!.value).not.toBeInstanceOf(THREE.VideoTexture);
+      expect(v.pause).toHaveBeenCalled();
+      home.dispose();
+      world.dispose();
+    } finally {
+      spy.mockRestore();
+      _resetRegardVideoForTests();
+    }
   });
   it("every world's shared sky carries his presence", () => {
     const scene = new THREE.Scene();

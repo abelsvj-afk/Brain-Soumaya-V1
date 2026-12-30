@@ -51,11 +51,15 @@ soft-edged pane of pearl-white light, its edges dissolving into the dark, slow w
 faint fall of white light reaching down toward your stars, as if a door to the white stood open and someone inside it were
 looking out. No ring, no frame, no figure, no face. It brightens on a day his loop acted (today's rule).
 
-**How it moves at any length (as built).** The picked still (second try, v1: a soft vertical rift, mist, a fall of light) is
-drawn on one camera-facing plane; a small shader samples it twice with slow, different sways so the mist drifts while the
-rift holds its place, and the whole breathes ±10 % over ~22 s. It never stops, because it is not a clip. Reduced motion: the
-still. A seamless Kling video loop (same still as first and last frame) stays optional if the code motion reads too subtle on
-a phone; it was not made.
+**How it moves at any length (as built).** The picked still (second try, v1: a soft vertical rift, mist, a fall of light).
+At the owner's "do the kling work" it became a seamless Kling loop (image-to-video, 5 s, 1080p because a matching first and
+last frame needs it, 25 credits; first and last frame measured equal). It shipped as 432×768 WebM 14 KB / MP4 23 KB with the
+edge fade, played muted inline as a video texture, one element shared by every sky. The still stays as the poster,
+reduced-motion image (the loop pauses) and fallback (Data Saver, no autoplay, a failed load).
+**The outer smoke:** Kling animated the rift's heart but left the sides and bottom almost frozen (measured over the clip:
+motion 2.8 in the heart vs 0.44 at the sides), which the owner spotted. A shader flow keeps the outer smoke drifting slowly up and
+outward, endlessly (two half-cycle-offset copies crossfade, so it never jumps), and leaves the heart as painted. Measured in
+a headless render with the breath divided out: sides/bottom 0.6–1.2 → 1.3–1.9 against the heart's 1.8.
 
 **Draft prompt (image):** "A tall narrow pane of soft pearl-white light hanging in deep black empty space, like an opening
 onto a world made entirely of white; its edges dissolve softly into the dark; faint white mist drifts across its face; from
@@ -66,7 +70,7 @@ no stars."
 The first try (4 ring variants, 8 credits) is kept out of the app.
 
 **Ships as:** `public/eternity/regard.webp`, 432×768, 5 KB, edges faded to true black (no border on an additive plane), one
-draw call. The 2k original is kept at `docs/lore/art/eternity-regard-v1.png`, out of the app.
+draw call, plus `regard.webm`/`regard.mp4` (the loop). The 2k original is kept at `docs/lore/art/eternity-regard-v1.png`, out of the app.
 
 ## 3. Credits
 
