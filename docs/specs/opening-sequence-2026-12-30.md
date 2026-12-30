@@ -112,3 +112,22 @@ becomes its own spec with a fix list. Starts after this one ships; it must not h
 - **O2.** Approve generating 4 Kling videos (§3, 8 s each, `kling-video-v3_0`, 1080p) from the 239 credits. I don't know the
   exact credit price per video until the first job; I stop and report if 4 would cost more than about half the balance.
 - **O3.** The look in §3, or change it (e.g. Eternity's halo instead of the ring, or a world's gate).
+
+## 3c. Revision after the owner's first look (2026-12-30)
+
+Owner: the laptop showed the phone video; "there was no rotation at all" on a slow load, then the speed "hit out of
+nowhere" when it was ready; "if it's a long load … the circle is going slower, and the speed will hit once it knows
+it's about to load in … going at a pace all the way up until it loads in".
+
+- **A wide take for laptops and desktops.** Kling made a 16:9 pair from the same prompt (128 credits, approved by the
+  owner). Landscape screens (`min-aspect-ratio: 1/1`) show `wide-a|b`, filling the screen; portrait screens keep
+  `core-a|b`. The random pick and "never the same twice" rule are shared, so take A is take A in both shapes.
+- **Always turning.** While loading, the ring turns at a pace set so the turning part lasts about as long as loading is
+  expected to take (from progress so far): never below 0.25× (visible), never above 1.6×. A longer load turns slower.
+- **No sudden hit.** The rate changes by at most 1.2× per second (`slewRate`). Once the galaxy is drawing and is due
+  within a few seconds the pace no longer drops; at ready it builds to about 1.3× over half a second and the clip ends
+  about 1.8 s after ready (was: up to 16×).
+- Measured (simulation): a 10 s load turns at 0.62× throughout; a 20 s load at 0.30×; both end 1.8 s after ready. In
+  a real browser at 1440×900 with the memories held 8 s: the wide take played, 0.25–0.49× while loading, built to
+  1.24× after ready, ended as the screen faded.
+

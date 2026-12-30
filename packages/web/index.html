@@ -30,6 +30,12 @@
           -webkit-mask-image: linear-gradient(to right, transparent, #000 16%, #000 84%, transparent);
           mask-image: linear-gradient(to right, transparent, #000 16%, #000 84%, transparent); }
       }
+      /* Landscape (laptops, desktops): the wide take fills the screen. */
+      @media (min-aspect-ratio: 1/1) {
+        #boot-fallback .bf-fill { display: none; }
+        #boot-fallback .bf-frame { inset: 0; left: 0; transform: none; width: 100%; aspect-ratio: auto; max-width: none;
+          -webkit-mask-image: none; mask-image: none; }
+      }
       #boot-fallback p { position: relative; margin: 0; width: 100%; text-align: center; color: #e9d7a8; font-size: 13px;
         letter-spacing: .14em; text-transform: uppercase; text-shadow: 0 1px 8px rgba(0,0,0,.8);
         padding: 60px 20px max(36px, env(safe-area-inset-bottom)); box-sizing: border-box;
@@ -51,8 +57,10 @@
         else pick = Math.floor(Math.random() * clips.length);
         window.__loaderPick = pick;
         try { localStorage.setItem("brain.loaderLast", String(pick)); } catch (e) {}
+        var wide = false;
+        try { wide = window.matchMedia("(min-aspect-ratio: 1/1)").matches; } catch (e) {}
         var imgs = document.querySelectorAll("#boot-fallback img");
-        for (var i = 0; i < imgs.length; i++) imgs[i].src = "/loader/core-" + clips[pick] + ".webp";
+        for (var i = 0; i < imgs.length; i++) imgs[i].src = "/loader/" + (wide ? "wide-" : "core-") + clips[pick] + ".webp";
       })();
     </script>
     <div id="root"></div>
