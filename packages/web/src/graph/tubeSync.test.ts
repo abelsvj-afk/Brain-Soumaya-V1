@@ -166,3 +166,25 @@ describe("decideTubeSync — near tier shape", () => {
     ).toBe(true);
   });
 });
+
+describe("decideTubeSync — screen-pixel thresholds (smooth frames 2026-12-30)", () => {
+  const base = { tier: "far" as const, lastSyncMs: 0, shardKey: 1, fpsCap: 60 };
+  it("a drift over TUBE_HARD_EPS but under a pixel no longer refits at once when far away", () => {
+    // 1 world unit per pixel: 0.5 units of drift is half a pixel.
+    expect(decideTubeSync({ ...base, driftSq: 0.25, nowMs: 17, unitsPerPx: 1 })).toBe(false);
+    // Without a screen scale the earlier world-unit rule still refits.
+    expect(decideTubeSync({ ...base, driftSq: 0.25, nowMs: 17 })).toBe(true);
+  });
+  it("still refits at once past TUBE_HARD_PX on screen", () => {
+    expect(decideTubeSync({ ...base, driftSq: 0.8 * 0.8, nowMs: 17, unitsPerPx: 1 })).toBe(true);
+  });
+  it("close up (tiny units per pixel) keeps the world-unit floor, so nothing gets laxer near the camera", () => {
+    expect(decideTubeSync({ ...base, driftSq: HARD2 * 1.01, nowMs: 17, unitsPerPx: 0.001 })).toBe(true);
+  });
+  it("the backstop refits a resting far line once per window, not on every frame inside it", () => {
+    // shardKey 1 → far window [100, 200) of every 600 ms.
+    expect(decideTubeSync({ ...base, driftSq: 0, nowMs: 110, lastSyncMs: 0, unitsPerPx: 1 })).toBe(true);
+    expect(decideTubeSync({ ...base, driftSq: 0, nowMs: 130, lastSyncMs: 110, unitsPerPx: 1 })).toBe(false);
+    expect(decideTubeSync({ ...base, driftSq: 0, nowMs: 710, lastSyncMs: 110, unitsPerPx: 1 })).toBe(true);
+  });
+});

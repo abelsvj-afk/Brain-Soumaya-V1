@@ -3115,13 +3115,12 @@ export default function App() {
             focusMode={focusMode}
             onHelp={() => setHelp(true)}
             onGuide={() => setShowGuide(true)}
-            // UX review #2: on phones the recenter/briefing/settings FABs
+            // UX review #2: on phones the briefing/settings FABs
             // fold away (CSS) so Add, Chat, Panels and Tools always fit —
             // these entries keep every one of them one tap away.
             phoneExtras={{
               onBriefing: () => setShowObs(true),
               onSettings: () => setShowSettings(true),
-              onRecenter: recenterGalaxy,
             }}
           />
           <NavRail

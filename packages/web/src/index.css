@@ -6751,17 +6751,19 @@ button.mindspace-more { cursor: pointer; }
      .tools-phone-only entries), which ends the right-hand ladder that pushed
      Add off the bottom edge and clipped it to "Ad". Owner request: zoom and
      music stay on screen, never in Tools. */
-  .fab-recenter,
   .fab-observatory,
   .fab-settings { display: none; }
   .tools-item.tools-phone-only { display: flex; }
+  /* Recenter stays on screen in its original slot above Panels (owner, 2026-12-30: "that needs to go back to where it
+     originally was"); Music sits one slot up, below Search. */
   /* Right column, bottom-up: Add 18 · Chat 74 · Zoom − 130 · Zoom + 186. */
   .fab-chat { bottom: calc(74px + env(safe-area-inset-bottom, 0px)); }
   .fab-zoom-out { bottom: calc(130px + env(safe-area-inset-bottom, 0px)); }
   .fab-zoom-in { bottom: calc(186px + env(safe-area-inset-bottom, 0px)); }
-  /* Left column: Music takes the freed Recenter slot directly above Panels. */
-  .fab-music { bottom: calc(74px + env(safe-area-inset-bottom, 0px)); }
-  .now-playing { bottom: calc(74px + env(safe-area-inset-bottom, 0px)); }
+  /* Left column, bottom-up: Panels 18 · Recenter 74 · Music 130 · Search 186. */
+  .fab-recenter { bottom: calc(74px + env(safe-area-inset-bottom, 0px)); }
+  .fab-music { bottom: calc(130px + env(safe-area-inset-bottom, 0px)); }
+  .now-playing { bottom: calc(130px + env(safe-area-inset-bottom, 0px)); }
   /* Reviewer r2 (merged main): the no-key banner's dismiss sat exactly on the
      open Add sheet's × (both ~317,145), so tapping × dismissed the banner and
      the sheet couldn't be closed. While Add or the dock is open the header
@@ -6853,7 +6855,6 @@ button.mindspace-more { cursor: pointer; }
    perf prompt is a compact card in the bottom gap — so the short right column
    is just Tools, Chat and Add. */
 @media (max-height: 500px) and (orientation: landscape) {
-  .fab-recenter,
   .fab-observatory,
   .fab-settings { display: none; }
   .tools-item.tools-phone-only { display: flex; }
@@ -6861,8 +6862,9 @@ button.mindspace-more { cursor: pointer; }
   /* Zoom +/− and Music stay on screen (owner request), same slots as portrait. */
   .fab-zoom-out { bottom: calc(130px + env(safe-area-inset-bottom, 0px)); }
   .fab-zoom-in { bottom: calc(186px + env(safe-area-inset-bottom, 0px)); }
-  .fab-music { bottom: calc(74px + env(safe-area-inset-bottom, 0px)); }
-  .now-playing { bottom: calc(74px + env(safe-area-inset-bottom, 0px)); }
+  .fab-recenter { bottom: calc(74px + env(safe-area-inset-bottom, 0px)); }
+  .fab-music { bottom: calc(130px + env(safe-area-inset-bottom, 0px)); }
+  .now-playing { bottom: calc(130px + env(safe-area-inset-bottom, 0px)); }
   /* Header notices go top-RIGHT (under Tools, left of the right column) so
      they never share the left side with the status stack. */
   .notifications-bar { top: 64px; left: auto; right: calc(76px + env(safe-area-inset-right, 0px)); max-width: min(320px, calc(100vw - 480px)); }
@@ -6917,15 +6919,17 @@ button.mindspace-more { cursor: pointer; }
     border-radius: 16px 16px 0 0;
     z-index: 5;
   }
-  /* Reviewer r3: Music (bottom 74–120px) covered the gauge's numbers. In this
-     short viewport the gauge hangs from the bottom instead, ending 128px up —
-     above Music — with a shorter tube so it clears the header. */
+  /* Reviewer r3 moved the gauge off Music; since Recenter came back to the left column (2026-12-30) that column is full
+     from Panels to Focus, so in this short viewport the gauge sits at the top of the RIGHT column, in the gap between
+     Tools (ends 58px) and Zoom + (starts at 180px from the top on a 412px screen), with a short tube. */
   .fuel-gauge {
-    top: auto;
-    bottom: calc(128px + env(safe-area-inset-bottom, 0px));
+    top: 64px;
+    bottom: auto;
+    left: auto;
+    right: calc(12px + env(safe-area-inset-right, 0px));
     transform: none;
   }
-  .fuel-gauge .fg-tube { height: 72px; }
+  .fuel-gauge .fg-tube { height: 34px; }
   /* The status stack's desktop anchor is height-based and lands it over the
      title on a 390 px-tall screen; pin it mid-left, above the Views sheet. */
   .ship-status-stack,

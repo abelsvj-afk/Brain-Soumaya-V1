@@ -151,3 +151,29 @@ export function packetLinks(candidates: { key: string; activity: number }[], cap
       .map((c) => c.key),
   );
 }
+
+/** On-screen width below which a line drawn from the whole-galaxy view is skipped: it cannot be seen. */
+export const FAR_MIN_PX = 0.25;
+
+/**
+ * The whole-galaxy view keeps the earlier look (every line, full), except lines thinner than FAR_MIN_PX on screen,
+ * which are hidden. Smooth frames (docs/specs/smooth-frames-2026-12-30.md): measured, at the resting view every one of
+ * 230 tubes was a small fraction of a pixel wide — invisible, yet each was a draw call and a per-frame refit.
+ */
+export function farViewTiers(
+  lines: readonly { key: string; a: Vec; b: Vec; width: number }[],
+  camera: Vec,
+  fovDeg: number,
+  heightPx: number,
+): Map<string, LineTier> {
+  const k = heightPx / (2 * Math.tan((fovDeg * Math.PI) / 360));
+  const out = new Map<string, LineTier>();
+  for (const l of lines) {
+    const mx = (l.a.x + l.b.x) / 2 - camera.x;
+    const my = (l.a.y + l.b.y) / 2 - camera.y;
+    const mz = (l.a.z + l.b.z) / 2 - camera.z;
+    const d = Math.max(1e-6, Math.sqrt(mx * mx + my * my + mz * mz));
+    out.set(l.key, (l.width * k) / d < FAR_MIN_PX ? "hidden" : "full");
+  }
+  return out;
+}

@@ -50,7 +50,6 @@ export interface ToolsMenuProps {
   phoneExtras?: {
     onBriefing: () => void;
     onSettings: () => void;
-    onRecenter: () => void;
   };
 }
 
@@ -64,7 +63,6 @@ export function ToolsMenu(p: ToolsMenuProps) {
   const phoneItems: { icon: string; label: string; on: () => void; badge?: number | null; phoneOnly?: boolean }[] = x
     ? [
         { icon: "i:observatory", label: "Briefing", on: x.onBriefing, phoneOnly: true },
-        { icon: "i:recenter", label: "Recenter", on: x.onRecenter, phoneOnly: true },
         { icon: "i:settings", label: "Settings", on: x.onSettings, phoneOnly: true },
       ]
     : [];

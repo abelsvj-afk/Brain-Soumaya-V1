@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { disposeObject3D } from "./graph3dHelpers.js";
-import { gltfLoader, noteModelFallback } from "./gltf.js";
+import { gltfLoader, noteModelFallback, setModelFixup, stripTransmission } from "./gltf.js";
 import {
   mergeToSingleMaterial,
   recenterGeometry,
@@ -269,6 +269,10 @@ export function galaxyDrifterPose(
  * the holder empty and the failure is registered for the diagnostics
  * note.
  */
+// Its glass is kept as see-through, without three.js's transmission pass (smooth frames 2026-12-30: while it was on
+// screen, it alone made every frame render the opaque galaxy twice).
+setModelFixup("/sf-nebula-traveller.glb", stripTransmission);
+
 function loadGalaxyDrifter(
   spec: GalaxyDrifterSpec,
 ): Promise<{ root: THREE.Object3D; animations: THREE.AnimationClip[] } | null> {

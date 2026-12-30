@@ -12,7 +12,7 @@ import ForceGraph3D from "react-force-graph-3d";
 import * as THREE from "three";
 // Pure helpers (link LOD, figurine building, GPU disposal) live in graph3dHelpers.ts
 // (Post-MVP D4 split); behaviour unchanged.
-import { CALM_MAX_DIST, FAINT_MAX_PX, FAINT_OPACITY, FAINT_WIDTH, FULL_MAX_PX, attentionRadius, segmentDistance, widthForPixels, calmTiers, screenShape, topLinesPerBody, packetLinks, type CalmLink, type LineTier } from "./calmLines.js";
+import { CALM_MAX_DIST, farViewTiers, FAINT_MAX_PX, FAINT_OPACITY, FAINT_WIDTH, FULL_MAX_PX, attentionRadius, segmentDistance, widthForPixels, calmTiers, screenShape, topLinesPerBody, packetLinks, type CalmLink, type LineTier } from "./calmLines.js";
 import { useLinesMode } from "../lib/linesMode.js";
 import { STARTUP_SETTLE_MS, isStartupSettled, markCinematicEnded, markHudReveal, markStartupSettled, setQualityFloor } from "../lib/startupSignals.js";
 import { LOAD_STAGE, reportLoadProgress } from "../lib/loadProgress.js";
@@ -85,7 +85,8 @@ import { makeSoumaya, type SoumayaHandle, type LinkTask, type RemovalTask } from
 import { makeEngineAudio } from "./engineAudio.js";
 import { playSfxSpatial } from "./sfx.js";
 import { makeSpaceStation } from "./spaceStation.js";
-import { gltfLoader, ensureKtx2Support, setModelWarmUp } from "./gltf.js";
+import { gateHoverRaycast } from "./hoverGate.js";
+import { gltfLoader, ensureKtx2Support, setModelWarmUp, uploadTexturesOverFrames, modelTextures } from "./gltf.js";
 import { makeSun, SUN_RADIUS, SUN_RADIUS_MAX } from "./sun.js";
 import {
   clampCameraToSunFloor,
@@ -109,6 +110,9 @@ import type { SceneIdentity } from "./sceneIdentity.js";
 import { BG, colorForType, EMOTION_RGB, emotionKind } from "./theme.js";
 
 /** Live status of each fleet unit, read by the Fleet panel. */
+/** A raycast that hits nothing (line objects: see linkPositionUpdateCb). */
+const skipRaycast = (): void => {};
+
 export type FleetStatus = Record<
   string,
   { active: boolean; detail: string; targets?: { id: number; label: string }[]; pending?: number }
@@ -482,6 +486,8 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
   const calmAtRef = useRef<{ x: number; y: number; z: number; r: number } | null>(null);
   // Startup speed: in Calm, the lines allowed to carry packets ("none" at the whole-galaxy view); null = All's earlier look.
   const calmPacketsRef = useRef<Set<string> | "none" | null>(null);
+  /** Whether the last Calm decision was made from beyond CALM_MAX_DIST (null = none made yet). */
+  const calmFarRef = useRef<boolean | null>(null);
   // Populate-path repair D2 (docs/repairs/galaxy-populate-render-stall.md): bumping this
   // state re-renders Graph3D so the unmemoized `linkColor` accessor re-fires through
   // three-forcegraph's cheap per-render digest — the replacement for the old
@@ -1450,7 +1456,14 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
       // Only while the home galaxy is the visible scene — a world has its own renderer and must not compile here.
       {
         const renderer = fg.renderer() as THREE.WebGLRenderer;
-        setModelWarmUp((model) => (pausedRef.current ? Promise.resolve() : renderer.compileAsync(model, fg.camera(), scene)));
+        setModelWarmUp((model) =>
+          pausedRef.current
+            ? Promise.resolve()
+            : renderer
+                .compileAsync(model, fg.camera(), scene)
+                // Smooth frames (docs/specs/smooth-frames-2026-12-30.md): then its textures, one per frame.
+                .then(() => uploadTexturesOverFrames(modelTextures(model), (t) => renderer.initTexture(t))),
+        );
       }
       // DIAGNOSTIC ONLY (composerBypassDiag.ts) — off by default; see that file's doc
       // comment. Patches the composer's OWN .render() to skip straight to
@@ -2000,7 +2013,14 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
     const idlePulse = () => {
       const f = fgRef.current;
       if (!f?.emitParticle) return;
-      const links = dataRef.current.links as any[];
+      // Smooth frames (docs/specs/smooth-frames-2026-12-30.md): the ambient shimmer keeps Calm's packet rule too — none
+      // from the whole-galaxy view, and only on the lines Calm lets carry packets. Measured: it alone kept ~130 packets
+      // (one draw call each) alive at the resting view, where Calm draws none.
+      const allowed = calmPacketsRef.current;
+      if (allowed === "none") return;
+      const links = allowed
+        ? (dataRef.current.links as any[]).filter((x) => allowed.has(linkKey(x)))
+        : (dataRef.current.links as any[]);
       if (links.length === 0) return;
       // Intensify pulse density with node count: more links shimmer for larger brains (capped at 15 to prevent flooding)
       const numNodes = dataRef.current.nodes.length;
@@ -2128,6 +2148,9 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
           if (ctl) ctl.enabled = true;
           cinematicDoneRef.current = true;
           markCinematicEnded();
+          // The fly-in is a programmatic flight: re-decide the lines and packets for where it landed (smooth frames —
+          // measured, packets the close start allowed kept being sent from the far view, 129 extra draws).
+          cameraSettleRef.current?.notify();
         }
       }
       // Startup settled: the cinematic has ended and the deferred startup work has had its time (or 30 s at most, so a
@@ -4575,7 +4598,7 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
   // Value: the last SYNCED endpoint snapshot plus when it synced — tubeSync's
   // drift/rate decisions are computed against exactly this pair.
   const lastTubePosRef = useRef(
-    new WeakMap<object, { pos: [number, number, number, number, number, number]; lastSyncMs: number }>(),
+    new WeakMap<object, { pos: [number, number, number, number, number, number]; lastSyncMs: number; width: number }>(),
   );
   // Packets on lines: width in half-unit steps and the flash in quarter steps, so the cached packet meshes (see
   // linkDirectionalParticleThreeObject) stay a handful instead of one per decaying activity value.
@@ -4607,22 +4630,35 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
       // Startup speed: a line Calm hides is not drawn at all (an invisible object costs no draw call) and its tube is
       // not re-fitted. Nothing is rebuilt: the same object shows again when its tier changes.
       const hidden = calmTiersRef.current?.get(linkKey(link)) === "hidden";
-      if (obj) obj.visible = !hidden;
+      if (obj) {
+        obj.visible = !hidden;
+        // Smooth frames: nothing hovers or taps a line, but the library's pointer check (about every 50 ms, even with
+        // the pointer still) ray-tested every tube's triangles, hidden ones included. Lines opt out; bodies don't.
+        if (obj.raycast !== skipRaycast) obj.raycast = skipRaycast;
+      }
       if (hidden) return true;
       const linkId = link?.id;
       // Tier: near the look-target (e.g. a focused planet's links) when zoomed
       // in — smooth where visible. Gated by camera distance so galaxy-view
       // doesn't treat sub-pixel tubes as near.
-      const camera = fgRef.current?.camera();
+      const camera = fgRef.current?.camera() as THREE.PerspectiveCamera | undefined;
       const target = fgRef.current?.controls?.()?.target as THREE.Vector3 | undefined;
       let nearTarget = false;
+      const mx = (pos.start.x + pos.end.x) * 0.5;
+      const my = ((pos.start.y || 0) + (pos.end.y || 0)) * 0.5;
+      const mz = ((pos.start.z || 0) + (pos.end.z || 0)) * 0.5;
       if (camera && target && camera.position.distanceToSquared(target) < TUBE_NEAR_CAM_DIST * TUBE_NEAR_CAM_DIST) {
-        const mx = (pos.start.x + pos.end.x) * 0.5;
-        const my = ((pos.start.y || 0) + (pos.end.y || 0)) * 0.5;
-        const mz = ((pos.start.z || 0) + (pos.end.z || 0)) * 0.5;
         const dx = mx - target.x, dy = my - target.y, dz = mz - target.z;
         nearTarget = dx * dx + dy * dy + dz * dz < TUBE_NEAR_TARGET * TUBE_NEAR_TARGET;
       }
+      // Smooth frames (docs/specs/smooth-frames-2026-12-30.md): drift is judged in screen pixels at this line.
+      let unitsPerPx: number | undefined;
+      if (camera?.isPerspectiveCamera) {
+        const h = window.innerHeight || 800;
+        const cdx = mx - camera.position.x, cdy = my - camera.position.y, cdz = mz - camera.position.z;
+        unitsPerPx = (Math.sqrt(cdx * cdx + cdy * cdy + cdz * cdz) * 2 * Math.tan((camera.fov * Math.PI) / 360)) / h;
+      }
+      const width = linkWidthCb(link);
 
       const last = lastTubePosRef.current.get(link);
       let driftSq: number | null = null;
@@ -4644,18 +4680,22 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
           lastSyncMs: last?.lastSyncMs ?? null,
           shardKey: Number(linkId) || 0,
           fpsCap: gfxRef.current?.fpsCap ?? 60,
-        })
+          unitsPerPx,
+        }) &&
+        // A line whose width changed (a pulse) refits at once, not at its next backstop window.
+        !(last && Math.abs(width - last.width) > Math.max(0.05, last.width * 0.05))
       ) {
         return true;
       }
 
-      const ok = curvedLinkGeometryRef.current.update(obj, pos, link, linkWidthCb(link), computeLinkCurvature(link));
+      const ok = curvedLinkGeometryRef.current.update(obj, pos, link, width, computeLinkCurvature(link));
       lastTubePosRef.current.set(link, {
         pos: [
           pos.start.x, pos.start.y || 0, pos.start.z || 0,
           pos.end.x, pos.end.y || 0, pos.end.z || 0,
         ],
         lastSyncMs: nowMs,
+        width,
       });
       return ok;
     },
@@ -4694,6 +4734,8 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
     const target = fg?.controls?.()?.target as THREE.Vector3 | undefined;
     // Calm needs a camera; the isolate-system view draws its whole cluster as before; All and Off are not tiers.
     if (linesMode !== "calm" || !camera || !target || cluster) {
+      // Recorded here too, so the half-second check below never asks again for a view this branch already decided.
+      calmFarRef.current = camera && target ? camera.position.distanceTo(target) > CALM_MAX_DIST : null;
       calmTiersRef.current = null;
       calmWidthCapRef.current = null;
       calmAtRef.current = null;
@@ -4701,11 +4743,21 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
       return;
     }
     const dist = camera.position.distanceTo(target);
+    calmFarRef.current = dist > CALM_MAX_DIST;
     if (dist > CALM_MAX_DIST) {
-      calmTiersRef.current = null; // the whole-galaxy view keeps its earlier look…
+      // The whole-galaxy view keeps its earlier look, less the lines too thin to see from here (smooth frames).
+      const byIdFar = nodeByIdRef.current;
+      const farLines: { key: string; a: { x: number; y: number; z: number }; b: { x: number; y: number; z: number }; width: number }[] = [];
+      for (const l of calmLinksAndTop.links) {
+        const a = byIdFar.get(l.source), b = byIdFar.get(l.target);
+        if (!a || !b || !Number.isFinite(a.x) || !Number.isFinite(b.x)) continue;
+        const raw = calmLinksAndTop.raw.get(l.key);
+        farLines.push({ key: l.key, a: { x: a.x, y: a.y, z: a.z ?? 0 }, b: { x: b.x, y: b.y, z: b.z ?? 0 }, width: linkDrawWidth(true, raw?.weight, raw ? getLinkActivity(raw) : 0) });
+      }
+      calmTiersRef.current = farViewTiers(farLines, camera.position, camera.fov ?? 50, typeof window === "undefined" ? 900 : window.innerHeight);
       calmWidthCapRef.current = null;
       calmAtRef.current = null;
-      calmPacketsRef.current = "none"; // …without packets, which are sub-pixel from out here (startup speed)
+      calmPacketsRef.current = "none"; // …and without packets, which are sub-pixel from out here (startup speed)
       return;
     }
     camera.updateMatrixWorld();
@@ -4804,6 +4856,24 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
         fg.controls().update?.();
         setPulseTick((t) => t + 1);
       },
+      /** Where a body is on screen, in CSS pixels (null when behind the camera), so a script can tap it. */
+      screenOf: (id: number) => {
+        const n = (dataRef.current.nodes as any[]).find((x) => x.id === id);
+        const cam = fgRef.current?.camera?.();
+        const el = fgRef.current?.renderer?.()?.domElement as HTMLCanvasElement | undefined;
+        if (!n || !cam || !el) return null;
+        const v = new THREE.Vector3(n.x, n.y, n.z ?? 0).project(cam);
+        if (v.z > 1) return null;
+        const r = el.getBoundingClientRect();
+        return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
+      },
+      /** The camera's distance to what it looks at, and which packets Calm allows ("none", a count, or "all"). */
+      view: () => {
+        const cam = fgRef.current?.camera?.();
+        const target = fgRef.current?.controls?.()?.target;
+        const pk = calmPacketsRef.current;
+        return { dist: cam && target ? Math.round(cam.position.distanceTo(target)) : null, packets: pk === "none" ? "none" : pk ? pk.size : "all" };
+      },
       lines: () => {
         const counts = { full: 0, faint: 0, hidden: 0, total: (dataRef.current.links as any[]).length, calm: !!calmTiersRef.current };
         for (const t of calmTiersRef.current?.values() ?? []) counts[t]++;
@@ -4818,6 +4888,39 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Smooth frames: the library's pointer check walks the galaxy only while the pointer is in use (see hoverGate.ts).
+  useEffect(() => {
+    // The force-graph group joins the scene after mount: look for it until it is there.
+    let gate: ReturnType<typeof gateHoverRaycast> | null = null;
+    const find = () => {
+      const sc = fgRef.current?.scene?.() as THREE.Scene | undefined;
+      const root = sc?.children.find((o: any) => o.__kapsuleInstance);
+      if (root) gate = gateHoverRaycast(root);
+      return !!root;
+    };
+    let tries = 0;
+    const iv = find() ? 0 : window.setInterval(() => {
+      if (find() || ++tries > 120) window.clearInterval(iv);
+    }, 250);
+    const onDown = () => gate?.poke(true);
+    const onMove = () => gate?.poke();
+    const onUp = () => gate?.poke(false);
+    // Capture phase on window: seen before the library's own handlers.
+    const opts = { capture: true, passive: true } as const;
+    window.addEventListener("pointerdown", onDown, opts);
+    window.addEventListener("pointermove", onMove, opts);
+    window.addEventListener("pointerup", onUp, opts);
+    window.addEventListener("pointercancel", onUp, opts);
+    return () => {
+      window.removeEventListener("pointerdown", onDown, opts);
+      window.removeEventListener("pointermove", onMove, opts);
+      window.removeEventListener("pointerup", onUp, opts);
+      window.removeEventListener("pointercancel", onUp, opts);
+      window.clearInterval(iv);
+      gate?.dispose();
+    };
+  }, []);
+
   // A follow camera (her ship, a tracked body) moves without any gesture ending, so no digest re-decides the tiers.
   // Twice a second, if the attention point has moved a tenth of its radius, ask for one cheap digest (the same pulse
   // tick the camera-settle path uses: no refresh, no rebuild).
@@ -4827,7 +4930,15 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
       if (document.hidden) return;
       const at = calmAtRef.current;
       const target = fgRef.current?.controls?.()?.target as THREE.Vector3 | undefined;
-      if (!at || !target) return;
+      const cam = fgRef.current?.camera?.();
+      if (!target) return;
+      // Crossing the whole-galaxy distance either way (a zoom that ends without a gesture) also re-decides.
+      const far = !!cam && cam.position.distanceTo(target) > CALM_MAX_DIST;
+      if (calmFarRef.current !== null && far !== calmFarRef.current) {
+        setPulseTick((t) => t + 1);
+        return;
+      }
+      if (!at) return;
       if (Math.hypot(target.x - at.x, target.y - at.y, target.z - at.z) > at.r * 0.1) setPulseTick((t) => t + 1);
     }, 500);
     return () => window.clearInterval(iv);

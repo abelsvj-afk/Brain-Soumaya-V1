@@ -959,6 +959,18 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
   (16:9) Kling take filling the screen, and the ring always turns at a visible pace (slower on a long load) and builds
   speed gradually into the push instead of jumping (spec §3c). Known, not fixed: the resting whole-galaxy view frames the farthest body, so the galaxy ends
   small on a phone (next: the rendering-by-distance audit).
+- **Smooth frames (2026-12-30; spec `docs/specs/smooth-frames-2026-12-30.md`, owner: "no skips and freezes … definitely
+  not on the phone") — MEASURED headless (CPU profiles at normal and 4× slowed CPU, draw calls, WebGL upload counts), needs
+  the owner's phone AND laptop** (graph/tubeSync.ts, calmLines.ts `farViewTiers`, gltf.ts, galaxyDrifters.ts, hoverGate.ts,
+  Graph3D.tsx): lines refit by on-screen drift (603 KB → 0 buffer uploads per frame at rest); the nebula traveller's glass no
+  longer doubles every frame; a new model's textures go up one per frame (the Station at ~20 s); the idle shimmer obeys Calm
+  (129 → 2 packets at rest); sub-quarter-pixel lines are skipped at the far view; the pointer check walks the galaxy only
+  while the pointer is used. At rest on a 4× slowed CPU: ≈60 → ≈32 ms of JS per frame, ≈500 → ≈150 draw calls. A tap on a
+  body after a rest still opens it (emulated Pixel 7). Look at: smoothness at rest, while orbiting, and when the Station
+  appears; that lines still show where you'd expect at middle zoom; hover on desktop after the mouse rests.
+- **Recenter back on the phone's left column (2026-12-30, owner)** (index.css phone + landscape blocks, ToolsMenu.tsx,
+  App.tsx): UX review #2 had moved it into Tools; it is back above Panels (bottom 74), Music moved up to 130, below Search.
+  Checked headless at 412×915. Look at: the left column on the phone.
 - **Her scouting (2026-12-28, scout travel slice 1):** new Settings section (trips + stop button) and a "while you were
   away" notice. Checked headless at 1280×800 and 412×915; needs a look on the owner's phone.
   Scale (same day): the World map shows her latest trip as a tiny diamond and dashed line at the point she reached, and
