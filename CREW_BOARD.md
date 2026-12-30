@@ -479,3 +479,4 @@ backups stop restoring (proven live, twice).
 - 2026-12-30 (Claude): PR #218 merged on the owner's word: tapped memory close-up in the planet look (plus Codex fix: rebuilt body). Next: R5/R6 (ship framing, flame over bright worlds).
 - 2026-12-30 (Claude): PR #219 merged on the owner's word: smooth frames (per-frame uploads/draws/raycasts cut; ≈60 -> ≈32 ms JS/frame at 4x CPU) + Recenter back on the phone's left column. Merged main (#218) in first; gate green. Needs owner phone+laptop.
 - 2026-12-30 (Claude): PR opened — render audit R5+R6: ship follow distance from hull size + screen shape with a settle after fly-in; world trail capped (length 70, glow 0.85->0.55). Measured headless; needs owner phone+laptop. Free render fixes done; Kling items (A3/A4/A5) need the owner's OK per job.
+- 2026-12-30 (Claude): PR #220 pushed cd624f1b — fixed both Codex P2s (hull radius re-measured once her model loads; plume speed per frame). Gate green (3,224 web tests).
