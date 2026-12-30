@@ -105,6 +105,25 @@ describe("trail length and brightness are capped (render audit R6)", () => {
     pl.dispose();
   });
 
+  it("an eased burn that speeds up never stretches the trail past PLUME_MAX_LEN", () => {
+    // A 5,000-unit, 6.5 s eased burn (smoothstep): puffs dropped while slow got the full life and, before the distance cap,
+    // stayed ~130 units behind as she sped up.
+    const pl = createEnginePlume("blue");
+    const pos = new THREE.Vector3();
+    const T = 6.5, D = 5000, dt = 1 / 60;
+    let worst = 0;
+    for (let t = dt; t <= T; t += dt) {
+      const u = t / T;
+      pos.x = D * u * u * (3 - 2 * u);
+      pl.update(dt * 1000, pos.clone());
+      for (const c of pl.group.children as THREE.Sprite[]) {
+        if (c.visible && (c.material as THREE.SpriteMaterial).opacity > 0) worst = Math.max(worst, pos.x - c.position.x);
+      }
+    }
+    expect(worst).toBeLessThanOrEqual(PLUME_MAX_LEN);
+    pl.dispose();
+  });
+
   it("a slow ship keeps the full trail life (speed is measured per frame, not per puff)", () => {
     const pl = createEnginePlume("blue");
     const pos = new THREE.Vector3();

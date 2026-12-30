@@ -126,12 +126,20 @@ export function createEnginePlume(trail = "blue", opts: { scale?: number } = {})
         last = null;
         prevExhaust = null; // hidden or away: the next sighting starts a fresh trail
       }
+      // Length cap by DISTANCE as well: a puff's life is set from the speed when it was dropped, so one dropped early in an
+      // eased burn would outlive the cap as she speeds up. Fade each puff out by how far behind the nozzle it now is.
+      const maxLen = PLUME_MAX_LEN * scale;
       for (const p of puffs) {
         if (p.life <= 0) {
           if (p.sprite.visible) p.sprite.visible = false;
           continue;
         }
         p.life -= dt;
+        if (exhaust) {
+          const left = 1 - p.sprite.position.distanceTo(exhaust) / maxLen;
+          if (left <= 0) p.life = 0;
+          else p.life = Math.min(p.life, left * p.maxLife);
+        }
         const k = Math.max(0, p.life / p.maxLife);
         const sc = (7 + (1 - k) * 7) * scale;
         (p.sprite.material as THREE.SpriteMaterial).opacity = puffOpacity(k, sc, step);
