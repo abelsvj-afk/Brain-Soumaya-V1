@@ -991,6 +991,8 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
   (graph/flameStrip.ts, enginePlume.ts, public/flame/flame.webp, scripts/flame/bake.py): a Kling flame clip as a 16-frame
   sheet on a strip along the flame's axis, tinted by her trail; keeps its colour over bright floors. Look at: its length
   against her hull (`flameStripLength`), whether the plume reads as flame or smoke, and NPC ships' flames in the Station.
+  **Fixed the same day:** her HOME ship never got it (only worlds/warp/NPCs did) and still showed the model's baked static
+  flame — now hidden and replaced by the painted one at her real tail (spec §11b).
 - **Painted horizons in the Village, the Siege and the Unmade Hour (2026-12-30; spec `docs/specs/rendering-by-distance-2026-12-30.md`
   §12, render audit A5) — LOOKED AT in a real browser at 412×915, needs the owner's phone AND laptop** (graph/worldHorizon.ts,
   worldMood.ts `horizon`, public/horizons/*.webp): a Kling matte painting on a band just past each world's edge, its horizon at

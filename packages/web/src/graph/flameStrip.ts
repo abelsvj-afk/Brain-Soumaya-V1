@@ -116,7 +116,18 @@ export interface FlameStrip {
   dispose: () => void;
 }
 
-export function createFlameStrip(tint: THREE.Color, onLoad?: () => void): FlameStrip {
+const _axis = new THREE.Vector3();
+const _toCam = new THREE.Vector3();
+const _pos = new THREE.Vector3();
+
+/** How side-on the strip is seen: 1 from the side, 0 straight down its axis (the same ramp the vertex shader uses). */
+export function sideViewFactor(axisWorld: THREE.Vector3, toCamera: THREE.Vector3): number {
+  const s = _pos.crossVectors(axisWorld, toCamera).length();
+  return Math.min(1, Math.max(0, (s - 0.15) / 0.5));
+}
+
+/** `onView` is told, each frame it is drawn, how side-on the camera sees it (sideViewFactor). */
+export function createFlameStrip(tint: THREE.Color, onLoad?: () => void, onView?: (side: number) => void): FlameStrip {
   const geo = new THREE.PlaneGeometry(1, 1);
   const uniforms = {
     uSheet: { value: null as THREE.Texture | null },
@@ -151,7 +162,13 @@ export function createFlameStrip(tint: THREE.Color, onLoad?: () => void): FlameS
   mesh.renderOrder = 2;
   const still = prefersReducedMotion();
   const t0 = performance.now();
-  mesh.onBeforeRender = () => {
+  mesh.onBeforeRender = (_r, _s, camera) => {
+    if (onView) {
+      _axis.set(0, 0, 1).transformDirection(mesh.matrixWorld);
+      mesh.getWorldPosition(_pos);
+      _toCam.setFromMatrixPosition(camera.matrixWorld).sub(_pos).normalize();
+      onView(sideViewFactor(_axis, _toCam));
+    }
     const fr = still ? { a: 3, b: 3, mix: 0 } : flameFrameAt((performance.now() - t0) / 1000);
     uniforms.uFrameA.value = fr.a;
     uniforms.uFrameB.value = fr.b;
