@@ -4629,6 +4629,26 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
     (window as any).__galaxyProbe = {
       focus: (id: number) => flyTo((dataRef.current.nodes as any[]).find((x) => x.id === id)),
       ids: () => (dataRef.current.nodes as any[]).map((x) => x.id),
+      /** Visible drawables in the scene, grouped by kind, to see what the draw calls are made of. */
+      breakdown: () => {
+        const sc = fgRef.current?.scene?.();
+        const out: Record<string, number> = {};
+        sc?.traverseVisible((o: any) => {
+          if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return;
+          const kind = o.isSprite ? "sprite" : o.isPoints ? "points" : o.isLine ? "line" : o.isInstancedMesh ? "instanced" : "mesh";
+          let p = o, tag = "";
+          while (p && !tag) { tag = p.name || p.userData?.kind || p.userData?.role || ""; p = p.parent; }
+          const geo = o.geometry?.type ?? "?";
+          const key = `${kind} · ${tag || "(unnamed)"} · ${geo}`;
+          out[key] = (out[key] ?? 0) + 1;
+        });
+        return Object.entries(out).sort((a, b) => b[1] - a[1]).slice(0, 25);
+      },
+      /** Renderer totals: shader programs compiled, textures and geometries alive, last frame's draw calls. */
+      gpu: () => {
+        const r = fgRef.current?.renderer?.();
+        return r ? { programs: r.info.programs?.length ?? 0, textures: r.info.memory.textures, geometries: r.info.memory.geometries, calls: r.info.render.calls } : null;
+      },
       /** Move the camera straight back or in to `d` units from what it looks at, then let the settle digest run. */
       distance: (d: number) => {
         const fg = fgRef.current;
