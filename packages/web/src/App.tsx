@@ -16,7 +16,7 @@ import { type Graph3DHandle, type FleetStatus } from "./graph/Graph3D.js";
 const importGraph3D = () => import("./graph/Graph3D.js").then((m) => ({ default: m.Graph3D }));
 const Graph3D = lazy(importGraph3D);
 import { ErrorBoundary } from "./components/ErrorBoundary.js";
-import { makeAmbientAudio, TRACKS, type AmbientAudio } from "./graph/audio.js";
+import { sharedAmbientAudio, TRACKS, type AmbientAudio } from "./graph/audio.js";
 import { setGraphicsMode, resolveGraphics, getGraphics } from "./graph/graphicsConfig.js";
 import { Observatory } from "./components/Observatory.js";
 import { useWorldPlace } from "./lib/worldPlace.js";
@@ -91,6 +91,8 @@ import { useCodexDiscoveryClaims } from "./components/useCodexDiscoveryClaims.js
 import { useCelebrationQueue } from "./hooks/useCelebrationQueue.js";
 import { useFoundRelics } from "./components/relicsFound.js";
 import { UnlockCelebration } from "./components/UnlockCelebration.js";
+import { LoaderScreen } from "./components/LoaderScreen.js";
+import { LOAD_STAGE, reportLoadProgress } from "./lib/loadProgress.js";
 import { ObjectLoreCard } from "./components/ObjectLoreCard.js";
 import { NotificationsBar } from "./components/NotificationsBar.js";
 import { NavRail } from "./components/NavRail.js";
@@ -128,7 +130,7 @@ import {
 import { lazyPanel } from "./lib/lazyPanel.js";
 import { loadHealthWithBackoff } from "./lib/healthRetry.js";
 import { createPerfMonitor, browserPerfMonitorDeps, perfOfferDismissed, dismissPerfOffer } from "./lib/perfMonitor.js";
-import { atQualityFloor, onCinematicEnded, onStartupSettled } from "./lib/startupSignals.js";
+import { atQualityFloor, onCinematicEnded, onHudReveal, onStartupSettled } from "./lib/startupSignals.js";
 import { Icon } from "./components/icons/Icon.js";
 
 // Loaded on demand (speed audit S2): rarely opened panels and the whole worlds layer stay out of the entry bundle.
@@ -472,12 +474,24 @@ export default function App() {
   const liftLoadGate = useCallback((path: "first-frame" | "timeout") => {
     if (loadGatePathRef.current) return; // one-way latch, first path wins
     loadGatePathRef.current = path;
+    reportLoadProgress(LOAD_STAGE.ready);
     logDiagnosticEvent("state", "App.loadGate", { path });
     setGalaxyReady(true);
   }, []);
   // The lifted overlay fades (~0.35 s, see .loading-lifted in index.css) and
   // then unmounts; loaderGone flips at the end of the fade.
   const [loaderGone, setLoaderGone] = useState(false);
+  // Opening sequence (docs/specs/opening-sequence-2026-12-30.md): the HUD, toasts and unlock moments wait until the
+  // fly-in's last moments (the galaxy fires it), so they never sit over a galaxy that is still arriving. Lite mode and
+  // the recovery screen have no fly-in; a cap keeps a galaxy that never reports from hiding the HUD for long.
+  const [hudShown, setHudShown] = useState(false);
+  const [hudRevealing, setHudRevealing] = useState(false);
+  useEffect(() => {
+    if (!hudShown) return;
+    setHudRevealing(true);
+    const t = window.setTimeout(() => setHudRevealing(false), 700);
+    return () => window.clearTimeout(t);
+  }, [hudShown]);
   // IM-142: ⌘K command palette visibility (global keydown effect below).
   const [showPalette, setShowPalette] = useState(false);
   // IM-141: one-shot Ingest prefill from a PWA share-target landing. `nonce`
@@ -795,7 +809,7 @@ export default function App() {
   // Create the ambient audio on mount so the loop preloads/buffers before the
   // first 🔈 toggle (otherwise it lags on slow/mobile connections).
   useEffect(() => {
-    if (!audioRef.current) audioRef.current = makeAmbientAudio();
+    if (!audioRef.current) audioRef.current = sharedAmbientAudio();
   }, []);
 
   // Adaptive ambience (IM-135): the bed ducks with galaxy density and its
@@ -805,7 +819,7 @@ export default function App() {
   // data — no fabricated state.
   const chirpSchedulerRef = useRef<ReturnType<typeof createChirpScheduler> | null>(null);
   useEffect(() => {
-    if (!audioRef.current) audioRef.current = makeAmbientAudio();
+    if (!audioRef.current) audioRef.current = sharedAmbientAudio();
     const nodes = data.nodes as GraphNode[];
     const memories = nodes.filter((n) => n.kind !== "action");
     const meanEmotion = memories.length
@@ -874,7 +888,7 @@ export default function App() {
   }, []);
 
   const toggleMusic = useCallback(() => {
-    if (!audioRef.current) audioRef.current = makeAmbientAudio();
+    if (!audioRef.current) audioRef.current = sharedAmbientAudio();
     const a = audioRef.current;
     // Unlockables gate (IM-133): if the remembered track has since been
     // locked (or was never earned), start from the first unlocked track
@@ -906,7 +920,7 @@ export default function App() {
     setMusic(a.toggle());
   }, []);
   const nextMusic = useCallback(() => {
-    if (!audioRef.current) audioRef.current = makeAmbientAudio();
+    if (!audioRef.current) audioRef.current = sharedAmbientAudio();
     const a = audioRef.current;
     // Unlockables gate (IM-133): skip advances only across UNLOCKED tracks.
     // Batch I (REG-065 / GH-07): while stats are in flight, only `always`
@@ -958,7 +972,7 @@ export default function App() {
       setSongMenuOpen(false);
       return;
     }
-    if (!audioRef.current) audioRef.current = makeAmbientAudio();
+    if (!audioRef.current) audioRef.current = sharedAmbientAudio();
     audioRef.current.playTrack(i);
     setMusic(audioRef.current.playing);
     setSongMenuOpen(false);
@@ -1050,6 +1064,8 @@ export default function App() {
     const onTrack = (e: Event) => {
       const d = (e as CustomEvent<{ playing: boolean; index: number; title: string; total: number }>).detail;
       setMusicTrack({ title: d.title, index: d.index, total: d.total });
+      // The loading screen may have started the music before this mounted, or a first tap may start it later.
+      setMusic(d.playing);
       if (d.playing) {
         setNowPlayingVisible(true);
         if (nowPlayingTimer.current != null) window.clearTimeout(nowPlayingTimer.current);
@@ -1129,6 +1145,7 @@ export default function App() {
       const g = newIds && newIds.length > 0 ? await getGraphWithCompletion(newIds) : await (speculative ?? getGraph());
       if (sequence !== graphRefreshSequenceRef.current) return;
       console.info(`[BOOT] graph received (${g.nodes.length} nodes)`);
+      reportLoadProgress(LOAD_STAGE.graph);
       // Merge by node id instead of replacing wholesale (Galaxy render-stall root-cause
       // fix — see App.helpers.ts's mergeGraphData doc comment): three-forcegraph's own
       // node object cache keys nodes by raw object identity, so a fresh array of fresh
@@ -1277,6 +1294,7 @@ export default function App() {
     currentSpace()
       .then((sp) => {
         console.info(`[BOOT] auth finished (${sp ? "brain open" : "no brain"})`);
+        reportLoadProgress(LOAD_STAGE.auth);
         logDiagnosticEvent('state', 'App.space', { action: 'load', spaceId: sp?.id });
         setSpace(sp);
       })
@@ -1300,6 +1318,14 @@ export default function App() {
   // diagnostics. 12 s matches the boot watchdog convention in index.html. The
   // loader can never trap the pilot: first frame, timeout, initError (the
   // recovery screen replaces it), or the overlay's own lite escape hatch.
+  // An empty brain has nothing to draw or fly in to (the galaxy's first-frame signal needs memories), so the loader
+  // lifts and the HUD shows at once instead of waiting out the 12 s / 24 s backstops.
+  const emptyGalaxy = galaxyWillMount && data.nodes.length === 0;
+  useEffect(() => {
+    if (!emptyGalaxy) return;
+    if (!galaxyReady) liftLoadGate("first-frame");
+    setHudShown(true);
+  }, [emptyGalaxy, galaxyReady, liftLoadGate]);
   useEffect(() => {
     if (!galaxyWillMount || galaxyReady) return;
     const t = window.setTimeout(() => liftLoadGate("timeout"), 12_000);
@@ -1309,8 +1335,23 @@ export default function App() {
   // galaxy to wait for), when its data arrived, exactly as before.
   const loadGateLifted = lite ? loaded : galaxyReady;
   useEffect(() => {
+    if (hudShown) return;
+    if (lite || initError) {
+      setHudShown(true);
+      return;
+    }
+    const off = onHudReveal(() => setHudShown(true));
+    // 9 s for the galaxy to get ready + the longest fly-in on a stalling device; past it, show the HUD regardless.
+    const cap = galaxyWillMount ? window.setTimeout(() => setHudShown(true), 24_000) : undefined;
+    return () => {
+      off();
+      if (cap !== undefined) window.clearTimeout(cap);
+    };
+  }, [hudShown, lite, initError, galaxyWillMount]);
+  useEffect(() => {
     if (!loadGateLifted || loaderGone) return;
-    const t = window.setTimeout(() => setLoaderGone(true), 400);
+    // Matches the loader's fade (.loading-lifted): long enough for the fly-in to be under way before it is gone.
+    const t = window.setTimeout(() => setLoaderGone(true), 1700);
     return () => window.clearTimeout(t);
   }, [loadGateLifted, loaderGone]);
   // Heal any stale "galaxy stuck" flag left by the earlier crash-loop breaker. That
@@ -1668,7 +1709,9 @@ export default function App() {
     const off = onCinematicEnded(() => {
       breath = window.setTimeout(reveal, 600);
     });
-    const cap = window.setTimeout(reveal, 12_000);
+    // Opening sequence: the loader alone may take 9 s and a stalling fly-in up to 3x its length, so the cap matches
+    // the HUD's (App's hudShown cap), not the old 12 s that opened the Observatory mid-flight.
+    const cap = window.setTimeout(reveal, 25_000);
     return () => {
       off();
       window.clearTimeout(cap);
@@ -2367,8 +2410,8 @@ export default function App() {
     firstRunNoContent || (firstRunSeenRef.current && panel === "ingest"),
   );
   useEffect(() => {
-    setToastsQuiet(focusMode || firstRunToastHold);
-  }, [focusMode, firstRunToastHold]);
+    setToastsQuiet(focusMode || firstRunToastHold || !hudShown);
+  }, [focusMode, firstRunToastHold, hudShown]);
 
   const llmStatus = health?.llm
     ? health.llm.available
@@ -2381,10 +2424,7 @@ export default function App() {
   // Gate: wait for the auth check, then require an open brain.
   if (!authChecked) {
     return (
-      <div className="loading">
-        <div className="loader-orb" />
-        <p>Aligning the stars…</p>
-      </div>
+      <LoaderScreen text="Aligning the stars…" />
     );
   }
   if (!space) {
@@ -2392,7 +2432,7 @@ export default function App() {
   }
 
   return (
-    <div className={`app${focusMode ? " focus-mode" : ""}${focusMenuOpen ? " focus-menu-open" : ""}`}>
+    <div className={`app${focusMode ? " focus-mode" : ""}${focusMenuOpen ? " focus-menu-open" : ""}${hudShown ? (hudRevealing ? " intro-reveal" : "") : " intro-hold"}`}>
       <Toasts />
       {/* Performance readout (Stage 0 instrument). Renders nothing unless enabled via
           Settings or ?perf=1, and polls at 2Hz rather than reading anything per frame. */}
@@ -2417,7 +2457,7 @@ export default function App() {
           </div>
         </div>
       )}
-      <UnlockCelebration item={unlockMoment} onDismiss={dismissUnlockMoment} />
+      <UnlockCelebration item={hudShown ? unlockMoment : null} onDismiss={dismissUnlockMoment} />
       {/* Lite mode: a calm static backdrop instead of the WebGL galaxy, so the app is
           fully usable (Mind, chat, memories, tabs) even when the 3D can't render. */}
       {lite && <div className="lite-backdrop" aria-hidden />}
@@ -2556,16 +2596,14 @@ export default function App() {
       )}
 
       {!loaderGone && !initError && (
-        <div className={`loading${loadGateLifted ? " loading-lifted" : ""}`}>
-          <div className="loader-orb" />
-          <p>Mapping your galaxy…</p>
+        <LoaderScreen text="Mapping your galaxy…" lifting={loadGateLifted}>
           <button
             className="lite-escape"
             onClick={() => { try { localStorage.setItem("brain.lite", "1"); } catch { /* */ } window.location.href = "/?lite=1"; }}
           >
             Taking too long? Open without the 3D galaxy →
           </button>
-        </div>
+        </LoaderScreen>
       )}
 
       {initError && (
