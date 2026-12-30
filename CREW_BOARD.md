@@ -143,6 +143,9 @@ backups stop restoring (proven live, twice).
   - 2026-12-30 (Claude): PR #210 has no diff left vs main (King landed the same work as #209). New task started: opening sequence
     (black gap after the loader, skipped fly-in, a Kling loading screen). Reproduced headless; spec drafted
     `docs/specs/opening-sequence-2026-12-30.md` on `claude/happy-rubin-uffh7y`. Waiting on the owner's approval; no code yet.
+  - 2026-12-30 (Claude): MERGED PR #210 into main at the owner's word (main 59b110b5; only the draft opening spec was new).
+    Opening sequence: owner said go; building on `claude/happy-rubin-uffh7y` (restarted from main). Kling: 2 portrait
+    loader videos submitted (128 credits); landscape pair on hold.
 - **Claude — Book redesign (2026-12-30):** watching PR #205 at the owner's word. Only check: Cloudflare Workers Builds, red as on every commit (not this change). No conflicts.
 - **Claude — Book redesign (2026-12-30):** PR #205 comment: the Workers Builds red is also red on main (Cloudflare integration, not this diff). Codex review running; CodeRabbit skipped.
 - **Claude — Book redesign (2026-12-30):** MERGED PR #205 into main at the owner's word (main e07f9f6a). Railway deploys from main. Needs a look on the owner's phone (Pending Validation in CLAUDE.md). Stopped watching #205.
