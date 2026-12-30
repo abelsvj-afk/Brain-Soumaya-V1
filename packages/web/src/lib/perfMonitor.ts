@@ -53,6 +53,9 @@ export interface PerfMonitorConfig {
   lowWindowsNeeded?: number;
   /** Checked at offer time: true = stay silent (dismissed / already in Performance Mode). */
   isSuppressed: () => boolean;
+  /** Checked when a sustained low streak completes: false = nothing to offer yet (the automatic quality controller
+   *  can still step down), so the streak restarts and sampling goes on. Defaults to always eligible. */
+  isEligible?: () => boolean;
   /** Called at most once, when sustained lag is proven. */
   onOffer: () => void;
 }
@@ -123,8 +126,12 @@ export function createPerfMonitor(deps: PerfMonitorDeps, config: PerfMonitorConf
       frames = 0;
       windowStart = now;
       if (lowStreak >= lowWindowsNeeded) {
-        finish();
-        return;
+        if (config.isEligible && !config.isEligible()) {
+          lowStreak = 0; // the controller can still help: let it, and look again later
+        } else {
+          finish();
+          return;
+        }
       }
     }
     rafId = deps.requestFrame(sample);
@@ -181,22 +188,36 @@ export function createPerfMonitor(deps: PerfMonitorDeps, config: PerfMonitorConf
 }
 
 const DISMISS_KEY = "brain.perfOfferDismissed";
+/** Owner decision S1 (2026-12-30): "Not now" is kept on this device for 14 days, not just this session. */
+const DISMISS_AT_KEY = "brain.perfOfferDismissedAt";
+export const PERF_DISMISS_DAYS = 14;
 
-/** True once the pilot has said "Not now" in this browser session. */
-export function perfOfferDismissed(): boolean {
+/** True while a "Not now" from this device is fresher than PERF_DISMISS_DAYS (or was said this session). */
+export function perfOfferDismissed(now: number = Date.now()): boolean {
   try {
-    return sessionStorage.getItem(DISMISS_KEY) === "1";
+    if (sessionStorage.getItem(DISMISS_KEY) === "1") return true;
+  } catch {
+    /* storage unavailable */
+  }
+  try {
+    const at = Number(localStorage.getItem(DISMISS_AT_KEY));
+    return Number.isFinite(at) && at > 0 && now - at < PERF_DISMISS_DAYS * 86_400_000;
   } catch {
     return false;
   }
 }
 
-/** Remember the dismissal for the rest of this session (never nag twice). */
-export function dismissPerfOffer(): void {
+/** Remember the dismissal on this device for PERF_DISMISS_DAYS (and for this session, if local storage is refused). */
+export function dismissPerfOffer(now: number = Date.now()): void {
   try {
     sessionStorage.setItem(DISMISS_KEY, "1");
   } catch {
     /* storage unavailable — the in-session banner state still hides it */
+  }
+  try {
+    localStorage.setItem(DISMISS_AT_KEY, String(now));
+  } catch {
+    /* private mode: the session flag above still holds */
   }
 }
 
