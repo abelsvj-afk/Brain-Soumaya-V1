@@ -73,6 +73,79 @@ export function afterWarmUp(model: THREE.Object3D | undefined, deliver: () => vo
   }
 }
 
+/**
+ * Per-file fix-ups that run on a loaded model BEFORE its warm-up compile, so a material change made by the caller
+ * does not force a second shader compile on the first frame that draws it (smooth frames,
+ * docs/specs/smooth-frames-2026-12-30.md). Keyed by the URL exactly as the caller passes it to load().
+ */
+const fixups = new Map<string, (model: THREE.Object3D) => void>();
+export function setModelFixup(url: string, fn: (model: THREE.Object3D) => void): void {
+  fixups.set(url, fn);
+}
+
+/**
+ * Turns glass (`transmission`) into plain transparency. In three.js ANY visible material with transmission > 0 adds a
+ * whole extra render of the opaque scene into a multisampled half-float target, with a full mipmap chain rebuilt, on
+ * every frame (see sun.ts). The look kept: the material's own alpha and reflections.
+ */
+export function stripTransmission(model: THREE.Object3D): void {
+  model.traverse((o) => {
+    const mats = (o as THREE.Mesh).material;
+    for (const m of Array.isArray(mats) ? mats : mats ? [mats] : []) {
+      const pm = m as THREE.MeshPhysicalMaterial;
+      if ("transmission" in pm && pm.transmission > 0) {
+        pm.transmission = 0;
+        pm.transparent = true;
+        pm.depthWrite = false;
+        pm.needsUpdate = true;
+      }
+    }
+  });
+}
+
+/** Every texture a model's materials use, once each. */
+export function modelTextures(model: THREE.Object3D): THREE.Texture[] {
+  const seen = new Set<THREE.Texture>();
+  model.traverse((o) => {
+    const mats = (o as THREE.Mesh).material;
+    for (const m of Array.isArray(mats) ? mats : mats ? [mats] : []) {
+      for (const v of Object.values(m as unknown as Record<string, unknown>)) {
+        if (v && (v as THREE.Texture).isTexture) seen.add(v as THREE.Texture);
+      }
+    }
+  });
+  return [...seen];
+}
+
+/**
+ * Uploads a model's textures to the GPU `perFrame` at a time, one batch per animation frame, and resolves when all are
+ * up. Measured (smooth frames 2026-12-30): the Station's 13 textures of 1024² all went up on the first two or three
+ * frames that drew it — each upload plus its mipmaps is several milliseconds on a phone, so that was a visible skip.
+ * `upload` is `renderer.initTexture`.
+ */
+export function uploadTexturesOverFrames(
+  textures: THREE.Texture[],
+  upload: (t: THREE.Texture) => void,
+  perFrame = 1,
+  nextFrame: (cb: () => void) => void = (cb) => requestAnimationFrame(() => cb()),
+): Promise<void> {
+  return new Promise((resolve) => {
+    let i = 0;
+    const step = () => {
+      for (let n = 0; n < perFrame && i < textures.length; n++, i++) {
+        try {
+          upload(textures[i]!);
+        } catch {
+          /* the first draw uploads it instead */
+        }
+      }
+      if (i >= textures.length) resolve();
+      else nextFrame(step);
+    };
+    step();
+  });
+}
+
 export function gltfLoader(): GLTFLoader {
   if (loader) return loader;
   const draco = new DRACOLoader();
@@ -83,7 +156,22 @@ export function gltfLoader(): GLTFLoader {
   // Every call site (and loadAsync, which goes through load) gets the warm-up without changing.
   const rawLoad = loader.load.bind(loader);
   loader.load = (url, onLoad, onProgress, onError) =>
-    rawLoad(url, (gltf) => afterWarmUp(gltf?.scene, () => onLoad(gltf)), onProgress, onError);
+    rawLoad(
+      url,
+      (gltf) => {
+        const fix = fixups.get(url);
+        if (fix && gltf?.scene) {
+          try {
+            fix(gltf.scene);
+          } catch {
+            /* a fix-up never holds a model back */
+          }
+        }
+        afterWarmUp(gltf?.scene, () => onLoad(gltf));
+      },
+      onProgress,
+      onError,
+    );
   return loader;
 }
 

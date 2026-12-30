@@ -81,17 +81,37 @@ export interface TubeSyncInput {
   shardKey: number;
   /** Effective fps cap (`gfxRef.current?.fpsCap ?? 60` at the call site). */
   fpsCap: number;
+  /**
+   * World units per screen pixel at this link (from the camera's distance to it). When given, the drift
+   * thresholds are at least TUBE_HARD_PX / TUBE_NEAR_PX pixels on screen, and the shard backstop refits a
+   * link at most once per shard window. Startup speed 2 (docs/specs/smooth-frames-2026-12-30.md): measured,
+   * 268 of 300 bodies drift more than TUBE_HARD_EPS every 60 Hz frame, so in world units nearly every line
+   * was refitted and re-uploaded every frame — even at the whole-galaxy view, where that drift is a small
+   * fraction of a pixel. Omitted → the earlier world-unit rules exactly.
+   */
+  unitsPerPx?: number;
 }
+
+/** Drift, in screen pixels, that always refits (a line may lag its body by at most this). */
+export const TUBE_HARD_PX = 0.75;
+/** Near-tier drift band, in screen pixels. */
+export const TUBE_NEAR_PX = 0.35;
 
 export function decideTubeSync(input: TubeSyncInput): boolean {
   const { tier, driftSq, nowMs, lastSyncMs, shardKey, fpsCap } = input;
+  const upp = input.unitsPerPx !== undefined && Number.isFinite(input.unitsPerPx) && input.unitsPerPx > 0 ? input.unitsPerPx : 0;
+  const hard = Math.max(TUBE_HARD_EPS, TUBE_HARD_PX * upp);
+  const nearBand = Math.max(TUBE_NEAR_EPS, TUBE_NEAR_PX * upp);
   if (driftSq === null || lastSyncMs === null) return true; // rule 1: first build
-  if (driftSq > TUBE_HARD_EPS * TUBE_HARD_EPS) return true; // rule 2: drift authority
+  if (driftSq > hard * hard) return true; // rule 2: drift authority
   if (nowMs - lastSyncMs < tubeSyncMinIntervalMs(fpsCap)) return false; // rule 3: rate gate
   const key = Math.abs(Number(shardKey) || 0);
   if (tier === "near") {
-    if (driftSq > TUBE_NEAR_EPS * TUBE_NEAR_EPS) return true; // rule 4: near drift band
+    if (driftSq > nearBand * nearBand) return true; // rule 4: near drift band
+    // With a screen scale, the backstop refits once per window, not on every frame inside it.
+    if (upp && nowMs - lastSyncMs < NEAR_SHARD_MS) return false;
     return Math.floor(nowMs / NEAR_SHARD_MS) % NEAR_SHARD_COUNT === key % NEAR_SHARD_COUNT;
   }
+  if (upp && nowMs - lastSyncMs < FAR_SHARD_MS) return false;
   return Math.floor(nowMs / FAR_SHARD_MS) % FAR_SHARD_COUNT === key % FAR_SHARD_COUNT; // rule 5
 }

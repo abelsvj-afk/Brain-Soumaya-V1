@@ -15,3 +15,7 @@ made with Kling). The lore gives her ship's colours and blank nameplate but no b
 
 Smaller places that drew the eye (login, welcome, Observatory, side panel) show the still portrait.
 `SoumayaEye` keeps its name and props so those call sites do not change. No server, schema or data changes.
+
+## Revision (same day, owner)
+On the main screen and in worlds she **is** the chat button (bottom right, 60px), not a separate portrait at the top.
+"Show on screen" in the chat header turns that off and the plain Chat button returns. The separate ✕ is gone.

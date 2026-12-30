@@ -1,3 +1,4 @@
+import { ActionRail } from "./ActionRail.js";
 import { existsSync } from "node:fs";
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -33,5 +34,18 @@ describe("Soumaya's face", () => {
     expect(render(<SoumayaEye />).container.querySelector("video")).toBeNull();
     for (const f of ["still.webp", "calm.mp4", "thinking.mp4", ...READY_TAKES.map((n) => `${n}.mp4`), "happy.mp4", "concerned.mp4"])
       expect(existsSync(`${__dirname}/../../public/soumaya/${f}`), f).toBe(true);
+  });
+});
+
+describe("she is the chat button", () => {
+  const rail = { onIngest() {}, onObservatory() {}, onChat() {}, chatActive: false, chatPulse: false, spaceName: "", onSettings() {} };
+  it("shows her in place of the chat icon, and never while the chat already shows her", () => {
+    const { container, rerender } = render(<ActionRail {...rail} face />);
+    expect(container.querySelector(".fab-chat .soumaya-face")).not.toBeNull();
+    for (const props of [{ face: false }, { face: true, chatActive: true }, { face: true, away: true }]) {
+      rerender(<ActionRail {...rail} {...props} />);
+      expect(container.querySelector(".fab-chat .soumaya-face")).toBeNull();
+    }
+    expect(container.querySelector(".fab-chat")!.textContent).toContain("Scouting");
   });
 });

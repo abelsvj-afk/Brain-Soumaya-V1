@@ -104,3 +104,23 @@ describe("packetLinks (startup speed)", () => {
     expect(packetLinks([{ key: "a", activity: 0.4 }]).size).toBe(0);
   });
 });
+
+describe("farViewTiers (smooth frames 2026-12-30)", () => {
+  it("hides a line thinner than FAR_MIN_PX on screen and keeps a visible one full", async () => {
+    const { farViewTiers, FAR_MIN_PX } = await import("./calmLines.js");
+    const cam = at(0, 0, 0);
+    // fov 50, 900 px tall: px per unit at distance d ≈ 965 / d.
+    const tiers = farViewTiers(
+      [
+        { key: "near", a: at(-50, 0, -1000), b: at(50, 0, -1000), width: 2 }, // ≈1.9 px
+        { key: "far", a: at(-50, 0, -129000), b: at(50, 0, -129000), width: 2 }, // ≈0.015 px
+      ],
+      cam,
+      50,
+      900,
+    );
+    expect(FAR_MIN_PX).toBeGreaterThan(0);
+    expect(tiers.get("near")).toBe("full");
+    expect(tiers.get("far")).toBe("hidden");
+  });
+});
