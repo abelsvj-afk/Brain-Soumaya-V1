@@ -1,5 +1,5 @@
 import { logDiagnosticEvent } from "./diagnostics/buffer";
-import { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, lazy, Suspense, type CSSProperties } from "react";
 import type { GuideAction, GraphData, GraphNode, Fuel, Streak, AwayDigest, UnlockableItem, UnlockStats } from "@brain/shared";
 import { CELESTIAL_CLASSES, CELESTIAL_LABEL, COOLING_ENTROPY, WORLDS_TRAVEL_ENABLED } from "@brain/shared";
 // Pure presentational helpers live in App.helpers.ts (Post-MVP D4 split).
@@ -20,7 +20,11 @@ import { sharedAmbientAudio, TRACKS, type AmbientAudio } from "./graph/audio.js"
 import { setGraphicsMode, resolveGraphics, getGraphics } from "./graph/graphicsConfig.js";
 import { Observatory } from "./components/Observatory.js";
 import { useWorldPlace } from "./lib/worldPlace.js";
-import { ChatDock } from "./components/ChatDock.js";
+import { ChatDock, type HerTab } from "./components/ChatDock.js";
+import { HerShipPane } from "./components/HerShipPane.js";
+import { lazyPanel as lazyHerPanel } from "./lib/lazyPanel.js";
+
+const HerHangarPane = lazyHerPanel(() => import("./components/HangarPanel.js").then((m) => m.HangarPanel));
 import { FuelEarnSheet, type EarnKind } from "./components/FuelEarnSheet.js";
 import { getDueReviews } from "./api/client.js";
 import { FuelGauge } from "./components/FuelGauge.js";
@@ -65,7 +69,7 @@ import { LoginScreen } from "./components/LoginScreen.js";
 import { getBackupStatus } from "./api/backup.js";
 import { reportScoutSeen } from "./api/scout.js";
 import { useScout } from "./hooks/useScout.js";
-import { scoutActivity, scoutNotice } from "./lib/scoutWords.js";
+import { scoutActivity, scoutHeadline, scoutNotice } from "./lib/scoutWords.js";
 import { useOnHud } from "./lib/hudSoumaya.js";
 import ScoutBeacon from "./components/ScoutBeacon.js";
 import RegardButton from "./components/RegardButton.js";
@@ -261,7 +265,9 @@ export default function App() {
   // The world map overlay (Rev 116) and the world it should focus the
   // travel panel on when the map hands the traveller over.
   const [showWorldMap, setShowWorldMap] = useState(false);
-  const [showScout, setShowScout] = useState(false);
+  // The one Soumaya panel (docs/specs/soumaya-panel-2026-12-30.md): her chat dock with Talk, Ship, Scout and Hangar
+  // tabs. The scout screen, the Soumaya and Hangar tabs of Panels and her ship in the Focus fan all live in it now.
+  const [herTab, setHerTab] = useState<HerTab>("talk");
   const [showSociety, setShowSociety] = useState(false);
   const [showBook, setShowBook] = useState(false);
   const [bookOpenId, setBookOpenId] = useState<string | null>(null);
@@ -461,6 +467,21 @@ export default function App() {
   }, [fuel?.fuel]);
 
   const [panel, setPanel] = useState<Panel>(null);
+  /** Open her panel on one of its tabs (closing Panels: the two never share the screen). */
+  const openHer = useCallback((t: HerTab) => {
+    setHerTab(t);
+    setPanel(null);
+    setShowChat(true);
+  }, []);
+  // Every road that used to open the Soumaya or Hangar tab of Panels (toasts, Help, the command palette, number keys,
+  // notifications, Progress's "Hangar →", a tap on her ship) now lands on the same tab of her panel. One redirect here
+  // instead of a change at each of those callers; layout effect, so Panels never paints for a frame first.
+  useLayoutEffect(() => {
+    if (panel === "dock" && (tab === "soumaya" || tab === "hangar")) {
+      openHer(tab === "soumaya" ? "ship" : "hangar");
+      setTab("details");
+    }
+  }, [panel, tab, openHer]);
   const [loaded, setLoaded] = useState(false);
   // LOAD GATE (2026-10-30): the "Mapping your galaxy…" overlay used to lift the
   // moment the graph DATA arrived (`loaded`) — so the HUD popped up while the
@@ -2540,8 +2561,7 @@ export default function App() {
           focus(node.id);
         }}
         onSoumayaClick={() => {
-          setTab("soumaya"); // tapping her ship opens her ops console (chat is the 💬 FAB)
-          setPanel("dock");
+          openHer("ship"); // tapping her ship opens her panel on the Ship tab
           setFollowShip(true);
           setFollowStation(false);
           setFollowSatellite(false);
@@ -2751,16 +2771,13 @@ export default function App() {
         </div>
       )}
 
-      {space && showScout && (
-        <ScoutScreen view={scout.view} onView={scout.setView} onClose={() => setShowScout(false)} onFuelSpent={retryFuel} />
-      )}
 
       <header className="brand">
         <h1>
           {space?.name ?? "Soumaya"} <span className="sep">·</span> Second Brain
         </h1>
         <div className="brand-row">
-          <ScoutBeacon view={scout.view} onOpen={() => setShowScout(true)} />
+          <ScoutBeacon view={scout.view} onOpen={() => openHer("scout")} />
           <RegardButton />
           {(health || healthUnknown || loaded) && (
             <span className="status">
@@ -3123,7 +3140,6 @@ export default function App() {
               markLegendSeen();
             }}
             onWorldMap={() => setShowWorldMap(true)}
-            onScout={() => setShowScout(true)}
             onSociety={WORLDS_TRAVEL_ENABLED ? () => setShowSociety(true) : undefined}
             onBook={WORLDS_TRAVEL_ENABLED ? () => setShowBook(true) : undefined}
             onTravel={WORLDS_TRAVEL_ENABLED ? () => openTravel() : undefined}
@@ -3172,25 +3188,8 @@ export default function App() {
               onClick: () => void;
             };
             const targets: FanTarget[] = [
-              {
-                key: "ship",
-                className: `fab focus-item ${followShip ? "on" : ""}`,
-                ariaLabel: `Focus ${space?.name ?? "Soumaya"}`,
-                title: `Focus ${space?.name ?? "Soumaya"}'s ship`,
-                icon: "🛸",
-                caption: fanTargetCaption("ship", space?.name),
-                onClick: () => {
-                  setLoreDismissed(false);
-                  setFollowShip(graphRef.current?.toggleFollowShip() ?? false);
-                  setFollowStation(false);
-                  setFollowSatellite(false);
-                  setFollowVisitor(false);
-                  setFollowFig1(false);
-                  setFollowFig2(false);
-                  setFocusMenuOpen(false);
-                  setFanPage(0);
-                },
-              },
+              // Her ship left the fan: "Show her in the galaxy" is on the Ship tab of her panel now
+              // (docs/specs/soumaya-panel-2026-12-30.md). The station, fleet, beacons, visitors and figurines stay.
               {
                 key: "station",
                 className: `fab focus-item ${followStation ? "on" : ""}`,
@@ -3526,7 +3525,46 @@ export default function App() {
         <ChatDock
           spaceName={space.name}
           hasMemories={data.nodes.length > 0}
-          onClose={() => { setShowChat(false); setChatSeed(null); }}
+          onClose={() => { setShowChat(false); setChatSeed(null); setHerTab("talk"); }}
+          herTab={herTab}
+          onHerTab={setHerTab}
+          activity={scoutHeadline(scout.view, Date.now())}
+          herPanes={{
+            ship: (
+              <HerShipPane
+                spaceName={space.name}
+                nodes={view.nodes as GraphNode[]}
+                onFocus={(id) => { setShowChat(false); setHerTab("talk"); void focus(id); }}
+                getFleetStatus={() => graphRef.current?.getFleetStatus()}
+                showShipTask={showShipTask}
+                setShowShipTask={setShowShipTask}
+                shipViewMode={shipViewMode}
+                setShipViewMode={setShipViewMode}
+                tasks={tasks}
+                onReorderTasks={handleReorderTasks}
+                following={followShip}
+                onShowShip={() => { setShowChat(false); setHerTab("talk"); handleViewInGalaxy("ship"); }}
+              />
+            ),
+            scout: (
+              <ScoutScreen embedded view={scout.view} onView={scout.setView} onClose={() => setHerTab("talk")} onFuelSpent={retryFuel} />
+            ),
+            hangar: (
+              <HerHangarPane
+                spaceId={space.id}
+                memoriesCount={data.nodes.filter((n) => n.kind !== "action").length}
+                onEquipChanged={() => handleChanged(-1)}
+                unlockStats={unlockStats}
+                devUnlockAll={devUnlockAll}
+                onViewInGalaxy={(t) => { setShowChat(false); setHerTab("talk"); handleViewInGalaxy(t); }}
+                onPlayTrack={playSong}
+                currentTrackIndex={musicTrack?.index ?? null}
+                musicPlaying={music}
+                previewTrail={previewTrail}
+                onPreviewTrail={handlePreviewTrail}
+              />
+            ),
+          }}
           seedQuestion={chatSeed}
           onFocus={(id) => focus(id)}
           onRecall={(ids) => graphRef.current?.fireRecall(ids)}

@@ -245,14 +245,17 @@ export default function ScoutScreen({
   onView,
   onClose,
   onFuelSpent,
+  embedded = false,
 }: {
   view: ScoutView | null;
   onView: (v: ScoutView) => void;
   onClose: () => void;
+  /** Shown as the Scout tab inside her panel: no screen of its own, no second close (the panel has one). */
+  embedded?: boolean;
   onFuelSpent: () => void;
 }) {
   const ref = useRef<HTMLElement | null>(null);
-  useDialogA11y(ref, onClose);
+  useDialogA11y(ref, onClose, !embedded);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [choosing, setChoosing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -317,13 +320,19 @@ export default function ScoutScreen({
   };
 
   return (
-    <section className="scout-screen" role="dialog" aria-label="Her scout" ref={ref}>
-      <header className="scout-bar">
-        <h3>Her scout</h3>
-        <button type="button" onClick={onClose}>
-          <Icon name="close" size={18} /> Close
-        </button>
-      </header>
+    <section
+      className={embedded ? "scout-screen scout-embedded" : "scout-screen"}
+      {...(embedded ? { "aria-label": "Her scout" } : { role: "dialog", "aria-label": "Her scout" })}
+      ref={ref}
+    >
+      {!embedded && (
+        <header className="scout-bar">
+          <h3>Her scout</h3>
+          <button type="button" onClick={onClose}>
+            <Icon name="close" size={18} /> Close
+          </button>
+        </header>
+      )}
       {!view ? (
         <p role="status">Looking for her…</p>
       ) : (

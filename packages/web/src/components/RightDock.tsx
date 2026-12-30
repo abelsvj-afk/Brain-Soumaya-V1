@@ -175,6 +175,8 @@ export function dockAmbientDetail(
 }
 
 import { renderIcon } from "./icons/Icon.js";
+/** Tabs that now live in her panel (the chat dock), not in Panels. */
+export const MOVED_TO_HER_PANEL: ReadonlySet<DockTab> = new Set<DockTab>(["soumaya", "hangar"]);
 export const TABS: { id: DockTab; label: string; name: string }[] = [
   { id: "details", label: "i:details", name: "Details" },
   { id: "list", label: "i:browse", name: "Browse" },
@@ -292,7 +294,9 @@ export function RightDock({
 
   const hasRealMemory = graph.nodes.some((n) => n.kind !== "action");
   const shownIds = new Set(visibleTabIds(TABS, tab, { hasRealMemory }));
-  const dynamicTabs = TABS.filter((t) => shownIds.has(t.id)).map((t) => {
+  // Soumaya and Hangar moved into her own panel (docs/specs/soumaya-panel-2026-12-30.md); App sends any request for
+  // them there. They stay in TABS so every old caller keeps a valid tab id.
+  const dynamicTabs = TABS.filter((t) => shownIds.has(t.id) && (!MOVED_TO_HER_PANEL.has(t.id) || t.id === tab)).map((t) => {
     if (t.id === "soumaya") return { ...t, name: spaceName, badge: 0 };
     if (t.id === "inbox") return { ...t, badge: unseenCount };
     return { ...t, badge: 0 };

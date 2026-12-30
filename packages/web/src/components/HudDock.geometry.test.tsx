@@ -707,8 +707,9 @@ describe("HUD round 3 — fan captions follow the space's own name", () => {
     expect(fanTargetCaption("fig2")).toBe("Figurine");
     expect(fanTargetCaption("more")).toBe("More");
   });
-  it("App wires the ship caption from the live space name, not a literal", () => {
-    expect(appSrc).toContain('fanTargetCaption("ship", space?.name)');
+  it("her ship left the fan for the Ship tab of her panel (docs/specs/soumaya-panel-2026-12-30.md)", () => {
+    expect(appSrc).not.toContain('key: "ship"');
+    expect(appSrc).toContain('onShowShip={() => { setShowChat(false); setHerTab("talk"); handleViewInGalaxy("ship"); }}');
   });
 });
 

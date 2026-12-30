@@ -8941,3 +8941,52 @@ body.in-transit .perf-suggest { display: none; }
   65% { transform: translateY(-1px); }
 }
 @media (prefers-reduced-motion: reduce) { .soumaya-face[data-look="ready"] { animation: none; } }
+
+/* The one Soumaya panel (docs/specs/soumaya-panel-2026-12-30.md): her chat dock with Talk, Ship, Scout and Hangar tabs. */
+.chatdock:has(.her-tabs) {
+  height: min(80vh, 660px, calc(var(--vv-height, 100vh) - 110px));
+  background: linear-gradient(180deg, rgba(18, 22, 64, 0.96), rgba(9, 11, 34, 0.95) 42%);
+  border-color: rgba(127, 242, 230, 0.28);
+}
+@media (max-width: 560px) {
+  .chatdock:has(.her-tabs) { height: min(82vh, 700px, calc(var(--vv-height, 100vh) - 100px)); }
+}
+.chatdock:has(.her-tabs) .chatdock-head { background: radial-gradient(220px 110px at 12% 40%, rgba(127, 242, 230, 0.16), transparent); }
+.chatdock-name { display: inline-flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.chatdock-now { font-size: 0.74rem; font-weight: 500; color: #bffaf3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.her-tabs {
+  flex: 0 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+  margin: 2px 10px 8px; padding: 4px; border-radius: 999px;
+  background: #0d1030; border: 1px solid #232b58;
+}
+.her-tabs button {
+  min-height: 40px; border: 0; border-radius: 999px; background: transparent;
+  color: #9aa6d8; font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+.her-tabs button:hover { color: #e8ecff; }
+/* Selected is marked by a filled pill AND bold white text AND aria-selected, never by colour alone. */
+.her-tabs button.on { background: linear-gradient(90deg, #3b3f9e, #1f7f86); color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); }
+.her-tabs button:focus-visible { outline: 2px solid #7ff2e6; outline-offset: 1px; }
+.chatdock-talk { display: contents; }
+.chatdock-talk[hidden] { display: none; }
+.her-pane { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 2px 2px 14px; overscroll-behavior: contain; }
+/* Design upgrade for what sits inside her panel: the same sections, as rounded glass cards. */
+.her-pane .dock-section {
+  margin: 8px 10px; border-radius: 16px; border-color: #2a3363; background: rgba(24, 30, 70, 0.55);
+}
+.her-pane .dock-section > summary { font-size: 11px; letter-spacing: 0.09em; text-transform: uppercase; color: #8fa0e8; padding: 11px 14px; }
+.her-pane .dock-section[open] > summary { color: #c9d3ff; border-bottom-color: #222a52; }
+.her-card { margin: 8px 10px; padding: 12px 14px; border-radius: 16px; border: 1px solid #2a3363; background: rgba(24, 30, 70, 0.65); }
+.her-go {
+  width: 100%; min-height: 44px; border: 0; border-radius: 999px; cursor: pointer;
+  background: linear-gradient(90deg, #4a48b8, #1f8f92); color: #fff; font: inherit; font-size: 0.9rem; font-weight: 600;
+}
+.her-go[aria-pressed="true"] { box-shadow: inset 0 0 0 2px #7ff2e6; }
+.her-go:focus-visible { outline: 2px solid #7ff2e6; outline-offset: 2px; }
+/* Her scout as a tab: the same screen, in the panel instead of over the whole galaxy. */
+.scout-screen.scout-embedded { position: static; inset: auto; z-index: auto; background: transparent; display: block; }
+.scout-embedded .scout-body { padding: 0 10px 16px; max-width: none; overflow: visible; }
+.scout-embedded .scout-chart { max-height: 34vh; }
+@media (prefers-reduced-motion: reduce) {
+  .her-tabs button { transition: none; }
+}

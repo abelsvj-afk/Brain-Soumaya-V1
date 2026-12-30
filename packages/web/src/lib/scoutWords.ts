@@ -28,3 +28,14 @@ export function scoutWords(view: ScoutView, nowMs: number): string {
   if (p.phase === "back") return `Flying home, ${durationWords(p.msLeft)} left`;
   return "Aboard with you";
 }
+
+/** The line under her name at the top of her panel: what she is doing, where, and how long is left. Null when aboard. */
+export function scoutHeadline(view: ScoutView | null, nowMs: number): string | null {
+  const t = view?.out;
+  if (!t) return null;
+  const { phase, msLeft } = scoutPhase(t, nowMs);
+  if (phase === "out") return `Flying out to ${t.destinationName}`;
+  if (phase === "there") return `Scouting ${t.destinationName}`;
+  if (phase === "back") return `Returning from ${t.destinationName} · ${durationWords(msLeft)} left`;
+  return null;
+}

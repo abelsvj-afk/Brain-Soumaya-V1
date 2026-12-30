@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ChatDegradedReason, ChatMood, NodeRef, NavigationIntent } from "@brain/shared";
 import { Icon } from "./icons/Icon.js";
 import { useDialogA11y } from "../hooks/useDialogA11y.js";
@@ -16,6 +16,16 @@ import { ConfirmDialog } from "./ConfirmDialog.js";
 import { extractFileText } from "../lib/extractFileText.js";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+
+/** The one Soumaya panel (docs/specs/soumaya-panel-2026-12-30.md): her chat is the Talk tab, and
+ *  everything else about her (her ship, her scout, the hangar) sits beside it in tabs. */
+export type HerTab = "talk" | "ship" | "scout" | "hangar";
+export const HER_TABS: { id: HerTab; icon: string; label: string }[] = [
+  { id: "talk", icon: "💬", label: "Talk" },
+  { id: "ship", icon: "🛸", label: "Ship" },
+  { id: "scout", icon: "◆", label: "Scout" },
+  { id: "hangar", icon: "🛠️", label: "Hangar" },
+];
 
 /** Pairs the mood border-color with a real icon+shape, not colour alone. */
 const MOOD_ICON: Record<ChatMood, string> = {
@@ -233,7 +243,18 @@ export function ChatDock({
   journeyTitle,
   onConsumeJourneyContext,
   seedQuestion,
+  herTab = "talk",
+  onHerTab,
+  herPanes,
+  activity,
 }: {
+  /** The open tab of her panel; Talk is this chat. Only shown when `herPanes` is given. */
+  herTab?: HerTab;
+  onHerTab?: (t: HerTab) => void;
+  /** What the Ship, Scout and Hangar tabs show. Without it the dock is the plain chat. */
+  herPanes?: Partial<Record<Exclude<HerTab, "talk">, ReactNode>>;
+  /** What she is doing right now, in her own words, under her name (null: she is with you). */
+  activity?: string | null;
   spaceName?: string;
   /** CH-11: whether the brain holds any memories at all — the empty-state
    *  copy must not claim she "has read your whole galaxy" of an empty one.
@@ -843,7 +864,16 @@ export function ChatDock({
     <div className="chatdock" role="dialog" aria-label={`Chat with ${spaceName}`} ref={dockRef}>
       <header className="chatdock-head">
         <span className="chatdock-title">
-          <SoumayaEye live state={eyeState} mood={lastMood} size={64} /> {spaceName}
+          <SoumayaEye live state={eyeState} mood={lastMood} size={64} />{" "}
+          <span className="chatdock-name">
+            {spaceName}
+            {herPanes && (
+              <span className="chatdock-now" role="status">
+                <span aria-hidden="true">{activity ? "◆ " : "● "}</span>
+                {activity ?? "Here with you"}
+              </span>
+            )}
+          </span>
         </span>
         <button type="button" className="chatdock-hud-toggle" onClick={() => setOnHud(!onHud)} aria-pressed={onHud}>
           {onHud ? "On screen ✓" : "Show on screen"}
@@ -860,6 +890,36 @@ export function ChatDock({
           <span className="chatdock-close-label">Close</span>
         </button>
       </header>
+      {herPanes && (
+        <div className="her-tabs" role="tablist" aria-label={`${spaceName}'s panel`}>
+          {HER_TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              id={`her-tab-${t.id}`}
+              aria-selected={herTab === t.id}
+              aria-controls={`her-pane-${t.id}`}
+              className={herTab === t.id ? "on" : ""}
+              onClick={() => onHerTab?.(t.id)}
+            >
+              <span aria-hidden="true">{t.icon}</span> {t.label}
+            </button>
+          ))}
+        </div>
+      )}
+      {herPanes && herTab !== "talk" && (
+        <div className="her-pane" role="tabpanel" id={`her-pane-${herTab}`} aria-labelledby={`her-tab-${herTab}`}>
+          {herPanes[herTab]}
+        </div>
+      )}
+      {/* Talk stays mounted while another tab is open (hidden, not unmounted), so a half-typed message,
+          the scroll and a reply still on its way all survive a look at her ship. */}
+      <div
+        className="chatdock-talk"
+        hidden={!!herPanes && herTab !== "talk"}
+        {...(herPanes ? { role: "tabpanel", id: "her-pane-talk", "aria-labelledby": "her-tab-talk" } : {})}
+      >
       {/* The tools scroll sideways in their own row, so a narrow phone never pushes ✕ Close off the header (owner: "the x is off and
           barely visible … make the buttons in chat scrollable"). */}
         <div className="chatdock-tools" role="toolbar" aria-label="Chat tools">
@@ -1258,6 +1318,8 @@ export function ChatDock({
           </button>
         </div>
       )}
+
+      </div>
 
       {showClearConfirm && (
         <ConfirmDialog
