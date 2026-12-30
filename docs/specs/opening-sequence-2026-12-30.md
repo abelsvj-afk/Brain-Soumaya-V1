@@ -88,6 +88,11 @@ loading, it's going to be fast"):**
   names or sector titles during the fly-in; the loading screen waits for the sun's real model (or its failure).
 - **Fit:** phone portrait fills the screen (cover). Wider screens show the art whole at full height in the middle, sides
   feathered into a blurred copy of itself (no hard bars, never cropping the ring). Checked at 412×915, 1440×900, 360×640.
+- **Never static** (owner: "it can't be static … it has to function … for any type of loading speed"): whenever the
+  picture is not moving by itself (the video has not arrived yet, or it holds near its end through a very long stall,
+  after about a minute), the art breathes: a slow 5 s swell and glow (CSS). Measured with the video blocked: scale
+  moved 1.004 → 1.032 → 1.026 across 5 s. The existing safety nets stay: a memories download that stalls past 12 s
+  shows the recovery screen (Retry); a galaxy that has its memories but cannot draw within 12 s lifts the loader.
 - Data Saver / 2G / reduced motion: the still only. The caption ("Mapping your galaxy…") sits on a dark scrim.
 
 ### 3b. Music from the start

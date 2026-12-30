@@ -75,6 +75,9 @@ export function LoaderScreen({
 }) {
   const [clip] = useState(clipForThisLoad);
   const [still] = useState(stillOnly);
+  // True while the picture is not moving by itself (the video is not playing yet, or holds near its end through a long
+  // stall): the art then breathes (CSS), so the screen never looks frozen however long loading takes.
+  const [waiting, setWaiting] = useState(true);
   const videoRef = useRef<HTMLVideoElement>(null);
   const liftedAtRef = useRef<number | null>(null);
   if (lifting && liftedAtRef.current === null) liftedAtRef.current = performance.now();
@@ -90,13 +93,18 @@ export function LoaderScreen({
     // Steer the playback rate toward the real progress (seeking would stutter). 0 = hold.
     const steer = () => {
       const d = v.duration;
-      if (!(d > 0)) return;
+      if (!(d > 0) || v.readyState < 3) {
+        setWaiting(true);
+        return;
+      }
       const readyFor = liftedAtRef.current === null ? null : (performance.now() - liftedAtRef.current) / 1000;
       const rate = paceRate(v.currentTime, d, loadProgress(), readyFor);
       if (rate <= 0) {
         if (!v.paused) v.pause();
+        setWaiting(true);
         return;
       }
+      setWaiting(false);
       try {
         v.playbackRate = rate;
       } catch {
@@ -116,7 +124,7 @@ export function LoaderScreen({
 
   return (
     <div className={`loading loader-art${lifting ? " loading-lifted" : ""}`}>
-      <div className="loader-stage" aria-hidden="true">
+      <div className={`loader-stage${waiting && !lifting ? " loader-waiting" : ""}`} aria-hidden="true">
         <img className="loader-fill" src={src(clip, "webp")} alt="" />
         <div className="loader-frame">
           <img className="loader-media" src={src(clip, "webp")} alt="" />

@@ -8854,3 +8854,19 @@ body.in-transit .perf-suggest { display: none; }
   text-transform: uppercase;
   text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8);
 }
+
+/* The loading art breathes while it is not moving by itself (video not ready yet, or holding through a long stall),
+   so the screen never looks frozen (opening-sequence spec §3). The ease back when it stops is the transition. */
+.loader-stage .loader-frame {
+  transition: transform 1.2s ease, filter 1.2s ease;
+}
+.loader-stage.loader-waiting .loader-frame {
+  animation: loader-breathe 5s ease-in-out infinite;
+}
+@keyframes loader-breathe {
+  0%, 100% { transform: scale(1); filter: brightness(1); }
+  50% { transform: scale(1.035); filter: brightness(1.18); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loader-stage.loader-waiting .loader-frame { animation: none; }
+}
