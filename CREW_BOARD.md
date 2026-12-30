@@ -457,3 +457,7 @@ backups stop restoring (proven live, twice).
 - New `RegardButton` ("✦ The Regard", 44 px) under the title only while `eternity:presence` is visible → `eternity:regard-focus`.
   Graph3D turns the camera to face him from one side (straight through, the Sun hid him — measured); worlds: `homeSky.regard()`.
 - Gate: typecheck clean, build OK, web 3,200/3,201 — the one failure is `CodexPanel.im91` ("multiple Retry"), unrelated, passes alone (flaky).
+
+### 2026-12-30 — Claude — PR #215 (Regard round 3) MERGED to main as 72100f0 (owner: "Open PR and merge")
+- Merged main (#214 loading screen) in first: no conflicts; typecheck clean, build OK, graph + Regard + loader tests 1,069/1,069.
+- Railway deploys from main. Needs a look on the owner's phone and laptop (CLAUDE.md Pending Validation).
