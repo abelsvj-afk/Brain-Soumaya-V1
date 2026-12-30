@@ -104,4 +104,18 @@ describe("trail length and brightness are capped (render audit R6)", () => {
     expect(peak).toBeLessThan(0.7);
     pl.dispose();
   });
+
+  it("a slow ship keeps the full trail life (speed is measured per frame, not per puff)", () => {
+    const pl = createEnginePlume("blue");
+    const pos = new THREE.Vector3();
+    for (let f = 0; f < 60; f++) {
+      pos.x += 40 / 60;
+      pl.update(1000 / 60, pos.clone());
+    }
+    const live = pl.group.children.filter((c) => c.visible) as THREE.Sprite[];
+    const tail = Math.min(...live.map((s) => s.position.x));
+    // 40 u/s × 0.55 s ≈ 22 units of trail; the per-puff estimate made it ~10 (measured).
+    expect(pos.x - tail).toBeGreaterThan(18);
+    pl.dispose();
+  });
 });

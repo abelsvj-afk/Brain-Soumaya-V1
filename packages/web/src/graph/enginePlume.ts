@@ -100,15 +100,17 @@ export function createEnginePlume(trail = "blue", opts: { scale?: number } = {})
     return { sprite: s, life: 0, maxLife: PLUME_LIFE_S };
   });
   let last: V3 | null = null;
+  let prevExhaust: V3 | null = null; // last frame's nozzle: speed comes from one frame, not from the last puff
   const step = PLUME_STEP * scale;
   return {
     group,
     update(dtMs, exhaust) {
       const dt = Math.max(0, dtMs) / 1000;
       if (exhaust) {
-        const prev = last;
+        const prev = prevExhaust;
         const r = plumePuffs(last, [exhaust.x, exhaust.y, exhaust.z], step);
         last = r.last;
+        prevExhaust = [exhaust.x, exhaust.y, exhaust.z];
         const moved = prev ? Math.hypot(exhaust.x - prev[0], exhaust.y - prev[1], exhaust.z - prev[2]) : 0;
         const life = dt > 0 ? plumeLife(moved / dt, scale) : PLUME_LIFE_S;
         for (const p of r.points) {
@@ -119,7 +121,8 @@ export function createEnginePlume(trail = "blue", opts: { scale?: number } = {})
           free.sprite.visible = true;
         }
       } else {
-        last = null; // hidden or away: the next sighting starts a fresh trail
+        last = null;
+        prevExhaust = null; // hidden or away: the next sighting starts a fresh trail
       }
       for (const p of puffs) {
         if (p.life <= 0) {

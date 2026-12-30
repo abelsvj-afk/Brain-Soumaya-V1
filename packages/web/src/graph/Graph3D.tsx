@@ -53,20 +53,6 @@ import type { GraphData, GraphNode } from "@brain/shared";
 import { bodyRadius, makeNodeObject, nodeVisualCacheKey, releaseNodeTextures, setSectorTitleIds, pickSectorHubIds, applyLabelViewportScale, labelScaleForViewport, rescaleCachedLabels } from "./nodeObject.js";
 import { makeFocusPlanet } from "./focusPlanet.js";
 
-/** Her hull's bounding radius: visible meshes only (her flame, glow and label sprites would inflate it). Cached once known. */
-function shipHullRadius(ship: THREE.Object3D): number {
-  const cached = ship.userData.hullRadius as number | undefined;
-  if (cached) return cached;
-  const box = new THREE.Box3();
-  ship.updateWorldMatrix(true, true);
-  ship.traverseVisible((o) => {
-    if ((o as THREE.Mesh).isMesh && !(o as THREE.Sprite).isSprite) box.expandByObject(o, false);
-  });
-  if (box.isEmpty()) return 4;
-  const r = box.getBoundingSphere(new THREE.Sphere()).radius;
-  if (r > 0.5 && r < 200) ship.userData.hullRadius = r; // only cache a real hull (not the empty placeholder while loading)
-  return r > 0 ? r : 4;
-}
 import { makeStarfield, makeGalaxies, makeMilkyWay } from "./starfield.js";
 import { withSkySeed } from "./homeSky.js";
 import { buildEternityHalo, type EternityHalo } from "./eternityHalo.js";
@@ -112,6 +98,7 @@ import {
   sunProximityFade,
 } from "./sunProximity.js";
 import { cameraDepthFromNdc, clampLabelCenter, isPhonePortraitViewport, labelHalfExtentsPx } from "./labelFrame.js";
+import { shipHullRadius } from "./shipHull.js";
 import { focusDistance, shipFollowDistance, galaxyFitRadius, labelCapFactor, labelNearFade, sunlitDirection } from "./galaxyFraming.js";
 import { crowdedNames, type NameBox } from "./labelCrowding.js";
 import { makeOrbitSystem } from "./orbits.js";
@@ -990,6 +977,7 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
   const followDistRef = useRef(30);
   // R5: for a moment after a follow fly-in lands, the camera eases onto followDistRef (then it is yours to zoom).
   const followSettleUntilRef = useRef(0);
+  const shipFollowDistRef = useRef<() => number>(() => 26);
   const followSnapRef = useRef(false);
   const followKindRef = useRef<"ship" | "station" | "satellite" | "visitor" | "fleet" | "fig1" | "fig2" | null>(null);
   // Which active beacon we're cycling through with the satellite focus button.
@@ -3428,6 +3416,8 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
               // R5: the fly-in aimed at where the body WAS; a moving ship drifts during it, so the camera landed
               // anywhere from ~0.8× to 3.5× the intended distance (measured). Ease onto it for a moment after landing.
               followSettleUntilRef.current = performance.now() + FOLLOW_SETTLE_MS;
+              // Her real model may have replaced the small stand-in during the fly-in: measure her again.
+              if (followKindRef.current === "ship") followDistRef.current = shipFollowDistRef.current();
             } else {
               // Ride along with the moving body: translate the camera by the body's
               // delta so the view stays locked instead of swinging to chase it.
@@ -4026,19 +4016,19 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
 
   // Following her ship (render audit R5): the distance comes from her hull's size and the screen's shape, so she is the
   // same comfortable size on a phone and a laptop (it was a fixed 26 units, which framed her differently on each).
+  const shipFollowDist = (): number => {
+    const ship = soumayaObjRef.current;
+    const cam = fgRef.current?.camera?.() as THREE.PerspectiveCamera | undefined;
+    if (!ship) return 26;
+    const fd = shipFollowDistance(shipHullRadius(ship), cam?.fov ?? 50, window.innerWidth, window.innerHeight);
+    return Number.isFinite(fd) && fd > 0 ? fd : 26;
+  };
+  shipFollowDistRef.current = shipFollowDist;
   const toggleFollowShipImpl = (forceState?: boolean) => {
     const on = forceState !== undefined ? forceState : followKindRef.current !== "ship";
     followKindRef.current = on ? "ship" : null;
     followObjRef.current = on ? soumayaObjRef.current : null;
-    let d = 26;
-    const ship = soumayaObjRef.current;
-    const cam = fgRef.current?.camera?.() as THREE.PerspectiveCamera | undefined;
-    if (on && ship) {
-      const r = shipHullRadius(ship);
-      const fd = shipFollowDistance(r, cam?.fov ?? 50, window.innerWidth, window.innerHeight);
-      if (Number.isFinite(fd) && fd > 0) d = fd;
-    }
-    followDistRef.current = d;
+    followDistRef.current = on ? shipFollowDist() : 26;
     followSnapRef.current = on;
     followObjAnchored.current = false;
     if (on) followRef.current = null;
