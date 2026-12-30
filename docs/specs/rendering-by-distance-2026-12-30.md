@@ -167,3 +167,53 @@ Notes from looking:
   glow 0.85 → 0.55 and live trail length 128 → ≤ 57 at burn speed. In the Siege (412×915) the solid white beam is now a
   short soft glow. The long vertical light in the Unmade Hour is the scene's own "held note" column, not her trail
   (the audit's §2 note misread part of it).
+
+## 10. Built: A4 — painted floors and walls for the story worlds (2026-12-30)
+
+- **Seven Kling textures** (`packages/web/public/surfaces/`): wood, plaster, flagstone, rock, soil, pale stone and
+  metal, picked from 13 generations (26 credits). Each was made tileable by
+  `scripts/surfaces/seamless.py` (flatten the low-frequency light, then a smoothstep cross-fade across each edge) and
+  given a normal map from its high-passed luminance. Colour maps 1024 px, normal maps 512 px, 1.8 MB in all. Measured:
+  the raw images' wrap seams differed by up to 48 (flagstone) and 44 (metal) against an interior of 7–25; after the
+  step every wrap sits at the interior level (3–11).
+- **Wiring** (`worldCraft.ts` `SURFACE_ART`, `requestSurfaceArt`): a world's surface keeps its procedural texture until
+  the picture loads, then wears it at that pattern's own scale (wood 0.32, flagstone 0.45, metal 1.5, rock 0.7, the rest
+  1); a failed load leaves the procedural surface and allows a later retry. The offline/no-download path is unchanged.
+- **Looked at** (412×915, before/after): the Road's walls read as cracked stone, the Village path has pebbles, the Ward
+  floor has grain; the Unlit Hulls, Deep Past, People and Quiet/Archive read at a sensible scale. Not seen on a phone.
+
+## 11. Built: A3 — her engine flame as a painted loop (2026-12-30)
+
+- **The art** (`packages/web/public/flame/flame.webp`, 15 KB): one Kling clip (15 credits) of an engine plume seen
+  side-on, cut by `scripts/flame/bake.py` into a 4×4 sheet of grey frames: a cross-faded loop, sparks and stars removed,
+  tapered so it is wide and white-hot at the nozzle and narrows to nothing at the tip. Kling drew a nozzle and a billowing
+  plume rather than the sharp flame asked for; cropped past the nozzle and tapered, it reads as a turbulent flame.
+- **The drawing** (`graph/flameStrip.ts`, wired into `createEngineFlame`, so the world flight, garden walk, warp and NPC
+  ships all get it): one strip lying along the flame's axis that turns about it to face the camera, playing the frames at
+  18 fps with a cross-fade. Tinted by her trail colour, white where brightest. It fades out when seen straight down the axis
+  (the chase camera's own view), where the round nozzle glow carries the look. Once it has loaded, the glow sprites past
+  the nozzle drop to 30% so they don't read as beads along it.
+- **Washout fixed for the flame**: premultiplied blending (`FLAME_COVER` 0.7) — on black it is exactly additive, over a
+  bright floor it keeps her colour instead of summing to white.
+- **Reduced motion** holds one frame (measured: 0 pixels change between shots). Until the sheet loads, or if it fails, the
+  flame is the glow sprites as before.
+- **Looked at** headless with the real module, side-on, four trails × three thrusts over black and a bright floor: a
+  continuous coloured plume with a hot core (before: a row of beads); over the bright floor pink/gold/lilac, not white;
+  frames 250 ms apart differ in about 5,000 pixels. In a world flight the chase camera looks down the axis, so the change
+  shows when the camera is turned to her side. Not seen on a phone.
+
+## 12. Built: A5 — painted horizons for the open story worlds (2026-12-30)
+
+- **Which worlds**: only the open ones, where the camera can see a horizon — the Village, the Siege and the Unmade Hour.
+  The Ward and the Road are closed halls; the Long Morning is meant to have no horizon. The Unlit Hulls were tried and
+  left out: both takes drew Earth cargo ships at a harbour with lit windows, which contradicts a dark, unlit spaceship yard.
+- **The art** (`packages/web/public/horizons/`, 200 KB for three): Kling matte paintings, 21:9, two takes per world
+  (8 credits). The Village's moon was painted out (the band wraps the painting twice, so it would show two moons).
+- **The drawing** (`graph/worldHorizon.ts`, a `horizon` entry on the world's mood in `worldMood.ts`): an open cylinder just
+  past the scene's own edge (1.25× its horizontal reach, measured from the built scene; at most 7,000, inside the camera's far
+  plane), the painting going round twice, mirrored, so the two joins are the same pixels and nothing is stretched. Each
+  painting's own horizon line (measured: 0.335 / 0.252 / 0.311 from the bottom) sits at floor level, so the floor's far edge
+  meets it. It takes the world's fog by distance but never more than 55%, and its top fades into the shared starfield. Until
+  it loads, or if it fails, the world looks as before. Nothing moves.
+- **Looked at** in a real browser at 412×915: the Village shows a ridgeline with a warm glow behind its houses, the Siege a
+  warm hazy sky over the crescents, the Unmade Hour faint ridges past the floor. Not seen on a phone or laptop.

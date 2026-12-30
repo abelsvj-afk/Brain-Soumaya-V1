@@ -989,6 +989,22 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
   fly-in (it used to land at 72 on a phone and 260 on a laptop); her trail in the worlds stops at 70 units and no longer
   sums to a white beam. Look at: whether 40% of the height is a comfortable size for her, and the trail's look in the
   Siege and the Station.
+- **Painted floors and walls in the story worlds (2026-12-30; spec `docs/specs/rendering-by-distance-2026-12-30.md` §10,
+  render audit A4) — LOOKED AT headless at 412×915 before/after, needs the owner's phone AND laptop**
+  (public/surfaces/*.webp, worldCraft.ts `SURFACE_ART`): seven seamless Kling textures (wood, plaster, flagstone, rock,
+  soil, pale stone, metal) with normal maps replace the generated surfaces once they load; the generated ones stay as the
+  fallback. Look at: pattern size per world (one number each in `SURFACE_ART`), any visible repeat on long walls, and the
+  extra 1.8 MB on a slow network.
+- **Her engine flame as a painted loop (2026-12-30; spec `docs/specs/rendering-by-distance-2026-12-30.md` §11, render audit
+  A3) — LOOKED AT headless (side-on, 4 trails × 3 thrusts, black and bright backgrounds), needs the owner's phone AND laptop**
+  (graph/flameStrip.ts, enginePlume.ts, public/flame/flame.webp, scripts/flame/bake.py): a Kling flame clip as a 16-frame
+  sheet on a strip along the flame's axis, tinted by her trail; keeps its colour over bright floors. Look at: its length
+  against her hull (`flameStripLength`), whether the plume reads as flame or smoke, and NPC ships' flames in the Station.
+- **Painted horizons in the Village, the Siege and the Unmade Hour (2026-12-30; spec `docs/specs/rendering-by-distance-2026-12-30.md`
+  §12, render audit A5) — LOOKED AT in a real browser at 412×915, needs the owner's phone AND laptop** (graph/worldHorizon.ts,
+  worldMood.ts `horizon`, public/horizons/*.webp): a Kling matte painting on a band just past each world's edge, its horizon at
+  floor level, hazed by the fog (capped), fading into the stars above. Look at: where the floor meets it, its brightness
+  (`gain` per world), and whether the twice-round wrap shows a repeat on a wide laptop screen.
 - **Smooth frames (2026-12-30; spec `docs/specs/smooth-frames-2026-12-30.md`, owner: "no skips and freezes … definitely
   not on the phone") — MEASURED headless (CPU profiles at normal and 4× slowed CPU, draw calls, WebGL upload counts), needs
   the owner's phone AND laptop** (graph/tubeSync.ts, calmLines.ts `farViewTiers`, gltf.ts, galaxyDrifters.ts, hoverGate.ts,
