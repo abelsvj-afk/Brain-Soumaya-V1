@@ -129,6 +129,7 @@ backups stop restoring (proven live, twice).
 - **Claude — Book redesign (2026-12-29):** PUSHED `3dda5df` on `claude/cool-johnson-zde5se` (web only). Gate green: typecheck, server 3,371 + web 3,153 tests, web build. No PR yet (owner decides). Pending a look on the owner's phone.
 - **Claude — Book redesign (2026-12-30):** PR #205 opened to main at the owner's word (https://github.com/abelsvj-afk/Brain-Soumaya-V1/pull/205). Not merged; merge on the owner's word.
 - **Claude — Book redesign (2026-12-30):** watching PR #205 at the owner's word. Only check: Cloudflare Workers Builds, red as on every commit (not this change). No conflicts.
+- **Claude — Book redesign (2026-12-30):** PR #205 comment: the Workers Builds red is also red on main (Cloudflare integration, not this diff). Codex review running; CodeRabbit skipped.
 - **ChatGPT/Codex lane:** Dec 26 repair series landing via the relay
   chat only; the Dec 26 branch itself is never merged wholesale
   (galaxy crash).
