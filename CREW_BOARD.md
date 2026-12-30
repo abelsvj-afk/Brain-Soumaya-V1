@@ -421,3 +421,5 @@ backups stop restoring (proven live, twice).
   "Fix failing backup scheduler freshness test"; it writes `docs/specs/asset-plan-2026-12-30.md`.
 
 - 2026-12-30 (Claude): Opened PR #211 (opening sequence, `claude/happy-rubin-uffh7y` → main), not merged; waits for the owner.
+
+- 2026-12-30 (Claude): PR #211 — Codex P2 (empty brain kept HUD hidden ~24 s) confirmed, fixed in 2821831a, thread resolved; gate green. Merging on the owner's "yes".
