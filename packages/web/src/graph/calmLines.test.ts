@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CAPS, frameLineWidth, FULL_MAX_PX, widthForPixels, attentionRadius, calmTiers, segmentDistance, topLinesPerBody, packetLinks, type CalmInput, type CalmLink } from "./calmLines.js";
+import { CAPS, frameLineWidth, FULL_MAX_PX, WOVEN_MAX_PX, widthForPixels, attentionRadius, calmTiers, segmentDistance, topLinesPerBody, packetLinks, type CalmInput, type CalmLink } from "./calmLines.js";
 
 const at = (x: number, y = 0, z = 0) => ({ x, y, z });
 
@@ -141,5 +141,15 @@ describe("frameLineWidth (smooth frames round 2: the cap follows the camera ever
   });
   it("does not draw a line passing through the camera", () => {
     expect(frameLineWidth(0.4, 0.5, fov, h).hide).toBe(true);
+  });
+});
+
+describe("frameLineWidth for a woven strand (the selected memory's, strandWeave.ts)", () => {
+  it("lets it reach WOVEN_MAX_PX, still capped every frame and still hidden through the camera", () => {
+    const [fov, h, near] = [60, 900, 50];
+    const plain = frameLineWidth(30, near, fov, h).width;
+    const woven = frameLineWidth(30, near, fov, h, WOVEN_MAX_PX).width;
+    expect(woven / plain).toBeCloseTo(WOVEN_MAX_PX / FULL_MAX_PX, 5);
+    expect(frameLineWidth(30, 1, fov, h, WOVEN_MAX_PX).hide).toBe(true);
   });
 });

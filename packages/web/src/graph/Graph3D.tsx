@@ -12,7 +12,7 @@ import ForceGraph3D from "react-force-graph-3d";
 import * as THREE from "three";
 // Pure helpers (link LOD, figurine building, GPU disposal) live in graph3dHelpers.ts
 // (Post-MVP D4 split); behaviour unchanged.
-import { CALM_MAX_DIST, farViewTiers, frameLineWidth, FAINT_MAX_PX, FAINT_OPACITY, FAINT_WIDTH, FULL_MAX_PX, attentionRadius, segmentDistance, widthForPixels, calmTiers, screenShape, topLinesPerBody, packetLinks, type CalmLink, type LineTier } from "./calmLines.js";
+import { CALM_MAX_DIST, farViewTiers, frameLineWidth, WOVEN_MAX_PX, FAINT_MAX_PX, FAINT_OPACITY, FAINT_WIDTH, FULL_MAX_PX, attentionRadius, segmentDistance, widthForPixels, calmTiers, screenShape, topLinesPerBody, packetLinks, type CalmLink, type LineTier } from "./calmLines.js";
 import { useLinesMode } from "../lib/linesMode.js";
 import { STARTUP_SETTLE_MS, isStartupSettled, markCinematicEnded, markHudReveal, markStartupSettled, setQualityFloor } from "../lib/startupSignals.js";
 import { LOAD_STAGE, reportLoadProgress } from "../lib/loadProgress.js";
@@ -84,6 +84,7 @@ import {
 import { makeCollisionBursts, makeLinkForming } from "./effects.js";
 import { shouldCalmMotion } from "./motion.js";
 import { openStrandCard, strandEndOf, type StrandEnd } from "../lib/strandCard.js";
+import { StrandWeaves, WOVEN_WIDTH, setWeaveClock } from "./strandWeave.js";
 import { makeSoumaya, type SoumayaHandle, type LinkTask, type RemovalTask } from "./soumaya.js";
 import { makeEngineAudio } from "./engineAudio.js";
 import { playSfxSpatial } from "./sfx.js";
@@ -2112,6 +2113,7 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
       // phones without touching functionality.
       const nowMs = performance.now();
       frameCount++;
+      setWeaveClock(nowMs / 1000, calmMotionRef.current);
       if (typeof window !== "undefined") {
         IS_PHONE_PORTRAIT = isPhonePortraitViewport(window.innerWidth, window.innerHeight);
         const nextLabelScale = labelScaleForViewport(window.innerWidth, window.innerHeight);
@@ -4657,6 +4659,39 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
     return obj;
   }, []);
 
+  // A line's colour and opacity, shared by the plain line (linkColor) and its woven strand (linkMaterial), so a
+  // strand keeps the emotion colour and activity glow it had as a plain line.
+  const linkRgba = (l: any): { r: number; g: number; b: number; a: number } => {
+    // Connections are living synapses: they REST in a colour set by the emotion of
+    // the two memories (green = neutral/positive spark, gold = joyful/warm, indigo =
+    // heavy) and flare BRIGHT when Soumaya pulses them (recent activity), easing back
+    // over ~3 days. They never turn grey and never disappear.
+    const byId = nodeByIdRef.current;
+    const s = byId.get(linkEnd(l.source));
+    const t = byId.get(linkEnd(l.target));
+    const ew = ((s?.emotionalWeight ?? 0) + (t?.emotionalWeight ?? 0)) / 2;
+    // The scene-wide emotion palette (theme.ts) — gold joyful, indigo heavy,
+    // synapse green neutral.
+    let [r, g, b] = EMOTION_RGB[emotionKind(ew)];
+    const activity = getLinkActivity(l); // 0..1, spikes right after she pulses it
+    const lit = activeId === null || (isLit(linkEnd(l.source)) && isLit(linkEnd(l.target)));
+    // A fresh pulse only brightens toward white a LITTLE (≤40%), so the line still
+    // GLOWS IN ITS OWN COLOUR (a joyful link glows gold, not white) — the fat width
+    // carries the bloom. Eases back over ~3 days.
+    const flash = Math.min(0.4, activity * 0.45);
+    r = Math.round(r + (255 - r) * flash);
+    g = Math.round(g + (255 - g) * flash);
+    b = Math.round(b + (255 - b) * flash);
+    // Always clearly visible: strong floor, brighter when active, gently dimmed (but
+    // same hue) when another memory is focused.
+    let opacity = 0.55 + activity * 0.4;
+    if (!lit) opacity = 0.32;
+    if (calmTiersRef.current?.get(linkKey(l)) === "faint") opacity = FAINT_OPACITY;
+    return { r, g, b, a: Math.min(1, opacity) };
+  };
+  const strandWeavesRef = useRef<StrandWeaves | null>(null);
+  if (!strandWeavesRef.current) strandWeavesRef.current = new StrandWeaves();
+
   const linkWidthCb = useCallback(
     (l: any) => {
       // Galaxy line-latch Fix A (2026-10-21): the gated-off case must NEVER
@@ -4672,9 +4707,15 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
       // graph3dHelpers.ts (LINK_HIDDEN_WIDTH / linkDrawWidth) and
       // linkDrawWidth.test.ts for the pinned contract.
       const drawn = shouldRenderLink(l, activeIdRef.current, adjacencyRef.current);
-      let w = drawn && calmTiersRef.current?.get(linkKey(l)) === "faint" ? FAINT_WIDTH : linkDrawWidth(drawn, l.weight, getLinkActivity(l));
+      const faint = drawn && calmTiersRef.current?.get(linkKey(l)) === "faint";
+      let w = faint ? FAINT_WIDTH : linkDrawWidth(drawn, l.weight, getLinkActivity(l));
+      // A woven strand (one of the selected memory's, see linkMaterial) is drawn thicker so its weave can be read;
+      // the caps below and the per-frame on-screen cap still bound it.
+      const sel = activeIdRef.current;
+      const woven = drawn && !faint && sel !== null && (linkEnd(l.source) === sel || linkEnd(l.target) === sel);
+      if (woven) w *= WOVEN_WIDTH;
       const cap = drawn ? calmWidthCapRef.current?.get(linkKey(l)) : undefined;
-      if (cap !== undefined) w = Math.min(w, cap);
+      if (cap !== undefined) w = Math.min(w, woven ? (cap * WOVEN_MAX_PX) / FULL_MAX_PX : cap);
       // Galaxy line-latch H2 fix (2026-10-21): sync the link's cached tube
       // radius from THIS width before returning it. three-forcegraph's
       // onUpdateObj evaluates this accessor immediately before comparing
@@ -4821,7 +4862,9 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
           { x: pos.start.x, y: pos.start.y || 0, z: pos.start.z || 0 },
           { x: pos.end.x, y: pos.end.y || 0, z: pos.end.z || 0 },
         );
-        const f = frameLineWidth(width, near, camera.fov, window.innerHeight || 800);
+        const sel = activeIdRef.current;
+        const woven = sel !== null && (linkEnd(link.source) === sel || linkEnd(link.target) === sel);
+        const f = frameLineWidth(width, near, camera.fov, window.innerHeight || 800, woven ? WOVEN_MAX_PX : FULL_MAX_PX);
         if (f.hide) {
           if (obj) obj.visible = false;
           return true;
@@ -5264,32 +5307,18 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
       // Curvature and opacity are biased by activity (recent tending) and zoom distance.
       linkColor={(l: any) => {
         if (!shouldRenderLink(l)) return "rgba(0,0,0,0)";
-        // Connections are living synapses: they REST in a colour set by the emotion of
-        // the two memories (green = neutral/positive spark, gold = joyful/warm, indigo =
-        // heavy) and flare BRIGHT when Soumaya pulses them (recent activity), easing back
-        // over ~3 days. They never turn grey and never disappear.
-        const byId = nodeByIdRef.current;
-        const s = byId.get(linkEnd(l.source));
-        const t = byId.get(linkEnd(l.target));
-        const ew = ((s?.emotionalWeight ?? 0) + (t?.emotionalWeight ?? 0)) / 2;
-        // The scene-wide emotion palette (theme.ts) — gold joyful, indigo heavy,
-        // synapse green neutral.
-        let [r, g, b] = EMOTION_RGB[emotionKind(ew)];
-        const activity = getLinkActivity(l); // 0..1, spikes right after she pulses it
-        const lit = activeId === null || (isLit(linkEnd(l.source)) && isLit(linkEnd(l.target)));
-        // A fresh pulse only brightens toward white a LITTLE (≤40%), so the line still
-        // GLOWS IN ITS OWN COLOUR (a joyful link glows gold, not white) — the fat width
-        // carries the bloom. Eases back over ~3 days.
-        const flash = Math.min(0.4, activity * 0.45);
-        r = Math.round(r + (255 - r) * flash);
-        g = Math.round(g + (255 - g) * flash);
-        b = Math.round(b + (255 - b) * flash);
-        // Always clearly visible: strong floor, brighter when active, gently dimmed (but
-        // same hue) when another memory is focused.
-        let opacity = 0.55 + activity * 0.4;
-        if (!lit) opacity = 0.32;
-        if (calmTiersRef.current?.get(linkKey(l)) === "faint") opacity = FAINT_OPACITY;
-        return `rgba(${r}, ${g}, ${b}, ${Math.min(1, opacity).toFixed(2)})`;
+        const c = linkRgba(l);
+        return `rgba(${c.r}, ${c.g}, ${c.b}, ${c.a.toFixed(2)})`;
+      }}
+      // The Strands of the Mirror (strandWeave.ts): the strands of the SELECTED memory are drawn in their weave
+      // (braid, beads, four beats, twist, knot, loop, thread, ink). Every other line stays the plain calm line, so
+      // the cost is bounded by one memory's degree. Returning null hands the link back to the library's own line.
+      linkMaterial={(l: any) => {
+        if (activeId === null || !l) return null;
+        const s = linkEnd(l.source), t = linkEnd(l.target);
+        if (s !== activeId && t !== activeId) return null;
+        if (!shouldRenderLink(l) || calmTiersRef.current?.get(linkKey(l)) === "faint") return null;
+        return strandWeavesRef.current!.materialFor(l, String(l.relationship ?? ""), linkRgba(l), s * 31 + t);
       }}
       linkWidth={linkWidthCb}
       linkCurvature={computeLinkCurvature}

@@ -125,6 +125,8 @@ export function screenShape(width: number): "phone" | "laptop" {
 /** On-screen thickness caps in Calm, in CSS pixels. Measured 2026-12-29: close up (≈115 units) a lit, active line was
  *  drawn ≈50 px wide, a slab the size of the planet, so thickness is clutter too, not only count. */
 export const FULL_MAX_PX = 4;
+/** The selected memory's woven strands (strandWeave.ts) may reach this, so a weave can be read; still capped every frame. */
+export const WOVEN_MAX_PX = 6;
 export const FAINT_MAX_PX = 1.5;
 
 /** The world-unit width that shows as `px` pixels at `dist` units, for a vertical field of view `fovDeg` on a
@@ -145,9 +147,15 @@ const CURVE_SLACK = 0.7;
  * whole-screen colour wash. This caps a line every frame from its nearest point to the camera now.
  * `near` is the camera's distance to the line's chord.
  */
-export function frameLineWidth(width: number, near: number, fovDeg: number, heightPx: number): { width: number; hide: boolean } {
+export function frameLineWidth(
+  width: number,
+  near: number,
+  fovDeg: number,
+  heightPx: number,
+  maxPx: number = FULL_MAX_PX,
+): { width: number; hide: boolean } {
   if (near < LINE_NEAR_HIDE) return { width, hide: true };
-  return { width: Math.min(width, widthForPixels(FULL_MAX_PX, near * CURVE_SLACK, fovDeg, heightPx)), hide: false };
+  return { width: Math.min(width, widthForPixels(maxPx, near * CURVE_SLACK, fovDeg, heightPx)), hide: false };
 }
 
 /**

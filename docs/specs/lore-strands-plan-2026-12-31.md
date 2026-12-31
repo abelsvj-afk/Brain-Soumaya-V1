@@ -172,7 +172,7 @@ the animation layer is Claude's build lane (division settled when the build star
 |---|---|---|
 | 1 | Lore lock: §2 names/lines | **DONE** (owner, Q3) |
 | 2 | Strand content module `shared/src/strands.ts` + consistency test (every edge type has a strand; locked names and lines exact; ids; banned phrases; `strandRest`; earned ids) | **BUILT with this rev** |
-| 3 | Weaves on lit/near strands (W1–W8) | **unblocked**: King's sheets are done (`docs/lore/art/strands/` on the art branch); next, on the owner's go |
+| 3 | Weaves on lit/near strands (W1–W8) | **BUILT** on `claude/strand-weaves`: one shared shader (`web/src/graph/strandWeave.ts`) after King's picks, on the **selected** memory's strands only (drawn up to 6 px instead of 4). Latch knot and Untied loop sit at ~⅔ of the way, not at the end, because a line's last stretch is inside the body (measured). Idle: the Line flows toward the heir, the Echo beats four times then rests. "Near" strands (no selection) not yet woven. Needs on-device eyes: at close framing a strand runs off-screen, so only 2–3 of its features show |
 | 4 | Strand card (tap a line → name + description) | **BUILT** on `claude/strand-card`: tap a drawn line, or the strand chip beside each link in a memory's Connected list; glyph stand-ins until W1–W8 |
 | 5 | Resting + mist (H1) | derivation built (step 2); **H1 done** (needs a crop of the main view, per King's INDEX) |
 | 6 | A1–A3 | after 3 (draw-on can ship plain first) |
