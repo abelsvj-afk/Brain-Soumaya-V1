@@ -46,7 +46,8 @@ backups stop restoring (proven live, twice).
 | 17 | scout_log | Claude (scout screen) | in main |
 | 18 | world_events | King (event layer) | in main (PR #200, 2026-12-28) |
 | 19 | scout_finds | Claude (scout knacks) | in main (4f0ea1b0) |
-| 20 | — | — | **next free** |
+| 20 | lumen_ledger, soumaya_stats, soumaya_habit_days | Claude (happy-rubin, Lumen slice) | claimed 2026-12-31 |
+| 21 | — | — | **next free** |
 
 ## LANES — status
 
