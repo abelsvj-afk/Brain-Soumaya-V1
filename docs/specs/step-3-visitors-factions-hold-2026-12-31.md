@@ -1,9 +1,6 @@
 # Step 3: visitors who book in, the faction ground, and the Hold (2026-12-31)
 
-**Status: proposed, waiting for the owner.** This is step 3 of the gamification plan
-(`docs/GAMIFICATION_PLAN_DUET_2026-12-30.md`): *"visitors who wait and bring quests, the faction ground ledger, and the Hold
-screen with its shop."* These are new systems, so they stay with Claude (owner, 2026-12-31). Nothing is built until the owner
-answers §9. Each slice below is built and merged on its own OK, in order.
+**Status: APPROVED by the owner 2026-12-31** ("Approve with your picks"): Q1 answered yes; Q2–Q7 as Claude recommended (Small Lives as ordinary visitors; Claude proposes their missing factions for line-by-line approval; heavy memories get a quiet visit with no favour; booking 1 h / 6–24 h / 8 h unaligned; a taken favour fills a daily-card slot; buffs later). Q8 (Hold names) waits for slice 3d. Building slice 3a first.
 
 **Built on:**
 
