@@ -1,6 +1,6 @@
 # Step 3: visitors who book in, the faction ground, and the Hold (2026-12-31)
 
-**Status: APPROVED by the owner 2026-12-31** ("Approve with your picks"): Q1 answered yes; Q2–Q7 as Claude recommended (Small Lives as ordinary visitors; Claude proposes their missing factions for line-by-line approval; heavy memories get a quiet visit with no favour; booking 1 h / 6–24 h / 8 h unaligned; a taken favour fills a daily-card slot; buffs later). Q8 (Hold names) waits for slice 3d. Building slice 3a first.
+**Status: APPROVED by the owner 2026-12-31** ("Approve with your picks"): Q1 answered yes; Q2–Q7 as Claude recommended (Small Lives as ordinary visitors; Claude proposes their missing factions for line-by-line approval; heavy memories get a quiet visit with no favour; booking 1 h / 6–24 h / 8 h unaligned; a taken favour fills a daily-card slot; buffs later). Q8 (Hold names) waits for slice 3d. Then **"buffs go in"** (owner, same day): the faction buffs are part of this step, built with slice 3a (§2b).
 
 **Built on:**
 
@@ -64,6 +64,37 @@ faction choice that has actually been running (Q7).
 
   The words stay a reflection, never a verdict on you (plan rule).
 - **Not here:** buffs (later).
+
+## 2b. Faction buffs (owner: "buffs go in")
+
+While Soumaya stands with a faction, one plain gift is on. Every one goes through the existing buff sum (`server/src/relics/buffs.ts`
+`buffsForSpace`), so every place that already pays fuel picks it up, and nothing is stored: strength is worked out from the log each read.
+
+| Faction | Gift at full strength | Words she shows |
+|---|---|---|
+| The Choir | looking back at a memory pays **+2** fuel | "Looking back pays 2 more" |
+| The Open Hand | a link you make pays **double** | "Each link you make pays double" |
+| The Ledger | fuel tank **+25**, filling **+0.5** an hour; Credits sell **10%** better (applied by the Society economy lane's `marketDay()`, not here) | "Your tank holds 25 more and fills a little faster" |
+| The Undertow | her finds pay **+2** fuel | "Her finds pay 2 more" |
+| The Wardens | clearing a task pays **+3**, a drift journey **+1** | "Clearing a task pays 3 more, a drift 1 more" |
+
+- **Fade when she switches:** the new faction's gift is full from that day; the old one is at 2/3 for days 0–6, 1/3 for 7–13, 1/6 for 14–20,
+  then gone (the plan's table). Whole-fuel gifts are rounded. The 21-day stay means at most two gifts are ever on.
+- **Overlap:** where both gifts touch the same thing the larger applies. A faction's doubling and a relic's (the Thread of Many) don't double
+  twice: the larger multiplier applies. Other faction gifts add on top of relics.
+- **Reflection off, or unaligned:** no gift.
+- **Shown** in her panel's Ship tab under "She stands with …": each gift in words, a fading one as "The Ledger, fading · 9 days left".
+- **Not in this step:** the plan's other ideas (stillness answering more often, people memories cooling slower, the scout's research knack,
+  cheaper warps, a fleet-defence edge) each need a change in another system; they wait for their own ask.
+
+## 2c. Build details for 3a
+
+- **Table `soumaya_faction_log` (backup v27):** `id, space_id, day, kind ('join' | 'switch' | 'watch'), faction, challenger, lead, created_at`,
+  `UNIQUE(space_id, day, kind)`, append-only. A `watch` row is one observed day: which faction led if not hers, and by how much.
+- **Observed** once a brain-local day by the minute tick and on reading `GET /api/soumaya/faction`. A day the app never observed simply
+  isn't counted, so the 7-day lead must be 7 observed days in a row by the calendar. Gaps restart it: she stays put when unsure.
+- **Join** needs the society reading's confidence ≥ 0.5 (about eight theme words across recent memories). A thin stretch later never unaligns her.
+- **Letters:** joining and switching each leave one Inbox letter from her (source "society"), in story words.
 
 ## 3. Slice 3b: booking and waiting visitors
 
