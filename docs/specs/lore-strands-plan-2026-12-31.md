@@ -10,7 +10,7 @@ is in this file's git history.
 the eight names, their description lines and weaves, and the first-of-each-weave moments (Q3); Absence is
 replaced by *surface → list → fly the line* (Q4); Tier C may use King stills and/or Kling clips, either
 generator, quality decides (Q5); everybody can speak (Q6).
-**Still OPEN:** who speaks *when* in each moment (interview item, §4.4); the rename in §4.3 (B5);
+**Ruled later the same day:** who speaks at each first strand (§4.4). **Still OPEN:** the rename in §4.3 (B5);
 the length and interaction numbers in §5 (Claude's proposal, owner may change any).
 
 ---
@@ -99,10 +99,11 @@ one of the eight locked names, so it is safe, but it is the owner's to confirm.
 - **C9 The Hush on the strands:** the first time many strands rest at once, the mist is *seen* lying on the web.
   It is a reveal, never a penalty; nothing is lost.
 
-**Who speaks when (OPEN, interview item):** the cast and narration are already wired (`npcDialogue.ts`,
-`story/narration.ts`, per-role ElevenLabs voices). Soumaya does not speak in scenes today. Until the owner rules,
-every moment's line is **on-screen text in the narrator's register**, voiced later. No spoken line is written
-here, so none can contradict the ruling.
+**Who speaks when (RULED, owner via King, 2026-12-31; full text in the rulings spec):** at the first forming of
+each kind (B6): **Latch → Calend; Untied Knot → Sethane; Echo → Sethane; Provenance → Ossian; Account → the
+Ledger's keeper voice; Line, Thread, Ink Line → nobody** (the plain strands form in silence). The cast and narration
+are already wired (`npcDialogue.ts`, `story/narration.ts`, per-role ElevenLabs voices). The lines themselves are
+written in the narration pass, not here. Other moments (B4, B5, B7, C8, C9) stay on-screen text until ruled.
 
 ## 5. Asset list and the four specs per piece (production rule, owner 2026-12-31)
 
@@ -171,9 +172,9 @@ the animation layer is Claude's build lane (division settled when the build star
 |---|---|---|
 | 1 | Lore lock: §2 names/lines | **DONE** (owner, Q3) |
 | 2 | Strand content module `shared/src/strands.ts` + consistency test (every edge type has a strand; locked names and lines exact; ids; banned phrases; `strandRest`; earned ids) | **BUILT with this rev** |
-| 3 | Weaves on lit/near strands (W1–W8) | blocked on **King's 8 clean weave sheets** |
+| 3 | Weaves on lit/near strands (W1–W8) | **unblocked**: King's sheets are done (`docs/lore/art/strands/` on the art branch); next, on the owner's go |
 | 4 | Strand card (tap a line → name + description) | **BUILT** on `claude/strand-card`: tap a drawn line, or the strand chip beside each link in a memory's Connected list; glyph stand-ins until W1–W8 |
-| 5 | Resting + mist (H1) | derivation built (step 2); the look waits on **H1** |
+| 5 | Resting + mist (H1) | derivation built (step 2); **H1 done** (needs a crop of the main view, per King's INDEX) |
 | 6 | A1–A3 | after 3 (draw-on can ship plain first) |
 | 7 | B4–B6 | after 4; who-speaks interview |
 | 8 | B7 + the Soumaya-tab list + fly-the-line | the owner's **tending improvement** (interview series; research doctrine). Needs its own spec. |
