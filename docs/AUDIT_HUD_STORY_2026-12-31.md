@@ -188,6 +188,15 @@ Everything marked **Tool** stays plainly named.
 
 ## 6. Questions for the owner
 
+**Answered 2026-12-31:**
+- **Q1:** yes, they skip booking.
+- **Q2:** call them **drifters**.
+- **Who builds what:** the owner's rule is that light tasks in systems already built can be delegated to King, and new
+  systems always stay with Claude. So Proposal A went to King as an exact handoff, `docs/specs/king-drifters-hostile-2026-12-31.md`.
+
+Still open: Q3–Q6.
+
+
 1. **"Booking/check-in":** is my reading right? Do the aliens never book in at the Station, and stay out of check-ins and the
    Book?
 2. **Their name in the UI:** "drifters" (already used in code and the Legend), "intruders", "the unbooked", or yours?
