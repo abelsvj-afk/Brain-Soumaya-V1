@@ -5,6 +5,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SKILL_NAMES, STAT_ABOUT, STAT_MAX_LEVEL, STAT_NAMES, rankName, type GrowthView, type SoumayaStat } from "@brain/shared";
 import { getGrowth, raiseStat, undoStat } from "../api/growth.js";
+import { LUMEN_CHANGED } from "../hooks/useLumen.js";
+
+/** Tell the HUD readout what her Lumen is now. */
+const announce = (lumen: number) => window.dispatchEvent(new CustomEvent(LUMEN_CHANGED, { detail: lumen }));
 
 /** The Undo shows this long (the server keeps the window open a little longer). */
 const UNDO_SHOWN_MS = 5000;
@@ -46,7 +50,10 @@ export function HerGrowth() {
     setNote(null);
     const r = await raiseStat(stat, fromLevel);
     setBusy(false);
-    if (r.view) setView(r.view);
+    if (r.view) {
+      setView(r.view);
+      announce(r.view.lumen);
+    }
     if (r.refused) {
       setNote(r.refused);
       return;
@@ -65,7 +72,10 @@ export function HerGrowth() {
     setUndo(null);
     setRaised(null);
     const r = await undoStat(stat);
-    if (r.view) setView(r.view);
+    if (r.view) {
+      setView(r.view);
+      announce(r.view.lumen);
+    }
     setNote(r.refused ? r.refused : `${STAT_NAMES[stat]} is back where it was.`);
   }, []);
 

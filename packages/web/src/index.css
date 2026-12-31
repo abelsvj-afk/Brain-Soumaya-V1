@@ -6923,7 +6923,8 @@ button.mindspace-more { cursor: pointer; }
     right: calc(12px + env(safe-area-inset-right, 0px));
     transform: none;
   }
-  .fuel-gauge .fg-tube { height: 34px; }
+  /* 20 px, not 34: the Lumen line under the gauge (Dec 31) must end above Zoom + (180 px from the top). */
+  .fuel-gauge .fg-tube { height: 20px; }
   /* The status stack's desktop anchor is height-based and lands it over the
      title on a 390 px-tall screen; pin it mid-left, above the Views sheet. */
   .ship-status-stack,
@@ -9013,4 +9014,21 @@ body.in-transit .perf-suggest { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .growth-stat { transition: none; }
   .growth-stat.raised { box-shadow: none; outline: 2px solid #f3d98b; }
+}
+
+/* Lumen beside the fuel (owner, Dec 31). Its own currency: a separate line under the tube, mark plus word. */
+.fuel-gauge .fg-lumen {
+  margin-top: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: #cfe8ff;
+  text-shadow: 0 0 6px rgba(150, 210, 255, 0.55);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+.fuel-gauge .fg-lumen-word { font-weight: 600; opacity: 0.85; }
+@media (max-width: 720px) {
+  .fuel-gauge .fg-lumen { grid-column: 1 / span 2; grid-row: 5; justify-self: start; margin-top: 2px; }
 }

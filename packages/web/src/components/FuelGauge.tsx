@@ -21,6 +21,8 @@ export function FuelGauge({
   loadState,
   /** Retry the fuel load after a failed fetch (only used with loadState "error"). */
   onRetry,
+  /** Her banked Lumen, shown under the fuel (owner, Dec 31). Null or absent: not shown. */
+  lumen,
 }: {
   fuel: Fuel | null;
   pops: { id: number; text: string; spend?: boolean }[];
@@ -30,6 +32,7 @@ export function FuelGauge({
   onClick?: () => void;
   loadState?: "loading" | "error" | "ready";
   onRetry?: () => void;
+  lumen?: number | null;
 }) {
   const [flash, setFlash] = useState<null | "up" | "down">(null);
   const prev = useRef<number | null>(null);
@@ -111,7 +114,7 @@ export function FuelGauge({
       onClick={onClick}
       tabIndex={onClick ? 0 : undefined}
       onKeyDown={onClick ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onClick(); } } : undefined}
-      aria-label={`Fuel ${Math.round(fuel.fuel)} of ${fuel.capacity}${onClick ? " — tap for ways to earn Fuel" : ""}`}
+      aria-label={`Fuel ${Math.round(fuel.fuel)} of ${fuel.capacity}${lumen != null ? `, Lumen ${lumen}` : ""}${onClick ? " — tap for ways to earn Fuel" : ""}`}
       aria-valuenow={isMeter ? Math.round(fuel.fuel) : undefined}
       aria-valuemin={isMeter ? 0 : undefined}
       aria-valuemax={isMeter ? fuel.capacity : undefined}
@@ -128,6 +131,13 @@ export function FuelGauge({
           60-word hover title (undiscoverable on touch). */}
       <span className="fg-meta">of {fuel.capacity}</span>
       <span className="fg-meta fg-cost">{fuel.jobCost}/job</span>
+      {/* Lumen is its own currency (never traded with fuel); it sits here only so both are read at a glance.
+          The mark is paired with the word, never colour alone. */}
+      {lumen != null && (
+        <span className="fg-lumen">
+          <span aria-hidden="true">✦</span> {lumen} <span className="fg-lumen-word">Lumen</span>
+        </span>
+      )}
       <div className="fg-pops">
         {pops.map((p) => (
           <span key={p.id} className={`fg-pop ${p.spend ? "spend" : "gain"}`}>
