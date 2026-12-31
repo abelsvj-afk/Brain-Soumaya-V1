@@ -109,6 +109,31 @@ While Soumaya stands with a faction, one plain gift is on. Every one goes throug
 - Not built here: the Society panel's mark for her faction (the Society redesign lane leaves a slot for it and reads this route), and the
   Ledger's Credits bonus (`FACTION_GIFTS.ledger.gift.creditsSellBonus`, for that lane's `marketDay()`).
 
+## 2e. Design pass: the faction card is alive (owner, 2026-12-31)
+
+The owner: no static elements; buffs must look cool, be lore-accurate, move, and have a real design — "this is a game". The first card
+(PR #240) was plain text. It becomes a **crest card**:
+
+| Faction | Crest (from Draft 4: the answer each faction inherited) | Its motion |
+|---|---|---|
+| The Choir | a lamp inside a ring of seven Hour marks: Oru's *keep her in the light* | the flame flickers; the Hours light one after another, as if sung |
+| The Open Hand | a cupped hand holding a small light: Nuaré's *hold* | the light breathes in the palm |
+| The Ledger | a balance on a post: Sethane's *measure and settle* | the beam tips and settles, tips and settles |
+| The Undertow | a door ajar with a current through it: Calend's *open door* | the door swings a hand's breadth; the current runs through |
+| The Wardens | a shield with a ward ring and a seal: Vesh's *seal and keep safe* | the ward ring turns slowly; the seal glows |
+
+- **Card:** a dark backdrop washed in the faction's colour, motes of its light drifting up, the crest, the name, and "since" date.
+  Each gift is a row with a thread of light running along it (the gift flowing to her ship).
+- **A fading gift:** its crest is drawn small, inside an ember ring that burns down with the days left (and says them in words).
+- **Taking a place:** the first time you see a new faction on the card, the crest draws itself in and flares once (remembered per device).
+- **Unaligned:** an empty ring with the five marks circling it slowly: "the five are listening".
+- **Rules:** code-drawn SVG and CSS (no download, no new asset); shape + name always (never colour alone); under reduced motion every
+  part holds still in a good pose and the drawing-in is skipped.
+- **Later (owner):** lore backdrops for menus and panels, "just like real games". Not in this pass.
+- **Built (2026-12-31):** `web/src/components/FactionCrest.tsx`, `HerFaction.tsx`, `index.css` (`.her-faction`, `.crest-*`). Checked in a
+  real browser at 412×915 for all five factions and the unaligned card; each card's pixels change between two frames 0.7 s apart (it moves);
+  under reduced motion they don't. Same at 1440×900. 0 page errors.
+
 ## 3. Slice 3b: booking and waiting visitors
 
 ### Who visits (Q2)
