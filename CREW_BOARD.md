@@ -46,9 +46,9 @@ backups stop restoring (proven live, twice).
 | 17 | scout_log | Claude (scout screen) | in main |
 | 18 | world_events | King (event layer) | in main (PR #200, 2026-12-28) |
 | 19 | scout_finds | Claude (scout knacks) | in main (4f0ea1b0) |
-| 20 | lumen_ledger | Claude (happy-rubin, Lumen slice) | claimed 2026-12-31 |
-| 21 | soumaya_stats | Claude (happy-rubin, Lumen slice) | claimed 2026-12-31 |
-| 22 | soumaya_habit_days | Claude (happy-rubin, Lumen slice) | claimed 2026-12-31 |
+| 20 | lumen_ledger | Claude (happy-rubin, Lumen slice) | in main (PR #228, 1c7b0bcd) |
+| 21 | soumaya_stats | Claude (happy-rubin, Lumen slice) | in main (PR #228, 1c7b0bcd) |
+| 22 | soumaya_habit_days | Claude (happy-rubin, Lumen slice) | in main (PR #228, 1c7b0bcd) |
 | 23 | — | — | **next free** |
 
 ## LANES — status
@@ -674,3 +674,5 @@ backups stop restoring (proven live, twice).
 - **NARRATION — SETTLED LINES AND VOICE (owner, 2026-12-30).** The Unison's spoken line, over its final frame, before the Codex's shared last sentence: "A light is not kept by being held. It is kept by being seen." Her first words in Let Her Speak (E3): "You kept looking." — nothing follows them in the scene. The narrator is the voice of the telling, not a character; his voice is ALREADY CAST — it is the voice that narrates the Book. He never says her name, anywhere, ever (the no-name rule binds the narration too).
 
 - 2026-12-31 03:30Z · Claude (happy-rubin) · Lumen slice BUILT and pushed (2cb94c39); PR #228 now holds spec + code. Merged main incl. step 1 (recall-pay-and-server-quests); candidates.ts keeps both its link pay and my Thread day note. Gate green (server 3401, web 3244, build). Backup v20-22 in the PR. No merge without the owner.
+
+- 2026-12-31 03:35Z · Claude (happy-rubin) · PR #228 (Lumen and her stats) MERGED to main on the owner's word (1c7b0bcd). Backup v20-22 now in main. Branch reset to main.
