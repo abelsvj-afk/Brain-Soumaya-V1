@@ -159,11 +159,11 @@ describe("weekly_review LLM communication integration", () => {
     expect(res.message).toMatch(/Looking back on your week/);
   });
 
-  it("11. detect()'s rate-limit/minimum-memories logic is completely unaffected by any communication context", () => {
+  it("11. detect() never fires on its own: the Sunday recap replaced the rolling weekly review (owner, 2026-12-31)", () => {
     new InteractionPreferencesRepo(handle, "s1").upsert("verbosity", "concise", 0.8, 5, new Date().toISOString());
-    seedWeek("s1", 2); // below MIN_MEMORIES
+    seedWeek("s1", 2);
     expect(weeklyReviewTool.detect(tc(fakeLlm()))).toHaveLength(0);
-    seedWeek("s1", 5); // now enough
-    expect(weeklyReviewTool.detect(tc(fakeLlm()))).toHaveLength(1);
+    seedWeek("s1", 5); // a full week still does not fire it: one weekly message, the recap's
+    expect(weeklyReviewTool.detect(tc(fakeLlm()))).toHaveLength(0);
   });
 });

@@ -43,6 +43,7 @@ import { checkScout, openTripId } from "./soumaya/scout.js";
 import { refineMemory } from "./soumaya/knacks.js";
 import { ownerSpaceIds } from "./auth/owner.js";
 import { sendCheckinReminders } from "./checkin/reminder.js";
+import { runSundayRecap } from "./recap/recap.js";
 import { spaceTimezone, localDay } from "./agent/notify/policy.js";
 
 const PORT = Number(process.env.PORT ?? 3001);
@@ -202,6 +203,12 @@ setInterval(() => {
           if (contact.sent) console.log(`[eternity] ${spaceId.slice(0, 8)}: ${contact.sent} (${contact.reason})`);
         } catch (err) {
           console.error("[eternity] contact error:", err);
+        }
+        // The Sunday recap: built and delivered from Sunday 17:00 local (spec §4.1); a no-op the rest of the week.
+        try {
+          await runSundayRecap(ctx, spaceId, { notify: tgToken ? policyNotify : undefined });
+        } catch (err) {
+          console.error("[recap] error:", err);
         }
         const results = await runToolRouter(ctx, spaceId, { notify });
         const acted = results.filter((r) => r.ok).length;
