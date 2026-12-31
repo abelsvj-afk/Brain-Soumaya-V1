@@ -392,3 +392,13 @@ each strand kind: Latch → CALEND. Untied Knot → SETHANE. Account
 Provenance → OSSIAN. First Line, first Thread, first Ink Line →
 NOBODY — the plainest strands form in silence; not everything
 gets a ceremony.
+
+## SCALE WORLD — use RULED (owner delegated the pick to King,
+2026-12-31: "you choose best one" — King's rec taken)
+Scale is where what she surfaces GETS WEIGHED — her findings,
+beliefs, and contradictions are brought there and measured
+against each other — and where the player SETS A COURSE from
+them: the Sunward Compass is the course you choose to steer by,
+the Star Hanger hangs what matters most, the Unnumbered Fragment
+is what doesn't fit any count yet. Clarity is gathered in the
+galaxy; at Scale it becomes direction.
