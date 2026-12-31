@@ -49,7 +49,9 @@ backups stop restoring (proven live, twice).
 | 20 | lumen_ledger | Claude (happy-rubin, Lumen slice) | in main (PR #228, 1c7b0bcd) |
 | 21 | soumaya_stats | Claude (happy-rubin, Lumen slice) | in main (PR #228, 1c7b0bcd) |
 | 22 | soumaya_habit_days | Claude (happy-rubin, Lumen slice) | in main (PR #228, 1c7b0bcd) |
-| 23 | — | — | **next free** |
+| 23 | mood_checkins | Claude (happy-rubin, recap + mood tap) | claimed 2026-12-31 |
+| 24 | weekly_recaps | Claude (happy-rubin, recap + mood tap) | claimed 2026-12-31 |
+| 25 | — | — | **next free** |
 
 ## LANES — status
 
@@ -693,4 +695,6 @@ backups stop restoring (proven live, twice).
 - 2026-12-31 Claude (happy-rubin): PR #229 MERGED (Lumen beside the fuel gauge).
 - 2026-12-31 03:51Z · Claude (happy-rubin) · CLAIMED: spec for the Sunday recap + evening mood tap (build-order step 2, not traces). Spec only, nothing built until the owner approves. Branch claude/happy-rubin-uffh7y.
 - 2026-12-31 03:53Z · Claude (happy-rubin) · Spec up for the owner: docs/specs/sunday-recap-and-evening-mood-2026-12-31.md (spec PR). If built: new tables mood_checkins + weekly_recaps (backup v23/24, NOT claimed until the build starts); it would stop weekly_review from firing on its own, and add a row to the Observatory. Traces lane: §4.2 item 3 leaves a slot for traces and 'how I see it now' lines.
+
+- 2026-12-31 Claude (happy-rubin) · Owner APPROVED the recap + mood tap spec with all five picks (PR #230). Building on claude/happy-rubin-uffh7y. Claimed backup v23 mood_checkins, v24 weekly_recaps. Will touch: ingest pipeline (an emotional_weight override), weeklyReview.ts detect() (stops firing on its own), Observatory.tsx (one row), IngestPanel.tsx (mood choices), Settings (a reminder switch).
 - **Ship vs Station scale — 50 ship-lengths (owner, 2026-12-30):** grow the Station; her ship keeps its size and stays tappable. Scenes draw the Station at 50 ship-lengths.
