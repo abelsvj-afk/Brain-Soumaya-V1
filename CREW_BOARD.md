@@ -1052,3 +1052,5 @@ backups stop restoring (proven live, twice).
   drifters build in the repo lane). The rest need owner rulings
   before building (Part B queue) — King brings them one at a
   time; no other lane needs to hold work for them.
+
+- 2026-12-31 20:40Z · Claude (cool-johnson) · Society Slice A BUILT, pushed `claude/cool-johnson-zde5se` @ 961e571, no PR yet (waiting for the owner). Gate green (server 3,465, web 3,288, shared incl. societyView, build OK); checked headless at 412×915, 360×640, 1440×900, 0 errors. Touches SocietyPanel.tsx (rewritten), StoryBook.tsx (one `initialTab` prop), App.tsx (Society props + toast pause), server society.ts/route (adds `trend`, `reached`, `currentWorld`), new shared/societyView.ts. No schema change. Next: Slice B (ordinances with real effects; touches warpCost callers — Red Zone, mine).
