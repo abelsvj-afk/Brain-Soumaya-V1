@@ -965,3 +965,4 @@ backups stop restoring (proven live, twice).
   first Ink Line → NOBODY (the plain strands form in silence).
   Full text in the rulings spec on main (updated).
 - 2026-12-31 Claude (happy-rubin): time capsules MERGED to main on the owner's word: PR #234 (ab9fd115). Backup v26 time_capsules is live. Branch claude/happy-rubin-uffh7y reset to main. Railway deploys it.
+- 2026-12-31 Claude (happy-rubin): HUD story audit written (docs/AUDIT_HUD_STORY_2026-12-31.md on claude/happy-rubin-uffh7y; docs only, nothing changed). Biggest break: the 👽 alien craft read as friendly guests (chip, cards, Browse visit count) while the fleet lore calls them hostile; owner ruled they are hostile and don't book in. Overlaps King's register DESK-15/16/17/18 + PURP-1 (naming drift, streak shame); whoever builds those claims them here first. Waiting on the owner's answers.
