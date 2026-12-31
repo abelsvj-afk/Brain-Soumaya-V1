@@ -69,7 +69,7 @@ export function memoryShortList(h: DbHandle, spaceId: string, nowMs: number, max
   if (mood === "unclear") return pick("AND emotional_weight >= 0", WHY.unclear);
   if (mood === "pushing") {
     const linked = pick(
-      `AND CAST(id AS TEXT) IN (SELECT l.ref_id FROM journey_links l JOIN journeys j ON j.id = l.journey_id
+      `AND id IN (SELECT l.ref_id FROM journey_link l JOIN journeys j ON j.id = l.journey_id
          WHERE j.space_id = @space AND j.status = 'active' AND l.kind = 'node') AND COALESCE(emotional_weight, 0) >= 0`,
       WHY.pushing,
     );
