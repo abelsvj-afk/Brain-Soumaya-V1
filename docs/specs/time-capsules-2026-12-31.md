@@ -245,8 +245,12 @@ Nothing about the rules, privacy, limits or pay changes.
 
 ## 11. Art list (2026-12-31): animate what exists
 
-Status: **#2 made and kept by the owner (2026-12-31); the rest proposed.** Nothing here is wired into the app yet.
-- Kept clip: `docs/lore/art/panels/set-down/alcove-loop.webm` (0.5 MB) / `.mp4` (0.8 MB), still `alcove-still.webp`. 1280×720, 5.9 s.
+Status: **#2 made and kept by the owner (2026-12-31); the rest proposed.** The loop is on the Book's Set down page (`PanelScene.tsx`), files in `packages/web/public/panels/set-down/`.
+- Owner, same day: the cards are dark glass so the painting shows through, and the figure moves when a letter is opened or asked for back
+  (`alcove-act`, 4.3 s): he walks to the alcove and rests a hand on the still-folded letter. A second clip the owner said yes to
+  (kling-video-v2_5, 10 s, 720p, 30 credits, started from the loop's own first frame; seconds 1 to 7.5 used, at 1.5 times the speed). The
+  letter opens when he has moved, on "Open it now", or at once under reduced motion.
+- Kept clip: `docs/lore/art/panels/set-down/alcove-loop.webm` (0.5 MB) / `.mp4` (0.5 MB), still `alcove-still.webp`. 1280×720, 5.9 s.
 - Made with kling-video-v2_5, 10 s, 720p, no sound, 30 credits (9 left after). Only seconds 2 to 5 are used, played forward then back: the letter tips flat before that, and the
   second half filled with smoke and moved the figure's cloak.
 - Owner's rules, same day: stills are always King's, Kling is for video only. And **major scenes need real movement and cinematic
