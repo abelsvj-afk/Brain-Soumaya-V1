@@ -110,9 +110,9 @@ describe("NPC mind A2 — the words", () => {
     expect(tellLine("hesk", { fact: f, via: [] }, MIND_NAMES)).toBe("I ran into the dockhand at the Great Station. We traded.");
     expect(tellLine("wim", { fact: f, via: ["hesk"] }, MIND_NAMES)).toBe("Hesk told me about running into the dockhand at the Great Station.");
     expect(tellLine("pell", { fact: f, via: ["hesk", "keeper"] }, MIND_NAMES)).toBe(
-      "Word came round, through the Keeper, that the dockhand and Hesk met at the Great Station.",
+      "Word came round, through the Sower, that the dockhand and Hesk met at the Great Station.",
     );
-    expect(tellLine("pell", { fact: m(T0, "hesk", "wim"), via: ["keeper"] }, MIND_NAMES)).toBe("The Keeper says Hesk and Wim Ostler met at the Great Station.");
+    expect(tellLine("pell", { fact: m(T0, "hesk", "wim"), via: ["keeper"] }, MIND_NAMES)).toBe("The Sower says Hesk and Wim Ostler met at the Great Station.");
   });
 
   it("says when in words, by the calendar", () => {

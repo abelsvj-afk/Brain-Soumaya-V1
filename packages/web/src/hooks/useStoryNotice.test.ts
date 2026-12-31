@@ -160,7 +160,7 @@ describe("noticing", () => {
       await result.current.onMeeting("keeper", 1);
       await result.current.onMeeting("wayfarer", 3); // holds nothing she remarks on
     });
-    expect(notify).toHaveBeenCalledWith(expect.stringMatching(/Keeper: “Do not water what you cannot name\.”/));
+    expect(notify).toHaveBeenCalledWith(expect.stringMatching(/Sower: “Do not water what you cannot name\.”/));
     expect(notify).toHaveBeenCalledTimes(1);
   });
 

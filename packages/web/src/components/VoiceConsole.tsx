@@ -11,7 +11,7 @@ const ROLE_LABEL: Record<string, string> = {
   dissenter: "The Dissenter",
   surveyor: "The Surveyor",
   archivist: "The Archivist",
-  keeper: "The Keeper",
+  keeper: "The Sower",
   hesk: "Hesk, the Warden-General",
   tamsin: "Tamsin of the Open Hand",
   ossian: "Ossian Reed, the Last Honest Liar",

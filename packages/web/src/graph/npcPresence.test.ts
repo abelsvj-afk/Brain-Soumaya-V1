@@ -170,11 +170,11 @@ describe("encounters — they speak", () => {
     expect(encounterLine(hc, "great-station", "patrolling", false, script, 1)).toBe("Harbor controller: “A.”");
     expect(encounterLine(hc, "great-station", "patrolling", false, script, 2)).toBe("Harbor controller: “B.”");
     expect(encounterLine(hc, "great-station", "patrolling", true, script, 1)).toBe("Harbor controller: “First.”");
-    expect(encounterLine(keeper, "great-station", "roaming", false, script, 1)).toBe("The Keeper: “Far from my trees.”");
+    expect(encounterLine(keeper, "great-station", "roaming", false, script, 1)).toBe("The Sower: “Far from my trees.”");
   });
   it("never goes silent without a model: their own greetings, and a first meeting names who they are", () => {
     const line = encounterLine(keeper, "growing-place", "roaming", false, null, 1);
-    expect(line.startsWith("The Keeper: “")).toBe(true);
+    expect(line.startsWith("The Sower: “")).toBe(true);
     expect(keeper.greetings.some((g) => line.includes(g))).toBe(true);
     expect(encounterLine(keeper, "growing-place", "roaming", true, null, 1)).toContain(keeper.intro);
     expect(encounterLine(hc, "great-station", "patrolling", false, { ...script, source: "fallback" }, 1)).toContain("Harbor controller: “");

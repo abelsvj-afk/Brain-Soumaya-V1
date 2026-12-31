@@ -253,7 +253,7 @@ describe("What they learn about you (npc-mind spec)", () => {
       kind: "cast",
       intention: null,
       witnessed: [{ text: "I ran into Wim Ostler at the Ring. We talked a while.", at: new Date(now - 60_000).toISOString(), via: [] }],
-      passedOn: [{ text: "Pell says Tamsin and the Keeper met at the Field.", at: new Date(now - 120_000).toISOString(), via: ["pell"] }],
+      passedOn: [{ text: "Pell says Tamsin and the Sower met at the Field.", at: new Date(now - 120_000).toISOString(), via: ["pell"] }],
       knowsYou: [],
       eventsAvailable: true,
       ...over,
@@ -266,7 +266,7 @@ describe("What they learn about you (npc-mind spec)", () => {
       fireEvent.click(ask);
       expect(screen.getByText(/I ran into Wim Ostler at the Ring\. We talked a while\. That was earlier today\./)).toBeTruthy();
       fireEvent.click(screen.getByText("Seen anything lately?"));
-      expect(screen.getByText(/Pell says Tamsin and the Keeper met at the Field\./)).toBeTruthy();
+      expect(screen.getByText(/Pell says Tamsin and the Sower met at the Field\./)).toBeTruthy();
       fireEvent.click(screen.getByText("Seen anything lately?"));
       expect(screen.getByText(/Nothing new since we spoke\./)).toBeTruthy();
       expect(container.textContent ?? "").not.toMatch(/\d/);
