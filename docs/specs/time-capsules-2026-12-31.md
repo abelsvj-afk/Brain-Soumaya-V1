@@ -242,3 +242,39 @@ Nothing about the rules, privacy, limits or pay changes.
   living surface belongs with the Quiet alcoves (§9.3). Under the 2026-12-31 production rule, that work's plan must give the four specs
   per asset (clean asset, animation layer, length, interaction) before anything is built.
 
+
+## 11. Art list (2026-12-31): animate what exists
+
+Status: **PROPOSED. Nothing generated, no credits spent.** Each clip needs the owner's yes first, with its cost.
+The owner's rule: where art or a relic already exists, animate that art (as the Regard was made) instead of making new pieces.
+Files below are the full-size originals in `docs/lore/art/`, matched by comparing pixels with the copy shown in the Book.
+
+| # | Piece | Mark | Clean asset | Animation | Length | Interaction |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | **Her seal** (Add, and the reading sheet) | **NEW picture, brief below** | King's seal, cut out on a clear background, in three states | In code over the cut-outs, no clip: it must follow the reading position exactly, which a playing clip can't | Press: about 1.5 s. Loosening: as long as you read | Press to set down. It loosens as you scroll, and holds when you stop |
+| 2 | **The wall of alcoves** (the Book's "Set down" page) | **Animate the existing art** | `sight-open-alcove-v2.png` (2048×1152, in the Book as `sight.open-alcove`) | One Kling image-to-video loop: the lamp in the open alcove breathes, mist drifts, blank tags stir. The hooded figure and every closed door stay still | 10 s, seamless; the painting is the still under reduced motion | Your set-down dates sit over it; tapping one opens its choices |
+| 3 | **Codex background** (already asked of King: "the Quiet Archive's alcoves") | **Reuse #2** | same clip, darker wash | none extra | same | none, a background |
+| 4 | **Lit alcoves in the Quiet world** (§9.3) | **Built in code**, using #2 as the look | none to generate | lamp glow in code; steady under reduced motion | continuous | Fly to one; on its day it stands open |
+
+**Not used, on purpose**
+- **The Disc of Smooth Wax** (`obj-fold-wax-v1.png`): the owner says it is not it (2026-12-31). Nothing is animated from it, and it
+  is not the seal. It stays in the Book until King's replacement is picked.
+- **The Unopened Fold** (`relic-unopened-fold-v1.png`) and **Still Folded** (`sight-fold-letter-v2.png`): the lore never opens that
+  letter. Showing it open for a capsule would answer a question the story keeps closed.
+- **A Shelf of Kept Letters** (`sight.fold-shelf`): several of its thumb presses read as small footprints with toes. Worth a repaint before
+  it is used anywhere bigger.
+
+**Cost:** one clip (#2). The Regard's 10 s clip cost 30 credits, so about the same is likely, but the real price is only known at
+the time. The balance read on 2026-12-31 is 39, which covers one try. The phone version is a crop of the same clip, not a second one.
+
+**Brief for King, #1, the Archivist's seal**
+- What it is in the story: she gives you a plain seal and "will not ask which". It is smooth and unmarked. It keeps a thing closed without
+  anyone having read it.
+- Why the last ones miss (Claude's reading, not the owner's words): a big flat disc held up in a glove reads as a coin, a biscuit or a
+  button, and the glove is the subject. It should read as a seal at a glance, on the letter it closes.
+- Paint: a small pool of wax pressed over the fold of plain blank paper, uneven at the rim, softly lit by one lamp, unmarked. The Book's painted
+  look. No hand, no figure, no writing, no symbol, no initials.
+- Four takes to choose from, 1:1, at least 1536 px.
+- Then, from the picked take, clean cut-outs on a clear background, same light and same framing: (a) whole, (b) one edge lifted, (c) come away
+  in one piece, not broken. Coming away whole matters: nothing is damaged by waiting.
+- The same picked take, painted as a scene, replaces the Book's Disc of Smooth Wax picture. The entry's words do not change.
