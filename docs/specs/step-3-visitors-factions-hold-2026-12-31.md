@@ -223,7 +223,8 @@ Hold is a room at the Station.
 
 ## 9. Questions for the owner
 
-1. **Booking is the invitation.** LOCKED lore rule 7 says no NPC enters a personal brain except by invitation. Does booking
+1. **ANSWERED (owner, 2026-12-31: "Yes booking invites"):** booking in at the Station is the invitation LOCKED rule 7 asks for. Recorded in `docs/lore/LORE_CANON.md` under rule 7.
+   *Was:* **Booking is the invitation.** LOCKED lore rule 7 says no NPC enters a personal brain except by invitation. Does booking
    in at the Station count as that invitation? (Without a yes, visitors can't come inside at all.)
 2. **Who visits:** Draft 8's Small Lives for ordinary visitors, canon cast and long-road characters as rare ones later?
 3. **Their factions:** Draft 8 names a faction for only some. May I propose the rest, for your approval line by line?
