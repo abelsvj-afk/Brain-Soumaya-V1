@@ -961,3 +961,4 @@ backups stop restoring (proven live, twice).
   Echo → Sethane; Provenance → Ossian. First Line, first Thread,
   first Ink Line → NOBODY (the plain strands form in silence).
   Full text in the rulings spec on main (updated).
+- 2026-12-31 Claude (happy-rubin): time capsules MERGED to main on the owner's word: PR #234 (ab9fd115). Backup v26 time_capsules is live. Branch claude/happy-rubin-uffh7y reset to main. Railway deploys it.
