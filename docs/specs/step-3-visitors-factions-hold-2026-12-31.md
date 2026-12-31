@@ -96,6 +96,19 @@ While Soumaya stands with a faction, one plain gift is on. Every one goes throug
 - **Join** needs the society reading's confidence ≥ 0.5 (about eight theme words across recent memories). A thin stretch later never unaligns her.
 - **Letters:** joining and switching each leave one Inbox letter from her (source "society"), in story words.
 
+## 2d. Built (2026-12-31): slice 3a and the buffs
+
+- `shared/src/soumayaFaction.ts` (rules, gifts, fade, the route contract), `server/src/soumaya/factionLog.ts` (read-only, used by the
+  buff sum), `server/src/soumaya/faction.ts` (observe a day, letters, panel view), table `soumaya_faction_log` (backup v27),
+  `GET /api/soumaya/faction`, the minute tick, `relics/buffs.ts` `buffsForSpace` + the task-done pay in `api/routes/nodes.ts`,
+  `web/src/components/HerFaction.tsx` at the top of her Ship tab, Inbox source "⚑ The factions".
+- Tests: shared 9 (join, stay, switch, gaps, unsure days, fade, rounding), server 8 (join once + letter + gift, watch days, reflection off,
+  switch + fade + panel, no double doubling, brains apart, scoping), web 2.
+- Checked in a real browser at 412×915 and 1440×900 on a copy of a test brain (joined the Choir after five memories of prayer and calm;
+  a seeded switch showed "The Ledger, fading · 13 days left"); 0 page errors.
+- Not built here: the Society panel's mark for her faction (the Society redesign lane leaves a slot for it and reads this route), and the
+  Ledger's Credits bonus (`FACTION_GIFTS.ledger.gift.creditsSellBonus`, for that lane's `marketDay()`).
+
 ## 3. Slice 3b: booking and waiting visitors
 
 ### Who visits (Q2)

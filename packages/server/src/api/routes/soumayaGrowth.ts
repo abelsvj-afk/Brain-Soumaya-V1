@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { AppContext } from "../../context.js";
 import { spaceOf } from "../middleware.js";
 import { growthView, raiseStat, undoRaise } from "../../soumaya/lumen.js";
+import { soumayaFactionView } from "../../soumaya/faction.js";
 
 const RaiseBody = z.object({ fromLevel: z.number().int().min(0).max(100) });
 const StatParam = z.string().min(1).max(20);
@@ -18,6 +19,11 @@ const REFUSED: Record<string, { status: number; error: string }> = {
 
 export function soumayaGrowthRoutes(ctx: AppContext): Router {
   const r = Router();
+
+  // Who she stands with and the gift that is on (docs/specs/step-3-visitors-factions-hold-2026-12-31.md §2). Reading it observes today.
+  r.get("/faction", (_req, res) => {
+    res.json(soumayaFactionView(ctx.handle, spaceOf(res)));
+  });
 
   r.get("/growth", (_req, res) => {
     res.json(growthView(ctx.handle, spaceOf(res)));
