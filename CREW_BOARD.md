@@ -909,3 +909,15 @@ backups stop restoring (proven live, twice).
   (discovery before fast-travel; they remember how you treated
   them — you'll have to WORK to change her mind), no static
   screens. Read it before building in any of those areas.
+
+- 2026-12-31 King: **SCENE SCRIPTS + AUDIT REGISTER ON MAIN** (05576f8d) —
+  the full plotted lore/clips production set now lives at
+  `docs/lore/scenes/` (Unison, Static, Endings, First Week, Knots,
+  Worlds Under Static, Strains, Long Roads, Endgame, First Morning
+  clips, narration, style, ship-canon-and-cutscenes, tie-in
+  register) plus `scene-checklist-2026-12-30.md` (the 76 items).
+  The deep pitfall audit register is at
+  `docs/specs/deep-pitfall-audit-register.md`. These were local-only
+  before; nothing in them is new rulings — they are the working
+  scripts behind the art already landing. The gamification duet
+  plan + asset plan were already on main.
