@@ -112,10 +112,11 @@ describe("IM-91 — field notes: chronology + honest failure", () => {
   it("a failed field-note fetch is visible with retry — not a fake zero", async () => {
     getCodexDiscoveries.mockRejectedValueOnce(new Error("offline"));
     getCodexDiscoveries.mockResolvedValue([]);
-    const { container, getByText } = render(<CodexPanel graph={graph} onFocus={() => {}} spaceId="s1" />);
+    const { container } = render(<CodexPanel graph={graph} onFocus={() => {}} spaceId="s1" />);
     await waitFor(() => expect(container.querySelector(".codex-notes-error")).not.toBeNull());
     expect(container.textContent).toMatch(/field notes couldn.t be loaded/i);
-    fireEvent.click(getByText("Retry"));
+    // Other sections (relic blessings) have their own "Retry": press this one.
+    fireEvent.click(container.querySelector(".codex-notes-error button")!);
     await waitFor(() => expect(container.querySelector(".codex-notes-error")).toBeNull());
     expect(getCodexDiscoveries.mock.calls.length).toBeGreaterThanOrEqual(2);
   });
