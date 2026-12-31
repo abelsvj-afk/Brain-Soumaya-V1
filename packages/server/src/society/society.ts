@@ -2,6 +2,7 @@ import type { DbHandle } from "../db/client.js";
 import { NEUTRAL_CURRENTS, currentTrends, currentsInWords, faction, ordinancesToday, scoreCurrentsDetailed, societyDay, type CurrentKey, type MemoryLite, type SocietyDay, type Trend, type WorldOrdinances } from "@brain/shared";
 import { spaceTimezone } from "../agent/notify/policy.js";
 import { localDateKey } from "../npcs/repo.js";
+import { backingsFor } from "./petitions.js";
 
 /**
  * The society's reading of a brain (docs/specs/npc-hive-society-2026-10-30.md). A MIRROR, NOT A VERDICT: it counts what runs through the galaxy lately (named currents) and
@@ -44,7 +45,8 @@ export function worldOrdinances(h: DbHandle, spaceId: string, nowMs: number = Da
   const dayKey = localDateKey(spaceTimezone(h.sqlite, spaceId), nowMs);
   const hit = dayOrdinances.get(spaceId);
   if (hit && hit.dayKey === dayKey) return hit.ordinances;
-  const ordinances = ordinancesToday(computeSociety(h, spaceId, nowMs).society);
+  // A petition made yesterday is in force today (Slice C); one made today waits for tomorrow, so this day's fix stays fixed.
+  const ordinances = ordinancesToday(computeSociety(h, spaceId, nowMs).society, backingsFor(h, spaceId, dayKey));
   dayOrdinances.set(spaceId, { dayKey, ordinances });
   return ordinances;
 }

@@ -324,10 +324,43 @@ export const ORDINANCE_BY_ID: ReadonlyMap<string, Ordinance> = new Map(ORDINANCE
 export type WorldOrdinances = Readonly<Record<string, string>>;
 
 /** Every governed world's ordinance today for this society. */
-export function ordinancesToday(s: Pick<SocietyDay, "currents" | "dayKey">): Record<string, string> {
+export function ordinancesToday(s: Pick<SocietyDay, "currents" | "dayKey">, backed: WorldBackings = {}): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const w of Object.keys(WORLD_GOVERNORS)) out[w] = ordinanceFor(w, s.currents, s.dayKey).id;
+  for (const w of Object.keys(WORLD_GOVERNORS)) out[w] = ordinanceFor(w, s.currents, s.dayKey, backed[w]).id;
   return out;
+}
+
+// --- Petitions (docs/specs/society-upgrade-2026-12-31.md §5, Slice C) ---
+
+/** A brain's petitions in force today: world → the faction it backed there yesterday. */
+export type WorldBackings = Partial<Record<string, FactionId>>;
+/**
+ * How much a petition favours its faction's ordinances the next day. Measured over 90 days × every governed world × 5
+ * factions × three brains: the backed faction's kind ordinance wins 87% of days (Undertow, the weakest, 78%; at 0.9 it was 67%, at 1.4 99% —
+ * too sure for a "likely"). societyPetition.test.ts pins a floor.
+ */
+export const PETITION_WEIGHT = 1.1;
+/**
+ * A petition asks for a kindness, so it never pulls toward a toll, a shut market or "no decree" (§5: "cannot shut a world,
+ * raise a price above the normal one"). Those keep their ordinary score, so one can still win on its own, but never because
+ * you asked: adding weight only to the others cannot make one of these win where it would not have.
+ */
+export const PETITION_NEVER: ReadonlySet<string> = new Set(["tightened-lanes", "fast-day", "common-day"]);
+/** The ordinance a petition for this faction asks for (its one kind decree). */
+export function petitionAsks(f: FactionId): Ordinance | undefined {
+  return ORDINANCES.find((o) => o.faction === f && !PETITION_NEVER.has(o.id));
+}
+
+/** The local day after `dayKey` (YYYY-MM-DD): when a petition made on `dayKey` takes effect. */
+export function nextDayKey(dayKey: string): string {
+  return shiftDayKey(dayKey, 1);
+}
+export function previousDayKey(dayKey: string): string {
+  return shiftDayKey(dayKey, -1);
+}
+function shiftDayKey(dayKey: string, days: number): string {
+  const [y, m, d] = dayKey.split("-").map(Number);
+  return new Date(Date.UTC(y!, m! - 1, d! + days)).toISOString().slice(0, 10);
 }
 
 /** The effect in force in a world today (none when unknown or not governed). */
@@ -347,14 +380,16 @@ export function warpFare(from: string, to: string, ordinances?: WorldOrdinances 
   return Math.max(1, base + (ordinanceEffect(ordinances, to).warpFuelDelta ?? 0));
 }
 
-export function ordinanceFor(world: string, c: Currents, dayKey: string): Ordinance {
+export function ordinanceFor(world: string, c: Currents, dayKey: string, backed?: FactionId): Ordinance {
   const governor = WORLD_GOVERNORS[world];
+  const asked = (o: Ordinance) => (backed && o.faction === backed && !PETITION_NEVER.has(o.id) ? PETITION_WEIGHT : 0);
   // The governing faction's ordinances are favoured; another faction's are possible (a rally, a feast day) but rarer — so one strong current does not paint every world the same.
   const score = (o: Ordinance) =>
     (o.id === "common-day" ? 0.5 : 0.2) +
     0.6 * Object.entries(o.when).reduce((a, [k, w]) => a + (w ?? 0) * (c[k as CurrentKey] ?? 0), 0) +
     (governor ? (o.faction === governor ? 0.5 : -0.2) : 0) +
-    0.6 * hash01(`${world}|${o.id}|${dayKey}`);
+    0.6 * hash01(`${world}|${o.id}|${dayKey}`) +
+    asked(o);
   return [...ORDINANCES].sort((a, b) => score(b) - score(a))[0]!;
 }
 

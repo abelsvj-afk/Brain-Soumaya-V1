@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { AppContext } from "../../context.js";
 import { spaceOf } from "../middleware.js";
 import { computeSociety, setReflect } from "../../society/society.js";
+import { PetitionError, metFactions, petition, petitionsNow } from "../../society/petitions.js";
 import { visitedWorlds } from "../../worlds/worldEvents.js";
 import { TravelRepo } from "../../repositories/travel.repo.js";
 
@@ -25,7 +26,10 @@ export function societyRoutes(ctx: AppContext): Router {
     // Today's ordinances are the server's word (Slice B): fixed for the day, the same ones that set fares and sightings.
     const read = computeSociety(ctx.handle, spaceId);
     const ordinances = new TravelRepo(ctx.handle, spaceId).ordinances();
-    return { ...read, society: { ...read.society, ordinances }, reached, currentWorld, ordinances };
+    // Petitions (Slice C): today's (for tomorrow), yesterday's (in force today), and which factions you may back.
+    const p = petitionsNow(ctx.handle, spaceId);
+    const petitions = { today: p.today, inForce: p.inForce, canBack: [...metFactions(ctx.handle, spaceId)] };
+    return { ...read, society: { ...read.society, ordinances }, reached, currentWorld, ordinances, petitions };
   };
 
   r.get("/", (_req, res) => {
@@ -41,6 +45,26 @@ export function societyRoutes(ctx: AppContext): Router {
     }
     setReflect(ctx.handle, spaceOf(res), parsed.data.reflect);
     res.json(reading(spaceOf(res)));
+  });
+
+  const petitionBody = z.object({ world: z.string().min(1).max(64), faction: z.string().min(1).max(32) });
+  r.put("/petition", (req, res) => {
+    const parsed = petitionBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Expected { world, faction }.", code: "INVALID_PETITION" });
+      return;
+    }
+    const spaceId = spaceOf(res);
+    try {
+      petition(ctx.handle, spaceId, parsed.data.world, parsed.data.faction, reading(spaceId).reached);
+      res.json(reading(spaceId));
+    } catch (e) {
+      if (e instanceof PetitionError) {
+        res.status(e.httpStatus).json({ error: e.message, code: e.code });
+        return;
+      }
+      throw e;
+    }
   });
 
   return r;

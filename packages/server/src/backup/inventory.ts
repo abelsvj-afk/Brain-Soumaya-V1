@@ -235,14 +235,14 @@
  */
 export type BackupTableClass = "must-be-nonempty" | "may-be-empty" | "excluded";
 
-// 13 is unused (never shipped). v18 `world_events` (the Worlds event history); v19 `scout_finds` (her knacks); v20 `lumen_ledger`, v21 `soumaya_stats`, v22 `soumaya_habit_days` (Lumen and her stats); v23 `mood_checkins`, v24 `weekly_recaps` (the evening mood tap and the Sunday recap); v25 `memory_traces` (traces of her); v26 `time_capsules` (what you set down in the Quiet); v27 `soumaya_faction_log` (who she stands with).
-export const BACKUP_INVENTORY_VERSION = 27;
+// 13 is unused (never shipped). v18 `world_events` (the Worlds event history); v19 `scout_finds` (her knacks); v20 `lumen_ledger`, v21 `soumaya_stats`, v22 `soumaya_habit_days` (Lumen and her stats); v23 `mood_checkins`, v24 `weekly_recaps` (the evening mood tap and the Sunday recap); v25 `memory_traces` (traces of her); v26 `time_capsules` (what you set down in the Quiet); v27 `soumaya_faction_log` (who she stands with); v29 `society_petitions` (the faction you backed in a world; v28 is claimed by `station_visitors`, landing separately).
+export const BACKUP_INVENTORY_VERSION = 29;
 
 /**
  * The inventory version each table first appeared in, for tables added since restore began honouring it. A backup made
  * before then cannot contain the table, and must still restore; the app creates it empty at the next start.
  */
-export const TABLE_ADDED_IN: Readonly<Record<string, number>> = { space_progress: 12, telegram_link_attempts: 12, scout_state: 14, scout_trips: 15, npc_knows_you: 16, scout_log: 17, world_events: 18, scout_finds: 19, lumen_ledger: 20, soumaya_stats: 21, soumaya_habit_days: 22, mood_checkins: 23, weekly_recaps: 24, memory_traces: 25, time_capsules: 26, soumaya_faction_log: 27 };
+export const TABLE_ADDED_IN: Readonly<Record<string, number>> = { space_progress: 12, telegram_link_attempts: 12, scout_state: 14, scout_trips: 15, npc_knows_you: 16, scout_log: 17, world_events: 18, scout_finds: 19, lumen_ledger: 20, soumaya_stats: 21, soumaya_habit_days: 22, mood_checkins: 23, weekly_recaps: 24, memory_traces: 25, time_capsules: 26, soumaya_faction_log: 27, society_petitions: 29 };
 
 export const BACKUP_TABLE_INVENTORY: Readonly<Record<string, BackupTableClass>> = {
   // ── Sources & content ──────────────────────────────────────────────
@@ -330,6 +330,7 @@ export const BACKUP_TABLE_INVENTORY: Readonly<Record<string, BackupTableClass>> 
   memory_traces: "may-be-empty",
   time_capsules: "may-be-empty",
   soumaya_faction_log: "may-be-empty",
+  society_petitions: "may-be-empty",
   // v6: the Relics program's 12 tables — all INCLUDED + MAY-BE-EMPTY
   // (see the header's v6 note). Four of them (relic_holdings,
   // relic_returns, relic_copies, relic_copy_events) are the tables v4
