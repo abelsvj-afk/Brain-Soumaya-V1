@@ -34,6 +34,65 @@ const IngestBody = z.object({
   idempotencyKey: z.string().min(1).max(200).optional(),
 });
 
+/**
+ * Capture one memory and pay for it the way Add always has: ingest, the streak, fuel, the daily
+ * card, then the best-effort analysis steps. Shared with the evening check-in, so a check-in is
+ * exactly a memory (it pays once, as any capture does) and never a second, divergent copy of this.
+ */
+export async function captureMemory(
+  ctx: AppContext,
+  spaceId: string,
+  text: string,
+  opts: {
+    occurredAt?: string;
+    remindAt?: string;
+    tags?: string[];
+    sourceKind?: "note" | "document" | "chat";
+    idempotencyKey?: string;
+    /** False for the evening check-in: a tap is not the daily card's own act of writing (spec §3.4). */
+    countsForCard?: boolean;
+  } = {},
+) {
+  const { occurredAt, remindAt, tags, sourceKind, idempotencyKey, countsForCard = true } = opts;
+  const result = await ingestWithContext(
+    ctx.handle,
+    { embeddings: ctx.embeddings, llm: ctx.llm },
+    ctx,
+    text,
+    spaceId,
+    {
+      occurredAt,
+      remindAt,
+      tags,
+      sourceKind,
+      citationClass: sourceKind === "document" ? "imported_text" : undefined,
+      idempotencyKey,
+    },
+  );
+  // Tending the galaxy advances the daily streak; a new day grants a small bonus.
+  const { streak, advanced, shieldUsed } = new StreakRepo(ctx.handle, spaceId).touch();
+  // Earn fuel for tending the galaxy: a memory + each association it forged,
+  // plus the once-per-day streak bonus when a new day was counted.
+  const fuelEarned =
+    EARN_MEMORY + buffsForSpace(ctx.handle, spaceId).linkEarn * result.associativeEdges.length + (advanced ? STREAK_DAY_BONUS : 0);
+  const econ = new EconomyRepo(ctx.handle, spaceId);
+  econ.add(fuelEarned);
+  if (countsForCard) completeQuest(ctx.handle, spaceId, "memory");
+  // A fresh memory may support an existing Mind anchor (goal/person/…) — pull it
+  // into orbit right away, then let Soumaya notice any new structural connection
+  // it forms and raise a question about it. Both free/offline + best-effort.
+  try {
+    applyCognitiveGravity(ctx, spaceId);
+    stepSkills(ctx, spaceId); // a logged practice levels the skill right away
+    stepIdentities(ctx, spaceId); // affirm/contest identities from the new memory
+    stepDrives(ctx, spaceId); // a memory can fulfil an intention / brighten a drive
+    generateInquiry(ctx, spaceId);
+  } catch {
+    /* best-effort; the autonomy loop retries */
+  }
+  return { ...result, fuelEarned, fuel: econ.toFuel(), streak, streakAdvanced: advanced, shieldUsed: !!shieldUsed };
+}
+
 export function ingestRoutes(ctx: AppContext): Router {
   const r = Router();
   // POST /api/ingest  { text, kind?, ttlHours?, occurredAt?, remindAt?, tags? }
@@ -102,43 +161,8 @@ export function ingestRoutes(ctx: AppContext): Router {
       return;
     }
 
-    const result = await ingestWithContext(
-      ctx.handle,
-      { embeddings: ctx.embeddings, llm: ctx.llm },
-      ctx,
-      text,
-      spaceId,
-      {
-        occurredAt,
-        remindAt,
-        tags,
-        sourceKind,
-        citationClass: sourceKind === "document" ? "imported_text" : undefined,
-        idempotencyKey,
-      },
-    );
-    // Tending the galaxy advances the daily streak; a new day grants a small bonus.
-    const { streak, advanced, shieldUsed } = new StreakRepo(ctx.handle, spaceId).touch();
-    // Earn fuel for tending the galaxy: a memory + each association it forged,
-    // plus the once-per-day streak bonus when a new day was counted.
-    const fuelEarned =
-      EARN_MEMORY + buffsForSpace(ctx.handle, spaceId).linkEarn * result.associativeEdges.length + (advanced ? STREAK_DAY_BONUS : 0);
-    const econ = new EconomyRepo(ctx.handle, spaceId);
-    econ.add(fuelEarned);
-    completeQuest(ctx.handle, spaceId, "memory");
-    // A fresh memory may support an existing Mind anchor (goal/person/…) — pull it
-    // into orbit right away, then let Soumaya notice any new structural connection
-    // it forms and raise a question about it. Both free/offline + best-effort.
-    try {
-      applyCognitiveGravity(ctx, spaceId);
-      stepSkills(ctx, spaceId); // a logged practice levels the skill right away
-      stepIdentities(ctx, spaceId); // affirm/contest identities from the new memory
-      stepDrives(ctx, spaceId); // a memory can fulfil an intention / brighten a drive
-      generateInquiry(ctx, spaceId);
-    } catch {
-      /* best-effort; the autonomy loop retries */
-    }
-    res.json({ ...result, fuelEarned, fuel: econ.toFuel(), streak, streakAdvanced: advanced, shieldUsed: !!shieldUsed });
+    const out = await captureMemory(ctx, spaceId, text, { occurredAt, remindAt, tags, sourceKind, idempotencyKey });
+    res.json(out);
   });
   return r;
 }

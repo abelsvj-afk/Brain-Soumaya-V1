@@ -191,6 +191,7 @@ export const BOOTSTRAP_SQL = `
       last_active_date TEXT,
       last_seen_at TEXT,
       research_enabled TEXT,
+      checkin_reminder INTEGER NOT NULL DEFAULT 0,
       relic_scarcity_off TEXT,
       relic_legacy_synced INTEGER NOT NULL DEFAULT 0,
       relic_legacy_eligible INTEGER NOT NULL DEFAULT 0,
@@ -749,6 +750,54 @@ export const BOOTSTRAP_SQL = `
       found_at TEXT NOT NULL,
       dismissed INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY (space_id, trip_id)
+    );
+
+    -- Lumen and her stats (docs/specs/lumen-and-her-stats-2026-12-31.md). Lumen is its own ledger: no exchange with fuel
+    -- or Credits, never bought. (space_id, reason, ref) makes every earning pay once: one day, one trip, one milestone.
+    CREATE TABLE IF NOT EXISTS lumen_ledger (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      space_id TEXT NOT NULL,
+      delta INTEGER NOT NULL,
+      reason TEXT NOT NULL,
+      ref TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+      UNIQUE (space_id, reason, ref)
+    );
+    CREATE INDEX IF NOT EXISTS idx_lumen_ledger_space ON lumen_ledger (space_id, created_at);
+    CREATE TABLE IF NOT EXISTS soumaya_stats (
+      space_id TEXT NOT NULL,
+      stat TEXT NOT NULL,
+      level INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (space_id, stat)
+    );
+    -- Days a habit was done that no other table can tell apart (a link you made yourself looks like any other edge).
+    CREATE TABLE IF NOT EXISTS soumaya_habit_days (
+      space_id TEXT NOT NULL,
+      habit TEXT NOT NULL,
+      day TEXT NOT NULL,
+      PRIMARY KEY (space_id, habit, day)
+    );
+    -- The evening mood tap and the Sunday recap (docs/specs/sunday-recap-and-evening-mood-2026-12-31.md).
+    -- One check-in per local day; node_ids are the memory it saved (JSON array), updated in place when you change your mind.
+    CREATE TABLE IF NOT EXISTS mood_checkins (
+      space_id TEXT NOT NULL,
+      day TEXT NOT NULL,
+      mood TEXT NOT NULL,
+      line TEXT,
+      node_ids TEXT NOT NULL DEFAULT '[]',
+      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+      updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+      PRIMARY KEY (space_id, day)
+    );
+    -- One recap per local week (week_start = that week's Monday). data is the facts it showed, so an old week reads as it was.
+    CREATE TABLE IF NOT EXISTS weekly_recaps (
+      space_id TEXT NOT NULL,
+      week_start TEXT NOT NULL,
+      built_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+      data TEXT NOT NULL,
+      opening TEXT NOT NULL,
+      seen_at TEXT,
+      PRIMARY KEY (space_id, week_start)
     );
 
     CREATE TABLE IF NOT EXISTS space_progress (

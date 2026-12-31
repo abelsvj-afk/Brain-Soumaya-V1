@@ -64,6 +64,7 @@ import { setVisibleInterval } from "./lib/visibleInterval.js";
 import { LoginScreen } from "./components/LoginScreen.js";
 import { getBackupStatus } from "./api/backup.js";
 import { reportScoutSeen } from "./api/scout.js";
+import { useLumen } from "./hooks/useLumen.js";
 import { useScout } from "./hooks/useScout.js";
 import { scoutActivity, scoutNotice } from "./lib/scoutWords.js";
 import { useOnHud } from "./lib/hudSoumaya.js";
@@ -213,6 +214,8 @@ export default function App() {
   // never arrived the gauge must say the load failed (with a retry),
   // not render nothing at all.
   const [fuelError, setFuelError] = useState(false);
+  // Her Lumen beside the fuel (owner, Dec 31). Reloads when the brain changes.
+  const lumen = useLumen(space?.id ?? null);
   const retryFuel = useCallback(() => {
     setFuelError(false);
     void getFuel()
@@ -2483,7 +2486,7 @@ export default function App() {
           one shared hide rule with the stack and the empty-galaxy cue. */}
       {!hudChromeHidden({ panel, showChat, showObs, showSettings, showConnections, showTimeline }) && (
         <>
-          <FuelGauge fuel={fuel} pops={fuelPops} busy={aiBusy > 0} onClick={() => setShowFuelWays(true)} loadState={fuel ? "ready" : fuelError ? "error" : "loading"} onRetry={retryFuel} />
+          <FuelGauge fuel={fuel} pops={fuelPops} busy={aiBusy > 0} onClick={() => setShowFuelWays(true)} loadState={fuel ? "ready" : fuelError ? "error" : "loading"} onRetry={retryFuel} lumen={lumen} />
           <StreakEmber streak={streak?.current ?? 0} best={streak?.best} atRisk={streakAtRisk} shields={streak?.shields ?? 0} onClick={() => { setTab("awards"); setPanel("dock"); }} />
         </>
       )}
@@ -3599,6 +3602,7 @@ export default function App() {
 
       {showObs && space && (
         <Observatory
+          onCheckin={(k) => { if (k.created) void refresh(k.nodeIds, k.fuelEarned, 0); }}
           place={place}
           spaceName={space.name}
           memories={(data.nodes as GraphNode[]).filter((n) => n.kind !== "action")}
@@ -3611,6 +3615,11 @@ export default function App() {
           away={awayDigest}
           onCapture={() => {
             dismissObs();
+            setPanel("ingest");
+          }}
+          onAnswer={(q) => {
+            dismissObs();
+            setIngestSeed({ text: `${q}\n\n`, nonce: Date.now() });
             setPanel("ingest");
           }}
           onFocus={(id) => {

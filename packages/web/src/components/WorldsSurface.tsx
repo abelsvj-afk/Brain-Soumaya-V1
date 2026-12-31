@@ -1943,7 +1943,7 @@ export default function WorldsSurface({
       walkTo(
         approachPoint(walkRef.current.pos, pick, pick.kind === "pod" ? 22 : 28),
         { kind: pick.kind, nodeId: pick.nodeId },
-        label ? `“${label}”` : pick.kind === "pod" ? "a seed pod" : "a plot",
+        pick.kind === "pod" ? "a seed pod" : label ? `“${label}”` : "a plot",
       );
     }
   };
@@ -4145,7 +4145,7 @@ export default function WorldsSurface({
               if (!next) return;
               setSuggestionsHidden(true);
               setGrovesOpen(false);
-              walkTo(approachPoint(here, next, 22), { kind: "pod", nodeId: next.nodeId }, `“${next.label}”`);
+              walkTo(approachPoint(here, next, 22), { kind: "pod", nodeId: next.nodeId }, "a seed pod"); // its title would give the answer away
             }}
           >
             <span aria-hidden="true">
@@ -4166,7 +4166,7 @@ export default function WorldsSurface({
         return (
           <GardenRecallSheet
             key={pod.nodeId}
-            memory={{ id: pod.nodeId, label: pod.label, content: due?.content }}
+            memory={{ id: pod.nodeId, label: pod.label, content: due?.content, pick: due?.pick }}
             groveTitle={grove?.title ?? null}
             onCaught={() => {
               const scene = gardenSceneRef.current;

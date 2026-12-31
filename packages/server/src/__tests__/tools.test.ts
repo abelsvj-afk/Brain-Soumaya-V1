@@ -265,19 +265,17 @@ describe("Soumaya's tool-router — web lookup (gated)", () => {
 });
 
 describe("Soumaya's tool-router — weekly review", () => {
-  it("composes a once-a-week reflection when the week has enough moments", async () => {
+  it("no longer fires on its own (the Sunday recap replaced it), but still composes a reflection when asked", async () => {
     const now = Date.UTC(2026, 3, 15, 9, 0, 0);
     for (let i = 0; i < 4; i++) memory(`moment ${i}`, `something that happened ${i}`, iso(now - (i + 1) * 86_400_000));
     const sent: string[] = [];
     const r = await runToolRouter(ctx, "legacy", { now, notify: async (_s, t) => void sent.push(t) });
+    expect(r.some((x) => x.summary.includes("Looking back on your week"))).toBe(false);
+    expect(sent.some((t) => t.includes("Looking back on your week"))).toBe(false);
 
-    expect(r.some((x) => x.summary.includes("Looking back on your week"))).toBe(true);
-    expect(sent.some((t) => t.includes("Looking back on your week"))).toBe(true);
-    // Logged in-app for Night Replay.
-    const logs = handle.sqlite
-      .prepare(`SELECT 1 FROM agent_logs WHERE space_id='legacy' AND action='tool:weekly_review'`)
-      .all();
-    expect(logs.length).toBe(1);
+    const weekly = TOOLS.find((t) => t.name === "weekly_review")!;
+    const asked = await weekly.run({ ctx, spaceId: "legacy", now, notify: async (_s: string, t: string) => void sent.push(t) } as never, {});
+    expect(asked.summary).toContain("Looking back on your week");
   });
 
   it("stays quiet a second time within the same week (rate-limited)", async () => {

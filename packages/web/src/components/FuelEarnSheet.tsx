@@ -3,7 +3,7 @@ import {
   EARN_LINK_MADE,
   EARN_LINK_MADE_DAILY_CAP,
   EARN_QUEST,
-  EARN_REVIEW,
+  EARN_REVIEW, EARN_REVIEW_MISS,
   EARN_REVIEW_DAILY_CAP,
   type Fuel,
 } from "@brain/shared";
@@ -36,7 +36,7 @@ const ROWS: Row[] = [
   { kind: "mind", icon: "🧠", label: "Add to your Mind", amount: "+6", hint: "A goal, person, skill, identity or idea — building your mind pays." },
   { kind: "action", icon: "✅", label: "Clear an action item", amount: "+3", hint: "Tick off a day-to-day to-do in the Agenda (one you didn't just create — real follow-through pays)." },
   { kind: "thought", icon: "💭", label: "Drop a quick thought", amount: "+2", hint: "Drop a fleeting thought into the mind space." },
-  { kind: "recall", icon: "🧠", label: "Recall a fading memory", amount: `+${EARN_REVIEW}`, hint: `Do a recall in the 🧠 Recall session. The first ${EARN_REVIEW_DAILY_CAP} a day pay. It also keeps your streak alive, +2 more the first time you tend your brain each day.` },
+  { kind: "recall", icon: "🧠", label: "Recall a fading memory", amount: `+${EARN_REVIEW}`, hint: `Do a recall in the 🧠 Recall session. The first ${EARN_REVIEW_DAILY_CAP} a day pay, and one you couldn't place still pays ${EARN_REVIEW_MISS}. It also keeps your streak alive, +2 more the first time you tend your brain each day.` },
   { icon: "🔥", label: "Daily streak", amount: "+2", hint: "Automatic the first time you tend your brain each day." },
   { kind: "codex", icon: "🔦", label: "Codex discoveries", amount: "+4", hint: "Your own galaxy states, discovered as you tend it — claimed the moment they're found, one-time per entry." },
   { icon: "🛰️", label: "Slow auto-refuel", amount: "+3.5/hr", hint: "The tank trickles back up to 50 on its own while you're away. The rest you earn." },

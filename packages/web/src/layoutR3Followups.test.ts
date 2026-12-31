@@ -24,7 +24,8 @@ describe("Reviewer r3 phone polish", () => {
   it("landscape: fuel gauge sits atop the right column, clear of the full left column", () => {
     const b = landscapeBlock();
     expect(b).toMatch(/\.fuel-gauge \{\s*top: 64px;\s*bottom: auto;\s*left: auto;\s*right: calc\(12px/);
-    expect(b).toContain(".fuel-gauge .fg-tube { height: 34px; }");
+    // 20 px since the Lumen line joined the gauge (2026-12-31): at 34 the gauge reached 191 and ran into Zoom + at 180.
+    expect(b).toContain(".fuel-gauge .fg-tube { height: 20px; }");
     // Music and Recenter keep their on-screen slots (owner requests).
     expect(b).toContain(".fab-music { bottom: calc(130px");
     expect(b).toContain(".fab-recenter { bottom: calc(74px");

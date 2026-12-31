@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { getDueReviewsResult, gradeReviewDetailed, type DueReview } from "../api/client.js";
+import { getDueReviewsResult, gradePick, gradeReviewDetailed, type DueReview, type GradeResult } from "../api/client.js";
+import { pickVerdict, RecallChoices } from "./RecallChoices.js";
 import { pushToast } from "./Toasts.js";
 import { useDialogA11y } from "../hooks/useDialogA11y.js";
 
 /**
  * Active recall (NEURO_ALIGNMENT #1) — "memory is made by retrieval, not storage".
  * Soumaya surfaces memories that have decayed to their spaced-repetition point and asks you
- * to RECALL them before revealing. You self-grade; SM-2 reschedules server-side.
+ * to RECALL them before revealing: pick the right one from three, or self-grade when no fair clue
+ * exists. SM-2 reschedules server-side.
  *
  * Two UX fixes (user feedback): it now EXPLAINS itself (what it is, why, what happens after
  * you grade) and it's FINITE — a short session with a gentle DAILY CAP, so it never feels like
@@ -96,6 +98,8 @@ export function ReviewPanel({ onClose, onFocus }: { onClose: () => void; onFocus
   // IM-114: after a grade, when this memory comes back ("next review in ~N
   // days") — the reschedule used to be invisible, so grading felt consequence-free.
   const [lastFeedback, setLastFeedback] = useState<string | null>(null);
+  /** A pick has been answered and its memory is on show; Next moves on. Null = still asking. */
+  const [answered, setAnswered] = useState<boolean | null>(null);
 
   /** Load the due list with the strict fetch: failure is an error state, never []. */
   const reload = () => {
@@ -122,7 +126,12 @@ export function ReviewPanel({ onClose, onFocus }: { onClose: () => void; onFocus
 
   const current = due && idx < due.length ? due[idx] : null;
 
-  const grade = async (remembered: boolean) => {
+  const grade = (remembered: boolean) =>
+    submit((id, key) => gradeReviewDetailed(id, remembered, key), () => setIdx((i) => i + 1));
+  const answer = (pickedId: number | null) =>
+    submit((id, key) => gradePick(id, pickedId, key), (r) => setAnswered(r.remembered ?? pickedId === current?.id));
+
+  const submit = async (send: (id: number, key: string) => Promise<GradeResult>, then: (r: GradeResult) => void) => {
     if (!current || grading) return; // rapid double-tap used to grade the same card twice
     setGrading(true);
     try {
@@ -130,7 +139,7 @@ export function ReviewPanel({ onClose, onFocus }: { onClose: () => void; onFocus
       // Honour that: a failed grade must NOT advance the session, bump the
       // daily count, or earn the streak nudge. It gets the same toast + retry
       // posture as a thrown error (previously unreachable for HTTP failures).
-      const result = await gradeReviewDetailed(current.id, remembered, attemptKeyFor(current.id));
+      const result = await send(current.id, attemptKeyFor(current.id));
       if (!result.ok) {
         pushToast("Couldn't save that — try again.", "⚠️", 3500);
         return;
@@ -163,7 +172,7 @@ export function ReviewPanel({ onClose, onFocus }: { onClose: () => void; onFocus
       setDone((n) => n + 1);
       setSessionDone((n) => n + 1);
       setRevealed(false);
-      setIdx((i) => i + 1);
+      then(result);
     } catch {
       // Leave the card exactly as it was (still revealed, same index) so the
       // user can just retry — this used to be an unhandled rejection that
@@ -195,7 +204,8 @@ export function ReviewPanel({ onClose, onFocus }: { onClose: () => void; onFocus
         {why && (
           <div className="rv-explain">
             <p><strong>Why:</strong> you remember things by <em>retrieving</em> them, not re-reading them. Recalling an old memory strengthens it — so it sticks.</p>
-            <p><strong>After you grade:</strong> "I remembered" brightens that memory's star and pushes its next review further out; "Forgot" brings it back sooner so it doesn't slip away. It's rescheduled for you automatically — you never track it.</p>
+            <p><strong>How it works:</strong> you get a clue and pick which memory it belongs to. If nothing comes back, tap "Show me". When a memory gives no fair clue, you say for yourself whether you remembered.</p>
+            <p><strong>Afterwards:</strong> a memory you found brightens and comes back later; one you missed comes back sooner, so it doesn't slip away. It's rescheduled for you automatically — you never track it.</p>
             <p><strong>The red dot</strong> is just how many memories are ready to revisit. You don't have to clear them all — a short session is the whole point.</p>
           </div>
         )}
@@ -237,18 +247,31 @@ export function ReviewPanel({ onClose, onFocus }: { onClose: () => void; onFocus
 
         {current && (
           <div className="rv-body" aria-live="polite">
-            <div className="rv-progress">{done + 1} of {due!.length + doneAtStart} this session</div>
-            {lastFeedback && idx > 0 && <div className="rv-feedback" role="status">{lastFeedback}</div>}
-            <div className="rv-prompt">Do you remember this one?</div>
+            <div className="rv-progress">{answered === null ? done + 1 : done} of {due!.length + doneAtStart} this session</div>
+            {lastFeedback && (idx > 0 || answered !== null) && <div className="rv-feedback" role="status">{lastFeedback}</div>}
+            <div className="rv-prompt">
+              {answered !== null ? pickVerdict(answered) : current.pick ? "Which memory is this?" : "Do you remember this one?"}
+            </div>
             {/* IM-114: strength + review count were fetched but never shown —
                 they are the context that makes a grade feel consequential. */}
             <div className="rv-meta" data-testid="rv-meta">
               Strength {Math.round(current.strength * 100)}% · reviewed {current.reviewCount}×
             </div>
+            {current.pick && answered === null ? (
+              <RecallChoices key={current.id} pick={current.pick} busy={grading} onPick={(id) => void answer(id)} />
+            ) : (
+              <>
             <button className="rv-label" onClick={() => current && onFocus?.(current.id)} title="Find it in the galaxy">
               {current.label}
             </button>
-            {!revealed ? (
+            {answered !== null ? (
+              <>
+                {current.content && <div className="rv-content">{current.content}</div>}
+                <button className="rv-btn reveal" autoFocus onClick={() => { setAnswered(null); setIdx((i) => i + 1); }}>
+                  {idx + 1 < due!.length ? "Next" : "Finish"}
+                </button>
+              </>
+            ) : !revealed ? (
               <button className="rv-btn reveal" onClick={() => setRevealed(true)}>Reveal &amp; rate my recall</button>
             ) : (
               <>
@@ -259,6 +282,8 @@ export function ReviewPanel({ onClose, onFocus }: { onClose: () => void; onFocus
                   <button className="rv-btn forgot" disabled={grading} onClick={() => void grade(false)}>Forgot</button>
                   <button className="rv-btn primary" disabled={grading} onClick={() => void grade(true)}>I remembered</button>
                 </div>
+              </>
+            )}
               </>
             )}
           </div>

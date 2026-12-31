@@ -23,6 +23,9 @@ import { missionsRoutes } from "./routes/missions.js";
 import { usageRoutes } from "./routes/usage.js";
 import { backupRoutes } from "./routes/backup.js";
 import { scoutRoutes } from "./routes/scout.js";
+import { soumayaGrowthRoutes } from "./routes/soumayaGrowth.js";
+import { checkinRoutes } from "./routes/checkin.js";
+import { recapRoutes } from "./routes/recap.js";
 import { constellationRoutes } from "./routes/constellations.js";
 import { loreRoutes } from "./routes/lore.js";
 import { instructionsRoutes } from "./routes/instructions.js";
@@ -161,7 +164,10 @@ export function createApp(ctx: AppContext): Express {
   // backups describe the whole deployment's database.
   app.use("/api/backup", guard, backupRoutes(ctx));
   app.use("/api/scout", guard, scoutRoutes(ctx));
+  app.use("/api/soumaya", guard, soumayaGrowthRoutes(ctx));
   app.use("/api/ingest", guard, llmLimiter, ingestRoutes(ctx));
+  app.use("/api/checkin", guard, llmLimiter, checkinRoutes(ctx));
+  app.use("/api/recap", guard, recapRoutes(ctx));
   app.use("/api/graph", guard, graphRoutes(ctx));
   app.use("/api/nodes", guard, nodesRoutes(ctx));
   app.use("/api/search", guard, searchRoutes(ctx));

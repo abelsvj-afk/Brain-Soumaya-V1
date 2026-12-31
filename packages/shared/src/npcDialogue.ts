@@ -168,7 +168,7 @@ export const NPC_TALK: readonly NpcTalk[] = [
   },
   {
     npc: "keeper",
-    who: "I am the Keeper. I tend the groves here, and I am Maren's heir, if anyone is. I would be glad of the help.",
+    who: "I am the Sower. I tend the groves here, and I am Maren's heir, if anyone is. I would be glad of the help.",
     placeHome: "Everything here is slower than you expect, and better for it. Even the stalled things are only growing somewhere you cannot see.",
     placeAway: "I carry a little seed-packet wherever I go. It is not useful. It is comforting, which I have decided is a use.",
     job: "I tend the groves and I watch what grows from your Journeys. Mostly I wait. Waiting is half the work and no one believes me.",

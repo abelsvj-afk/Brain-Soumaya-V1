@@ -1,12 +1,14 @@
 import { useMemo, useRef, useState } from "react";
 import { useDialogA11y } from "../hooks/useDialogA11y.js";
-import { gradeReviewDetailed, type GradeResult } from "../api/features.js";
+import { gradePick, gradeReviewDetailed, type GradeResult, type RecallPick } from "../api/features.js";
+import { RecallChoices } from "./RecallChoices.js";
 
 /**
  * Garden v2, step 4 — Seed Pods (docs/specs/growing-place-v2-2026-10-29.md).
  * A memory due for recall has ripened into a pod; Soumaya's ship caught it.
  * She asks, in her own voice (a template — no LLM, so it costs nothing and
- * works offline), whether you remember it:
+ * works offline), which of three memories it is — or, when no fair clue
+ * exists, whether you remember it:
  * - "I remember" grades it remembered — the pod blooms.
  * - "Show me" reveals it; then you say honestly whether you had it. Either
  *   way it blooms (a "not quite" just comes back sooner — never a loss).
@@ -40,7 +42,7 @@ export function GardenRecallSheet({
   onNotToday,
   onClose,
 }: {
-  memory: { id: number; label: string; content?: string };
+  memory: { id: number; label: string; content?: string; pick?: RecallPick };
   /** The grove it blooms into, if the memory belongs to a Journey. */
   groveTitle: string | null;
   /** Graded — the pod blooms. Called once, as soon as the grade lands. */
@@ -67,15 +69,18 @@ export function GardenRecallSheet({
     else onNotToday();
   });
 
-  const grade = async (remembered: boolean) => {
+  const grade = (remembered: boolean) => submit(gradeReviewDetailed(memory.id, remembered, key), remembered);
+  const answer = (pickedId: number | null) => submit(gradePick(memory.id, pickedId, key), pickedId === memory.id);
+  const submit = async (sent: Promise<GradeResult>, expected: boolean) => {
     setBusy(true);
     setError(null);
-    const r = await gradeReviewDetailed(memory.id, remembered, key);
+    const r = await sent;
     setBusy(false);
     if (!r.ok) {
       setError("That didn't reach the garden — try again.");
       return;
     }
+    const remembered = r.remembered ?? expected;
     setResult({ ...r, remembered });
     onCaught(remembered);
   };
@@ -89,6 +94,12 @@ export function GardenRecallSheet({
     return (
       <div className="garden-sheet" role="dialog" aria-label="Seed pod caught" ref={sheetRef}>
         <h3>🌼 It blooms{where}</h3>
+        {memory.pick && (
+          <p className="garden-sheet-answer">
+            <strong>{memory.label}</strong>
+            {memory.content?.trim() && memory.content.trim() !== memory.label ? `\n${memory.content.trim()}` : ""}
+          </p>
+        )}
         <p className="garden-sheet-quiet">
           {result.remembered ? "Held onto — that memory is stronger now." : "Seen again — it'll come back a little sooner."}
           {back}
@@ -106,12 +117,13 @@ export function GardenRecallSheet({
   return (
     <div className="garden-sheet" role="dialog" aria-label="A seed pod" ref={sheetRef}>
       <div className="garden-sheet-head">
-        <h3>✨ {recallPrompt(memory.id, memory.label)}</h3>
+        <h3>✨ {memory.pick ? "This one ripened for you. Which memory is it?" : recallPrompt(memory.id, memory.label)}</h3>
       </div>
+      {memory.pick && <RecallChoices pick={memory.pick} busy={busy} onPick={(id) => void answer(id)} />}
       {revealed && <p className="garden-sheet-answer">{memory.content?.trim() || memory.label}</p>}
       {error && <p className="garden-sheet-error" role="alert">{error}</p>}
       <div className="garden-sheet-row garden-recall-actions">
-        {!revealed ? (
+        {memory.pick ? null : !revealed ? (
           <>
             <button type="button" onClick={() => void grade(true)} disabled={busy}>
               I remember

@@ -2,14 +2,22 @@ import { Router } from "express";
 import { z } from "zod";
 import type { AppContext } from "../../context.js";
 import { dueForReview, gradeReview, isDue, memoryStrength } from "../../analysis/review.js";
-import { claimDailyEarn, EARN_REVIEW_DAILY_CAP, EconomyRepo } from "../../economy.js";
+import { recallPicks } from "../../analysis/recallPick.js";
+import { spaceTimezone } from "../../agent/notify/policy.js";
+import { claimDailyEarn, EARN_REVIEW_DAILY_CAP, EARN_REVIEW_MISS, EconomyRepo } from "../../economy.js";
 import { completeQuest, questDay } from "../../quests/daily.js";
 import { buffsForSpace } from "../../relics/buffs.js";
 import { StreakRepo, STREAK_DAY_BONUS } from "../../streak.js";
 import { spaceOf } from "../middleware.js";
 
+/** The badge polls this list, so only the memories a session could reach get a clue. */
+const PICKS_PER_LIST = 20;
+
 const gradeSchema = z.object({
-  remembered: z.boolean(),
+  /** The self-rated card. */
+  remembered: z.boolean().optional(),
+  /** Pick-from-three: the memory chosen, or null for "Show me". The server decides whether it was right. */
+  pickedId: z.number().int().positive().nullable().optional(),
   /**
    * REG-197 (RC-04): opaque idempotency key, minted by the client per grade
    * attempt (one card, one tap-series). A retry that carries the same key
@@ -18,7 +26,7 @@ const gradeSchema = z.object({
    * before — idempotency is opt-in per attempt, never a breaking change.
    */
   attemptKey: z.string().min(1).max(80).optional(),
-});
+}).refine((b) => (b.remembered === undefined) !== (b.pickedId === undefined), "send remembered or pickedId, not both");
 
 interface GradeAttemptRow {
   node_id: number;
@@ -40,7 +48,10 @@ export function reviewRoutes(ctx: AppContext): Router {
   // Observatory takes only the first row; the full due set is small.
   r.get("/due", (_req, res) => {
     const now = Date.now();
-    const due = dueForReview(ctx, spaceOf(res), now, Number.MAX_SAFE_INTEGER).map((m) => ({
+    const spaceId = spaceOf(res);
+    const rows = dueForReview(ctx, spaceId, now, Number.MAX_SAFE_INTEGER);
+    const picks = recallPicks(ctx.handle, spaceId, rows.slice(0, PICKS_PER_LIST), now, spaceTimezone(ctx.handle.sqlite, spaceId));
+    const due = rows.map((m) => ({
       id: m.id,
       label: m.label,
       // IM-111: the memory's actual content — Reveal in the Recall panel shows
@@ -49,18 +60,21 @@ export function reviewRoutes(ctx: AppContext): Router {
       content: m.content,
       strength: Math.round(memoryStrength(m, now) * 100) / 100,
       reviewCount: m.review_count,
+      pick: picks.get(m.id), // absent = the self-rated card
     }));
     res.json(due);
   });
 
-  // POST /api/review/:id { remembered, attemptKey? } -> grade a recall attempt, reschedule (SM-2).
+  // POST /api/review/:id { remembered | pickedId, attemptKey? } -> grade a recall attempt, reschedule (SM-2).
   r.post("/:id", (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isInteger(id)) return res.status(400).json({ error: "bad id" });
     const parsed = gradeSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues });
     const spaceId = spaceOf(res);
-    const { remembered, attemptKey } = parsed.data;
+    const { pickedId, attemptKey } = parsed.data;
+    const picking = pickedId !== undefined;
+    const remembered = picking ? pickedId === id : parsed.data.remembered === true;
     const now = Date.now();
 
     // REG-197: a retry of the same attempt replays the committed outcome —
@@ -84,6 +98,7 @@ export function reviewRoutes(ctx: AppContext): Router {
           nextIntervalDays: prior.next_interval_days,
           fuelEarned: prior.fuel_earned,
           streakAdvanced: prior.streak_advanced === 1,
+          remembered,
           duplicate: true,
         });
       }
@@ -105,7 +120,9 @@ export function reviewRoutes(ctx: AppContext): Router {
       const { advanced } = new StreakRepo(ctx.handle, spaceId).touch();
       // Only a due memory pays, and only so many a day: grading one star on repeat must not be a fuel farm.
       const paid = wasDue && claimDailyEarn(ctx.handle, spaceId, questDay(ctx.handle, spaceId), "review", EARN_REVIEW_DAILY_CAP);
-      const fuelEarned = (paid ? buffsForSpace(ctx.handle, spaceId).reviewEarn : 0) + (advanced ? STREAK_DAY_BONUS : 0);
+      const full = paid ? buffsForSpace(ctx.handle, spaceId).reviewEarn : 0;
+      // Only a pick can pay less: on the self-rated card a smaller "Forgot" would reward a dishonest answer.
+      const fuelEarned = (picking && !remembered ? Math.min(EARN_REVIEW_MISS, full) : full) + (advanced ? STREAK_DAY_BONUS : 0);
       new EconomyRepo(ctx.handle, spaceId).add(fuelEarned);
       if (wasDue) completeQuest(ctx.handle, spaceId, "recall");
       // IM-114 (additive): the interval until that next review, in whole days, so
@@ -129,6 +146,7 @@ export function reviewRoutes(ctx: AppContext): Router {
       nextIntervalDays: outcome.nextIntervalDays,
       fuelEarned: outcome.fuelEarned,
       streakAdvanced: outcome.advanced,
+      remembered,
     });
   });
 

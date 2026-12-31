@@ -81,6 +81,12 @@ export const LEGACY_CLAIM_TABLES = [
   // with the rest of the brain's rows.
   "world_events",
   "scout_finds",
+  // Lumen and her stats (backup v20–22).
+  "lumen_ledger",
+  "soumaya_stats",
+  "soumaya_habit_days",
+  "mood_checkins",
+  "weekly_recaps",
   "fin_account",
   "fin_source",
   "fin_income",
@@ -189,6 +195,12 @@ export const SPACE_SCOPED_TABLES = [
   // remove it too.
   "world_events",
   "scout_finds",
+  // Lumen and her stats (backup v20–22).
+  "lumen_ledger",
+  "soumaya_stats",
+  "soumaya_habit_days",
+  "mood_checkins",
+  "weekly_recaps",
   "fin_account",
   "fin_source",
   "fin_income",
