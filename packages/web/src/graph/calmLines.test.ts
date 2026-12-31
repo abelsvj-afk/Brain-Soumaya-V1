@@ -143,3 +143,13 @@ describe("frameLineWidth (smooth frames round 2: the cap follows the camera ever
     expect(frameLineWidth(0.4, 0.5, fov, h).hide).toBe(true);
   });
 });
+
+describe("frameLineWidth with a woven strand's own cap (strandWeave.ts WOVEN_PX)", () => {
+  it("scales with the cap given, still capped every frame and still hidden through the camera", () => {
+    const [fov, h, near] = [60, 900, 50];
+    const plain = frameLineWidth(30, near, fov, h).width;
+    const woven = frameLineWidth(30, near, fov, h, 12).width;
+    expect(woven / plain).toBeCloseTo(12 / FULL_MAX_PX, 5);
+    expect(frameLineWidth(30, 1, fov, h, 12).hide).toBe(true);
+  });
+});

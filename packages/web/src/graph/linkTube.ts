@@ -269,6 +269,16 @@ export class CurvedLinkGeometryCache {
   private readonly cache = new WeakMap<object, LinkTubeEntry>();
 
   /**
+   * The link's live tube geometry, or null if it has none (yet, or it was disposed). For a mesh that must share the
+   * tube itself (the Hush's fog), never `obj.geometry`, which three-forcegraph's digest can briefly swap for its own
+   * capped cylinder.
+   */
+  tubeFor(link: object): THREE.BufferGeometry | null {
+    const entry = this.cache.get(link);
+    return entry && !entry.disposed ? entry.geometry : null;
+  }
+
+  /**
    * Digest-time radius sync — the H2 blink fix (see the module doc's "THIRD
    * defect" section). Called from Graph3D's `linkWidthCb` with the exact
    * width that accessor is returning, so when three-forcegraph's `onUpdateObj`
