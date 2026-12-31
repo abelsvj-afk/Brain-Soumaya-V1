@@ -192,9 +192,9 @@ Hold is a room at the Station.
   - Each table goes into the backup inventory, account deletion and the legacy claim lists.
   - Each is added through `schemaSql` with `CREATE TABLE IF NOT EXISTS`, the same additive pattern as `time_capsules`.
 - **Routes:**
-  - `GET /api/visitors/waiting`
-  - `POST /api/visitors/:id/meet`
-  - `POST /api/visitors/:id/favour` (take / not now / wave off)
+  - `GET /api/station/visitors`
+  - `POST /api/station/visitors/:id/meet`
+  - `POST /api/station/visitors/:id/favour` (take / not now / wave off)
   - `GET /api/society/ground`
   - `GET /api/soumaya/faction`
 
