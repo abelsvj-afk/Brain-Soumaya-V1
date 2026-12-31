@@ -9305,3 +9305,12 @@ button.strand-end:hover { background: rgba(122, 249, 255, 0.16); }
 .book-btn:focus-visible { outline: 2px solid #ffe9a8; outline-offset: 2px; }
 .book-alcove-move input { min-height: 44px; font: inherit; }
 .trace-seal { fill: #f2e6cf; stroke: #fffaf0; stroke-width: 1.5; filter: drop-shadow(0 0 5px #fff1d6); }
+
+/* Who she stands with (docs/specs/step-3-visitors-factions-hold-2026-12-31.md §2): words + sigil, a fading gift shown by its words and a dashed edge. */
+.her-faction { margin: 8px 0; padding: 8px 10px; border: 1px solid rgba(185, 192, 230, 0.25); border-radius: 10px; }
+.faction-line { margin: 0 0 4px; font-size: 0.9rem; }
+.faction-sigil { display: inline-block; width: 1.2em; text-align: center; }
+.faction-gifts { margin: 0; padding: 0; list-style: none; font-size: 0.85rem; color: #b9c0e6; }
+.faction-gift { padding: 2px 0; }
+.faction-gift.fading { opacity: 0.8; border-left: 2px dashed rgba(185, 192, 230, 0.5); padding-left: 6px; }
+.faction-note { margin: 8px 0; font-size: 0.85rem; color: #b9c0e6; }

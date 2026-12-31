@@ -38,6 +38,18 @@ being called visitors anywhere a player reads.
 | 8 | `packages/web/src/App.helpers.ts` (`fanTargetCaption("visitor")`) | `"Visitor"` → **`"Drifter"`**. |
 | 9 | `packages/web/src/components/ObjectLoreCard.tsx` | Any 👽 "visitor" wording → drifter, same rules. |
 
+## Added by the owner the same day
+
+**"Drifts are also attracted to the static, observatory."**
+
+| # | File | Change |
+|---|---|---|
+| 10 | `packages/web/src/graph/visitors.ts` (attraction score, ~line 172–200) | Drifters are drawn to **the Static, which gathers on cooled memories**. Today the score *favours* recently tended memories (`recencyFactor`, 7-day decay), which is backwards. Replace that term with a **cold term**: the node's `entropy` (0..1, already on graph nodes; the same value that dims a star) at about the same weight (×1.2), so cooled stars draw them most. Keep the other terms, the revisit penalty and the beacon avoidance. Wording in items 2/3/6/7 may then say *"drawn to where the Static gathers, the stars you haven't looked at in a while"*. Invent nothing else about the Static. |
+| 11 | `ActionRail.tsx` (rail caption), `ToolsMenu.tsx` (label), `Observatory.tsx` ("Gathering your arrival briefing…") and any test pinning them | The arrival screen has **one name: Observatory**. The 🔭 button and the Tools entry read "Observatory". Keep "briefing" as a search keyword so old habits still find it. Help and the Guide already say Observatory; check they still match. |
+
+**Done-when for 10.** A throwaway `npx tsx` script feeds a synthetic graph (half warm, half cold, equal otherwise) through the
+targeting and prints how often each half is picked: cold must win clearly (state the numbers in the PR). Delete the script after.
+
 ## Leave alone (not yours in this task)
 
 - **The server.** Do not touch `server/src/repositories/visitors.repo.ts`, `api/routes/visitors.ts`, the table, or the

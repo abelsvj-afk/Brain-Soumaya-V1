@@ -44,4 +44,5 @@ export * from "./traces.js";
 export * from "./capsules.js";
 export * from "./quests.js";
 export * from "./npcMind.js";
+export * from "./soumayaFaction.js";
 export * from "./strands.js";

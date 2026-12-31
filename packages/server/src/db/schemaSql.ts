@@ -822,6 +822,20 @@ export const BOOTSTRAP_SQL = `
     -- here and is never a memory until it has been read (memory_id is the memory it became); a sent-forward capsule carries
     -- node_id instead. opens_day is a local day, or null when it waits for journey_id to be marked done.
     -- state: sealed | waiting | read. Throwing one away deletes the row.
+    -- Soumaya's faction (docs/specs/step-3-visitors-factions-hold-2026-12-31.md §2c): append-only. A 'join' or 'switch'
+    -- row names who she stands with from that day; one 'watch' row a day records which faction led if not hers.
+    CREATE TABLE IF NOT EXISTS soumaya_faction_log (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      space_id TEXT NOT NULL,
+      day TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      faction TEXT,
+      challenger TEXT,
+      lead REAL,
+      created_at TEXT NOT NULL,
+      UNIQUE (space_id, day, kind)
+    );
+
     CREATE TABLE IF NOT EXISTS time_capsules (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       space_id TEXT NOT NULL,
