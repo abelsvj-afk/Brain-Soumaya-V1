@@ -359,7 +359,7 @@ export const NPC_CAST: readonly CastMember[] = [
   },
   {
     id: "keeper",
-    name: "The Keeper",
+    name: "The Sower",
     home: "growing-place",
     roams: ["great-station", "deep-past", "the-village"],
     homeShare: 0.75,
@@ -382,7 +382,7 @@ export const NPC_CAST: readonly CastMember[] = [
       "Everything here is slower than you expect, and better for it.",
       "Rest a while. The garden will wait.",
     ],
-    intro: "I'm the Keeper. I tend the groves here, and I watch what grows from your Journeys.",
+    intro: "I'm the Sower. I tend the groves here, and I watch what grows from your Journeys.",
   },
   {
     id: "archivist",
