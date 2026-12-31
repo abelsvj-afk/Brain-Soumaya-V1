@@ -196,10 +196,10 @@ You have full access to read every tab and page of this application. Here is the
 3. LIST & SECTORS TAB:
 - Total Memory Nodes in Space: 9
 - Sector/Type Distribution of Memories:
-  * Type "reflection": 2 nodes
-  * Type "memory": 3 nodes
-  * Type "idea": 1 nodes
   * Type "concept": 2 nodes
+  * Type "idea": 1 nodes
+  * Type "memory": 3 nodes
+  * Type "reflection": 2 nodes
   * Type "task": 1 nodes
 - Celestial Hubs (Mass >= 0.70):
   * "Morning reflection on patience" (Type: reflection, Mass: 0.85)

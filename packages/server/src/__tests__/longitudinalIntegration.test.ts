@@ -327,7 +327,7 @@ describe("cross-pipeline space isolation — the full integrated stack, not just
 });
 
 describe("performance — the integrated pipeline adds no NEW full-space scan beyond the documented pre-existing baseline", () => {
-  it("NodesRepo.all() is called exactly once per chat() turn (chat/graphrag.ts:135's pre-existing telemetry block) regardless of how much longitudinal context is active", async () => {
+  it("NodesRepo.all() is called zero times per chat() turn regardless of how much longitudinal context is active (baseline lowered by SB-008, security landing 2: the pre-existing telemetry block no longer materializes the space)", async () => {
     const llm = new CapturingHeuristicLlm();
     const deps = { embeddings, llm };
     await makeVehicleContradiction(llm);
@@ -349,10 +349,12 @@ describe("performance — the integrated pipeline adds no NEW full-space scan be
     const allSpy = vi.spyOn(NodesRepo.prototype, "all");
     try {
       await chat(handle, deps, "What's going on with my car and the accident?", DEFAULT_CHAT, SPACE);
-      // Exactly the known pre-existing baseline (the telemetry block) — not zero (that call
-      // predates every longitudinal phase and is explicitly out of scope), and not more than
-      // one (which would mean something newly wired in this integration re-scans the space).
-      expect(allSpy.mock.calls.length).toBe(1);
+      // The documented baseline was exactly one call (the companion-context telemetry
+      // block) when this test was written. SB-008 (security landing 2) removed that
+      // scan — telemetry now uses SQL aggregates and bounded examples — so the
+      // baseline is zero. The invariant this test protects is unchanged and now
+      // stronger: nothing in the integrated pipeline re-scans the whole space.
+      expect(allSpy.mock.calls.length).toBe(0);
     } finally {
       allSpy.mockRestore();
     }
