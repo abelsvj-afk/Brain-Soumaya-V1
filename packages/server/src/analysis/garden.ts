@@ -288,16 +288,32 @@ interface StoredTendRow {
   createdAt: string;
 }
 
+const STORED_TEND_COLS = `id, node_id AS nodeId, kind, target_node_id AS targetNodeId,
+              edge_id AS edgeId, changed, created_at AS createdAt`;
+
 /** DATA-7: the tend previously recorded under this idempotency key, if any. */
 function findTendByKey(h: DbHandle, spaceId: string, key: string): StoredTendRow | null {
   const r = h.sqlite
-    .prepare(
-      `SELECT id, node_id AS nodeId, kind, target_node_id AS targetNodeId,
-              edge_id AS edgeId, changed, created_at AS createdAt
-         FROM garden_tends WHERE space_id = ? AND idempotency_key = ? LIMIT 1`,
-    )
+    .prepare(`SELECT ${STORED_TEND_COLS} FROM garden_tends WHERE space_id = ? AND idempotency_key = ? LIMIT 1`)
     .get(spaceId, key) as StoredTendRow | undefined;
   return r ?? null;
+}
+
+/** The tend record exactly as stored. Both the first response and a
+ *  DATA-7 replay are built from the row, so a replay returns the original
+ *  result field for field — in particular `createdAt`, which SQLite stamps
+ *  on INSERT; a JS-clock stamp taken after the INSERT drifts from it
+ *  whenever a millisecond ticks in between. */
+function toTendRecord(stored: StoredTendRow): GardenTendRecord {
+  return {
+    id: stored.id,
+    nodeId: stored.nodeId,
+    kind: stored.kind as TendKind,
+    targetNodeId: stored.targetNodeId,
+    edgeId: stored.edgeId,
+    changed: stored.changed === null ? null : stored.changed !== 0,
+    createdAt: stored.createdAt,
+  };
 }
 
 /** DATA-7: rebuild the original tend's result for a replayed key — reads
@@ -308,15 +324,7 @@ function replayTendResult(h: DbHandle, spaceId: string, stored: StoredTendRow): 
   return {
     ok: true,
     node,
-    tend: {
-      id: stored.id,
-      nodeId: stored.nodeId,
-      kind: stored.kind as TendKind,
-      targetNodeId: stored.targetNodeId,
-      edgeId: stored.edgeId,
-      changed: stored.changed === null ? null : stored.changed !== 0,
-      createdAt: stored.createdAt,
-    },
+    tend: toTendRecord(stored),
     fuelEarned: 0,
     fuel: new EconomyRepo(h, spaceId).get(),
     newNodeId: stored.kind === "line" ? (stored.targetNodeId ?? undefined) : undefined,
@@ -453,16 +461,13 @@ export async function tendGardenPlot(
         input.mode === "affirm" ? (input.changed ? 1 : 0) : null,
         input.idempotencyKey ?? null,
       );
-  const tend: GardenTendRecord = {
-    id: Number(inserted.lastInsertRowid),
-    nodeId: input.nodeId,
-    kind: input.mode,
-    targetNodeId:
-      input.mode === "line" ? (newNodeId ?? null) : input.mode === "link" ? (input.targetId ?? null) : null,
-    edgeId: edgeId ?? null,
-    changed: input.mode === "affirm" ? (input.changed ?? null) : null,
-    createdAt: new Date().toISOString(),
-  };
+    // Read the record back rather than re-deriving it, so this response
+    // and any later same-key replay are the same stored row.
+    const tend = toTendRecord(
+      h.sqlite
+        .prepare(`SELECT ${STORED_TEND_COLS} FROM garden_tends WHERE id = ?`)
+        .get(Number(inserted.lastInsertRowid)) as StoredTendRow,
+    );
 
   // Fuel: Mind work, same 10/day pool as Mind-entry creation. Past the
   // cap the tend still happened — it pays 0, and the plot is still warm.
