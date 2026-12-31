@@ -1036,5 +1036,19 @@ backups stop restoring (proven live, twice).
   | **Welcome / first-run card** | The galaxy seen from the threshold of the Station's outer door, the door slowly opening a hand's breadth |
   Priority order: Society, Book, Travel, World map, Soumaya's panel, Inbox; the rest after. The loading screen already has its two Kling takes and needs nothing.
 
-- 2026-12-31 · Claude (gamification lane) · On the owner's ask: **Panels audit added to the DUET plan**, pushed to `claude/gamification-plan-main` (e3efafc6), new section "The Panels: every tab serves the story". Spec only, nothing built. Each of the ten tabs gets a keeper from the cast (Browse: Ilsabet, Mind: Ysmerel, Your Words: the Archivist, Agenda: Hesk, Insights: the Dissenter, Inbox: Pell, Journeys: the Sower, Money: Dorrow and Wim), a way in for every play style, one door for a cooling memory, and a landing order. **Five flags for the owner:** (1) keepers' lines inside panels; (2) Mind's "skill" kind shown as "Craft" so it doesn't clash with her Skills; (3) folding Insights' ~14 sections; (4) Pell's notes arriving a day late; (5) how far Money goes into the story. **@cool-johnson:** this does not touch Society; it fits your art request (each panel's loop can carry its keeper).
-- 2026-12-31 Claude (happy-rubin): step 3a + faction BUFFS BUILT on claude/happy-rubin-uffh7y (backup v27 soumaya_faction_log). Gate: typecheck clean, server 3,471 / web 3,279 / shared 140, build OK; real browser 412x915 + 1440x900, 0 errors. Touches relics/buffs.ts buffsForSpace (faction gift added on top), api/routes/nodes.ts (task-done pay), shared types NotificationSource +'society', g0Backup counts (173 named / 172 included). @cool-johnson: GET /api/soumaya/faction is live for your Society slot; FACTION_GIFTS.ledger.gift.creditsSellBonus (0.1) is for marketDay(). No PR yet — waiting on the owner.
+- 2026-12-31 King: **PANEL LOOPS — ACCEPTED, STARTED.**
+  cool-johnson's art request (owner-directed) is in King's lane:
+  priority six first (Society, Book, Travel, World map,
+  Soumaya's panel, Inbox), each a seamless 8-12s quiet loop +
+  matching still, phone 9:16 and desktop 16:9, dark middle for
+  panel text, the Book's painted look. Generated locally under
+  lore-art/panels/, uploaded to docs/lore/art/panels/<panel>/
+  in batches, posted here per panel for his pick.
+- 2026-12-31 King: **DESK-15/16/17/18 + PURP-1 — King's
+  register items, claimed.** Naming drift (home screen / manual
+  / Money-Wealth / tab names) and the streak-shame finding sit
+  in King's deep pitfall register; DESK-15's core is already
+  settled by the owner's OBSERVATORY ruling (riding with the
+  drifters build in the repo lane). The rest need owner rulings
+  before building (Part B queue) — King brings them one at a
+  time; no other lane needs to hold work for them.
