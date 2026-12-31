@@ -1,10 +1,15 @@
-import type { SocietyDay } from "@brain/shared";
+import type { CurrentKey, SocietyDay, Trend } from "@brain/shared";
 import { API, afetch } from "./http.js";
 
 /** The society's reading of this brain: numbers and words only (never memory text). Null when the brain is unreachable — callers fall back to a neutral society. */
 export interface SocietyReading {
   reflect: boolean;
   society: SocietyDay;
+  /** What has risen or eased this week (empty with reflection off or a thin week). Absent on an older server. */
+  trend?: Partial<Record<CurrentKey, Trend>>;
+  /** Worlds this brain has reached (never "home"). Absent on an older server: the panel then lists only where you are. */
+  reached?: string[];
+  currentWorld?: string;
 }
 
 export async function getSociety(): Promise<SocietyReading | null> {

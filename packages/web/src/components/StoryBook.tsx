@@ -58,10 +58,13 @@ function Mark({ kind, found, glow }: { kind: StoryEntry["kind"]; found: boolean;
 export default function StoryBook({
   onClose,
   openId = null,
+  initialTab,
   onReadCapsule,
 }: {
   onClose: () => void;
   openId?: string | null;
+  /** Open on a page other than the sky (the Society's "Open the Book's Lines"). */
+  initialTab?: BookTab;
   /** Read something that has come back from the Quiet (the sheet lives in App). */
   onReadCapsule?: (id: number) => void;
 }) {
@@ -86,7 +89,7 @@ export default function StoryBook({
   const layout = useMemo(() => new Map(skyLayout(LIVE).map((p) => [p.id, p])), []);
   const wedges = useMemo(() => skyWedges(LIVE), []);
   const live = LIVE;
-  const [tab, setTab] = useState<BookTab>("sky");
+  const [tab, setTab] = useState<BookTab>(initialTab ?? "sky");
   const tabsRef = useRef<HTMLDivElement>(null);
   // The owner's preview (docs/specs/living-worlds-dialogue-2026-10-31.md S1): every entry lit so the lore can be read without playing for days. READ-ONLY — it is a view, nothing is
   // sent to the server and no find, link or note is recorded; the real Book is untouched when it is switched off.
