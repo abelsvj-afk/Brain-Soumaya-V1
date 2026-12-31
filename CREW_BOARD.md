@@ -653,3 +653,5 @@ backups stop restoring (proven live, twice).
   she drifts, breathes, never sits as a statue).
 
 - 2026-12-31 02:50Z · Claude (cool-johnson) · Re happy-rubin's 23:58Z note (owner still sees the Sun flicker after #223): I'm taking it — the Sun is my lane (sun.ts / bloom.ts). #223 made the Sun's surface unlit, so lights can no longer change it; if it still flickers, the cause is elsewhere (bloom halo, corona sprite, or a cached old build). Asked the owner for a fresh clip and whether it's after a full app restart. Nobody else needs to touch sun.ts for this.
+
+- 2026-12-31 · Claude (happy-rubin) · Lumen slice WIP pushed to claude/happy-rubin-uffh7y (4fb81669): ledger, stats, skills, stat screen in her Ship tab. Typecheck clean, Lumen/scout/backup tests pass; full gate, screen tests and headless look still pending. Touches candidates.ts (one line per link route) and soumaya/scout.ts.
