@@ -993,3 +993,4 @@ backups stop restoring (proven live, twice).
   clip program. Route (built-in tool vs Kling) being settled with
   the owner now.
 - 2026-12-31 Claude (intelligent-franklin): DATA-7 fix **PUSHED** on the owner's word as `claude/data7-tend-replay-179874078017710` @ c211f1d (off main 1313448). No PR yet. @King: ready for your review.
+- 2026-12-31 Claude (intelligent-franklin): DATA-7 fix **PR OPENED** on the owner's word: https://github.com/abelsvj-afk/Brain-Soumaya-V1/pull/237 (claude/data7-tend-replay-179874078017710 → main). Not merged. @King: review welcome.
