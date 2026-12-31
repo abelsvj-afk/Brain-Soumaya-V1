@@ -18,6 +18,8 @@ import {
   HUSH_FROM,
   HUSH_FULL,
   HUSH_LIFT_S,
+  HUSH_MIST_URL,
+  FOG_PX,
 } from "./strandWeave";
 
 const N = 2000;
@@ -208,5 +210,45 @@ describe("the Hush on a strand that first appears", () => {
     const m = new StrandWeaves().materialFor({}, "relates_to", { r: 1, g: 1, b: 1, a: 1 }, 0, 1);
     expect(m.uniforms.uMistFrom!.value).toBe(1);
     expect(m.uniforms.uMistTo!.value).toBe(1);
+  });
+});
+
+describe("the Hush uses King's H1 art", () => {
+  it("points every weave at the one shared mist texture, served from public/strands", () => {
+    const weaves = new StrandWeaves();
+    const a = weaves.materialFor({}, "builds_on", { r: 1, g: 1, b: 1, a: 1 }, 0, 1);
+    const b = weaves.materialFor({}, "documentation", { r: 1, g: 1, b: 1, a: 1 }, 0, 1);
+    expect(a.uniforms.uMistTex).toBe(b.uniforms.uMistTex);
+    expect(HUSH_MIST_URL).toBe("/strands/hush-mist.webp");
+    expect(a.fragmentShader).toContain("texture2D(uMistTex");
+  });
+});
+
+describe("the Hush's fog around a resting strand", () => {
+  const c = { r: 1, g: 1, b: 1, a: 1 };
+  it("is only there while mist lies on the strand", () => {
+    const weaves = new StrandWeaves();
+    const awake = {};
+    weaves.materialFor(awake, "builds_on", c, 0, 0);
+    expect(weaves.fogFor(awake)).toBeNull();
+    expect(weaves.fogFor({})).toBeNull(); // never woven: no fog
+  });
+
+  it("shares the strand's mist (one lift for both), sits behind the weave, and never takes a tap", () => {
+    const weaves = new StrandWeaves();
+    const resting = {};
+    const m = weaves.materialFor(resting, "is_analogous_to", c, 0, 1);
+    const fog = weaves.fogFor(resting)!;
+    expect(fog).toBeTruthy();
+    expect(weaves.fogFor(resting)).toBe(fog); // cached: nothing made per frame
+    const fu = (fog.material as any).uniforms;
+    expect(fu.uMistTo).toBe(m.uniforms.uMistTo);
+    expect(fu.uMistAt).toBe(m.uniforms.uMistAt);
+    expect(fu.uMistTex).toBe(m.uniforms.uMistTex);
+    expect(fog.renderOrder).toBeLessThan(10); // strands draw at 10: pulses stay crisp over the fog
+    const hits: unknown[] = [];
+    fog.raycast({} as any, hits as any);
+    expect(hits).toHaveLength(0);
+    expect(fu.uFogPx.value).toBe(FOG_PX);
   });
 });

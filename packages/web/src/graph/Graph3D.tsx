@@ -85,7 +85,7 @@ import {
 import { makeCollisionBursts, makeLinkForming } from "./effects.js";
 import { shouldCalmMotion } from "./motion.js";
 import { openStrandCard, strandEndOf, type StrandEnd } from "../lib/strandCard.js";
-import { StrandWeaves, WOVEN_PX, WOVEN_WIDTH, setWeaveClock, weaveMode, type WeaveMode } from "./strandWeave.js";
+import { StrandWeaves, setFogPixelScale, WOVEN_PX, WOVEN_WIDTH, setWeaveClock, weaveMode, type WeaveMode } from "./strandWeave.js";
 import { makeSoumaya, type SoumayaHandle, type LinkTask, type RemovalTask } from "./soumaya.js";
 import { makeEngineAudio } from "./engineAudio.js";
 import { playSfxSpatial } from "./sfx.js";
@@ -2115,6 +2115,10 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
       const nowMs = performance.now();
       frameCount++;
       setWeaveClock(nowMs / 1000, calmMotionRef.current);
+      {
+        const cam = fgRef.current?.camera?.() as THREE.PerspectiveCamera | undefined;
+        if (cam?.isPerspectiveCamera) setFogPixelScale(cam.fov, window.innerHeight || 800);
+      }
       if (typeof window !== "undefined") {
         IS_PHONE_PORTRAIT = isPhonePortraitViewport(window.innerWidth, window.innerHeight);
         const nextLabelScale = labelScaleForViewport(window.innerWidth, window.innerHeight);
@@ -4704,6 +4708,10 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
     };
     return strandRest(end(linkEnd(l.source)), end(linkEnd(l.target)));
   };
+  const hideStrandFog = (l: any): void => {
+    const fog = strandWeavesRef.current?.existingFog(l);
+    if (fog) fog.visible = false;
+  };
   // Which strands are woven right now (strandWeave.ts weaveMode). Reads refs only, so the stable width and per-frame
   // callbacks below agree with the material accessor.
   const weaveModeOf = (l: any, drawn: boolean): WeaveMode =>
@@ -4847,7 +4855,10 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
         // the pointer still) ray-tested every tube's triangles, hidden ones included. Lines opt out; bodies don't.
         if (obj.raycast !== skipRaycast) obj.raycast = skipRaycast;
       }
-      if (hidden) return true;
+      if (hidden) {
+        hideStrandFog(link);
+        return true;
+      }
       const linkId = link?.id;
       // Tier: near the look-target (e.g. a focused planet's links) when zoomed
       // in — smooth where visible. Gated by camera distance so galaxy-view
@@ -4885,9 +4896,32 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
         const f = frameLineWidth(width, near, camera.fov, window.innerHeight || 800, mode ? WOVEN_PX[mode].max : FULL_MAX_PX);
         if (f.hide) {
           if (obj) obj.visible = false;
+          hideStrandFog(link);
           return true;
         }
         width = f.width;
+        // The Hush's fog around a resting woven strand (strandWeave.ts fogFor), its thickness set on screen by its own
+        // shader. A few copies a frame; nothing is allocated.
+        // It sits BESIDE the strand (same parent, same transform), never inside it: three-forcegraph treats a link
+        // object with children as a group and would take the fog for the line itself.
+        const weaves = strandWeavesRef.current!;
+        const tube = curvedLinkGeometryRef.current.tubeFor(link);
+        const fog = mode && obj?.parent && tube ? weaves.fogFor(link) : null;
+        if (fog && tube) {
+          if (fog.parent !== obj.parent) {
+            obj.parent.add(fog);
+            if (!fog.userData.strandObj || fog.userData.strandObj !== obj) {
+              fog.userData.strandObj = obj;
+              // The strand's object leaves the scene (data change, flush): its fog leaves with it.
+              obj.addEventListener("removed", () => fog.parent?.remove(fog));
+            }
+          }
+          // No transform to copy: the tube's points are already in the parent's space.
+          if (fog.geometry !== tube) fog.geometry = tube;
+          fog.visible = true;
+        } else {
+          hideStrandFog(link);
+        }
       }
 
       const last = lastTubePosRef.current.get(link);

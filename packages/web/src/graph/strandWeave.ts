@@ -167,6 +167,8 @@ uniform float uSeed;
 uniform float uMistFrom;
 uniform float uMistTo;
 uniform float uMistAt;
+uniform sampler2D uMistTex;
+uniform float uMistTexOn;
 varying vec2 vUv;
 const vec3 HUSH = vec3(0.80, 0.82, 0.86);
 const vec3 GOLD = vec3(0.953, 0.851, 0.643);
@@ -231,18 +233,104 @@ void main() {
   // The Hush: drifting banks of pale mist lie on a resting strand, softening its weave (never hiding its shape).
   float mist = mix(uMistFrom, uMistTo, smoothstep(uMistAt, uMistAt + ${HUSH_LIFT_S.toFixed(2)}, t));
   if (mist > 0.001) {
-    float bank = 0.5 + 0.5 * sin(6.2831853 * (u * 2.3 - t / 8.0)) * sin(6.2831853 * (u * 0.9 + t / 13.0));
-    b = mix(b, 0.8 + 0.25 * bank, 0.45 * mist);
+    // The fog banks are King's H1 art (public/strands/hush-mist.webp: the sheet's main view, greyscale, seamless),
+    // drifting along the strand over ~8 s; a drawn fog stands in until it has loaded, or if it cannot.
+    float bank = uMistTexOn > 0.5
+      ? texture2D(uMistTex, vec2(u * 1.5 - t / 8.0, 0.32 + 0.36 * v)).r
+      : 0.5 + 0.5 * sin(6.2831853 * (u * 2.3 - t / 8.0)) * sin(6.2831853 * (u * 0.9 + t / 13.0));
+    b = mix(b, 0.45 + 0.85 * bank, 0.6 * mist);
     tint = mix(tint, HUSH, 0.7 * mist);
-    a *= 1.0 - 0.3 * mist * (1.0 - bank);
+    a *= 1.0 - 0.45 * mist * (1.0 - bank);
   }
   float alpha = uOpacity * a;
   if (alpha < 0.01) discard;
   gl_FragColor = vec4(min(vec3(1.0), tint * b), alpha);
 }`;
 
+/**
+ * The Hush's fog layer (owner 2026-12-31: "the mist needs to be hovering, fogging around the lines themselves"): a soft
+ * shell around each resting woven strand. It draws the strand's own tube a second time, pushed out along its normals
+ * by FOG_PX on screen (in the vertex shader), so it costs no geometry work: the tube is already refit each frame. Dense where the shell faces the camera and fading to nothing at its edge, so it reads as fog lying on
+ * the line, not a fat tube. Its banks are King's H1 art drifting slowly; the weave inside keeps its own patterns and
+ * pulses untouched. It shares the strand's mist timing, so walking the strand clears the fog with the mist.
+ */
+const FOG_VERT = /* glsl */ `
+uniform float uFogPx;
+uniform float uPxScale;
+varying vec2 vUv;
+varying vec3 vN;
+varying vec3 vV;
+void main() {
+  vUv = uv;
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vN = normalize(normalMatrix * normal);
+  // Pushed out by the same number of screen pixels all along the strand (its depth times one pixel's size), so the
+  // fog hangs equally thick near the camera and far from it, and never balloons as a strand passes close.
+  mv.xyz += vN * uFogPx * max(-mv.z, 1.0) * uPxScale;
+  vV = normalize(-mv.xyz);
+  gl_Position = projectionMatrix * mv;
+}`;
+const FOG_FRAG = /* glsl */ `
+uniform float uTime;
+uniform float uMistFrom;
+uniform float uMistTo;
+uniform float uMistAt;
+uniform sampler2D uMistTex;
+uniform float uMistTexOn;
+varying vec2 vUv;
+varying vec3 vN;
+varying vec3 vV;
+const vec3 HUSH = vec3(0.80, 0.82, 0.86);
+void main() {
+  float t = uTime;
+  float mist = mix(uMistFrom, uMistTo, smoothstep(uMistAt, uMistAt + ${HUSH_LIFT_S.toFixed(2)}, t));
+  if (mist < 0.01) discard;
+  float bank = uMistTexOn > 0.5
+    ? texture2D(uMistTex, vec2(vUv.x * 1.2 - t / 9.0, 0.5 + 0.2 * sin(6.2831853 * (vUv.y + t / 23.0)))).r
+    : 0.5 + 0.5 * sin(6.2831853 * (vUv.x * 2.0 - t / 9.0)) * sin(6.2831853 * (vUv.y + t / 23.0));
+  float face = abs(dot(normalize(vN), normalize(vV)));
+  // The tube has six sides, so its shell's outer facets still face the camera by about half: fade from there, and let
+  // the art's banks break the edge so the outline is wispy, never a band.
+  float body = smoothstep(0.25 + 0.3 * (1.0 - bank), 0.9, face);
+  // Fade where the strand meets its memories, so the fog lies on the line, not on the bodies.
+  float ends = smoothstep(0.0, 0.12, vUv.x) * smoothstep(1.0, 0.88, vUv.x);
+  float alpha = mist * body * ends * (0.35 + 0.65 * bank) * 0.8;
+  if (alpha < 0.004) discard;
+  gl_FragColor = vec4(HUSH * (0.75 + 0.35 * bank), alpha);
+}`;
+/** How far the fog reaches out from the strand, in screen px. */
+export const FOG_PX = 30;
+/** One screen pixel's size per unit of depth (2·tan(fov/2)/height): shared by every fog, written once a frame. */
+const pxScale = { value: 0.0012 };
+export function setFogPixelScale(fovDeg: number, heightPx: number): void {
+  pxScale.value = (2 * Math.tan((fovDeg * Math.PI) / 360)) / Math.max(1, heightPx);
+}
+const skipRaycast = (): void => {};
+
 /** The one clock every weave reads. Written once a frame by the galaxy tick. */
 const clock = { value: 0 };
+
+/** King's Hush art as the mist's fog banks: one shared texture, loaded once, the first time a strand is woven. */
+export const HUSH_MIST_URL = "/strands/hush-mist.webp";
+const mistTex = { value: null as THREE.Texture | null };
+const mistTexOn = { value: 0 };
+let mistRequested = false;
+function requestMistTexture(): void {
+  if (mistRequested || typeof document === "undefined") return;
+  mistRequested = true;
+  new THREE.TextureLoader().load(
+    HUSH_MIST_URL,
+    (tex) => {
+      tex.wrapS = THREE.RepeatWrapping; // the strip is seamless along the strand
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+      tex.colorSpace = THREE.NoColorSpace; // read as fog density, not shown as colour
+      mistTex.value = tex;
+      mistTexOn.value = 1;
+    },
+    undefined,
+    () => { /* no asset / decode failed: the drawn fog stays, never throw */ },
+  );
+}
 
 /** Advance the weave clock; under reduced motion it holds still (each weave rests on a fixed frame). */
 let clockStill = false;
@@ -264,11 +352,56 @@ export interface WeaveColor {
  */
 export class StrandWeaves {
   private readonly byLink = new WeakMap<object, THREE.ShaderMaterial>();
+  private readonly fogByLink = new WeakMap<object, THREE.Mesh>();
+
+  /**
+   * The fog shell for a woven strand while mist lies on it (or is still lifting), else null. Cached per link, so a
+   * frame only reads it. Graph3D parents it to the link's object, gives it the link's geometry and sets its radius.
+   */
+  fogFor(link: object): THREE.Mesh | null {
+    const weave = this.byLink.get(link);
+    if (!weave) return null;
+    const wu = weave.uniforms;
+    if ((wu.uMistTo!.value as number) <= 0.001 && (wu.uMistFrom!.value as number) <= 0.001) return null;
+    let fog = this.fogByLink.get(link);
+    if (!fog) {
+      const mat = new THREE.ShaderMaterial({
+        vertexShader: FOG_VERT,
+        fragmentShader: FOG_FRAG,
+        uniforms: {
+          uFogPx: { value: FOG_PX },
+          uPxScale: pxScale,
+          uTime: clock,
+          // The same uniform objects as the strand's weave: one mist, one lift.
+          uMistFrom: wu.uMistFrom!,
+          uMistTo: wu.uMistTo!,
+          uMistAt: wu.uMistAt!,
+          uMistTex: mistTex,
+          uMistTexOn: mistTexOn,
+        },
+        transparent: true,
+        depthWrite: false,
+      });
+      fog = new THREE.Mesh(undefined, mat);
+      fog.raycast = skipRaycast; // taps go to the strand, never its fog
+      fog.frustumCulled = false; // shares a tube whose bounds lag its refits; only a handful are ever shown
+      fog.renderOrder = 9; // before the strand (10): the weave and its pulses always draw crisp over the fog
+      fog.name = "strand-hush-fog";
+      this.fogByLink.set(link, fog);
+    }
+    return fog;
+  }
+
+  /** The fog of a link that has one, without making it (to hide it when the strand stops being woven). */
+  existingFog(link: object): THREE.Mesh | undefined {
+    return this.fogByLink.get(link);
+  }
 
   materialFor(link: object, relationship: string, color: WeaveColor, seed: number, rest = 0): THREE.ShaderMaterial {
     let mat = this.byLink.get(link);
     const fresh = !mat;
     if (!mat) {
+      requestMistTexture();
       mat = new THREE.ShaderMaterial({
         vertexShader: VERT,
         fragmentShader: FRAG,
@@ -281,6 +414,8 @@ export class StrandWeaves {
           uMistFrom: { value: 0 },
           uMistTo: { value: 0 },
           uMistAt: { value: -1e6 },
+          uMistTex: mistTex,
+          uMistTexOn: mistTexOn,
         },
         transparent: true,
         depthWrite: false,
