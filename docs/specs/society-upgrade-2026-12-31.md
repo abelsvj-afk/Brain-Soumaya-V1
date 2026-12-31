@@ -139,6 +139,25 @@ helpful, never required, and read from the same pure `ordinanceFor` the server a
   function, so the price shown is the price charged.
 - The text of each ordinance is rewritten so it promises only its real effect.
 
+### 4a. As built (2026-12-31)
+
+- `Ordinance` carries `effect` and `effectWords`; `warpFare(from, to, ordinances)` = `warpCost` ± the destination's toll or
+  easing (free legs stay free, priced legs never below 1). The server charges with it at the cancel window's close; the board,
+  the world map, the tours and the harbor controller all quote it.
+- The server is the authority: `worldOrdinances()` fixes a brain's ordinances for its local day (the first reading of the day;
+  held in memory, so a restart reads the day once more). They go out in the travel state and in `GET /api/society`
+  (`society.ordinances`), and `societyLife` uses them, so Slice C's petitions can change them in one place.
+- Market Day: +1 fuel on a priced warp's arrival there (still less than the fare: a 2-fuel warp gives 2 back at most).
+- The Quiet Watch: the world's stillness answers on any day and any Hour, still once a day per world.
+- Festival of the Hours: Choir members in that world open their thread one meeting sooner; the talk panel says why (♪ line).
+- Free Berth Charter: a drift there is 32 s instead of 45 s (the drift bonus still needs 30 s).
+- Day of Fasting: `stallsShut`, read by the Hold once it exists; today it changes only what the people there do.
+- Tightened Lanes: +1 fuel. The "berth-board shows who was turned back" part is not built (no berth-board record exists).
+- Measured over 90 days × 15 worlds: neutral brain — festival 28%, open hands 27%, market 13%, fasting 12%, common 9%,
+  quiet watch 6%, tightened lanes 5%; a high-friction brain — tightened lanes 16%, free berth under 1%.
+- Tests: the server's test setup pins every world to a common day (`setOrdinancesForTests`) so tests about other things don't
+  change with the calendar (before this, 2–6 existing tests failed on a day with a toll or easing).
+
 ## 5. Slice C: petitions — your voice in the worlds (owner pick, §8 Q4)
 
 The one new mechanic. It answers G1 and G2 without adding a to-do list.

@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { warpCost, WORLDS_TRAVEL_ENABLED } from "@brain/shared";
+import { WORLDS_TRAVEL_ENABLED } from "@brain/shared";
 import type { Tour, TourStop } from "@brain/shared";
 import { useTours } from "../hooks/useTours.js";
-import { WORLD_CHART } from "../lib/routeBoard.js";
+import { useTravel } from "../hooks/useTravel.js";
+import { WORLD_CHART, routeLegCost } from "../lib/routeBoard.js";
 
 /**
  * The tours surface (Wave 2, N7): saved tours, Soumaya's suggestions,
@@ -46,6 +47,8 @@ function StopItem({ stop, current }: { stop: TourStop; current: boolean }) {
 
 export default function ToursPanel({ enabled = WORLDS_TRAVEL_ENABLED }: { enabled?: boolean } = {}) {
   const tours = useTours(enabled);
+  // Today's ordinances come with the travel state, so the price here is the price the server charges (Slice B).
+  const ordinances = useTravel(enabled).state?.ordinances;
   // "Not now" hides a suggestion for this visit only — presentation,
   // never stored: the suggestion is still there on the next visit.
   const [dismissed, setDismissed] = useState<ReadonlySet<number>>(new Set());
@@ -107,7 +110,7 @@ export default function ToursPanel({ enabled = WORLDS_TRAVEL_ENABLED }: { enable
             )}
             {!legPending && !atLastStop && nextNeedsLeg && (
               <button type="button" onClick={() => void tours.advance(playing.tour.id, "warp")}>
-                Warp to the next stop · {warpCost(session!.currentWorld, nextStop!.world)} fuel
+                Warp to the next stop · {routeLegCost("warp", session!.currentWorld, nextStop!.world, ordinances)} fuel
               </button>
             )}
             {!legPending && atLastStop && (

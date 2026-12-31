@@ -5,7 +5,7 @@ import {
   faction,
   hash01,
   npcFaith,
-  ordinanceFor,
+  ordinanceOf,
   type ActivityKind,
   type CurrentKey,
   type SocietyDay,
@@ -152,7 +152,7 @@ export function npcDoing(
 
   // Otherwise their own day: routine × calling × ordinance, rolled by the slot.
   const calling = callingOf(society, member.faction);
-  const ordinance = ordinanceFor(world, society.currents, society.dayKey);
+  const ordinance = ordinanceOf(society, world);
   const weights = KINDS.map((k) => {
     if (k === "trade" || k === "discuss") {
       // Trading needs a counterpart (only the Ledger will window-shop alone), and a debate is rarer without company.

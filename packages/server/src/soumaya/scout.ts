@@ -30,7 +30,7 @@ import {
   type ScoutView,
 } from "@brain/shared";
 import { knackFinds, readStrata, readingStage, research, tendPlots } from "./knacks.js";
-import { computeSociety } from "../society/society.js";
+import { computeSociety, worldOrdinances } from "../society/society.js";
 import type { DbHandle } from "../db/client.js";
 import { EconomyRepo } from "../economy.js";
 import { TravelRepo, TravelError, HOME_WORLD } from "../repositories/travel.repo.js";
@@ -190,7 +190,7 @@ function endTrip(h: DbHandle, spaceId: string, id: string, atMs: number, outcome
  */
 function witness(h: DbHandle, spaceId: string, source: "scout" | "together", tripId: string, world: string, nowMs: number): void {
   const slot = Math.floor(nowMs / ACTIVITY_SLOT_MS);
-  const present = worldLife(world, nowMs, computeSociety(h, spaceId, nowMs).society);
+  const present = worldLife(world, nowMs, { ...computeSociety(h, spaceId, nowMs).society, ordinances: worldOrdinances(h, spaceId, nowMs) });
   const add = h.sqlite.prepare(
     `INSERT OR IGNORE INTO scout_log (space_id, source, trip_id, world, npc_id, slot, line, seen_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
   );

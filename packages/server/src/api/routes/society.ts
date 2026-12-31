@@ -22,7 +22,10 @@ export function societyRoutes(ctx: AppContext): Router {
       /* travel tables missing on a very old volume: home */
     }
     const reached = [...new Set([...visitedWorlds(ctx.handle, spaceId), currentWorld])].filter((w) => w !== "home");
-    return { ...computeSociety(ctx.handle, spaceId), reached, currentWorld };
+    // Today's ordinances are the server's word (Slice B): fixed for the day, the same ones that set fares and sightings.
+    const read = computeSociety(ctx.handle, spaceId);
+    const ordinances = new TravelRepo(ctx.handle, spaceId).ordinances();
+    return { ...read, society: { ...read.society, ordinances }, reached, currentWorld, ordinances };
   };
 
   r.get("/", (_req, res) => {
