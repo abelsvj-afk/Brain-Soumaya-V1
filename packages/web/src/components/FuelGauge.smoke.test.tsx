@@ -64,3 +64,15 @@ describe("FuelGauge — absent fuel is a visible state, not nothing", () => {
     expect(screen.queryByText(/loading/i)).toBeNull();
   });
 });
+
+describe("FuelGauge — Lumen beside the fuel", () => {
+  it("shows her Lumen in words with its mark, and names it to screen readers", () => {
+    render(<FuelGauge fuel={fuel({})} pops={[]} lumen={18} onClick={() => {}} />);
+    expect(screen.getByText("Lumen")).toBeTruthy();
+    expect(screen.getByRole("button").getAttribute("aria-label")).toContain("Lumen 18");
+  });
+  it("shows nothing for Lumen until it has loaded", () => {
+    render(<FuelGauge fuel={fuel({})} pops={[]} lumen={null} />);
+    expect(screen.queryByText("Lumen")).toBeNull();
+  });
+});

@@ -35,9 +35,11 @@ import type { DbHandle } from "../db/client.js";
 import { EconomyRepo } from "../economy.js";
 import { TravelRepo, TravelError, HOME_WORLD } from "../repositories/travel.repo.js";
 import { worldName } from "../worlds/awareness.js";
+import { effectiveScoutNumbers } from "./lumen.js";
 
 /** No sign of the open app for this long means the user is away. */
 export const AWAY_AFTER_MS = 15 * 60_000;
+/** Today's base numbers; her stats move them (soumaya/lumen.ts `effectiveScoutNumbers`, capped at 40%). */
 export const STAY_MS = 60 * 60_000;
 export const REST_MS = 30 * 60_000;
 /** A reason is not used again until this long after a trip taken for it. */
@@ -79,7 +81,7 @@ const iso = (ms: number): string => new Date(ms).toISOString();
 function state(h: DbHandle, spaceId: string, nowMs: number): StateRow {
   h.sqlite
     .prepare(`INSERT OR IGNORE INTO scout_state (space_id, reserve, reserve_at) VALUES (?, ?, ?)`)
-    .run(spaceId, RESERVE_MAX, iso(nowMs));
+    .run(spaceId, effectiveScoutNumbers(h, spaceId).reserveMax, iso(nowMs));
   return h.sqlite
     .prepare(`SELECT stopped, reserve, reserve_at, seen_at FROM scout_state WHERE space_id = ?`)
     .get(spaceId) as StateRow;
@@ -239,10 +241,11 @@ export function checkScout(h: DbHandle, spaceId: string, nowMs: number = Date.no
 export const openTripId = (h: DbHandle, spaceId: string): string | null => openTrip(h, spaceId)?.id ?? null;
 
 /** What her reserve holds now, and whether it can pay for this trip. */
-function reserveFor(s: StateRow, destination: string, nowMs: number): { reserve: number; cost: number; tired: boolean } {
+function reserveFor(h: DbHandle, spaceId: string, s: StateRow, destination: string, nowMs: number): { reserve: number; cost: number; tired: boolean } {
+  const n = effectiveScoutNumbers(h, spaceId);
   const reserve = Math.min(
-    RESERVE_MAX,
-    s.reserve + (Math.max(0, nowMs - Date.parse(s.reserve_at)) / 3_600_000) * RESERVE_PER_HOUR,
+    n.reserveMax,
+    s.reserve + (Math.max(0, nowMs - Date.parse(s.reserve_at)) / 3_600_000) * n.reservePerHour,
   );
   const price = warpCost(HOME_WORLD, destination);
   return reserve >= price ? { reserve, cost: price, tired: false } : { reserve, cost: 0, tired: true };
@@ -250,15 +253,17 @@ function reserveFor(s: StateRow, destination: string, nowMs: number): { reserve:
 
 /** Start one trip. The caller holds the transaction. */
 function launch(h: DbHandle, spaceId: string, s: StateRow, next: Purpose, nowMs: number): void {
-  const { reserve, cost, tired } = reserveFor(s, next.destination, nowMs);
+  const { reserve, cost, tired } = reserveFor(h, spaceId, s, next.destination, nowMs);
+  // Read once, here: a trip keeps the numbers it started with, whatever is raised while she is out.
+  const n = effectiveScoutNumbers(h, spaceId);
   // "drift" means tired: her reserve could not pay, so she goes at half pace.
-  const arrives = nowMs + scoutTravelMs(next.destination, tired);
+  const arrives = nowMs + scoutTravelMs(next.destination, tired, n.travelFactor);
   h.sqlite
     .prepare(
       `INSERT INTO scout_trips (id, space_id, destination, reason_key, reason, kind, cost, departed_at, arrives_at, leaves_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .run(randomUUID(), spaceId, next.destination, next.key, next.reason, tired ? "drift" : "warp", cost, iso(nowMs), iso(arrives), iso(arrives + STAY_MS));
+    .run(randomUUID(), spaceId, next.destination, next.key, next.reason, tired ? "drift" : "warp", cost, iso(nowMs), iso(arrives), iso(arrives + n.stayMs));
   h.sqlite.prepare(`UPDATE scout_state SET reserve = ?, reserve_at = ? WHERE space_id = ?`).run(reserve - cost, iso(nowMs), spaceId);
 }
 
@@ -354,7 +359,7 @@ export function tickScout(h: DbHandle, spaceId: string, nowMs: number = Date.now
       const lastEnd = h.sqlite
         .prepare(`SELECT MAX(ended_at) AS at FROM scout_trips WHERE space_id = ?`)
         .get(spaceId) as { at: string | null };
-      if (lastEnd.at && nowMs - Date.parse(lastEnd.at) < REST_MS) return;
+      if (lastEnd.at && nowMs - Date.parse(lastEnd.at) < effectiveScoutNumbers(h, spaceId).restMs) return;
       const next = purposes(h, spaceId, nowMs)[0];
       if (!next) return;
       launch(h, spaceId, s, next, nowMs);
@@ -428,7 +433,7 @@ export function scoutView(h: DbHandle, spaceId: string, nowMs: number = Date.now
     worlds: visited.map((key) => ({
       key,
       name: worldName(key),
-      travelMs: scoutTravelMs(key, reserveFor(s, key, nowMs).tired),
+      travelMs: scoutTravelMs(key, reserveFor(h, spaceId, s, key, nowMs).tired, effectiveScoutNumbers(h, spaceId).travelFactor),
     })),
     out,
     teleportCost: out ? scoutTeleportCost(out.destination, scoutPhase(out, nowMs).at) : null,

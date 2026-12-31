@@ -6923,7 +6923,8 @@ button.mindspace-more { cursor: pointer; }
     right: calc(12px + env(safe-area-inset-right, 0px));
     transform: none;
   }
-  .fuel-gauge .fg-tube { height: 34px; }
+  /* 20 px, not 34: the Lumen line under the gauge (Dec 31) must end above Zoom + (180 px from the top). */
+  .fuel-gauge .fg-tube { height: 20px; }
   /* The status stack's desktop anchor is height-based and lands it over the
      title on a 390 px-tall screen; pin it mid-left, above the Views sheet. */
   .ship-status-stack,
@@ -9006,4 +9007,45 @@ body.in-transit .perf-suggest { display: none; }
 .recall-option:disabled { opacity: 0.5; cursor: default; }
 .review-card .recall-option.recall-show, .garden-sheet button.recall-option.recall-show:not(.mini) {
   text-align: center; background: transparent; border-style: dashed;
+}
+
+/* Her stat screen (docs/specs/lumen-and-her-stats-2026-12-31.md §6): words and marks, 44 px targets. */
+.her-growth { display: flex; flex-direction: column; gap: 10px; padding: 4px 2px 8px; }
+.growth-lumen { margin: 0; font-size: 1.15rem; }
+.growth-lumen-mark { color: #f3d98b; }
+.growth-how, .growth-about, .growth-next, .growth-why, .growth-note { margin: 0; font-size: 0.85rem; color: #b9c0e6; }
+.growth-stats, .growth-skills { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.growth-stat { border: 1px solid #2a3363; border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; transition: box-shadow 0.6s ease, border-color 0.6s ease; }
+.growth-stat.raised { border-color: #f3d98b; box-shadow: 0 0 14px rgba(243, 217, 139, 0.45); }
+.growth-stat-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.growth-level { font-size: 0.85rem; color: #dfe3ff; white-space: nowrap; }
+.growth-pips { margin-left: 6px; letter-spacing: 1px; font-size: 0.7rem; color: #59608f; }
+.growth-pips .on { color: #f3d98b; }
+.growth-effect { margin: 0; font-size: 0.9rem; }
+.growth-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.growth-raise, .growth-undo { min-height: 44px; min-width: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid #4a54a0; background: #222a5c; color: #fff; font: inherit; cursor: pointer; }
+.growth-raise:disabled { opacity: 0.55; cursor: default; }
+.growth-undo { border-style: dashed; }
+.growth-skills-title { margin: 6px 0 0; }
+.growth-skills li { display: flex; flex-direction: column; gap: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .growth-stat { transition: none; }
+  .growth-stat.raised { box-shadow: none; outline: 2px solid #f3d98b; }
+}
+
+/* Lumen beside the fuel (owner, Dec 31). Its own currency: a separate line under the tube, mark plus word. */
+.fuel-gauge .fg-lumen {
+  margin-top: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: #cfe8ff;
+  text-shadow: 0 0 6px rgba(150, 210, 255, 0.55);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+.fuel-gauge .fg-lumen-word { font-weight: 600; opacity: 0.85; }
+@media (max-width: 720px) {
+  .fuel-gauge .fg-lumen { grid-column: 1 / span 2; grid-row: 5; justify-self: start; margin-top: 2px; }
 }

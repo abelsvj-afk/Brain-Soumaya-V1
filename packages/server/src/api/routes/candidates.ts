@@ -12,6 +12,7 @@ import {
   declutterGraph,
 } from "../../analysis/candidates.js";
 import { spaceOf } from "../middleware.js";
+import { noteOwnLink } from "../../soumaya/lumen.js";
 import { claimDailyEarn, EARN_LINK_MADE, EARN_LINK_MADE_DAILY_CAP, EconomyRepo } from "../../economy.js";
 import { completeQuest, questDay } from "../../quests/daily.js";
 
@@ -61,6 +62,7 @@ export function candidateRoutes(ctx: AppContext): Router {
       res.status(400).json({ error: "Invalid pair (unknown memory or same node)" });
       return;
     }
+    noteOwnLink(ctx.handle, spaceOf(res)); // Thread: a day you linked memories yourself.
     res.json({ ok: true, ...made });
   });
 
@@ -85,6 +87,7 @@ export function candidateRoutes(ctx: AppContext): Router {
       res.status(404).json({ error: "Not found or already resolved" });
       return;
     }
+    noteOwnLink(ctx.handle, spaceOf(res)); // Accepting a suggested link is your choice too.
     res.json({ ok: true, ...made });
   });
 
