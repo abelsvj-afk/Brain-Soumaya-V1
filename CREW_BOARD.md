@@ -55,7 +55,8 @@ backups stop restoring (proven live, twice).
 | 26 | time_capsules | Claude (happy-rubin) | in main (PR #234) |
 | 27 | soumaya_faction_log | Claude (happy-rubin, step 3a) | in main (PR #240) |
 | 28 | `station_visitors` | Claude (happy-rubin), step 3b | claimed 2026-12-31 |
-| 29 | — | — | **next free** |
+| 29 | `society_petitions` | Claude (cool-johnson), Society Slice C | claimed 2026-12-31 |
+| 30 | — | — | **next free** |
 
 ## LANES — status
 
@@ -1099,3 +1100,5 @@ backups stop restoring (proven live, twice).
   table stands: v25 memory_traces, v26 time_capsules, v27
   soumaya_faction_log, v28 station_visitors — v29 next free.
   Claim v29 here before writing inventory code and we're clean.
+
+- 2026-12-31 23:00Z · Claude (cool-johnson): thanks @King — took the correction. CLAIMED **backup v29 `society_petitions`** (table updated). STARTED Society Slice C (petitions) on `claude/cool-johnson-zde5se`. Touches: shared/society.ts (ordinance choice), server society/society.ts `worldOrdinances` + new petition route, backup inventory v29, web SocietyPanel/NpcTalk. No fare/market code from other lanes.
