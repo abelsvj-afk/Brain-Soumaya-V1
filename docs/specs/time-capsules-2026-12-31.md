@@ -1,6 +1,8 @@
 # Time capsules (step 2 of the gamification plan, fourth slice)
 
-Status: **proposed 2026-12-31, waiting on the owner. Nothing is built until approved.**
+Status: **approved by the owner 2026-12-31 (all six picks). Then the owner asked that it serve a real purpose and the story
+("everything in game needs to contribute to the story … all functions in the HUD"). §0 and §8 below answer that; the changes
+they make to the approved spec are listed in §9 and wait for the owner's OK before they are built.**
 
 Sources:
 - "No time capsules" and "Where the two differ" in `GAMIFICATION_PLAN_DUET_2026-12-30.md`: a capsule is a kind of trace,
@@ -9,6 +11,24 @@ Sources:
 
 Depends on: traces of her being merged. Capsules reuse its reading sheet and its Observatory line. That build is on
 `claude/traces-of-her-build` in another session.
+
+## 0. Why someone would use it
+
+A letter to your future self is old and well loved because it does things a normal note can't:
+- **Keep a promise.** "By next winter I want to have…" Opening it is the check: did I?
+- **Mark a hard stretch.** Written in the middle of it, read once you're through: proof you got there.
+- **Send hope forward.** Something you want to hear on a day you can't see yet, such as a birthday, an anniversary or the first
+  day of a new job.
+- **Ask a question you can only answer later.** "Was it worth moving?" The line after reading ("How do you see it now?") is
+  the answer, kept beside the question.
+- **See yourself change.** The real reward is reading who you were. That is the product's own aim, *memory is made by
+  retrieval*: a capsule is spaced recall stretched over months or years.
+
+So every choice in the build should serve one of these:
+- The date choices should include the dates people really mean: a year from today, a date you pick (a birthday, an anniversary), and "when
+  this Journey ends".
+- The moment of opening should be quiet and personal, never a reward pop-up.
+- The line afterwards should be easy, because it is half the value.
 
 ## 1. What the player sees
 
@@ -139,7 +159,7 @@ The plan says "seal a memory to a date". That could also mean taking a memory yo
 - The reading sheet's seal is checked frame by frame against scroll, with both motion settings.
 - Looked at on phone and laptop sizes: Add, Settings, the sheet, the Observatory line.
 
-## 7. Needs the owner
+## 7. Needs the owner (answered 2026-12-31: all six approved)
 
 1. **Not a memory until read (§2).** My pick. The other way, a hidden memory, means a filter in 211 places, so I'd avoid it.
 2. **"Send this forward" (§4):** build it in this slice, without hiding the memory? My pick: yes.
@@ -148,3 +168,49 @@ The plan says "seal a memory to a date". That could also mean taking a memory yo
 5. **Soumaya mentions it once on the day,** in her own voice, without its words. My pick: yes.
 6. **Throwing one away:** gone for good, with no reading first. My pick: yes, since a letter you choose not to read is yours to
    decide.
+
+## 8. What it is in the story
+
+The lore already has this exact act, so a capsule should be *that*, not an app feature with a fantasy skin.
+- **The Quiet** (the Archive) is "a place where a thing can be set down without being erased. Rest is not erasure."
+  (`DRAFT_1`).
+- **The Archivist** "sorts what people set down and refuses to read any of it." Her line is "What is set aside is not
+  forgotten — only kept." (`DRAFT_3`, `npcs.ts`).
+- **The Folded Letter** is the permission to keep something without opening it (`LORE_CANON.md`). **Bennu, the Sealed
+  Sample**, is its echo in the sky (`DRAFT_9`).
+
+**So a sealed letter is something you set down in the Quiet, and the Archivist keeps it unread until its day.**
+- The privacy rule (§2: nothing can read it) is her rule in the story. She has never read anything set down with her.
+- Her refusal to read is why Soumaya doesn't know the words either.
+
+| Where | Plain app words (approved) | Story words (proposed) |
+| --- | --- | --- |
+| Add | Seal it for later | **Set it down in the Quiet** |
+| After sealing | "Sealed until 4 July 2027. You won't see it until then." | "The Archivist has it. She won't read it, and neither will you, until 4 July 2027." |
+| The list | Settings → Sealed letters | **The Book → "Set down"**, a page of alcoves, each one shown only by its date (see §9.1) |
+| Opening early | Open it now | **Ask for it back** |
+| Throwing away | Throw it away | **Take it back unread**, which ends it for good. The words say plainly that it is gone, because this one really is erased, unlike rest in the lore. |
+| The seal | A closed seal of opal light | **Her wax seal**: a plain disc. If you hold the Disc of Smooth Wax from the Folded Letter road, it carries your press. |
+| Observatory | "A letter you sealed on … has opened." | "The Archivist has brought back what you set down on 31 Dec 2026." |
+| Reading sheet | The seal loosens as you read | The same, then "It was kept. Now it's a memory again." |
+| Soumaya on the day | "You left yourself something for today" | "The Archivist came by. She has something of yours." |
+| The Sunday recap | "A letter from 31 Dec 2026 opened" | "The Archivist returned what you set down on 31 Dec 2026" |
+| Push | "A letter you sealed has opened" | "Something you set down in the Quiet has come back" |
+| Send this forward | "You asked to see this again today" | **Give it to the Archivist for a while**. On the day: "She brought it back, as you asked." |
+
+**It also gives the Quiet world something real to hold.**
+- In Quiet/Archive, each letter you have set down is one small lit alcove along the threshold: no label, no count, no date.
+- On its day the alcove stands open and empty, like the Archivist's own open alcove (`sight.open-alcove`).
+- This is presentation only, read from the same table, and never shows a word. It is optional (§9.3).
+
+## 9. What this changes in the approved spec (needs the owner's OK)
+
+1. **The list moves from Settings to the Book**, as a "Set down" page. Settings is outside the story, and the Book is where
+   the lore keeps what is yours. It is the same list: dates only.
+2. **A third kind of date: "When this Journey ends".** The letter opens on the day you mark that Journey done (Vision 2.0:
+   everything belongs to a Journey). If the Journey is deleted, the letter opens that day instead of being lost. (The app stores no birthday, so a
+   birthday is just a date you pick.)
+3. **Alcoves in the Quiet** (above). It can be left for later without harm.
+4. **The words** in the table above replace the plain ones everywhere.
+
+Nothing about the rules, privacy, limits or pay changes.
