@@ -8992,6 +8992,23 @@ body.in-transit .perf-suggest { display: none; }
 .scout-screen.embedded .scout-chart { border: 1px solid #2a3363; }
 .scout-screen.embedded .scout-card button:not(.scout-zoom button) { border-radius: 999px; min-height: 42px; }
 
+/* Pick the right memory from three (RecallChoices.tsx), in the Recall panel and the garden. */
+.recall-clue {
+  margin: 0 0 14px; padding: 12px 14px; text-align: left; font-size: 0.95rem; line-height: 1.5; overflow-wrap: anywhere;
+  border-left: 3px solid currentColor; border-radius: 4px; background: rgba(255, 255, 255, 0.05); outline: none;
+}
+.recall-options { display: flex; flex-direction: column; gap: 8px; }
+.recall-option, .garden-sheet button.recall-option:not(.mini) {
+  width: 100%; min-height: 44px; padding: 10px 14px; border-radius: 12px; font: inherit; font-size: 0.92rem; line-height: 1.35;
+  text-align: left; white-space: normal; overflow-wrap: anywhere; cursor: pointer;
+}
+.review-card .recall-option { color: #f2f6ff; background: rgba(150, 134, 255, 0.1); border: 1px solid rgba(150, 134, 255, 0.35); }
+.review-card .recall-option:hover:not(:disabled) { background: rgba(150, 134, 255, 0.22); }
+.recall-option:disabled { opacity: 0.5; cursor: default; }
+.review-card .recall-option.recall-show, .garden-sheet button.recall-option.recall-show:not(.mini) {
+  text-align: center; background: transparent; border-style: dashed;
+}
+
 /* Her stat screen (docs/specs/lumen-and-her-stats-2026-12-31.md §6): words and marks, 44 px targets. */
 .her-growth { display: flex; flex-direction: column; gap: 10px; padding: 4px 2px 8px; }
 .growth-lumen { margin: 0; font-size: 1.15rem; }

@@ -204,6 +204,14 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
 
 ## Pending Validation
 
+- **Recall: pick the right memory from three (2026-12-30; spec `docs/specs/recall-pick-three-2026-12-31.md`,
+  owner-approved):** a due memory is asked by a clue with its title hidden and three real titles, or "Show me"
+  (`analysis/recallPick.ts`, `RecallChoices.tsx`, in the Recall panel and the garden's seed pods). A right pick pays 10,
+  a miss 3; with no fair clue the old self-rated card is used, at equal pay. Checked in a real browser at 412x915 and
+  1440x900 in the Recall panel; the garden sheet is component-tested only. Look at: whether the clues are too easy or
+  too hard on real memories, and the seed pod sheet on a phone. Known: the Observatory's "Worth a moment" card still
+  names the next due memory, which can give that one away.
+
 - **Recall pay and server quests (2026-12-30; spec `docs/specs/recall-pay-and-server-quests-2026-12-30.md`):** a due recall
   pays 10 and a link you make pays 4 (ten of each a day), and the three daily cards now come from the server and pay 5 each
   (`server/src/quests/daily.ts`, table `daily_quests`). Only the user's own act pays: a new route that captures, recalls,
