@@ -83,6 +83,7 @@ import {
 } from "./adaptiveController.js";
 import { makeCollisionBursts, makeLinkForming } from "./effects.js";
 import { shouldCalmMotion } from "./motion.js";
+import { openStrandCard, strandEndOf, type StrandEnd } from "../lib/strandCard.js";
 import { makeSoumaya, type SoumayaHandle, type LinkTask, type RemovalTask } from "./soumaya.js";
 import { makeEngineAudio } from "./engineAudio.js";
 import { playSfxSpatial } from "./sfx.js";
@@ -1328,6 +1329,13 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
     }
     return m;
   }, [data]);
+
+  // Strand-card fallback for a link whose ends are still bare ids (before the
+  // graph lays out); a tap only, so a linear find is fine.
+  const strandEndById = (id: number): StrandEnd | undefined => {
+    const n: any = data.nodes.find((x: any) => x.id === id);
+    return n ? { id: n.id, label: n.label ?? "", lastTendedAt: n.lastTendedAt, degree: n.degree } : undefined;
+  };
 
   // Render-time mirror for the []-stable linkWidthCb (see activeIdRef above
   // and the perf comment at linkWidthCb): the digest-time width gate reads
@@ -5241,6 +5249,16 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
         flyTo(n);
       }}
       onNodeHover={(n: any) => setHoverId(n ? n.id : null)}
+      // Tap a line → its strand card (docs/specs/lore-strands-plan-2026-12-31.md).
+      // The raycaster also hits hidden/faded tubes, so only a line actually drawn
+      // right now opens a card; anything else is ignored, as it was before.
+      onLinkClick={(l: any) => {
+        if (!l || l.__lineObj?.visible === false || !shouldRenderLink(l)) return;
+        const a = strandEndOf(l.source, strandEndById);
+        const b = strandEndOf(l.target, strandEndById);
+        if (!a || !b) return;
+        openStrandCard({ relationship: String(l.relationship ?? ""), weight: typeof l.weight === "number" ? l.weight : undefined, a, b });
+      }}
       // Connections read as faint gravitational filaments; the relationship is
       // carried by streams of drifting "space dust" rather than solid lines.
       // Curvature and opacity are biased by activity (recent tending) and zoom distance.

@@ -100,6 +100,7 @@ import { UnlockCelebration } from "./components/UnlockCelebration.js";
 import { LoaderScreen } from "./components/LoaderScreen.js";
 import { LOAD_STAGE, reportLoadProgress } from "./lib/loadProgress.js";
 import { ObjectLoreCard } from "./components/ObjectLoreCard.js";
+import { StrandCard } from "./components/StrandCard.js";
 import { NotificationsBar } from "./components/NotificationsBar.js";
 import { NavRail } from "./components/NavRail.js";
 import { ToolsMenu } from "./components/ToolsMenu.js";
@@ -3044,6 +3045,10 @@ export default function App() {
           spaceId={space?.id}
         />
       </ErrorBoundary>
+
+      {/* The strand card: opened by tapping a line, or a strand chip in a memory's
+          Connected list. Its own tiny store, so it adds no App state (PERF-4). */}
+      <StrandCard onFocus={(id) => focus(id)} />
 
       {/* Evolving lore for the focused object (station / ship / beacon). Hidden while a
           panel is open or when dismissed — dismissing keeps the camera focus. */}
