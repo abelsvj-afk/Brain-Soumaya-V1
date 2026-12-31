@@ -117,9 +117,14 @@ Laid out as the plan's "Her stat screen", trimmed to what exists in this slice:
 
 1. **The numbers:** 5 × (L + 1) per level, 10 levels per stat, 40% at the top, and the earning amounts in §3. Do these feel right, or
    should she grow faster or slower?
+   **Ruled (Dec 31): "the numbers do feel right."** They stay as built.
 2. **Respec:** never; free once a month; or for Lumen at the Great Station? I'd go with "never in this slice, decide when Keeps arrive".
+   **Ruled (Dec 31): "sure, later, but not right away."** No respec now; it is a later slice.
 3. **Where Lumen shows:** only on her stat screen, or also as a small count beside Fuel in the HUD? I'd keep it on her screen, so the
    HUD doesn't grow.
+   **Ruled (Dec 31): "next to the fuel as well."** Built: "✦ N Lumen" under the fuel gauge (mark plus word, never colour alone;
+   in the gauge's accessible name too). It loads with the brain, follows a raise or undo at once, and refreshes every 2 minutes and
+   when the app comes back to the screen (`hooks/useLumen.ts`).
 4. **Merge the plan:** `docs/GAMIFICATION_PLAN_DUET_2026-12-30.md` lives only on `claude/gamification-plan-main`. Should it be
    merged to `main`, so every session can find it? Searches on `main` missed it today.
 
