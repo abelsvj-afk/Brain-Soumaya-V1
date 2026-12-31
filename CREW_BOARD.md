@@ -206,6 +206,7 @@ backups stop restoring (proven live, twice).
 
 ## RULINGS
 
+- **2026-12-30 (OWNER, recorded by King) — Lumen is spent at the Hold; her stats can be viewed anywhere:** The screen for spending her Lumen is modelled on the Elden Ring level-up screen: her five stats, what each level changes, her buffs and what they strengthen, all on one screen. It lives in the Soumaya tab, which shows her ship (tapping that section focuses her ship). **Viewing is free from anywhere** — her stats and buffs can be looked at any time, from any world, home included. **Spending is not:** to level her stats, or do anything at the shop, she must be at the Great Station and docked at the Hold; the spending menu opens only there. That is deliberate — travelling to the Station has a purpose. This amends the gamification plan's 'spend Lumen at her ship' for levelling: levelling moves to the Hold with the rest of the shop. For the Lumen slice now building: the stat screen's view half can ship as planned; the spend actions gate on being docked at the Great Station.
 - **2026-12-30 (OWNER, recorded by Claude) — Kling clips for the game (First Morning, the Hold shop):** King's picture comes first and the clip starts
   from it. The owner is asked before every clip, with the cost and the balance, and sees the result before any retry. Whoever makes the clip logs
   the credits here. Balance read at 104 on 2026-12-30.
