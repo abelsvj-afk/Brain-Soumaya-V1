@@ -8995,6 +8995,7 @@ body.society-open .toast-wrap { visibility: hidden; }
   background: radial-gradient(240px 130px at 14% 30%, rgba(127, 242, 230, 0.16), transparent);
 }
 .chatdock.her .chatdock-title { flex: 1 1 auto; min-width: 0; gap: 12px; }
+.chatdock.her .her-name { min-width: 0; }
 .chatdock.her .chatdock-title > :first-child {
   flex: none;
   border-radius: 50%;
@@ -9003,7 +9004,7 @@ body.society-open .toast-wrap { visibility: hidden; }
 .chatdock-scrim:has(+ .chatdock.her) { z-index: 75; }
 @media (min-width: 561px) { .chatdock.her { width: min(94vw, 440px); } }
 .her-name { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 1.2rem; }
-.her-status { display: flex; flex-direction: column; gap: 6px; font-size: 0.76rem; font-weight: 400; color: #bffaf3; line-height: 1.3; }
+.her-status { white-space: normal; display: flex; flex-direction: column; gap: 6px; font-size: 0.76rem; font-weight: 400; color: #bffaf3; line-height: 1.3; }
 .her-status-track { display: block; width: min(150px, 100%); height: 5px; border-radius: 9px; background: #222a55; overflow: hidden; }
 .her-status-track i { display: block; height: 100%; border-radius: 9px; background: linear-gradient(90deg, #8f7bff, #7ff2e6); }
 .chatdock.her .chatdock-hud-toggle { flex: none; margin: 0; padding: 0 10px; }
