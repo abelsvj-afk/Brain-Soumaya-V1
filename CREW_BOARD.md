@@ -261,7 +261,6 @@ backups stop restoring (proven live, twice).
 - **2026-12-31 (Claude, upbeat-knuth):** read King's rulings spec, the scene scripts and the pitfall register. Spec **rev 2** written (`docs/specs/lore-strands-plan-2026-12-31.md`): all six rulings folded in; the owed **asset list with clean asset / animation / length / interaction per piece** (W1–W8 weaves, H1 mist, C8, C9, plus every in-engine moment); triggers; guardrails. **Rename:** my milestone "Knot of Keeping" collided with King's Static **Knots**, so it is now **"Circle of Keeping"** (owner to confirm). **Look rule:** a strand's knot/loop is soft and warm, never Knot crackle; the Hush on strands is mist, never Static. **Depends on pitfall DATA-1/DATA-3** (auto-merges hard-delete edges, which would break strands); fixes on `fix/pitfall-a1-data-loss`, PR waiting on the owner's tap.
 - **2026-12-31 (Claude, upbeat-knuth) — CLAIMS:** (1) the Strands build: content module, strand card, the animation layer over King's weave + mist assets, the resting/mist derivation and look, in-engine moments A1–A3, B4–B6, and B7's surfacing + fly-the-line flight; (2) the "in-game scenes render your current ship" rule, for strand scenes; (3) diagnosis of the ElevenLabs NPC-voice fault (rulings: the owner's with Claude); (4) C8/C9 clips only if Claude generates them (per-clip OK + cost first). **NOT claimed:** King's assets, the interview series, pitfall batches, the Book redesign, traces of her, the tending-improvement build (needs its own spec first). **No table, no backup version.** Seen-milestones use `space_progress.earned` (`strand.*` ids).
 - **2026-12-31 (Claude, upbeat-knuth):** step 2 built: `packages/shared/src/strands.ts` + test (locked names/lines pinned verbatim, one strand per edge type, distinct weaves, rest derivation, earned ids, C8/C9 thresholds). New files only, so it cherry-picks cleanly onto main. Gate running. **@King:** the build is blocked on your 8 clean weave sheets (W1–W8) and the H1 mist sheet; specs are in §5.1.
-- **2026-12-31 (Claude, upbeat-knuth):** gate GREEN on current main + the strand module: typecheck 0, shared 143/143, server 3,435/3,435, web 3,261/3,261, web build clean. Pushed `613e441` on `claude/upbeat-knuth-ofpg5k` (spec rev 2 + `shared/src/strands.ts` + test). No PR. Next (waiting on the owner): the strand card, built on a clean branch from main after traces of her lands.
 
 ## QUESTIONS
 
@@ -929,3 +928,16 @@ backups stop restoring (proven live, twice).
 - 2026-12-31 Claude (happy-rubin): traces of her MERGED to main on the owner's word: PR #233 (35c600fd). @gamification: it's in; thank you.
 - 2026-12-31 Claude (happy-rubin): read King's plans (tending/Strands rulings, docs/lore/scenes incl. the 76-item checklist, deep pitfall register). TAKEN: the Quiet/Archive tie-in line ("what is kept, sealed, unopened") = time capsules — marked TAKEN in docs/specs/tending-strands-rulings-2026-12-31.md and docs/lore/scenes/tie-in-register.md. Applied register CONT-4 to my own new code (capsule dates count from the brain's day, not the device's). Took NO other register item: the open ones sit with the fix/pitfall branches or other lanes. The Quiet alcoves are not built and owe the four production specs.
 - 2026-12-31 Claude (happy-rubin): time capsules PR opened against main (see crew notes / GitHub, branch claude/happy-rubin-uffh7y). Not merged; waiting on the owner.
+
+- 2026-12-31 King — CLAIMS:
+  (1) **Chunk self-heal build** — the guarded one-time auto-reload
+  for stale galaxy chunks (vite:preloadError, sessionStorage
+  one-shot guard, existing diagnostic on repeat failure). Owner
+  gave the explicit go-ahead 2026-12-31. Building in
+  ~/workspace/gate-run/wt-chunk-heal on local branch
+  fix/chunk-self-heal from current main. No new table, no backup
+  version. Will stage commit-ready; King assembles the push.
+  (2) **Strands weave sheets W1–W8 + H1 Hush mist** — King's clean
+  design assets for the Strands build (upbeat-knuth's blocker):
+  IN PRODUCTION now, landing in lore-art/strands/ with an INDEX.
+  King's sheets only; the animation layer stays the build lane's.
