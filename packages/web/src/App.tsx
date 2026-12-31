@@ -1,6 +1,6 @@
 import { logDiagnosticEvent } from "./diagnostics/buffer";
 import { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense, type CSSProperties } from "react";
-import type { GuideAction, GraphData, GraphNode, Fuel, Streak, AwayDigest, UnlockableItem, UnlockStats } from "@brain/shared";
+import type { GuideAction, GraphData, GraphNode, MemoryTrace, Fuel, Streak, AwayDigest, UnlockableItem, UnlockStats } from "@brain/shared";
 import { CELESTIAL_CLASSES, CELESTIAL_LABEL, COOLING_ENTROPY, WORLDS_TRAVEL_ENABLED } from "@brain/shared";
 // Pure presentational helpers live in App.helpers.ts (Post-MVP D4 split).
 import { focusItemStyle, songDotStyle, getFigurineIcon, getFigurineLabel, mergeGraphData, resolveFocusNode, billNotificationKey, hasLoggedToday, fanLayout, fanWindow, fanDownBottomPx, fanTargetCaption, galaxyEntityToastText, hudChromeHidden, shieldSavedToastText, measureSafeBottomInset } from "./App.helpers.js";
@@ -65,6 +65,7 @@ import { LoginScreen } from "./components/LoginScreen.js";
 import { getBackupStatus } from "./api/backup.js";
 import { reportScoutSeen } from "./api/scout.js";
 import { useLumen } from "./hooks/useLumen.js";
+import { useTraces } from "./hooks/useTraces.js";
 import { useScout } from "./hooks/useScout.js";
 import { scoutActivity, scoutNotice } from "./lib/scoutWords.js";
 import { useOnHud } from "./lib/hudSoumaya.js";
@@ -74,7 +75,7 @@ import ScoutScreen from "./components/ScoutScreen.js";
 import type { HerTab } from "./components/HerHeader.js";
 import { Toasts, pushToast, cleanupNotifications, setToastsPaused, setToastsQuiet, type ToastAction } from "./components/Toasts.js";
 import { PerfHUD } from "./components/PerfHUD.js";
-import { setFocusCalm } from "./graph/motion.js";
+import { setFocusCalm, shouldCalmMotion } from "./graph/motion.js";
 import { ACHIEVEMENTS, unlockedIds, loadUnlocked, recordUnlocked } from "./components/achievements.js";
 import { pilotRank } from "./components/rank.js";
 import { buildCodex, codexProgress, fieldNoteEntries } from "./components/codex.js";
@@ -154,6 +155,7 @@ const IngestPanel = lazyPanel(() => import("./components/IngestPanel.js").then((
 const WorldsSurface = lazyPanel(() => import("./components/WorldsSurface.js").then((m) => m.default));
 const WorldMap = lazyPanel(() => import("./components/WorldMap.js").then((m) => m.default));
 const SocietyPanel = lazyPanel(() => import("./components/SocietyPanel.js").then((m) => m.default));
+const TraceSheet = lazyPanel(() => import("./components/TraceSheet.js").then((m) => m.default));
 const StoryBook = lazyPanel(() => import("./components/StoryBook.js").then((m) => m.default));
 const TravelSheet = lazyPanel(() => import("./components/TravelSheet.js").then((m) => m.default));
 
@@ -216,6 +218,9 @@ export default function App() {
   const [fuelError, setFuelError] = useState(false);
   // Her Lumen beside the fuel (owner, Dec 31). Reloads when the brain changes.
   const lumen = useLumen(space?.id ?? null);
+  const { traces, drop: dropTrace } = useTraces(space?.id ?? null);
+  const traceIds = useMemo(() => traces.map((t) => t.nodeId), [traces]);
+  const [openTrace, setOpenTrace] = useState<MemoryTrace | null>(null);
   const retryFuel = useCallback(() => {
     setFuelError(false);
     void getFuel()
@@ -2550,6 +2555,7 @@ export default function App() {
         ref={graphRef}
         data={view}
         shipTowed={!!scout.view?.out}
+        traceIds={traceIds}
         onFirstFrame={() => {
           clearGalaxyStuck();
           setLoaded(true);
@@ -2564,6 +2570,7 @@ export default function App() {
         onSelect={(node) => {
           playSfx("select");
           focus(node.id);
+          setOpenTrace(traces.find((t) => t.nodeId === node.id) ?? null);
         }}
         onSoumayaClick={() => {
           openHer("ship"); // tapping her ship opens her panel on Ship
@@ -3600,9 +3607,37 @@ export default function App() {
       {showWealthFullscreen && space && <WealthFullscreen onClose={() => setShowWealthFullscreen(false)} />}
       {showFinanceFullscreen && space && <FinanceFullscreen onClose={() => setShowFinanceFullscreen(false)} />}
 
+      {openTrace && space && (
+        <TraceSheet
+          key={openTrace.id}
+          trace={openTrace}
+          onClose={() => setOpenTrace(null)}
+          onHome={(nodeId) => {
+            dropTrace(openTrace.id);
+            if (!shouldCalmMotion()) graphRef.current?.spawnBurst(nodeId, "calibration");
+            void refresh();
+            void getStreak().then((s) => { if (s) setStreak(s); }).catch(() => {});
+          }}
+          onGone={() => {
+            dropTrace(openTrace.id);
+            setOpenTrace(null);
+          }}
+          onLineKept={() => void refresh()}
+        />
+      )}
+
       {showObs && space && (
         <Observatory
           onCheckin={(k) => { if (k.created) void refresh(k.nodeIds, k.fuelEarned, 0); }}
+          onTrace={
+            traces[0]
+              ? () => {
+                  dismissObs();
+                  focus(traces[0]!.nodeId);
+                  setOpenTrace(traces[0]!);
+                }
+              : undefined
+          }
           place={place}
           spaceName={space.name}
           memories={(data.nodes as GraphNode[]).filter((n) => n.kind !== "action")}

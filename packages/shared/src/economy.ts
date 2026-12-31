@@ -22,6 +22,8 @@ export const EARN_LINK = 2;
 export const EARN_LINK_MADE = 4;
 export const EARN_ACTION_DONE = 3;
 export const EARN_MIND = 6;
+/** A "how I see it now" line beside a trace of her; it shares Mind's daily cap. */
+export const EARN_TRACE_LINE = 12;
 export const EARN_THOUGHT = 2;
 export const EARN_CODEX_DISCOVERY = 4;
 /** Looking back pays near capture; capped per day below. */

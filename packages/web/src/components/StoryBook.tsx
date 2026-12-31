@@ -10,6 +10,7 @@ import { useEffect } from "react";
 import VoiceConsole from "./VoiceConsole.js";
 import BookRoads from "./BookRoads.js";
 import BookLines from "./BookLines.js";
+import BookTraces from "./BookTraces.js";
 import { countWords, markNewArtSeen, NEW_ART_ENTRIES, preloadStoryArt, readNewArtSeen, STORY_ART } from "../lib/storyArt.js";
 import { getNarrationStatus } from "../api/story.js";
 import { sentenceAt, splitCaptionSentences } from "../lib/captions.js";
@@ -398,6 +399,7 @@ export default function StoryBook({ onClose, openId = null }: { onClose: () => v
         {tab === "lines" && (
           <div className="book-page" role="tabpanel" id="book-page-lines" aria-labelledby="book-tab-lines">
             <BookLines found={found} />
+            <BookTraces />
           </div>
         )}
 

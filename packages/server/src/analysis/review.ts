@@ -1,3 +1,4 @@
+import { localDay, spaceTimezone } from "../agent/notify/policy.js";
 import type { AppContext } from "../context.js";
 import type { DbHandle } from "../db/client.js";
 import { DEFAULT_SPACE } from "../db/schema.js";
@@ -66,9 +67,12 @@ export function dueForReview(ctx: Pick<AppContext, "handle">, spaceId: string = 
       `SELECT id, label, content, importance, created_at, review_ease, review_interval_days,
               next_review_at, last_reviewed_at, review_count
        FROM nodes
-       WHERE space_id = ? AND deleted_at IS NULL AND (kind IS NULL OR kind = 'memory')`,
+       WHERE space_id = @space AND deleted_at IS NULL AND (kind IS NULL OR kind = 'memory')
+         -- One memory, one prompt a day: a trace beside it is today's (docs/specs/traces-of-her-2026-12-30.md).
+         AND id NOT IN (SELECT node_id FROM memory_traces
+           WHERE space_id = @space AND state <> 'dismissed' AND (day = @day OR collected_day = @day))`,
     )
-    .all(spaceId) as ReviewRow[];
+    .all({ space: spaceId, day: localDay(new Date(now), spaceTimezone(ctx.handle.sqlite, spaceId)) }) as ReviewRow[];
   return rows
     .filter((r) => isDue(r, now))
     .sort((a, b) => (b.importance ?? 0) - (a.importance ?? 0) || memoryStrength(a, now) - memoryStrength(b, now))

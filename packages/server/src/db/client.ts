@@ -564,6 +564,13 @@ export function migrateSchema(sqlite: RawDb): void {
     if (!metaCols.some((c) => c.name === "checkin_reminder")) {
       sqlite.exec(`ALTER TABLE space_meta ADD COLUMN checkin_reminder INTEGER NOT NULL DEFAULT 0`);
     }
+    // Traces of her: when they were last looked for, and the day they hold off after a break.
+    if (!metaCols.some((c) => c.name === "traces_seen_at")) {
+      sqlite.exec(`ALTER TABLE space_meta ADD COLUMN traces_seen_at TEXT`);
+    }
+    if (!metaCols.some((c) => c.name === "traces_hold_day")) {
+      sqlite.exec(`ALTER TABLE space_meta ADD COLUMN traces_hold_day TEXT`);
+    }
     if (!metaCols.some((c) => c.name === "relic_scarcity_off")) {
       sqlite.exec(`ALTER TABLE space_meta ADD COLUMN relic_scarcity_off TEXT`);
     }

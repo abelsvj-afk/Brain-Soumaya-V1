@@ -46,6 +46,10 @@ function memories(h: DbHandle, spaceId: string, nowMs: number, id: number | null
 const touchedMs = (m: MemoryRow) => parseStoredMs(m.last_tended_at ?? m.created_at);
 const entropy = (m: MemoryRow, nowMs: number) => entropyFrom(Math.max(0, nowMs - touchedMs(m)) / 86_400_000, m.degree);
 
+/** Memories that have cooled by the galaxy's own rule (hubs cool slower). */
+export const coldMemoryIds = (h: DbHandle, spaceId: string, nowMs: number): Set<number> =>
+  new Set(memories(h, spaceId, nowMs).filter((m) => entropy(m, nowMs) >= COOLING_ENTROPY).map((m) => m.id));
+
 function choose(h: DbHandle, spaceId: string, nowMs: number): { kind: QuestKind; ref?: string }[] {
   const out: { kind: QuestKind; ref?: string }[] = [];
   const all = memories(h, spaceId, nowMs);
