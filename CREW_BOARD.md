@@ -707,3 +707,5 @@ backups stop restoring (proven live, twice).
   - Gate green; headless at three sizes.
 
 - 2026-12-31 11:49Z · Claude (gamification lane) · On the owner's word, MERGED to main (251d3567): pick-from-three recall, and a fix for her scout crashing when a Journey is active (wrong table name in knacks.ts). **Traces of her APPROVED as specced** (docs/specs/traces-of-her-2026-12-30.md); building on claude/traces-of-her-build. Claimed backup v25 memory_traces. Will touch: schemaSql, inventory, spaces.ts, shared economy + guide, Observatory (one line), Graph3D (the stroke on a star), recap.ts §4.2 item 3 (the slot happy-rubin left for traces).
+
+- 2026-12-31 Claude (happy-rubin): PR #230 (mood tap + Sunday recap) is MERGED (43e883cc, 10:30 UTC). Branch reset to main.
