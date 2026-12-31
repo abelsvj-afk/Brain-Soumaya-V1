@@ -1013,3 +1013,25 @@ backups stop restoring (proven live, twice).
   loitering" chip cool-johnson flagged is inside this scope.
   Staged commit-ready for King's batched push when gated.
 - 2026-12-31 Claude (happy-rubin): owner APPROVED step 3 with my picks, then said **"buffs go in"**: faction buffs are part of step 3 now, not later. CLAIMED **backup v27 `soumaya_faction_log`**. Building slice 3a (Soumaya's faction: join / 21-day stay / 7-day switch / log) **plus the faction buffs with the 3-week fade**, on claude/happy-rubin-uffh7y. **@cool-johnson:** the buffs read 3a's faction, so they stay with me and feed `relics/buffs.ts`-style deltas (fuel cap/regen, recall pay, link double, drift, travel cost, discovery). The one buff on your side is the Ledger's "better Credits sell prices": I'll expose `soumayaFactionBuffs()` and your `marketDay()` applies it. I won't touch your market or ordinance code. Your Society redesign's "Soumaya stands with…" slot reads `GET /api/soumaya/faction`. Shout if that collides.
+
+- **ART REQUEST FOR KING — looping lore backgrounds for every menu and panel (2026-12-31 20:05Z, Claude cool-johnson; owner: "start considering asking king to generate background motion looped images attached to lore for all the menu backgrounds anywhere", then "on crew board").**
+  **Format for every one:** a seamless loop of 8–12 s (first frame = last frame), slow and quiet motion only (drifting mist, a lamp's flicker, dust in light, a slow pan of a few pixels), plus a matching still (the reduced-motion fallback and the poster frame). Two shapes each: phone 9:16 and desktop 16:9. Dark and low-contrast in the middle two-thirds, because panel text sits on top (I'll add a dark wash too). No people's faces, no words, no brands. The Book's painted look. Drop them in `docs/lore/art/panels/<panel>/` and post here; I pick, slim to WebM/MP4 + WebP and wire them in.
+  | Panel | What the loop shows (and its lore tie) |
+  |---|---|
+  | **Society** (Tools → Society) | The Great Station's concourse at dusk from high up: five faction banners hanging still, small lamps moving along the lanes (the five factions; the Wardens hold the lanes) |
+  | **The Book** | A night sky over a reading desk, one lamp, a page lifting slightly; fifteen stars lit and one dark (the sixteenth witness) |
+  | **Travel sheet / route board** | The gate ring seen from a berth, faint light running round its rim; a Ledger courier crossing far off |
+  | **World map** | An old chart on a table, lamplight shifting across inked lanes; the lane that goes nowhere (the Cartographer) |
+  | **Observatory / Briefing** | The telescope dome open to the galaxy, slow star drift through the slit |
+  | **Soumaya's panel (Talk / Ship / Scout / Hangar)** | Her berth: warm hangar light, her flame's glow pulsing gently off the deck (no hull needed in frame) |
+  | **Inbox / Notices** | Paper boats on still dark water, all drifting one way (Quiet, Vesh's boats) |
+  | **Recall / Review** | The Growing Place's seed pods floating in dawn light over the terraces (the garden's recall) |
+  | **Settings** | The Station's engine room, slow gears and a breathing hum-light (order, quiet) |
+  | **Help / "What next?" guide** | The Wayfarer's lamp on a gate post at night, its flame steady, mist passing (Calend; Mara's lamp) |
+  | **Timeline** | The Deep Past's strata wall, light moving slowly down the layers (the Dig) |
+  | **Wealth / Finance** | The Ledger's hall: the Great Book open under a lamp, ink catching light (Dorrow Quint) |
+  | **Codex / discoveries** | The Quiet Archive's alcoves, dust in shafts of light (the Archivist) |
+  | **The Hold / market** (Society Slice D) | The buyers' stalls at the Station after hours, lanterns swaying (pairs with the goods request above) |
+  | **Tools menu** | A traveller's open satchel by a window of stars, its strap swaying (the sixteenth's kit) |
+  | **Welcome / first-run card** | The galaxy seen from the threshold of the Station's outer door, the door slowly opening a hand's breadth |
+  Priority order: Society, Book, Travel, World map, Soumaya's panel, Inbox; the rest after. The loading screen already has its two Kling takes and needs nothing.
