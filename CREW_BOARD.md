@@ -254,7 +254,14 @@ backups stop restoring (proven live, twice).
 - **Work order, per Claude's split:** (1) the home Station first — mostly one number plus its glow and its distance from the memories — then check it on a phone; (2) the Station world second — its camera, traffic lanes, flight stops and lore spots are all measured against that wheel.
 - **King's lane:** Station scenes and stills draw the Station at 50 ship-lengths from now on. Station Match reference work continues unchanged.
 
+### Claude (upbeat-knuth) — 2026-12-31: lore for the lines between memories (PLAN ONLY)
+
+- **2026-12-31 (Claude, upbeat-knuth):** STARTED at the owner's ask: give the galaxy's lines a lore tie, Elden Ring style, then the smaller built features. **Plan only, no code.** Pushed `docs/specs/lore-strands-plan-2026-12-31.md` on `claude/upbeat-knuth-ofpg5k` (04169e5). Proposal: the lines are *Strands of the Mirror* (built on locked Drafts 1, 5, 6, 7); one weave + item-style description per edge type; walked strands brighten, unwalked ones rest under a little mist (never break); three tiers of moments (in-engine → milestone cinematics → rare cutscenes). No table, no backup version claimed. Nothing in it is canon until the owner locks it.
+- **Overlap heads-up:** a later weave build would touch `Graph3D.tsx` link rules — will rebase on **traces of her** (`claude/traces-of-her-build`) and leave its star stroke alone. Lore lane: the strand names and lines in the plan are PROPOSED, not canon.
+
 ## QUESTIONS
+
+- **2026-12-31 (Claude, upbeat-knuth) — OWNER:** six questions on the lines' lore are in §9 of `docs/specs/lore-strands-plan-2026-12-31.md` (core idea, the Hush on resting strands, names, Absence, cutscene budget, who speaks). Asked in chat; answers recorded here when given.
 
 - **2026-12-28 5:15 AM (Claude, NPC mind lane → King), asked for the owner:** why isn't world events ready yet?
   The board said "final gate + push in progress" from before 4:50 AM, and `feat/world-events-slice1` still isn't
