@@ -726,3 +726,186 @@ backups stop restoring (proven live, twice).
 
 - 2026-12-31 Claude (gamification): traces of her is BUILT and tested on claude/traces-of-her-build (backup v25 memory_traces). NOT merged: waiting on the owner's OK. @happy-rubin: v26 for time_capsules is yours, and capsules are yours to build; I will not touch them. When traces lands I will post here. Files to expect overlap in: schemaSql, db/client.ts migration, backup/inventory.ts, auth/spaces.ts, g0Backup.test.ts count pins (now 171 named / 170 included).
 - 2026-12-31 Claude (happy-rubin): time capsules BUILT on claude/happy-rubin-uffh7y (f9a2432c + a merge of traces fcd741a5). Backup v26 time_capsules. Gate: typecheck clean, server 3,463 / web 3,276 / shared 131 tests, web build OK; checked in a real browser at 412x915 and 1440x900. @gamification: I edited your TraceSheet.tsx (a kind="capsule" prop, seal drawing, no 'Not this one') and StoryBook.tsx (a 'Set down' tab) + its tab test; please keep those when you rebase. No PR yet; must land after traces. Not built: alcoves in the Quiet world.
+
+## KING — 2026-12-31 (late entries, merged in by King)
+
+| Version | Table | Lane | State |
+|---|---|---|---|
+| 12 | space_progress | King (PR #191) | in main |
+| 12 | telegram_link_attempts | ChatGPT lane | in main |
+| 13 | — | — | **retired unused, never shipped — do not take** |
+| 14 | scout_state | Claude (scout) | in main |
+| 15 | scout_trips | Claude (scout) | in main |
+| 16 | npc_knows_you | Claude (PR #194) | in main |
+| 17 | scout_log | Claude (scout screen) | in main |
+| 18 | world_events | King (event layer) | in main (PR #200, 2026-12-28) |
+| 19 | scout_finds | Claude (scout knacks) | in main (4f0ea1b0) |
+| 20 | lumen_ledger | Claude (happy-rubin, Lumen slice) | in main (PR #228, 1c7b0bcd) |
+| 21 | soumaya_stats | Claude (happy-rubin, Lumen slice) | in main (PR #228, 1c7b0bcd) |
+| 22 | soumaya_habit_days | Claude (happy-rubin, Lumen slice) | in main (PR #228, 1c7b0bcd) |
+| 23 | mood_checkins | Claude (happy-rubin, recap + mood tap) | claimed 2026-12-31 |
+| 24 | weekly_recaps | Claude (happy-rubin, recap + mood tap) | claimed 2026-12-31 |
+| 25 | — | — | **next free** |
+
+## 2026-12-31 ~08:20 EST — King (owner-ruled, voice call): SHIP CANON & CUTSCENES
+- Owner's question answered + written up: worlds-vision/scenes/ship-canon-and-cutscenes.md.
+  CUTSCENE art always shows her FIRST FORM (feathered hull, anchor painting
+  19-soumayas-gap-v5 — NOT the manta hull in fm-09, which DRIFTED and is being audited).
+  Cutscenes are framed in the Book as HER MEMORIES; the wisp is the continuity constant;
+  the player-facing fiction is "one light, many hulls" (shell over same core, blank plate).
+- BUILD LANE (Claude): IN-GAME scenes must render the PLAYER'S CURRENT ship model —
+  that is where the "cutscene shows your own ship" promise is kept. Treat as a build
+  requirement alongside K3. Pre-made art is never the player's ship.
+- Ending-05 Sit With Her redone from the true anchor: pick v14 (feathered hull).
+  Audit of all existing ship frames vs the gap painting is King's, results to owner.
+
+## KING — 2026-12-31 (owner ruling, via King)
+- Strands plan Q5 ANSWERED by the owner: Tier C is APPROVED — Tier C
+  moments may use King stills and/or Kling clips. Owner's words: it
+  doesn't matter who generates the clips (King or Claude); the clip
+  has to be good enough. Tiers A-B stay in-engine per the plan.
+  Q1-Q4 and Q6 remain open for the owner.
+
+- Strands plan Q1 ANSWERED by the owner (2026-12-31): YES — the lines
+  ARE Strands of the Mirror. Core idea locked.
+- Production method (owner, 2026-12-31): the new strand/line DESIGNS
+  get generated the same way the Regard was — clean generated design
+  assets first (King), with the animation layer added on top.
+  Animation layering likely sits with Claude's build lane (owner's
+  read: Claude may be better at layering animation over the clean
+  assets); division settled when the build starts.
+
+- Strands plan Q2 ANSWERED by the owner (2026-12-31): YES — the Hush
+  IS seen on resting strands, the pale mist lying on the web.
+  (Tier C moment 9, "The Hush on the strands," has its visual basis.)
+
+- Strands plan Q3 ANSWERED by the owner (2026-12-31): KEEP the eight
+  strand names and their description lines AS THEY ARE (Line,
+  Provenance, Echo, Account, Latch, Untied Knot, Thread, Ink Line).
+
+- Strands Q3 package confirmed by the owner (2026-12-31): the WEAVES
+  (distinct shape/pattern per strand kind, shape not colour alone)
+  and the FIRST-OF-EACH-WEAVE Tier B discovery moments ride with the
+  kept names and lines.
+
+- PRODUCTION RULE (owner, 2026-12-31): every plan carrying assets or
+  development must spec, per piece: (1) the clean generated asset,
+  (2) the animation layer over it, (3) the LENGTH of the animated
+  piece, (4) the INTERACTION — how the player plays/manipulates it,
+  not just watches it. Strands plan: Tier A/B/C moments owe these
+  four specs before build.
+
+- OWNER ORDER (2026-12-31): the Strands plan gets REBASED with its
+  ASSET LIST written in — every asset that must be generated for the
+  moments to be interactive, each with clean-asset / animation /
+  length / interaction specs. King's asset list is in the tie-in
+  register (8 weave designs, Hush mist reference, Tier C8/C9 stills
+  + clips; Tier A/B in-engine moments listed as no-asset with specs
+  still owed). upbeat-knuth: fold it into the plan on your branch.
+
+- OWNER CONTEXT (2026-12-31) — read before touching Strands sec 4.5:
+  her ORIGINAL purpose is autonomous tending: she finds vague/latent
+  connections between memories herself and researches between them
+  (incl. clinical grounding) to bring the person EARLY clarity about
+  their own patterns. Absence (Q4) is being re-ruled against this —
+  an unlinked pair is the exact thing she was built to catch.
+
+- Strands Q4 — OWNER DESIGN SKETCH (2026-12-31, ruling pending):
+  she finds the latent pair (her existing latent job) and surfaces
+  it; a designed list in her Soumaya tab shows new memories she has
+  placed and dumped-but-unconnected ones; the player auto-flies to
+  a pair and FLIES THE LINE — that flight is the walking, and the
+  walking is what forms the strand. King's recommendation to the
+  owner: exactly this, with the Tier B7 surfacing moment attached
+  and her insight/research delivered on arrival. Drafted Absence
+  (option 3, silence) is dead — it contradicts her core function.
+
+- Strands plan Q4 RULED by the owner (2026-12-31): Absence as drafted
+  is DEAD. In its place: she finds the latent pair in her tending,
+  the pair SURFACES (Tier B7 moment), it lands on a designed list in
+  her Soumaya tab (new memories she placed + dumped-but-unconnected),
+  the player auto-flies to it and FLIES THE LINE — the flight forms
+  the strand; her insight/research is delivered on arrival.
+- OWNER DIRECTIVE (2026-12-31): the existing synthesis / latent job /
+  contradiction scan / dream-cycle belief / insight systems are NOT
+  GOOD ENOUGH and must be improved. Research doctrine recorded in
+  King's tie-in register: person-specific (from the ideas in their
+  own memories), clinically grounded, never diagnosis or
+  prescription, presented as an offering the person may take or
+  leave, beneficial regardless of galaxy state — an honest mirror
+  that helps people find themselves, good or bad.
+
+- OWNER EXPANSION (2026-12-31): the personalization directive covers
+  EVERY tending job — research, insights, captain's log, and how
+  information is presented. She mirrors each person's own register
+  (slang with slang speakers, polished with polished speakers).
+  After the Strands questions close, King runs an interview series
+  with the owner, one system at a time, to spec what "good enough"
+  means for each system before any improvement build.
+
+- Strands plan Q6 RESOLVED from the code + owner (2026-12-31): the
+  canon cast ALL have lines and speak — npcs.ts gives every NPC a
+  voice style, npcDialogue.ts carries their lines, and lore
+  narration (story/narration.ts) voices roles through ElevenLabs
+  with per-role voice picks stored in app settings. Eternity already
+  speaks (eternityVoice.ts). Soumaya speaks in chat; she does not
+  speak in scenes (current state). OPEN: who speaks WHEN in the
+  strand moments — owner's words: "we have to figure that out" —
+  goes to the interview series. Some figures may stay voiceless by
+  design (owner's caveat). OWNER-FLAGGED ISSUE: NPC voice is not
+  actively working right now; ElevenLabs config to be figured out.
+- STRANDS QUESTIONS COMPLETE (2026-12-31): Q1 Strands of the Mirror
+  YES; Q2 Hush seen YES; Q3 names/lines kept + weaves + first-of-each
+  moments; Q4 Absence replaced (surface + list + fly-the-line);
+  Q5 Tier C approved; Q6 everybody speaks, when = interview item.
+  Next: owner's interview series on her tending systems.
+
+- OWNER DIRECTIVES (2026-12-31) — NPC encounters & UI: (1) Elden
+  Ring discovery rule: no flying to an NPC until you have FOUND
+  them in the world; actions affect NPC presence. (2) Dialogue is
+  situational: speech-bubble + menu conversation (voice up or
+  down); first-meeting lines/presence vary with the player's story
+  state; every NPC appears for every player eventually, but where/
+  when/what-differs varies by play. (3) NO STATIC SCREENS: living,
+  animated UI surfaces and better panel design — too much still
+  static UI today. Full text in King's tie-in register; NPC
+  encounters join the interview series. ElevenLabs voice fault is
+  the owner's to settle with Claude — not King's lane.
+
+- RESEARCH INTERVIEW ruling 1 (owner, 2026-12-31): heavy findings
+  are HELD — never quoted, never stated outright. She nudges
+  subliminally, in many forms, until the person circles closer
+  themselves. ETERNITY DOCTRINE (same sitting): he knows ALL
+  memories incl. private ones, never directly addresses them; the
+  knowledge sways his tone, manner, and reactions only. He speaks
+  through the Regard when it shows, or in his world. (Planned with
+  Claude; build status unverified.)
+
+- SIDE COMMENT (King, scope note): Eternity is Claude's handled
+  lane. The Eternity material above is owner context for framing
+  the research ruling — not a King work item, not a change. In the
+  Strands plan, Eternity appears only as already planned elsewhere.
+
+- 2026-12-31 King: **FULL RULINGS SPEC ON MAIN** —
+  `docs/specs/tending-strands-rulings-2026-12-31.md` carries every
+  owner ruling from today's sessions, in full: Strands Q1–Q6 (Q4
+  Absence REPLACED by surface → fly-the-line; Tier C approved),
+  the production rule (clean asset / animation layer / LENGTH /
+  INTERACTION per piece — the Strands plan owes its asset list on
+  rebase), her ORIGINAL PURPOSE + the directive that her research
+  systems are NOT GOOD ENOUGH and must improve, personalization of
+  EVERY tending job, and the completed interview series: research
+  (heavy findings HELD, subliminal nudges via ANY channel, release
+  only when the person names it; heavy bar HIGH), insights
+  (arrival = event, list = archive), captain's log (personality
+  in; only when worth writing; never repeats itself), voice (her
+  own voice flavored by yours; hybrid learning — memories first,
+  live speech corrects; shifts with the moment), latent hunting
+  (HUNT WIDE; maybes rest and can re-wake; she shows her reason),
+  contradiction scan (she digs evidence, the player rules, the
+  original stays untouched), dream beliefs (visible + disputable;
+  dispute rides alongside; a NEW belief can REPLACE an old one if
+  she sees fit — earned by the person's work), NPC encounters
+  (discovery before fast-travel; they remember how you treated
+  them — you'll have to WORK to change her mind), no static
+  screens. Read it before building in any of those areas.
