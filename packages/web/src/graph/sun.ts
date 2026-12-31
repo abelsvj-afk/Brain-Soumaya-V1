@@ -55,6 +55,9 @@ export const SUN_SURFACE_GAIN = 3.2;
 /** Linear-light lift per channel (R, G, B) — see unlitSunMaterial. */
 export const SUN_SURFACE_LIFT: readonly [number, number, number] = [0.1, 0.25, 0.045];
 
+/** Polygon offset (factor, units) that keeps the sun's thin outer shell in front of its core — see unlitSunMaterial. */
+export const SHELL_DEPTH_OFFSET: readonly [number, number] = [-1, -4];
+
 export function unlitSunMaterial(mat: THREE.Material, gain = SUN_SURFACE_GAIN): THREE.Material {
   const m = mat as THREE.MeshStandardMaterial;
   // The outer shell is a see-through layer whose alpha lives in its base colour texture: draw that one.
@@ -70,6 +73,16 @@ export function unlitSunMaterial(mat: THREE.Material, gain = SUN_SURFACE_GAIN): 
     side: m.side,
   });
   basic.name = m.name;
+  // The see-through shell sits only ~1% outside the core (7.7 units on a 772-unit sun). The camera's depth range runs
+  // from 0.1 to tens of thousands of units, so past ~4,000 units from the surface the depth buffer cannot tell the two
+  // apart and the shell won or lost pixel by pixel, the pattern changing with every step closer or away: the flicker
+  // the owner still saw after the sun went unlit (2026-12-31). Measured at 7,000 units in 3-unit steps: frame-to-frame
+  // change 1.6–3.8 → ~0.1. A polygon offset puts the shell a few depth steps in front at any distance.
+  if (m.transparent) {
+    basic.polygonOffset = true;
+    basic.polygonOffsetFactor = SHELL_DEPTH_OFFSET[0];
+    basic.polygonOffsetUnits = SHELL_DEPTH_OFFSET[1];
+  }
   // The old lit look was paler than the texture alone (the scene's lights added a warm-white wash): a fixed lift
   // brings that back, matched channel by channel to the measured disc colour.
   const lift = SUN_SURFACE_LIFT.map((v) => v * (e > 0 ? e : 1));

@@ -66,3 +66,9 @@ The owner sent three screenshots and a 67 s recording from the live app. Measure
 Not changed: names at their 28 px cap (the R3 maximum) can still look large on a phone; tuning that is a look decision
 for the owner. The phone's frame rate close to the Sun (14–16 per second in the recording) is helped by R2-1 (an unlit
 material is cheaper than two PBR layers) but not otherwise addressed here.
+
+## Round 3 — the Sun still flickered, "more on anything going closer to or away from the sun" (2026-12-31)
+
+| # | Seen | Cause (how it was found) | Fix | Measured |
+|---|---|---|---|---|
+| R3-1 | Less flicker after R2-1, but still there, strongest while the camera moves toward or away from the Sun. | The Sun model is a core sphere (radius 771.6 in the test brain) and a see-through shell 1 % outside it (779.3): 7.7 units apart. The camera's depth range runs from 0.1 to ≥ 30,000 units, so the depth buffer's step at distance *d* is about d²/(0.1·2²⁴): past ~4,000 units from the surface the step is larger than the gap, and the shell wins or loses each pixel by rounding. The pattern changes with every step closer or away — the flicker — and the two exact brightness levels in the first recording were "shell showing" vs "shell hidden". Not seen before because earlier checks held the camera still (the pattern is fixed then). | `sun.ts`: the unlit shell material gets a polygon offset (`SHELL_DEPTH_OFFSET` = −1, −4), a few depth steps toward the camera at any distance. Same offset on the planet look's air shell (`proceduralPlanet.ts`, 3.5 % outside the body; the worlds hang those planets thousands of units out). | Sun rotation frozen, camera stepped 3 units at a time at ~7,000: disc brightness 202.7–204.2 with 1.6–3.8 change per step → **202.3 on every step, ≤ 0.15 change** (real build). |
