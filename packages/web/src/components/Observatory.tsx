@@ -153,6 +153,8 @@ export function Observatory({
   onCapture,
   onCheckin,
   onTrace,
+  onCapsule,
+  capsuleWords,
   onAnswer,
   onReview,
   onFocus,
@@ -176,6 +178,9 @@ export function Observatory({
   onCheckin?: (kept: CheckinKept) => void;
   /** Set while a trace of her is resting beside an old memory: opens it. */
   onTrace?: () => void;
+  /** Set while something set down in the Quiet has come back (docs/specs/time-capsules-2026-12-31.md): opens it. */
+  onCapsule?: () => void;
+  capsuleWords?: string;
   /** The recap's question: open Add with it written in. */
   onAnswer?: (question: string) => void;
   /** Open the Recall session. */
@@ -475,6 +480,13 @@ export function Observatory({
         <EveningCheckin onKept={onCheckin} />
         {/* The Sunday recap: from Sunday 17:00, while it is new (spec §4.1). */}
         <SundayRecapRow onFocus={onFocus} onAnswer={onAnswer ?? (() => onCapture())} />
+
+        {onCapsule && capsuleWords && (
+          <button type="button" className="obs-card sunday-recap-row" onClick={onCapsule}>
+            <span className="srr-title">📜 {capsuleWords}</span>
+            <span className="srr-sub">She kept it unread. Read it when you're ready; it becomes a memory again.</span>
+          </button>
+        )}
 
         {onTrace && (
           <button type="button" className="obs-card sunday-recap-row" onClick={onTrace}>

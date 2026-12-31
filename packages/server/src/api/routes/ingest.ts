@@ -51,9 +51,14 @@ export async function captureMemory(
     idempotencyKey?: string;
     /** False for the evening check-in: a tap is not the daily card's own act of writing (spec §3.4). */
     countsForCard?: boolean;
+    /**
+     * False for a letter set down in the Quiet becoming a memory once read (docs/specs/time-capsules-2026-12-31.md §3):
+     * its streak day was counted when it was sealed, so it pays no fuel, touches no streak and fills no card.
+     */
+    pays?: boolean;
   } = {},
 ) {
-  const { occurredAt, remindAt, tags, sourceKind, idempotencyKey, countsForCard = true } = opts;
+  const { occurredAt, remindAt, tags, sourceKind, idempotencyKey, countsForCard = true, pays = true } = opts;
   const result = await ingestWithContext(
     ctx.handle,
     { embeddings: ctx.embeddings, llm: ctx.llm },
@@ -70,14 +75,16 @@ export async function captureMemory(
     },
   );
   // Tending the galaxy advances the daily streak; a new day grants a small bonus.
-  const { streak, advanced, shieldUsed } = new StreakRepo(ctx.handle, spaceId).touch();
+  const streakRepo = new StreakRepo(ctx.handle, spaceId);
+  const { streak, advanced, shieldUsed } = pays ? streakRepo.touch() : { streak: streakRepo.get(), advanced: false, shieldUsed: false };
   // Earn fuel for tending the galaxy: a memory + each association it forged,
   // plus the once-per-day streak bonus when a new day was counted.
-  const fuelEarned =
-    EARN_MEMORY + buffsForSpace(ctx.handle, spaceId).linkEarn * result.associativeEdges.length + (advanced ? STREAK_DAY_BONUS : 0);
+  const fuelEarned = pays
+    ? EARN_MEMORY + buffsForSpace(ctx.handle, spaceId).linkEarn * result.associativeEdges.length + (advanced ? STREAK_DAY_BONUS : 0)
+    : 0;
   const econ = new EconomyRepo(ctx.handle, spaceId);
-  econ.add(fuelEarned);
-  if (countsForCard) completeQuest(ctx.handle, spaceId, "memory");
+  if (fuelEarned) econ.add(fuelEarned);
+  if (countsForCard && pays) completeQuest(ctx.handle, spaceId, "memory");
   // A fresh memory may support an existing Mind anchor (goal/person/…) — pull it
   // into orbit right away, then let Soumaya notice any new structural connection
   // it forms and raise a question about it. Both free/offline + best-effort.

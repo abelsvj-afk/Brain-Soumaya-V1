@@ -1,7 +1,7 @@
 import { logDiagnosticEvent } from "./diagnostics/buffer";
 import { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense, type CSSProperties } from "react";
 import type { GuideAction, GraphData, GraphNode, MemoryTrace, Fuel, Streak, AwayDigest, UnlockableItem, UnlockStats } from "@brain/shared";
-import { CELESTIAL_CLASSES, CELESTIAL_LABEL, COOLING_ENTROPY, WORLDS_TRAVEL_ENABLED } from "@brain/shared";
+import { CELESTIAL_CLASSES, CELESTIAL_LABEL, COOLING_ENTROPY, WORLDS_TRAVEL_ENABLED, capsuleDayWords } from "@brain/shared";
 // Pure presentational helpers live in App.helpers.ts (Post-MVP D4 split).
 import { focusItemStyle, songDotStyle, getFigurineIcon, getFigurineLabel, mergeGraphData, resolveFocusNode, billNotificationKey, hasLoggedToday, fanLayout, fanWindow, fanDownBottomPx, fanTargetCaption, galaxyEntityToastText, hudChromeHidden, shieldSavedToastText, measureSafeBottomInset } from "./App.helpers.js";
 import { useSpaceTimeZone } from "./utils/spaceTimezone.js";
@@ -66,6 +66,7 @@ import { getBackupStatus } from "./api/backup.js";
 import { reportScoutSeen } from "./api/scout.js";
 import { useLumen } from "./hooks/useLumen.js";
 import { useTraces } from "./hooks/useTraces.js";
+import { useCapsules } from "./hooks/useCapsules.js";
 import { useScout } from "./hooks/useScout.js";
 import { scoutActivity, scoutNotice } from "./lib/scoutWords.js";
 import { useOnHud } from "./lib/hudSoumaya.js";
@@ -221,6 +222,21 @@ export default function App() {
   const { traces, drop: dropTrace } = useTraces(space?.id ?? null);
   const traceIds = useMemo(() => traces.map((t) => t.nodeId), [traces]);
   const [openTrace, setOpenTrace] = useState<MemoryTrace | null>(null);
+  // What has come back from the Quiet (docs/specs/time-capsules-2026-12-31.md): read in the same sheet, with her seal.
+  const { waiting: capsules, drop: dropCapsule } = useCapsules(space?.id ?? null);
+  const [openCapsule, setOpenCapsule] = useState<MemoryTrace | null>(null);
+  const capsuleAsTrace = useCallback(
+    (id: number): MemoryTrace | null => {
+      const c = capsules.find((x) => x.id === id);
+      return c ? { id: c.id, nodeId: c.nodeId ?? 0, label: c.label, content: c.content, createdAt: c.createdAt } : null;
+    },
+    [capsules],
+  );
+  const capsuleObsWords = capsules[0]
+    ? capsules[0].kind === "letter"
+      ? `The Archivist has brought back what you set down on ${capsuleDayWords(capsules[0].sealedDay)}.`
+      : "The Archivist brought back the memory you gave her, as you asked."
+    : undefined;
   const retryFuel = useCallback(() => {
     setFuelError(false);
     void getFuel()
@@ -1836,6 +1852,11 @@ export default function App() {
     setObsSettled(true);
     setAwayDigest(null); // the away report rode the Observatory — it's been seen
   }, []);
+  const openFirstCapsule = useCallback(() => {
+    if (!capsules[0]) return;
+    dismissObs();
+    setOpenCapsule(capsuleAsTrace(capsules[0].id));
+  }, [capsules, dismissObs, capsuleAsTrace]);
   /** Everything about her is one panel, the chat: open it on a tab. */
   const openHer = useCallback((t: HerTab) => {
     setPanel(null);
@@ -2965,7 +2986,19 @@ export default function App() {
           popup menu. Travelling still happens in the travel panel: the
           map hands over with a focus world, closes, and opens the sheet. */}
       {space && showSociety && <SocietyPanel onClose={() => setShowSociety(false)} />}
-      {space && showBook && <StoryBook openId={bookOpenId} onClose={() => { setShowBook(false); setBookOpenId(null); }} />}
+      {space && showBook && (
+        <StoryBook
+          openId={bookOpenId}
+          onClose={() => { setShowBook(false); setBookOpenId(null); }}
+          onReadCapsule={(id) => {
+            const t = capsuleAsTrace(id);
+            if (!t) return;
+            setShowBook(false);
+            setBookOpenId(null);
+            setOpenCapsule(t);
+          }}
+        />
+      )}
       {space && showWorldMap && (
         <ErrorBoundary label="world-map" fallback={null}>
           <WorldMap
@@ -3607,6 +3640,21 @@ export default function App() {
       {showWealthFullscreen && space && <WealthFullscreen onClose={() => setShowWealthFullscreen(false)} />}
       {showFinanceFullscreen && space && <FinanceFullscreen onClose={() => setShowFinanceFullscreen(false)} />}
 
+      {openCapsule && space && (
+        <TraceSheet
+          key={`capsule-${openCapsule.id}`}
+          kind="capsule"
+          trace={openCapsule}
+          onClose={() => setOpenCapsule(null)}
+          onHome={(nodeId) => {
+            dropCapsule(openCapsule.id);
+            void refresh([nodeId], 0, 0);
+          }}
+          onGone={() => setOpenCapsule(null)}
+          onLineKept={() => void refresh()}
+        />
+      )}
+
       {openTrace && space && (
         <TraceSheet
           key={openTrace.id}
@@ -3629,6 +3677,8 @@ export default function App() {
       {showObs && space && (
         <Observatory
           onCheckin={(k) => { if (k.created) void refresh(k.nodeIds, k.fuelEarned, 0); }}
+          onCapsule={capsules[0] ? openFirstCapsule : undefined}
+          capsuleWords={capsuleObsWords}
           onTrace={
             traces[0]
               ? () => {

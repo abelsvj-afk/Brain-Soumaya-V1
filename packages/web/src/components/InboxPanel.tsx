@@ -108,6 +108,7 @@ export const SOURCE_LABELS: Record<string, string> = {
   "bill-risk": "💸 Bill risk",
   eternity: "✦ Eternity",
   recap: "🗓️ Your week",
+  quiet: "📜 The Quiet",
   // Fix round 2: the permanent-failure item is a supported category now,
   // not a stopgap value read through a cast — a plain-language System badge.
   system: "⚙️ System",

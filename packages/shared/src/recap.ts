@@ -1,3 +1,4 @@
+import { capsuleDayWords } from "./capsules.js";
 /**
  * The Sunday recap (docs/specs/sunday-recap-and-evening-mood-2026-12-31.md §4). The data is the facts the recap showed,
  * stored with it so an old week reads as it was. Words come from `recapSectionLines` (offline, always) and an optional
@@ -29,7 +30,8 @@ export interface WeeklyRecapData {
   weekStart: string;
   weekEnd: string;
   feel: { days: RecapDay[]; phrase: string | null };
-  kept: { count: number; standout: RecapRef | null; grewMost: RecapRef | null };
+  /** `returned` (days things set down in the Quiet were written, for those that came back this week) came later. */
+  kept: { count: number; standout: RecapRef | null; grewMost: RecapRef | null; returned?: string[] };
   /** `traces` and `seenNow` came later, so weeks recorded before them have neither. */
   lookingBack: { recalls: number; links: number; tended: number; traces?: RecapRef[]; seenNow?: RecapRef[] };
   moved: { journeys: { id: number; title: string; done: number; finished: boolean }[] };
@@ -60,6 +62,7 @@ export function recapSectionLines(d: WeeklyRecapData): Record<"kept" | "lookingB
   if (d.kept.count > 0) kept.push(`You kept ${plural(d.kept.count, "new memory", "new memories")}.`);
   if (d.kept.standout) kept.push(`The one that stands out: “${d.kept.standout.label}”.`);
   if (d.kept.grewMost) kept.push(`The part of your galaxy that grew most is around “${d.kept.grewMost.label}”.`);
+  for (const day of d.kept.returned ?? []) kept.push(`The Archivist returned what you set down on ${capsuleDayWords(day)}.`);
 
   const lookingBack: string[] = [];
   if (d.lookingBack.recalls > 0) lookingBack.push(`You came back to ${plural(d.lookingBack.recalls, "memory", "memories")} to recall them.`);

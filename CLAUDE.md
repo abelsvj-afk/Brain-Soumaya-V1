@@ -1065,6 +1065,13 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
   screen and not covered at all three sizes (before: below the screen and under the sticky bar); every world entry in
   its wedge (before: 72%), smallest gap 26.7. Sky positions moved once. Look at: the sky's size above an open entry on a
   real phone, whether the rays read as groups, and the voice line now beside Listen.
+- **Time capsules: set down in the Quiet (2026-12-31; spec `docs/specs/time-capsules-2026-12-31.md`, owner-approved with the story
+  changes):** a letter to your future self is kept by the Archivist, unread, until a day you pick or until a Journey is done. It is
+  stored ONLY in `time_capsules`, never in `nodes`, so nothing that reads memories can see it. When you read it, it becomes a memory
+  dated the day you wrote it. A memory can also be given forward ("Give it to the Archivist for a while"); it stays in view meanwhile.
+  The list is the Book's "Set down" page, and it is read in the traces sheet with her wax seal. Any new reader of memories needs no
+  change, but **never copy a capsule's `body` into another table**. Look at: the Add panel's length on a phone with the seal open,
+  and the wording.
 - **Lumen and her stats (2026-12-31; spec `docs/specs/lumen-and-her-stats-2026-12-31.md`, owner-approved) — MEASURED headless at
   412×915 and 1440×900, needs the owner's phone AND laptop** (shared/soumayaStats.ts, server soumaya/lumen.ts + `/api/soumaya/*`,
   components/HerGrowth.tsx in the Ship tab of her panel): Lumen is earned from the day's first memory, her trips home and finds,

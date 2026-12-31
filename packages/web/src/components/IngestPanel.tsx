@@ -5,6 +5,9 @@ import { extractFileText } from "../lib/extractFileText.js";
 import { JourneyChips } from "./JourneyChips.js";
 import { ConfirmDialog } from "./ConfirmDialog.js";
 import { pushToast } from "./Toasts.js";
+import { QuietSeal, whenWords } from "./QuietSeal.js";
+import { sealCapsule, capsulesChanged } from "../api/capsules.js";
+import type { CapsuleWhen } from "@brain/shared";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const SpeechRec =
@@ -99,6 +102,10 @@ export function IngestPanel({
   const [showWhen, setShowWhen] = useState(!!(initial.occurred || initial.remind));
   const [occurred, setOccurred] = useState(initial.occurred ?? "");
   const [remind, setRemind] = useState(initial.remind ?? "");
+  // Set it down in the Quiet (docs/specs/time-capsules-2026-12-31.md): a letter kept unread until its day, not a memory now.
+  const [quiet, setQuiet] = useState(false);
+  const [quietWhen, setQuietWhen] = useState<CapsuleWhen | null>(null);
+  const [quietJourney, setQuietJourney] = useState<string | null>(null);
   const recRef = useRef<any>(null);
   const wantMicRef = useRef(false);
   const micTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -162,9 +169,38 @@ export function IngestPanel({
     try { localStorage.removeItem(draftKey()); } catch { /* ignore */ }
   }
 
+  /** A letter for later: it never becomes a memory now, so nothing else in the app can see it (spec §2). */
+  async function setDown(body: string) {
+    if (!quietWhen) {
+      setError("Choose when it should come back first.");
+      return;
+    }
+    stopMic();
+    setBusy(true);
+    setMsg("");
+    setError(null);
+    setCreatedNodes([]);
+    const r = await sealCapsule({ when: quietWhen, text: body });
+    setBusy(false);
+    if (!r.ok) {
+      setError(r.error);
+      return;
+    }
+    const fuelBit = r.value.fuelEarned ? ` · +${r.value.fuelEarned.toFixed(1)} ⛽` : "";
+    setMsg(`The Archivist has it. She won't read it, and neither will you, ${whenWords(quietWhen, quietJourney)}.${fuelBit}`);
+    clearAfterSave();
+    setQuiet(false);
+    capsulesChanged();
+    if (r.value.fuelEarned) onIngested([], r.value.fuelEarned, 0);
+  }
+
   async function submit() {
     const body = details.trim() ? `${text.trim()}\n\n${details.trim()}` : text.trim();
     if (!body) return;
+    if (quiet) {
+      await setDown(body);
+      return;
+    }
     // REG-144/AG-05: an action item can never carry a reminder — the firing
     // tool would deliver it while every web reminder surface excludes
     // actions, so it would fire invisibly (unseeable, unsnoozeable,
@@ -452,7 +488,28 @@ export function IngestPanel({
       )}
 
       <label className="action-toggle">
-        <input type="checkbox" checked={action} onChange={(e) => setAction(e.target.checked)} />
+        <input
+          type="checkbox"
+          checked={quiet}
+          onChange={(e) => {
+            setQuiet(e.target.checked);
+            if (e.target.checked) setAction(false);
+          }}
+        />
+        📜 Set it down in the Quiet (a letter to your future self)
+      </label>
+      {quiet && (
+        <QuietSeal
+          value={quietWhen}
+          onChange={(w, title) => {
+            setQuietWhen(w);
+            setQuietJourney(title ?? null);
+          }}
+        />
+      )}
+
+      <label className="action-toggle">
+        <input type="checkbox" checked={action} disabled={quiet} onChange={(e) => setAction(e.target.checked)} />
         📌 Action item (a to-do that times out)
         {action && remind && (
           <span className="ingest-warn" style={{ display: "block", fontSize: "12px", opacity: 0.85 }}>
@@ -470,7 +527,7 @@ export function IngestPanel({
 
       <div className="row">
         <button onClick={submit} disabled={busy}>
-          {busy ? "Thinking…" : action ? "Add action item" : "Add to brain"}
+          {busy ? "Thinking…" : quiet ? "Set it down" : action ? "Add action item" : "Add to brain"}
         </button>
         {SpeechRec && (
           <button

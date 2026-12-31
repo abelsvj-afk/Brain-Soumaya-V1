@@ -818,6 +818,29 @@ export const BOOTSTRAP_SQL = `
       UNIQUE (space_id, day)
     );
 
+    -- Time capsules (docs/specs/time-capsules-2026-12-31.md): what you set down in the Quiet. A letter's body lives ONLY
+    -- here and is never a memory until it has been read (memory_id is the memory it became); a sent-forward capsule carries
+    -- node_id instead. opens_day is a local day, or null when it waits for journey_id to be marked done.
+    -- state: sealed | waiting | read. Throwing one away deletes the row.
+    CREATE TABLE IF NOT EXISTS time_capsules (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      space_id TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      body TEXT,
+      node_id INTEGER,
+      journey_id INTEGER,
+      sealed_at TEXT NOT NULL,
+      sealed_day TEXT NOT NULL,
+      opens_day TEXT,
+      state TEXT NOT NULL DEFAULT 'sealed',
+      opened_at TEXT,
+      read_at TEXT,
+      memory_id INTEGER,
+      line_id INTEGER,
+      told INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE INDEX IF NOT EXISTS time_capsules_space_idx ON time_capsules(space_id, state);
+
     CREATE TABLE IF NOT EXISTS space_progress (
       space_id TEXT PRIMARY KEY,
       counters TEXT NOT NULL DEFAULT '{}',
