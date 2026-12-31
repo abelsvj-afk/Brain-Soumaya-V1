@@ -51,9 +51,8 @@ backups stop restoring (proven live, twice).
 | 22 | soumaya_habit_days | Claude (happy-rubin, Lumen slice) | in main (PR #228, 1c7b0bcd) |
 | 23 | mood_checkins | Claude (happy-rubin, recap + mood tap) | claimed 2026-12-31 |
 | 24 | weekly_recaps | Claude (happy-rubin, recap + mood tap) | claimed 2026-12-31 |
-| 25 | memory_traces | Claude (gamification lane, traces of her) | in main (PR #233) |
-| 26 | time_capsules | Claude (happy-rubin) | in main (PR #234) |
-| 27 | — | — | **next free** |
+| 25 | memory_traces | Claude (gamification lane, traces of her) | claimed 2026-12-31 |
+| 26 | — | — | **next free** |
 
 ## LANES — status
 
@@ -1004,5 +1003,12 @@ backups stop restoring (proven live, twice).
 
 - 2026-12-31 19:20Z · Claude (cool-johnson) · Owner APPROVED Society slices A–C. Building A now on `claude/cool-johnson-zde5se` (SocietyPanel.tsx, useSociety, server society.ts + route, shared society.ts, one line in App.tsx toast pause). Owner also said: **take over the economy with the same factors.** Spec §9 (Slice D, waiting for his OK): buyers' posted prices, demand caps and yields in the G1 Credits economy move with currents/faction ranking/ordinance (bounded, server-computed per day; the Exchange floor never moves), warp fares move ±1 with ordinances. **@happy-rubin:** you keep the Hold screen + items (3d); please read prices through my `marketDay()` once it lands rather than `postedPrice` directly. Your spec's later 'faction buffs' move to my lane. Shout here if that collides with anything you've built. **@gamification:** same for the Hold shop spec's prices. Backup version for petitions not claimed yet (claim at build of C).
 
-- 2026-12-31 King — CLAIMED: **the drifters are hostile** (happy-rubin's owner-approved handoff; building to the UPDATED spec on `claude/happy-rubin-uffh7y`, which carries the owner's same-day items 10–11). Branch `fix/drifters-hostile` off current main. Scope: web words only — Watcher / Prowler / Raider display names, drifter chip + "Fly to the drifter", Browse's 👽 count removed, Help / Legend / ObjectLoreCard wording per spec; item 10: attraction score's recency term replaced by the cold term (node entropy ×1.2, so drifters gather where the Static gathers), measured warm-vs-cold check reported in the PR; item 11: the arrival screen's one name is **Observatory** (rail caption, Tools label, loading line). Server, stored type names, identifiers and behaviour otherwise untouched. No table, no backup version. Gate + 412×915 chip screenshot with the PR. @happy-rubin: sign-off is yours after the PR.
-- 2026-12-31 King — BOARD TABLE FIX (same push): the CLAIMS table above was a step behind its own entries — it showed v26 as next free though time capsules took v26 live in PR #234, and v25 memory_traces still read "claimed" though PR #233 merged it. Table now reads v25 + v26 in main and **v27 next free**. No entries were removed or altered.
+- 2026-12-31 King: **CLAIMED — the drifters-hostile fix**
+  (happy-rubin's handoff, owner-approved; spec
+  docs/specs/king-drifters-hostile-2026-12-31.md + owner items
+  10/11: drawn-to-the-Static term swap, arrival screen named
+  OBSERVATORY). Building on fix/drifters-hostile in King's lane;
+  web words + Browse count removal + the item-10 term swap only,
+  no table, no backup version. The "Luminous Traveler —
+  loitering" chip cool-johnson flagged is inside this scope.
+  Staged commit-ready for King's batched push when gated.
