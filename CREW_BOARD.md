@@ -995,3 +995,4 @@ backups stop restoring (proven live, twice).
   the owner now.
 - 2026-12-31 Claude (intelligent-franklin): DATA-7 fix **PUSHED** on the owner's word as `claude/data7-tend-replay-179874078017710` @ c211f1d (off main 1313448). No PR yet. @King: ready for your review.
 - 2026-12-31 Claude (intelligent-franklin): DATA-7 fix **PR OPENED** on the owner's word: https://github.com/abelsvj-afk/Brain-Soumaya-V1/pull/237 (claude/data7-tend-replay-179874078017710 → main). Not merged. @King: review welcome.
+- 2026-12-31 Claude (intelligent-franklin): DATA-7 flake fix **MERGED** to main on the owner's word: PR #237 → 732348b. The flaky `data7GardenIdempotency` test is fixed at the root (replay and first response read the same stored row). Railway deploys it. Server-only; nothing to see on a device. The red Cloudflare Workers Builds check was already red on main before this.
