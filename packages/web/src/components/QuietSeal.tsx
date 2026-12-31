@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import { capsuleDayWords, capsuleQuickDays, capsuleWindow, type CapsuleWhen, type Journey } from "@brain/shared";
 import { getJourneys } from "../api/journeys.js";
+import { listCapsules } from "../api/capsules.js";
 
 /** Today on this device, as YYYY-MM-DD (the server checks again in the brain's own time zone). */
 export function deviceToday(now = new Date()): string {
@@ -36,11 +37,25 @@ export function QuietSeal({
   /** A memory given forward stays in view meanwhile, so the promise of secrecy is not made for it. */
   forward?: boolean;
 }) {
-  const today = deviceToday();
+  // The brain's own day once the server says it; the device's until then (they differ only near midnight or abroad).
+  const [today, setToday] = useState(deviceToday);
+  useEffect(() => {
+    let alive = true;
+    void listCapsules().then((r) => {
+      if (alive && r?.today) setToday(r.today);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
   const quick = capsuleQuickDays(today);
   const { min, max } = capsuleWindow(today);
   const [pick, setPick] = useState<Pick>("year");
   const [date, setDate] = useState(min);
+  // A date still on its first default follows the brain's own window once that arrives.
+  useEffect(() => {
+    setDate((d) => (d < min ? min : d > max ? max : d));
+  }, [min, max]);
   const [journeys, setJourneys] = useState<Journey[] | null>(null);
   const [journeyId, setJourneyId] = useState<number | null>(null);
 

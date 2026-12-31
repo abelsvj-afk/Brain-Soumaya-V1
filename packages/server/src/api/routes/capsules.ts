@@ -6,6 +6,7 @@ import {
   capsulesWaiting,
   keepCapsuleLine,
   listCapsules,
+  capsuleToday,
   moveCapsule,
   openCapsuleNow,
   readCapsule,
@@ -33,7 +34,7 @@ export function capsuleRoutes(ctx: AppContext): Router {
   const r = Router();
   // The Book's "Set down" page: dates only.
   r.get("/", (_req, res) => {
-    res.json({ capsules: listCapsules(ctx.handle, spaceOf(res)) });
+    res.json({ capsules: listCapsules(ctx.handle, spaceOf(res)), today: capsuleToday(ctx.handle, spaceOf(res)) });
   });
   // What has come back and waits to be read.
   r.get("/waiting", (_req, res) => {

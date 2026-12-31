@@ -50,6 +50,8 @@ interface Row {
   told: number;
 }
 
+/** The brain's own day, in its time zone (the register's CONT-4: never the device's). */
+export const capsuleToday = (h: DbHandle, spaceId: string, nowMs = Date.now()) => today(h, spaceId, nowMs);
 const today = (h: DbHandle, spaceId: string, nowMs: number) => localDay(new Date(nowMs), spaceTimezone(h.sqlite, spaceId));
 
 const liveNode = (h: DbHandle, spaceId: string, id: number) =>

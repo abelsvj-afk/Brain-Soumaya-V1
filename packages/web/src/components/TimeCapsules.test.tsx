@@ -52,7 +52,15 @@ describe("reading what comes back from the Quiet", () => {
 });
 
 describe("choosing when it comes back", () => {
+  it("counts from the brain's own today, not the device's (register CONT-4)", async () => {
+    api.listCapsules.mockResolvedValue({ capsules: [], today: "2030-06-01" });
+    render(<QuietSeal value={null} onChange={vi.fn()} />);
+    fireEvent.click(screen.getByLabelText("On a date I choose"));
+    await waitFor(() => expect((screen.getByLabelText("The day it comes back") as HTMLInputElement).min).toBe("2030-06-08"));
+  });
+
   it("offers a month, six months, a year, a date and a Journey, and never allows a day under a week out", async () => {
+    api.listCapsules.mockResolvedValue({ capsules: [], today: null });
     const onChange = vi.fn();
     render(<QuietSeal value={null} onChange={onChange} />);
     expect(screen.getByText(/she never reads it/)).toBeTruthy();
@@ -70,10 +78,13 @@ describe("choosing when it comes back", () => {
 
 describe("the Book's Set down page", () => {
   it("shows dates only, and asks twice before taking a letter back unread", async () => {
-    api.listCapsules.mockResolvedValue([
-      { id: 1, kind: "letter", state: "sealed", sealedDay: "2027-03-10", opensDay: "2028-03-10", journey: null },
-      { id: 2, kind: "letter", state: "waiting", sealedDay: "2027-01-02", opensDay: "2027-02-02", journey: null },
-    ]);
+    api.listCapsules.mockResolvedValue({
+      today: null,
+      capsules: [
+        { id: 1, kind: "letter", state: "sealed", sealedDay: "2027-03-10", opensDay: "2028-03-10", journey: null },
+        { id: 2, kind: "letter", state: "waiting", sealedDay: "2027-01-02", opensDay: "2027-02-02", journey: null },
+      ],
+    });
     const onRead = vi.fn();
     render(<BookSetDown onRead={onRead} />);
     await screen.findByText(/Comes back on 10 March 2028/);
@@ -89,7 +100,7 @@ describe("the Book's Set down page", () => {
   });
 
   it("says where to begin when nothing is set down, with no count anywhere", async () => {
-    api.listCapsules.mockResolvedValue([]);
+    api.listCapsules.mockResolvedValue({ capsules: [], today: null });
     const { container } = render(<BookSetDown />);
     await screen.findByText(/Nothing is set down yet/);
     expect(container.textContent).not.toMatch(/\d+ (letters|capsules)/);

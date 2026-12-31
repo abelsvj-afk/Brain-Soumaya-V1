@@ -18,12 +18,16 @@ function comesBack(c: CapsuleListed): string {
 
 export default function BookSetDown({ onRead }: { onRead?: (id: number) => void }) {
   const [list, setList] = useState<CapsuleListed[] | null>(null);
+  const [brainToday, setBrainToday] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [moving, setMoving] = useState<{ id: number; day: string } | null>(null);
   const [note, setNote] = useState<string | null>(null);
 
   const load = useCallback(() => {
-    void listCapsules().then((l) => setList(l ?? []));
+    void listCapsules().then((l) => {
+      setList(l?.capsules ?? []);
+      if (l?.today) setBrainToday(l.today);
+    });
   }, []);
   useEffect(() => {
     load();
@@ -49,7 +53,7 @@ export default function BookSetDown({ onRead }: { onRead?: (id: number) => void 
   };
 
   if (list === null) return null;
-  const today = deviceToday();
+  const today = brainToday ?? deviceToday();
   return (
     <section className="book-setdown" aria-label="Set down">
       <h3>Set down</h3>

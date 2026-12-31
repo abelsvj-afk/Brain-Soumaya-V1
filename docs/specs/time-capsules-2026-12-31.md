@@ -236,6 +236,9 @@ Nothing about the rules, privacy, limits or pay changes.
 - **Not built (§9.3, left for later as the spec allows):** the alcoves in the Quiet/Archive world.
 - **Dropped, on purpose:** "In a year" and "This day next year" were the same date, so there is one choice, "This day next
   year".
-- **Honest limits:** the date choices are worked out on the device. The server checks again in the brain's own time zone,
-  so near midnight a choice can be refused with "She keeps things for at least 7 days".
+- **Day boundaries:** every date choice counts from the brain's own today, which the server sends with the list (King's
+  deep pitfall register, CONT-4: never the device's day). The device's day is used only until that answer arrives.
+- **Owner's living-UI directive (2026-12-31, "no static screens"):** the Set down page is still a plain list. Making it a
+  living surface belongs with the Quiet alcoves (§9.3). Under the 2026-12-31 production rule, that work's plan must give the four specs
+  per asset (clean asset, animation layer, length, interaction) before anything is built.
 

@@ -18,9 +18,10 @@ async function ask<T>(path: string, init?: RequestInit): Promise<Answer<T>> {
 const json = (method: string, body: unknown): RequestInit => ({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
 /** Null when they could not be read. */
+/** What she holds, and the brain's own today (its time zone, not this device's), which every date choice counts from. */
 export const listCapsules = async () => {
-  const r = await ask<{ capsules: CapsuleListed[] }>("");
-  return r.ok ? r.value.capsules : null;
+  const r = await ask<{ capsules: CapsuleListed[]; today?: string }>("");
+  return r.ok ? { capsules: r.value.capsules, today: r.value.today ?? null } : null;
 };
 export const capsulesWaiting = async () => {
   const r = await ask<{ waiting: CapsuleWaiting[] }>("/waiting");
