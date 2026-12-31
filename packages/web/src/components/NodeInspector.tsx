@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { type GraphData, type GraphEdge, type GraphNode, type CognitiveKind, CELESTIAL_ICON, CELESTIAL_LABEL, CELESTIAL_CLASSES, NODE_TYPE_LABEL, normalizeNodeType, FUEL_JOB_COST, COGNITIVE_META, skillTier } from "@brain/shared";
+import { type GraphData, type GraphEdge, type GraphNode, type CognitiveKind, strandFor, CELESTIAL_ICON, CELESTIAL_LABEL, CELESTIAL_CLASSES, NODE_TYPE_LABEL, normalizeNodeType, FUEL_JOB_COST, COGNITIVE_META, skillTier } from "@brain/shared";
 import { deleteNode, archiveNode, setImportance, synthesizeNode, answerResearch, requestMaintenance, ingestText, updateNodeDetails, getNeighbors } from "../api/client.js";
 import { pushToast } from "./Toasts.js";
+import { openStrandCard } from "../lib/strandCard.js";
 import { playSfx } from "../graph/sfx.js";
 import { colorForType } from "../graph/theme.js";
 import { loreFor } from "../graph/lore.js";
@@ -858,13 +859,30 @@ export function NodeInspector({ node, graph, onFocus, onChanged, onDeleted, onIs
             not stranded behind a plain "+N more" line. Each row shows its
             edge's relationship + weight (IM-28). */}
         {(showAllNeighbors ? neighborEntries : neighborEntries.slice(0, NEIGHBORS_SHOWN_CAP)).map((e) => (
-          <li key={e.node.id}>
+          <li key={e.node.id} className="neighbor-row">
             <button onClick={() => onFocus(e.node.id)}>
               <span className="dot" style={{ background: colorForType(e.node.type) }} title={NODE_TYPE_LABEL[normalizeNodeType(e.node.type)]} />
               <span className="neighbor-label">{e.node.label}</span>
               <span className="neighbor-rel" title={`Link strength ${Math.round(e.weight * 100)}%`}>
                 {e.relationship.replace(/_/g, " ")} · {Math.round(e.weight * 100)}%
               </span>
+            </button>
+            {/* The strand this link is (docs/specs/lore-strands-plan-2026-12-31.md):
+                a sibling button, so it never nests inside the fly-to button. On a
+                phone this is the reliable way in; the lines themselves are thin. */}
+            <button
+              className="neighbor-strand"
+              onClick={() =>
+                openStrandCard({
+                  relationship: e.relationship,
+                  weight: e.weight,
+                  a: { id: node.id, label: node.label, lastTendedAt: node.lastTendedAt, degree: node.degree },
+                  b: { id: e.node.id, label: e.node.label, lastTendedAt: e.node.lastTendedAt, degree: e.node.degree },
+                })
+              }
+              title="What kind of strand is this?"
+            >
+              {strandFor(e.relationship).name}
             </button>
           </li>
         ))}
