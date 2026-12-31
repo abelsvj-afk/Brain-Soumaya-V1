@@ -8,6 +8,7 @@ import { SUN_RADIUS_MAX } from "./sun.js";
 import { getNextMaintenanceJob, completeMaintenanceJob, type MaintenanceJob } from "../api/client.js";
 import { createJobFetchGate } from "./jobFetchGate.js";
 import { playSfx } from "./sfx.js";
+import { createEngineFlame } from "./enginePlume.js";
 import { shipTaskLabel } from "../lib/jobLabels.js";
 
 /** Free GPU resources for a swapped-out ship model so skin changes don't leak VRAM. */
@@ -192,13 +193,14 @@ export function makeSoumaya(initialSkin = "default"): SoumayaHandle {
         
         const model = gltf.scene;
 
-        // The default hull's see-through parts are its baked-in exhaust flames.
-        // Mark them before any skin changes materials, so towing can put them out.
+        // The default hull's see-through parts are its baked-in exhaust flames: a static shape that read as noise.
+        // Hide them before any skin changes materials; the painted engine flame takes their place.
         if (modelPath === "/soumaya-ship.glb") {
           model.traverse((o: any) => {
             if (o.isMesh && o.material?.transparent) {
+              // Kept marked, but never shown: the painted engine flame (engineFlame below) replaces this static one.
               o.userData.flame = true;
-              o.visible = !coldEngines;
+              o.visible = false;
             }
           });
         }
@@ -256,6 +258,7 @@ export function makeSoumaya(initialSkin = "default"): SoumayaHandle {
 
         currentLoadedModel = model;
         group.add(model);
+        seatEngineFlame(model);
         // IM-24: crossfade the real hull in over the procedural one.
         fadeSwapIn(model, () => {
           hull.visible = false;
@@ -321,6 +324,32 @@ export function makeSoumaya(initialSkin = "default"): SoumayaHandle {
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 64, 64);
     glowTex.needsUpdate = true;
+    engineFlame.setTrail(color);
+  };
+
+  // The painted engine flame (render audit A3) — the same one she wears in the worlds and the warp. Her hull here is
+  // normalised to 9 long and centred, nose toward +z, so the nozzle is near z −4.5; the flame trails along its own +z,
+  // turned round to point out of her tail. Scaled to this hull (the flame is sized for the worlds' 12-long one).
+  const engineFlame = createEngineFlame("blue", { scale: 0.75 });
+  engineFlame.group.position.set(0, 0, -4);
+  engineFlame.group.rotation.y = Math.PI;
+  group.add(engineFlame.group);
+
+  /** Put the flame at the hull's real tail: the back of its solid meshes, ignoring the hidden baked flames (they reach
+   *  well past the hull, which is why the model's own bounding box puts the tail too far back). */
+  const seatEngineFlame = (model: THREE.Object3D) => {
+    group.updateMatrixWorld(true);
+    const inv = group.matrixWorld.clone().invert();
+    const box = new THREE.Box3();
+    const part = new THREE.Box3();
+    model.traverse((o: any) => {
+      if (!o.isMesh || o.userData.flame || !o.geometry) return;
+      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+      part.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).applyMatrix4(inv);
+      box.union(part);
+    });
+    // Tucked a little inside the tail, so the flame's hard start is behind the nozzle.
+    if (!box.isEmpty()) engineFlame.group.position.set(0, (box.min.y + box.max.y) / 2, box.min.z + 0.4);
   };
 
   // Draw initial trail
@@ -1309,12 +1338,14 @@ export function makeSoumaya(initialSkin = "default"): SoumayaHandle {
           // Standard cyan/white propulsion
           mat.color.setHex(0xb4e2ff);
           const vRatio = Math.min(1, currentVel / 40);
-          const s = 2 + 10 * vRatio;
+          // Half the size it was: the painted flame now carries her thrust, and a 12-unit halo drowned it.
+          const s = 2 + 5 * vRatio;
           glow.scale.set(s, s, 1);
           glow.position.z = -2.5 - (s * 0.1);
           mat.opacity = 0.3 + 0.7 * vRatio;
         }
       }
+      if (group.visible) engineFlame.setThrust(Math.min(1, currentVel / 40));
     } catch {
       /* skip this frame */
     } finally {
@@ -1685,9 +1716,8 @@ export function makeSoumaya(initialSkin = "default"): SoumayaHandle {
       coldEngines = cold;
       glow.visible = !cold;
       plume.visible = !cold;
-      currentLoadedModel?.traverse((o) => {
-        if (o.userData.flame) o.visible = !cold;
-      });
+      engineFlame.group.visible = !cold;
+      // The model's own baked flames stay hidden either way (the painted flame replaced them).
     },
     setTaskVisible,
     setPilotSpeed,

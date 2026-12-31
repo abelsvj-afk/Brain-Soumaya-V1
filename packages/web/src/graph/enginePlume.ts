@@ -186,7 +186,18 @@ export function createEngineFlame(trail = "blue", opts: { scale?: number } = {})
   // The painted flame (render audit A3) lies along the axis; the glow sprites below stay as its hot nozzle and as the
   // whole flame seen end-on or before the sheet has loaded. Added first so the last child is still the tip glow.
   let level = 0;
-  const strip = createFlameStrip(tint, () => apply(level));
+  // How side-on the camera sees the flame (1 = side-on). Seen from behind, down the axis, the painted strip fades out,
+  // so the glows must carry the flame at full strength there; side-on they drop back to a faint hot core.
+  let side = 1;
+  const strip = createFlameStrip(
+    tint,
+    () => apply(level),
+    (v) => {
+      if (Math.abs(v - side) < 0.02) return;
+      side = v;
+      apply(level);
+    },
+  );
   group.add(strip.mesh);
   const segs = Array.from({ length: FLAME_SEGMENTS }, () => {
     const s = new THREE.Sprite(
@@ -206,7 +217,7 @@ export function createEngineFlame(trail = "blue", opts: { scale?: number } = {})
       s.position.set(0, 0, (1 + i * 2.6 * (0.4 + t)) * scale);
       const size = (6 - f * 3.2) * (0.5 + 0.9 * t) * scale;
       s.scale.set(size, size, 1);
-      (s.material as THREE.SpriteMaterial).opacity = (0.9 - f * 0.55) * Math.min(1, 0.25 + t) * (painted && i > 0 ? 0.3 : 1);
+      (s.material as THREE.SpriteMaterial).opacity = (0.9 - f * 0.55) * Math.min(1, 0.25 + t) * (painted && i > 0 ? 1 - 0.7 * side : 1);
     });
     strip.set(flameStripLength(t) * scale, (3 + 3 * t) * scale, 0.3 + 0.7 * t);
   };
