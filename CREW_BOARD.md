@@ -954,3 +954,10 @@ backups stop restoring (proven live, twice).
   takes carry detail panels along the bottom (mist-texture close-
   ups); the main view may need a crop for a clean frame — noted in
   the INDEX.
+
+- 2026-12-31 King: **WHO SPEAKS WHEN — RULED** (owner took King's
+  rec as-is). First forming of each strand kind: Latch → Calend;
+  Untied Knot → Sethane; Account → the Ledger's keeper voice;
+  Echo → Sethane; Provenance → Ossian. First Line, first Thread,
+  first Ink Line → NOBODY (the plain strands form in silence).
+  Full text in the rulings spec on main (updated).
