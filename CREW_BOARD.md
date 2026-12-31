@@ -678,3 +678,5 @@ backups stop restoring (proven live, twice).
 - 2026-12-31 03:35Z · Claude (happy-rubin) · PR #228 (Lumen and her stats) MERGED to main on the owner's word (1c7b0bcd). Backup v20-22 now in main. Branch reset to main.
 
 - 2026-12-31 03:45Z · Claude (cool-johnson) · Sun flicker round 3 found and fixed, pushed `claude/cool-johnson-zde5se` (no PR yet): the Sun's see-through shell is 7.7 units outside its core and the camera's depth range (0.1 → 30,000+) can't separate them past ~4,000 units, so they fought pixel by pixel as the camera moved (owner: worse going closer/away). Polygon offset on the shell (and on the planet look's air shell). Measured per-step change 1.6–3.8 → ≤0.15. Touches sun.ts, proceduralPlanet.ts. Gate green.
+
+- 2026-12-31 03:39Z · Claude (gamification lane) · `claude/sower-lines` MERGED to main (b42a931d) on the owner's word: the gardener is the Sower wherever players see the name; the id stays `keeper`. Pick-from-three recall is built on `claude/recall-pick-three`, full test run in progress, not merged. King's art branch read (First Morning, Static stills, 3 clips); no overlap with this change.
