@@ -16,6 +16,8 @@ Dec 30, 2026
 > **Notices:** push on `main` already has quiet hours and a limit of one push a day in total (`packages/server/src/push/`), so the Wisp’s “she’s home” notice shares that one slot with reminders.
 >
 > **Gardener’s name:** Maren’s heir is called the Sower in this plan, because “the Tender” is already Junia’s captain title and the fleet’s Tender Squadron. The code and lore files still say the Keeper.
+>
+> **Panels (added Dec 31):** “The Panels: every tab serves the story”, right after the two-minute visit, audits the ten tabs in Panels and gives each one a keeper, a place in the story and a job in the loop. Its word-only changes can ship at any time. The rest rides along with steps 2, 3, 6 and 7 above, and it adds no new step.
 
 
 Soumaya already has most of a game; what it lacks is one loop where a memory you write turns into something in the world that waits for you and asks you to act. Read from the `main` branch (merge `ec630a6`, Dec 30 2026), read-only.
@@ -103,6 +105,170 @@ You decided on the call to keep both. Her faction comes from your memories and d
 - **It only weights the cards.** No style locks, hides or slows anything. Every card stays one tap away, and the other two cards keep rotating through the rest.
 - **Change it any time,** from the card itself or Settings, and it takes effect on the next card. Choosing none gives an even mix, which is also how the first week runs.
 - **Rewards stay equal across styles,** so no style is the better deal.
+
+## The Panels: every tab serves the story
+
+Dec 31. An audit of the Panels tabs on `main` at `7cd6e369` (`web/src/components/RightDock.tsx`), against your crew-board rule that every function must serve the story. Each tab is written the way the time-capsules spec was reworked: why someone opens it, what it is in the story, and what changes. Nothing is removed, and no tab is renamed or reordered (`docs/OPTIMIZATION_ROADMAP.md`: no tab removal). The plain names stay on the tabs, so someone who only journals can always find Money or Agenda. The story goes in a line under each panel’s title, in the words of its main action, and in the quests that send you there.
+
+### What’s in Panels today
+
+Soumaya and Hangar moved into her own panel on Dec 30, so Panels now holds ten tabs.
+
+| Tab | What it holds | Part of the game today? |
+| --- | --- | --- |
+| Details | One memory: its mass and importance, what it’s tied to, edit, rest it (archive) or delete, your earlier answers, a one-line lore (`NodeInspector.tsx`, `graph/lore.ts`) | No |
+| Browse | All (filters for “going cold” and “drifting, no links”), Folders (including Archived, plus a Markdown export) and Hubs (constellations) (`NodeList`, `LibraryPanel`, `SectorView`) | No |
+| Mind | Ten kinds of thing you’re pursuing or becoming: goals, ideas, skills, people, identity, mental models, intentions, coming events, motivations and Life Vision, plus “Thinking now” (`MindPanel.tsx`) | Mind fuel, with its daily cap |
+| Your Words | Your own words exactly as you said them, searched with receipts, and the review of what you flagged to forget (`WordsPanel.tsx`) | No |
+| Agenda | Action items and reminders: snooze, acknowledge, add (`ActionsPanel.tsx`) | Finishing an action pays 3 fuel |
+| Insights | About fourteen sections in one scroll: her daily digest, connections today, latent connections, how your thinking evolved, what she believes about you, her self-check, emotional weather, going cold, dormant, constellations, the life-area lens, reminders due and cleared actions (`DigestPanel.tsx`) | No |
+| Inbox | Notices from this device and from the server: digest, insight, discovery, bill risk, Eternity’s letters and the Sunday recap (`InboxPanel.tsx`) | No |
+| Progress | Today’s tending (the same server cards as the Observatory), the Codex and Awards (`DailyQuests`, `CodexPanel`, `AchievementsPanel`) | Yes |
+| Journeys | Life chapters and their missions; each is a grove in the Growing Place (`JourneysPanel.tsx`) | Through the groves |
+| Money | Accounts, bills, income, Safe to Spend, history, net worth and financial goals (`FinancePanel.tsx`) | No |
+
+### What the audit found
+
+1. **Seven of the ten tabs are outside the loop.** The second brain’s best tools are the islands the plan’s gap list names (gap 5): nothing in the game ever sends you to them, and nothing you do there moves the game.
+2. **One job, several doors.** This breaks the plan’s own rule that one memory gets one prompt a day.
+   - A cooling memory shows up in Insights twice (“Going cold” and “Dormant”), in Browse’s cooling filter, on the Warm card, and in the coming traces, the Lamplighters’ hearths and the Static.
+   - Reminders show up in Agenda, in Insights’ “Reminders due” and in the Observatory’s agenda.
+   - Mood shows up in Insights’ emotional weather, the evening tap and the Sunday recap.
+   - Discoveries show up in the Codex, the Inbox and the Book (open item G8 in `docs/AUDIT_PLAYABILITY_2026-10-31.md`).
+   - Constellations show up in Insights and in Browse → Hubs.
+3. **Name clashes.**
+   - Mind’s kind “skill” (`COGNITIVE_META` in `shared/src/celestial.ts`) collides with her Skills (Thread, Flare and Echo).
+   - Awards says “Locked”, a word the Book avoids on purpose.
+   - Details already says “Archive (rest it)”, which is a gift rather than a clash: it is the lore’s own word for setting something down.
+4. **Insights is too long for a two-minute visit.** Fourteen sections in one scroll, several of them the same as other doors.
+5. **No tab tells you why it matters today.** When the game wants something done in a panel (a bill marked paid, a contradiction reviewed), nothing in the panel says so.
+
+### Rules for every panel
+
+- **A panel is where a quest is played. It never pays in a currency of its own.** Visitor quests, road chapters and the daily cards open the right panel at the right spot (for example “Dorrow asks for a bill marked paid” opens Money at Upcoming bills), and they pay what the plan already says. Panels add no new pay table, so nothing new can be farmed.
+- **One keeper per panel,** a cast member whose job in `shared/src/npcs.ts` is already that work. Their line sits under the panel’s title. It comes from the daily script and reads only kinds and counts, never your words (see flag 1).
+- **Practical first.** Real alerts (bill risk, a reminder that’s due, system errors) are never dressed up in story words and never held back.
+- **Real money stays separate.** It never turns into Credits, Lumen or fuel. Nothing pays you for spending; you’re paid only for keeping the books true (marking a bill paid, checking Safe to Spend). No amount ever leaves Money: not to a character, a visitor, a guest, the model’s brief or a quest’s wording, which says “a bill”, never a figure.
+- **The usual rules:** never colour alone, reduced motion honoured, no counts on story surfaces, her name never printed, and guests see none of it.
+
+### Panel by panel
+
+**1. Details: a star up close. Keeper: the star itself (no character).**
+- **Why someone opens it:** to read one memory, fix it, see what it’s tied to, or set it aside.
+- **In the story:** the only place you see a star as itself. A trace lifts here as you read (the traces spec’s reading sheet), and your “how I see it now” lines collect under “Your earlier answers”, which already exists. Resting a memory is setting it down in the Quiet, and the Archivist keeps it (her job in `npcs.ts`: “minds the memories you have set aside”). Every memory you rest is a quiet light in the Rest, the Open Hand ending’s room, so this button is how that ending is built.
+- **Changes:**
+  - The delete confirm offers Rest as the gentle choice, in one line: “Resting keeps it. Deleting is gone.” (“Erasure is not rest.”)
+  - The one-line lore becomes the memory’s own chapter from `server/src/lore/engine.ts` once Echo can reveal it (step 6).
+  - A memory under Static shows fine silver hairlines and the words “The Static has settled here”. Reading it pushes the Static back, which is the plan’s reignite.
+
+**2. Browse: the chart of your sky. Keeper: Ilsabet Marrow, the Cartographer.**
+- **Why someone opens it:** to find, sort and export memories, and to bring back one that’s resting.
+- **In the story:** three readings of the same sky (All, Folders, Hubs), the chart Ilsabet would draw of your galaxy. The Archived folder is the Rest’s shelf, and bringing a memory back uses the capsules’ words, “Ask for it back”.
+- **Its job in the loop:**
+  - The drifting filter is Thread’s work list. Links made from it count for Thread (by distinct days, as specced) and for the Wardens’ quest to link an orphan memory.
+  - The cooling filter shows where the Static sits, as state only (see “One door for a cooling memory” below).
+  - Hubs is where constellation completion lives: a ring of lit members on each hub, shown by shape and label.
+- **Changes:** the filter labels gain the story in words (“Drifting: Thread can tie these”, “Cooling: the Static settles here”), and each hub shows its lit ring (step 6).
+
+**3. Mind: what you’re becoming. Keeper: Ysmerel, the Cantor (the Choir).**
+- **Why someone opens it:** to hold goals, ideas, identity and a Life Vision, and to see what you’re thinking about now.
+- **In the story:** each kind draws a different faction once visitors exist.
+  - A Life Vision and a reflection are the Choir’s quests (the faction table above).
+  - An identity’s “how affirmed” is the Undertow’s “still true, or changed?” quest.
+  - A goal draws the Ledger and a person draws the Open Hand.
+- **Its job in the loop:** step 3’s visitors can dock at these bodies as well as at memories, because they are already stars in the galaxy. Keeping a thought for the third time makes it a memory, which counts as the day’s quick memory card.
+- **Changes:** players see “Craft (something you’re learning)” instead of “skill”, so it can’t be confused with her Skills. The code id stays `skill` (flag 2).
+
+**4. Your Words: kept exactly. Keeper: the Archivist.**
+- **Why someone opens it:** to find what you really said, with receipts, and to review what you flagged to forget.
+- **In the story:** the Archivist keeps what is set down and never reads any of it. Your words stay exactly as you said them; no summary, character or model ever changes them. The line under the title reads “Kept as you said it.” Forgetting is the one true erasure in the app, and it says so plainly, as the capsules’ “Take it back unread” does.
+- **Its job in the loop:** Echo is learned by writing in depth, and this is where depth shows. For the Journal style, Home leads with “On this day, in your own words” (`agent/tools/onThisDay.ts`, read from your sources).
+- **Changes:** the title line, the forget confirm’s wording, and the On This Day block for Journal.
+
+**5. Agenda: the watch and the bells. Keeper: Hesk, the Warden-General.**
+- **Why someone opens it:** to see what to do and when.
+- **In the story:**
+  - Action items are the Wardens’ watch. They already pay you for clearing actions (the faction buff table), and clearing an item is one of their quests.
+  - A reminder is a bell you asked the Hour-Wards to ring. They are planned for the daily script and not built yet; until then the reminder sound simply becomes a bell (`graph/sfx.ts`).
+- **Its job in the loop:** the Build style’s “an action to finish” card opens here, and a finished action pays the existing 3 fuel, which also counts as a Wardens quest step when a visitor asked for it.
+- **Changes:** the title line and the bell sound. Snoozing never shames, and a reminder is never late because of the story.
+
+**6. Insights: what she noticed. Keeper: the Dissenter (the Undertow listens).**
+- **Why someone opens it:** for patterns, connections, contradictions and mood.
+- **In the story:** the Undertow’s answer to the Static is “listen to it”. Contradictions and “What she believes about you” are its quests (review a contradiction, affirm an old belief). Emotional weather is the society’s mirror, never a verdict.
+- **Changes (a consolidation that needs its own spec, measured on a phone):**
+  - Three folds that open on a tap: **Today** (her digest, the connections she surfaced), **Patterns** (latent connections, how your thinking evolved, beliefs, her self-check, contradictions) and **Weather** (emotional weather, the life-area lens).
+  - “Going cold” and “Dormant” leave Insights for the one door below; “Reminders due” and “Cleared actions” go to Agenda; Constellations go to Browse → Hubs. Each moved section leaves a one-line link behind, so nothing becomes unreachable.
+  - Confirming a latent connection counts as a Thread use.
+
+**7. Inbox: the harbor’s letter-rack. Keeper: Pell, the Follower.**
+- **Why someone opens it:** to see what happened while you were away.
+- **In the story:**
+  - Letters come in at the Great Station’s harbor, and some already arrive here: Eternity’s letters (source `eternity`) and the Sunday recap (source `recap`).
+  - Next to arrive: what the Archivist brings back from a time capsule, and visitors’ and Kindred’s letters.
+  - Pell is “always one day behind, leaving a coin, a ribbon, a note”, and her road is Letters That Arrive Late, so her own notes land a day late on purpose (flag 4).
+- **Its job in the loop:** the Wardens’ quest “clear an Inbox item” (the faction table).
+- **Changes:** a **Letters** filter beside the sources, with each sender’s mark shown by shape and name. Bill risk and system notices stay exactly as they are.
+
+**8. Progress: what you’ve done. Keeper: none; it’s yours.**
+- **Why someone opens it:** to see today’s cards, what you’ve discovered and what you’ve earned.
+- **In the story:**
+  - Today’s tending is the two-minute visit, the same server cards.
+  - The Codex keeps game discoveries (worlds, relic kinds, constellations) and the plan’s Codex items (Regard Shards and the Unison’s blank shape). The Book keeps the lore. A Codex entry that is lore links to its light in the Book, which closes G8 without merging the two.
+  - Awards gain a third view, **Marks**, for the plan’s earned things that aren’t cosmetics: streak milestones (7, 30, 100 and 365 days) and the ending Marks. Style items stay in the Hangar.
+- **Changes:** “Locked” becomes “Not yet”, the Codex entries link to the Book, and the Marks view arrives with step 7.
+
+**9. Journeys: the groves. Keeper: the Sower.**
+- **Why someone opens it:** to keep life chapters and their next steps.
+- **In the story:**
+  - Each Journey is already a grove the Sower tends, and a finished mission is a gold flower.
+  - Finished goals and Journeys feed the Ledger’s Second Door, and the Broker’s long road A Blank Line reads Journeys and bills paid.
+  - A time capsule can open “when this Journey ends” (capsules spec, §9).
+- **Its job in the loop:** the Build style’s lead card.
+- **Changes:**
+  - Each card states its grove in words (“three flowers on the tree”) and has a Walk to the grove button, which reuses the garden’s Groves list.
+  - When a Journey is finished, the Sower says a line and a Tour is offered (Tours already exist).
+
+**10. Money: the books, kept true. Keepers: Dorrow Quint, with Wim Ostler at the ledger.**
+- **Why someone opens it:** bills, balances, Safe to Spend.
+- **In the story:** the Ledger keeps the Great Book (“everyone owes someone”), and Wim “keeps it tidy and tries to keep it true”. Money is where the Ledger’s quests are played: mark a bill paid, check Safe to Spend.
+- **Its job in the loop:** the Build style’s lead card, Ledger ground (step 3) and the A Blank Line long road. The money rules above hold throughout.
+- **Changes:** the title line (“Kept true”), and a quest-done line when you mark a bill paid that a Ledger visitor asked about. Nothing else in Money changes.
+
+### Each play style’s way through Panels
+
+The play style changes where its lead card lands. It never reorders the tabs, which keeps muscle memory and the keyboard shortcuts.
+
+| Style | Lands first in | Then |
+| --- | --- | --- |
+| Journal | Your Words (On this day) | Details, Inbox |
+| Reflect | Insights → Patterns | Mind, Details (traces) |
+| Build | Agenda | Journeys, Money |
+| Venture | Browse (cooling, where the Static sits) | Progress → Codex, Inbox |
+| Story | Progress → Codex and the Book | Inbox (letters), Details (lore) |
+
+### One door for a cooling memory
+
+Each day a cooling memory is offered through one door at most, picked in this order: a trace, then the Warm card, then a visitor’s quest, then nothing. Every other place shows state only: Insights’ “Going cold” list (if kept as a link), Browse’s cooling filter and the Static’s hairlines, each saying in words where it’s being offered today (“offered today as a trace”). The Lamplighters’ hearths are the trace’s look in People, not another queue, as the pitfall check already says.
+
+### When each piece lands
+
+| Piece | Lands with |
+| --- | --- |
+| Words only: title lines, “Not yet”, the Rest line in the delete confirm, the “Craft” label, the filter words, the bell sound | Any time, one small web PR |
+| The Inbox’s Letters filter | Step 2 (capsules and the recap) |
+| Quests that open a panel at the right spot, quest-done lines in panels, keepers’ lines from the daily script, visitors docking at Mind bodies | Step 3 (visitors and faction ground) |
+| Insights’ folds and the moved sections | Its own spec, measured on a phone |
+| Echo’s lore in Details, Static hairlines, Hubs’ lit rings | Step 6 |
+| The Marks view | Step 7 |
+
+### Flags for your call
+
+1. **Keepers’ lines in panels.** A cast member’s line appears inside your own app, though not in the galaxy, and reads only kinds and counts. My pick: allowed, because it’s the same as Eternity’s letters in the Inbox and the Society panel. It’s a caption, not an act in your home galaxy, so `NPC_NEVER_WORLDS` doesn’t change.
+2. **Mind’s “skill” becomes “Craft”** for players, with the code id unchanged. Another word works too.
+3. **The Insights consolidation:** fold it and move the duplicate sections out, leaving a link behind for each.
+4. **Pell’s notes arrive a day late, literally.** For her own notes only, never for real notices.
+5. **How far Money goes into the story:** my pick is a title line and the Ledger’s quests only, with no character ever reacting to an amount.
 
 ## Pitfall check
 
