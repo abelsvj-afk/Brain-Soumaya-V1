@@ -26,6 +26,8 @@ export const EARN_THOUGHT = 2;
 export const EARN_CODEX_DISCOVERY = 4;
 /** Looking back pays near capture; capped per day below. */
 export const EARN_REVIEW = 10;
+/** A due memory you couldn't pick out, or asked to be shown. Never more than a right pick. */
+export const EARN_REVIEW_MISS = 3;
 /** Per finished daily card, once each. */
 export const EARN_QUEST = 5;
 

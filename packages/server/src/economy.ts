@@ -38,6 +38,7 @@ export function postedExchangeValue(_relicId: string): PostedExchangeValue {
  * day and earning stopped meaning anything; the real USD budget is still the hard cap.
  */
 export {
+  EARN_REVIEW_MISS,
   FUEL_START,
   FUEL_CAP,
   FUEL_JOB_COST,

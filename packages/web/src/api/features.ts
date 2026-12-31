@@ -138,7 +138,10 @@ export interface DueReview {
   content: string;
   strength: number;
   reviewCount: number;
+  /** A clue and three titles to pick from. Absent when no fair clue exists: the self-rated card is used. */
+  pick?: RecallPick;
 }
+export interface RecallPick { clue: string; options: Array<{ id: number; label: string }> }
 /**
  * Batch G (REG-196): the due list is the badge count's source
  * (`getDueReviews().length` in App's poll), so it must THROW on failure
@@ -187,17 +190,28 @@ export interface GradeResult {
   streakAdvanced?: boolean;
   /** REG-197 (RC-04): true when this response replays an already-committed attempt. */
   duplicate?: boolean;
+  /** Whether it counted as remembered; for a pick, the server's verdict. */
+  remembered?: boolean;
 }
 
 /** IM-114: like gradeReview, but also surfaces WHEN the memory comes back —
  *  the grade response already carried nextReviewAt; the boolean wrapper
  *  discarded it, so the panel could never give reschedule feedback. */
 export async function gradeReviewDetailed(id: number, remembered: boolean, attemptKey?: string): Promise<GradeResult> {
+  return postGrade(id, attemptKey ? { remembered, attemptKey } : { remembered });
+}
+
+/** Answer a pick-from-three card. `pickedId` null = "Show me". */
+export async function gradePick(id: number, pickedId: number | null, attemptKey: string): Promise<GradeResult> {
+  return postGrade(id, { pickedId, attemptKey });
+}
+
+async function postGrade(id: number, body: Record<string, unknown>): Promise<GradeResult> {
   try {
     const res = await afetch(`${API}/review/${id}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(attemptKey ? { remembered, attemptKey } : { remembered }),
+      body: JSON.stringify(body),
     });
     if (!res.ok) return { ok: false };
     const d = (await res.json().catch(() => ({}))) as {
@@ -206,6 +220,7 @@ export async function gradeReviewDetailed(id: number, remembered: boolean, attem
       fuelEarned?: number;
       streakAdvanced?: boolean;
       duplicate?: boolean;
+      remembered?: boolean;
     };
     return {
       ok: true,
@@ -214,6 +229,7 @@ export async function gradeReviewDetailed(id: number, remembered: boolean, attem
       fuelEarned: d.fuelEarned,
       streakAdvanced: d.streakAdvanced,
       duplicate: d.duplicate,
+      remembered: d.remembered,
     };
   } catch {
     return { ok: false };

@@ -1,6 +1,6 @@
 # Recall: pick the right memory from three
 
-Status: **proposed, waiting for the owner's OK. Nothing is built.** Follows step 1 of the gamification plan.
+Status: **approved by the owner 2026-12-30 and built on `claude/recall-pick-three`; merging waits for the owner's OK.** Follows step 1 of the gamification plan.
 
 ## Why
 A recall card shows a memory's title and asks "do you remember this?". Nothing checks the answer, and a forgotten memory
@@ -17,8 +17,9 @@ dims, and the words "wrong" and "failed" never appear.
 ## The clue (built on the server, no AI call)
 The first of these that works:
 
-1. **Its own words.** A line from the memory with every word of its title blanked out. Needs at least four meaningful
-   words left, because many titles are most of the memory.
+1. **Its own words.** A line from the memory with every word of its title blanked out. Needs at least three
+   meaningful words left, because many titles are most of the memory. (Written as four; measuring sample memories showed
+   four turned away good clues.)
 2. **Its surroundings.** When you kept it, plus a linked person or Journey: "Kept in early June, linked to Dad." Used only
    if neither other choice fits it too.
 3. **Neither works, or you have fewer than three usable memories:** today's card, unchanged.
