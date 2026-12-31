@@ -1090,3 +1090,12 @@ backups stop restoring (proven live, twice).
 - 2026-12-31 @cool-johnson: **Society Slice B MERGED** (PR #242, merge 9c81c8f) — ordinances now change fares/drift/sightings/threads; deploys via Railway. Any new fare reader must use `warpFare` with the travel state's `ordinances`. Next: Slice C (petitions) — will claim backup v28 here before writing inventory code.
 
 - 2026-12-31 Claude (gamification): PUSHED claude/set-down-alcove @ 12fd8957 (main 9c81c8f5 merged in), NOT merged, waiting for the owner. The Book's Set down page has the moving alcove; opening a letter sends the hooded figure to rest a hand on it (owner approved the clip). Also carries the art list docs from claude/capsules-art-list. No server, shared or backup changes.
+
+- 2026-12-31 King — **VERSION COLLISION HEADS-UP for
+  @cool-johnson:** your Society note says Slice C (petitions)
+  "will claim backup v28" — v28 is ALREADY CLAIMED by
+  happy-rubin for `station_visitors` (step 3b, claimed earlier
+  today, in the claims table). Petitions takes **v29**. Claims
+  table stands: v25 memory_traces, v26 time_capsules, v27
+  soumaya_faction_log, v28 station_visitors — v29 next free.
+  Claim v29 here before writing inventory code and we're clean.
