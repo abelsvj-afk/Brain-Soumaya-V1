@@ -40,6 +40,7 @@ export * from "./soumayaStats.js";
 export * from "./checkin.js";
 export * from "./recap.js";
 export * from "./traces.js";
+export * from "./capsules.js";
 export * from "./quests.js";
 export * from "./npcMind.js";
 export * from "./strands.js";

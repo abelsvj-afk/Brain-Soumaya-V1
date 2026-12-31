@@ -144,12 +144,12 @@ describe("The Book's pictures", () => {
 });
 
 describe("The Book's pages (docs/specs/book-redesign-2026-12-29.md)", () => {
-  it("shows one page at a time from a tab row: Sky, Roads, Lines, Reading — and Voices only for the owner", async () => {
+  it("shows one page at a time from a tab row: Sky, Roads, Lines, Set down, Reading — and Voices only for the owner", async () => {
     vi.spyOn(api, "getStoryBook").mockResolvedValue({ finds: [], links: [], notes: [] });
     const { container } = render(<StoryBook onClose={() => {}} />);
     await waitFor(() => expect(container.querySelectorAll(".book-point").length).toBeGreaterThan(40));
     const tabs = screen.getAllByRole("tab").map((t) => t.textContent);
-    expect(tabs).toEqual(["Sky", "Roads", "Lines", "Reading"]);
+    expect(tabs).toEqual(["Sky", "Roads", "Lines", "Set down", "Reading"]);
     expect(screen.getByRole("tab", { name: "Sky" }).getAttribute("aria-selected")).toBe("true");
     fireEvent.click(screen.getByRole("tab", { name: "Reading" }));
     expect(container.querySelector(".book-sky")).toBeNull(); // the sky's page is not stacked under the others

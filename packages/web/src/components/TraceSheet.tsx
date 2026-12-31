@@ -7,12 +7,24 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { createPortal } from "react-dom";
 import { EARN_TRACE_LINE, TRACE_LINE_MAX, type MemoryTrace } from "@brain/shared";
 import { collectTrace, dismissTrace, keepTraceLine } from "../api/traces.js";
+import { capsulesChanged, keepCapsuleLine, readCapsule } from "../api/capsules.js";
 import { shouldCalmMotion } from "../graph/motion.js";
 import { playSfx, startBreath, type Breath } from "../graph/sfx.js";
 import { useDialogA11y } from "../hooks/useDialogA11y.js";
 import { readingMs, scrollProgress, tracePose } from "../lib/tracePose.js";
 
 type Phase = "reading" | "sending" | "failed" | "home";
+
+/**
+ * The same sheet reads what comes back from the Quiet (docs/specs/time-capsules-2026-12-31.md §1, §8): the Archivist's
+ * plain wax seal instead of her stroke, and it loosens as you read in just the same way.
+ */
+const SAY_QUIET: Record<Phase, string> = {
+  reading: "The Archivist kept this for you, unread. Her seal loosens as you read.",
+  sending: "The Archivist kept this for you, unread. Her seal loosens as you read.",
+  failed: "The seal couldn't come away just now. It will wait.",
+  home: "It was kept. Now it's a memory again.",
+};
 
 const SAY: Record<Phase, string> = {
   reading: "Something of hers is resting here. It lifts as you read.",
@@ -23,12 +35,15 @@ const SAY: Record<Phase, string> = {
 
 export default function TraceSheet({
   trace,
+  kind = "trace",
   onClose,
   onHome,
   onGone,
   onLineKept,
 }: {
   trace: MemoryTrace;
+  /** "capsule": something set down in the Quiet has come back; `trace.id` is the capsule's id. */
+  kind?: "trace" | "capsule";
   onClose: () => void;
   /** Collected: the star behind this sheet can flash and warm. */
   onHome: (nodeId: number) => void;
@@ -76,15 +91,16 @@ export default function TraceSheet({
 
   const send = useCallback(async () => {
     setPhase("sending");
-    const r = await collectTrace(trace.id);
+    const r = kind === "capsule" ? await readCapsule(trace.id) : await collectTrace(trace.id);
     if (!r) {
       setPhase("failed");
       return;
     }
     setPhase("home");
     playSfx("find");
+    if (kind === "capsule") capsulesChanged();
     onHome(r.nodeId);
-  }, [trace.id, onHome]);
+  }, [trace.id, kind, onHome]);
 
   useEffect(() => {
     if (phase === "reading" && progress >= 1) void send();
@@ -94,7 +110,7 @@ export default function TraceSheet({
     const text = line.trim();
     if (!text) return;
     setLineState("busy");
-    const r = await keepTraceLine(trace.id, text);
+    const r = kind === "capsule" ? await keepCapsuleLine(trace.id, text) : await keepTraceLine(trace.id, text);
     if (!r) {
       setLineState("failed");
       return;
@@ -143,11 +159,16 @@ export default function TraceSheet({
           <circle className="trace-her-halo" cx="266" cy="28" r="26" />
           <circle className="trace-her" cx="266" cy="28" r="4" />
           <g className="trace-stroke" style={strokeStyle}>
-            <path d="M44 66 C48 54 58 60 62 46" />
+            {kind === "capsule" ? (
+              // Her seal: a plain disc of wax, round and unmarked, as she gives it (obj.fold-wax).
+              <circle className="trace-seal" cx="53" cy="56" r="9" />
+            ) : (
+              <path d="M44 66 C48 54 58 60 62 46" />
+            )}
           </g>
         </svg>
         <p className="trace-say" role="status">
-          {SAY[phase]}
+          {(kind === "capsule" ? SAY_QUIET : SAY)[phase]}
         </p>
         <div
           ref={textRef}
@@ -176,9 +197,11 @@ export default function TraceSheet({
               <button type="button" className="trace-main" disabled={phase === "sending"} onClick={() => read(1)}>
                 I've read it
               </button>
-              <button type="button" className="trace-quiet" disabled={phase === "sending"} onClick={() => void wave()}>
-                Not this one
-              </button>
+              {kind === "trace" && (
+                <button type="button" className="trace-quiet" disabled={phase === "sending"} onClick={() => void wave()}>
+                  Not this one
+                </button>
+              )}
             </>
           )}
           {home && lineState !== "kept" && (

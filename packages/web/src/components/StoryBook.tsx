@@ -11,6 +11,7 @@ import VoiceConsole from "./VoiceConsole.js";
 import BookRoads from "./BookRoads.js";
 import BookLines from "./BookLines.js";
 import BookTraces from "./BookTraces.js";
+import BookSetDown from "./BookSetDown.js";
 import { countWords, markNewArtSeen, NEW_ART_ENTRIES, preloadStoryArt, readNewArtSeen, STORY_ART } from "../lib/storyArt.js";
 import { getNarrationStatus } from "../api/story.js";
 import { sentenceAt, splitCaptionSentences } from "../lib/captions.js";
@@ -21,7 +22,7 @@ const LIVE = STORY.entries.filter((e) => !e.retired);
 /** How far (screen pixels) a tap on the sky reaches to find a light: 44 px across, the app's tap-target floor. */
 const TAP_REACH_PX = 22;
 /** The Book's pages (docs/specs/book-redesign-2026-12-29.md): one shows at a time. Voices is the owner's only. */
-type BookTab = "sky" | "roads" | "lines" | "reading" | "voices";
+type BookTab = "sky" | "roads" | "lines" | "setdown" | "reading" | "voices";
 const worldWord = (w: string) => (w === "anywhere" ? "anywhere" : (WORLD_NAMES[w] ?? w));
 
 /** One mark per kind, so no meaning rides on colour alone: object ● · account ◆ · sight ◎ · echo ○ (dashed) · companion ✦. */
@@ -54,7 +55,16 @@ function Mark({ kind, found, glow }: { kind: StoryEntry["kind"]; found: boolean;
  * have not is only a shape. NO counts, percentages or "locked" anywhere. Nothing here can be lost; fading is only a cue to recall. Lay two lights beside each other and,
  * if the story joins them, a thread appears — otherwise nothing happens (and nothing is lost).
  */
-export default function StoryBook({ onClose, openId = null }: { onClose: () => void; openId?: string | null }) {
+export default function StoryBook({
+  onClose,
+  openId = null,
+  onReadCapsule,
+}: {
+  onClose: () => void;
+  openId?: string | null;
+  /** Read something that has come back from the Quiet (the sheet lives in App). */
+  onReadCapsule?: (id: number) => void;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   useDialogA11y(ref, onClose);
   const { book, loaded, reload, link, unlink, saveNote, recall } = useStoryBook(true);
@@ -216,6 +226,7 @@ export default function StoryBook({ onClose, openId = null }: { onClose: () => v
     { id: "sky", label: "Sky" },
     { id: "roads", label: "Roads" },
     { id: "lines", label: "Lines" },
+    { id: "setdown", label: "Set down" },
     { id: "reading", label: "Reading" },
     ...(book.owner ? [{ id: "voices" as const, label: "Voices" }] : []),
   ];
@@ -400,6 +411,12 @@ export default function StoryBook({ onClose, openId = null }: { onClose: () => v
           <div className="book-page" role="tabpanel" id="book-page-lines" aria-labelledby="book-tab-lines">
             <BookLines found={found} />
             <BookTraces />
+          </div>
+        )}
+
+        {tab === "setdown" && (
+          <div className="book-page" role="tabpanel" id="book-page-setdown" aria-labelledby="book-tab-setdown">
+            <BookSetDown onRead={onReadCapsule} />
           </div>
         )}
 

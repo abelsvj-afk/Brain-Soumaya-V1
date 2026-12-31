@@ -12,6 +12,7 @@ import { MemoryAttachments } from "./MemoryAttachments.js";
 import { JourneyChips } from "./JourneyChips.js";
 import { ConfirmDialog } from "./ConfirmDialog.js";
 import { DeepDive } from "./DeepDive.js";
+import { GiveToArchivist } from "./GiveToArchivist.js";
 import { parseTolerantMs } from "../utils/dueReminders.js";
 import { visionTargetDateKey, formatCalendarDate } from "../utils/localDay.js";
 
@@ -653,6 +654,8 @@ export function NodeInspector({ node, graph, onFocus, onChanged, onDeleted, onIs
       )}
 
       <JourneyChips kind="node" refId={node.id} />
+
+      {node.kind !== "action" && <GiveToArchivist nodeId={node.id} />}
 
       {node.kind === "action" ? (
         <div className="action-due">

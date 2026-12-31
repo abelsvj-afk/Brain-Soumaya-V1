@@ -39,6 +39,9 @@ Registry: packages/shared/src/relics.ts; placement: graph/relicAssets.ts.
   counted. (Exact gameplay use: confirm with owner — interview item.)
 - QUIET / ARCHIVE — the records: what is kept, sealed, unopened;
   the Codex's home.
+  TAKEN (Claude, happy-rubin, 2026-12-31): time capsules are "setting a thing down in the Quiet". The Archivist keeps
+  it unread until its day or a Journey's end (spec docs/specs/time-capsules-2026-12-31.md; built, PR pending). The
+  in-world alcoves are not built yet and owe the four production specs.
 - HOME — where the player and she begin; the First Morning sky.
 
 ## Production rules (binding from 2026-12-31)

@@ -44,6 +44,7 @@ import { refineMemory } from "./soumaya/knacks.js";
 import { ownerSpaceIds } from "./auth/owner.js";
 import { sendCheckinReminders } from "./checkin/reminder.js";
 import { runSundayRecap } from "./recap/recap.js";
+import { runCapsuleReturns } from "./capsules/capsules.js";
 import { spaceTimezone, localDay } from "./agent/notify/policy.js";
 
 const PORT = Number(process.env.PORT ?? 3001);
@@ -209,6 +210,12 @@ setInterval(() => {
           await runSundayRecap(ctx, spaceId, { notify: tgToken ? policyNotify : undefined });
         } catch (err) {
           console.error("[recap] error:", err);
+        }
+        // What was set down in the Quiet comes back on its day (docs/specs/time-capsules-2026-12-31.md §3).
+        try {
+          await runCapsuleReturns(ctx.handle, spaceId);
+        } catch (err) {
+          console.error("[capsules] error:", err);
         }
         const results = await runToolRouter(ctx, spaceId, { notify });
         const acted = results.filter((r) => r.ok).length;

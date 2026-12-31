@@ -20,6 +20,8 @@ import { interactionPreferenceSnapshotText } from "../analysis/interactionPrefer
 import { resolveClarificationFromMessage } from "../analysis/clarificationResolution.js";
 import { proactiveContextSnapshotText, type ProactiveContextInput } from "../analysis/proactiveContext.js";
 import { UsageTracker } from "../usage.js";
+import { capsulesBackToday } from "../capsules/capsules.js";
+import { capsuleDayWords } from "@brain/shared";
 import { EconomyRepo } from "../economy.js";
 import type { EmbeddingProvider } from "../embeddings/adapter.js";
 import type { LlmProvider } from "../llm/adapter.js";
@@ -337,6 +339,19 @@ Use this telemetry to guide the user! For example:
     } catch {
       /* proactive context is best-effort; never break chat */
     }
+  }
+
+  // Time capsules (docs/specs/time-capsules-2026-12-31.md §3, §8): she knows only THAT something came back today, and when it
+  // was set down — never a word of it (its words are not a memory until read, so nothing else here can see them either).
+  // Added only on such a day, so ordinary turns are unchanged.
+  try {
+    const back = capsulesBackToday(h, spaceId);
+    if (back.length > 0) {
+      const when = back.map((b) => capsuleDayWords(b.sealedDay)).join(", ");
+      systemExtra += `\n\n=== THE QUIET ===\nToday the Archivist brought back something the user set down in the Quiet on ${when}. You do not know what it says, and must never guess. You may mention it ONCE, in your own words, e.g. "The Archivist came by. She has something of yours." Do not mention it again if you already have in this conversation.`;
+    }
+  } catch {
+    /* best-effort; never break chat */
   }
 
   // "What next?" (docs/specs/what-next-guide-2026-12-26.md): only when the message asks about the app, so ordinary turns are unchanged.

@@ -384,3 +384,11 @@ the flight is the walking, and the walking forms the strand and
 brightens it; her insight/research is delivered on arrival. This
 supersedes the "Absence: no asset" line in the asset list above:
 the surfacing moment is in-engine (Tier B7), no generated asset.
+
+## WHO SPEAKS WHEN — casting RULED (owner, 2026-12-31: "Your rec")
+King's recommended casting taken as-is. At the FIRST forming of
+each strand kind: Latch → CALEND. Untied Knot → SETHANE. Account
+→ the LEDGER's keeper voice. Echo → SETHANE (she measured them).
+Provenance → OSSIAN. First Line, first Thread, first Ink Line →
+NOBODY — the plainest strands form in silence; not everything
+gets a ceremony.
