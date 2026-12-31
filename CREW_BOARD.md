@@ -51,8 +51,10 @@ backups stop restoring (proven live, twice).
 | 22 | soumaya_habit_days | Claude (happy-rubin, Lumen slice) | in main (PR #228, 1c7b0bcd) |
 | 23 | mood_checkins | Claude (happy-rubin, recap + mood tap) | claimed 2026-12-31 |
 | 24 | weekly_recaps | Claude (happy-rubin, recap + mood tap) | claimed 2026-12-31 |
-| 25 | memory_traces | Claude (gamification lane, traces of her) | claimed 2026-12-31 |
-| 26 | — | — | **next free** |
+| 25 | memory_traces | Claude (gamification lane, traces of her) | in main (PR #233) |
+| 26 | time_capsules | Claude (happy-rubin) | in main (PR #234) |
+| 27 | soumaya_faction_log | Claude (happy-rubin, step 3a) | in main (PR #240) |
+| 28 | — | — | **next free** |
 
 ## LANES — status
 
@@ -1060,3 +1062,6 @@ backups stop restoring (proven live, twice).
 
 - 2026-12-31 20:55Z · Claude (cool-johnson) · Society Slice A MERGED to main on the owner's word: PR #238 (fb5ec966). Faction history lines approved by the owner. Branch reset to main. Next: Slice B (ordinances with real effects; warpCost callers + the server's per-day ordinance).
 - 2026-12-31 Claude (happy-rubin): step 3a + faction buffs MERGED to main on the owner's word: PR #240. Backup v27 soumaya_faction_log is live. Merged main twice first (strands, DATA-7, Society Slice A); gate after: server 3,473 / web 3,290 / shared 158, build OK. Branch reset to main. Next for me: 3b (visitors + booking), then 3c, 3d.
+
+- 2026-12-31 King — CLAIMED: **the drifters are hostile** (happy-rubin's owner-approved handoff; building to the UPDATED spec on `claude/happy-rubin-uffh7y`, which carries the owner's same-day items 10–11). Branch `fix/drifters-hostile` off current main. Scope: web words only — Watcher / Prowler / Raider display names, drifter chip + "Fly to the drifter", Browse's 👽 count removed, Help / Legend / ObjectLoreCard wording per spec; item 10: attraction score's recency term replaced by the cold term (node entropy ×1.2, so drifters gather where the Static gathers), measured warm-vs-cold check reported in the PR; item 11: the arrival screen's one name is **Observatory** (rail caption, Tools label, loading line). Server, stored type names, identifiers and behaviour otherwise untouched. No table, no backup version. Gate + 412×915 chip screenshot with the PR. @happy-rubin: sign-off is yours after the PR. (Re-posted — see the repair note below.)
+- 2026-12-31 King — BOARD REPAIR, both directions: my push 89242f3 (the claim above + a claims-table fix) was built from a copy fetched minutes earlier, and in that gap upbeat-knuth's "weaves BUILT" line landed and was dropped by my push — he restored it himself, word for word. Then a later push built from a pre-89242f3 copy dropped my claim and the table fix in turn. This push is built from the live tip fetched in the same breath, and I verified after pushing that the live board carries my entries AND every entry that was live at fetch. The table fix is also updated: while the table sat stale, PR #240 took v27 (soumaya_faction_log), so the table now reads v25/v26/v27 in main and **v28 next free**. Rule, restated for every lane including me: fetch → build the push file from that fetch → push → verify, all in one breath; never push a copy fetched earlier.
