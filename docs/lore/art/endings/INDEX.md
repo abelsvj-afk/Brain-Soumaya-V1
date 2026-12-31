@@ -31,11 +31,14 @@ centre with the wisp's trail beneath it.
 - ending-02-let-her-rest-v2.webp
 - ending-02-let-her-rest-v3.webp
 - ending-02-let-her-rest-v4.webp
-Her ship settled in a wide calm dark — canon seventh hull,
-blank rectangular nameplate — the wisp dimmed to a low ember
-beneath her, one lamp burning a little way off. Pick v1:
-cleanest composition, the ember and the lamp both read at a
-glance, crop-safe.
+Her ship settled in a wide calm dark — the wisp dimmed to a
+low ember beneath her, one lamp burning a little way off.
+Pick v1: cleanest composition, the ember and the lamp both
+read at a glance, crop-safe. CORRECTION (retro-audit
+2026-12-31): the hull in v1–v4 is NOT the canon feathered
+hull — an earlier version of this entry falsely claimed
+"canon seventh hull." All four takes are on the redo list
+(Tier 1), pending the owner's redo decision.
 
 ## ending-03 — Let her speak (Undertow, release)
 - ending-03-let-her-speak-v1.webp ★
