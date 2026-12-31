@@ -138,6 +138,19 @@ export function echoBeat(k: number, t: number): number {
   return rest + (1 - rest) * Math.sin((Math.PI * d) / beatLen);
 }
 
+/**
+ * The Hush on resting strands (H1; spec §3, §5): pale grey mist, never the Static's silver crackle. It begins to gather
+ * a little before a strand counts as resting (STRAND_RESTING_AT = 0.7) and is full by 0.85, so it arrives gently.
+ * Walking the strand (tending either memory) lifts it over HUSH_LIFT_S.
+ */
+export const HUSH_FROM = 0.55;
+export const HUSH_FULL = 0.85;
+export const HUSH_LIFT_S = 1.2;
+/** How much mist lies on a strand at this rest (0 none .. 1 full). */
+export function hushMist(rest: number): number {
+  return smooth(HUSH_FROM, HUSH_FULL, Number.isFinite(rest) ? rest : 0);
+}
+
 const VERT = /* glsl */ `
 varying vec2 vUv;
 void main() {
@@ -151,7 +164,11 @@ uniform float uOpacity;
 uniform int uWeave;
 uniform float uTime;
 uniform float uSeed;
+uniform float uMistFrom;
+uniform float uMistTo;
+uniform float uMistAt;
 varying vec2 vUv;
+const vec3 HUSH = vec3(0.80, 0.82, 0.86);
 const vec3 GOLD = vec3(0.953, 0.851, 0.643);
 const vec3 CYAN = vec3(0.70, 0.90, 1.0);
 float bump(float d, float w) { return 1.0 - smoothstep(0.0, w, abs(d)); }
@@ -211,6 +228,14 @@ void main() {
     if (on < 0.5) discard;
     b = 1.15;
   }
+  // The Hush: drifting banks of pale mist lie on a resting strand, softening its weave (never hiding its shape).
+  float mist = mix(uMistFrom, uMistTo, smoothstep(uMistAt, uMistAt + ${HUSH_LIFT_S.toFixed(2)}, t));
+  if (mist > 0.001) {
+    float bank = 0.5 + 0.5 * sin(6.2831853 * (u * 2.3 - t / 8.0)) * sin(6.2831853 * (u * 0.9 + t / 13.0));
+    b = mix(b, 0.8 + 0.25 * bank, 0.45 * mist);
+    tint = mix(tint, HUSH, 0.7 * mist);
+    a *= 1.0 - 0.3 * mist * (1.0 - bank);
+  }
   float alpha = uOpacity * a;
   if (alpha < 0.01) discard;
   gl_FragColor = vec4(min(vec3(1.0), tint * b), alpha);
@@ -220,7 +245,9 @@ void main() {
 const clock = { value: 0 };
 
 /** Advance the weave clock; under reduced motion it holds still (each weave rests on a fixed frame). */
+let clockStill = false;
 export function setWeaveClock(seconds: number, still: boolean): void {
+  clockStill = still;
   clock.value = still ? 1.5 : seconds;
 }
 
@@ -238,8 +265,9 @@ export interface WeaveColor {
 export class StrandWeaves {
   private readonly byLink = new WeakMap<object, THREE.ShaderMaterial>();
 
-  materialFor(link: object, relationship: string, color: WeaveColor, seed: number): THREE.ShaderMaterial {
+  materialFor(link: object, relationship: string, color: WeaveColor, seed: number, rest = 0): THREE.ShaderMaterial {
     let mat = this.byLink.get(link);
+    const fresh = !mat;
     if (!mat) {
       mat = new THREE.ShaderMaterial({
         vertexShader: VERT,
@@ -250,6 +278,9 @@ export class StrandWeaves {
           uWeave: { value: 0 },
           uTime: clock,
           uSeed: { value: 0 },
+          uMistFrom: { value: 0 },
+          uMistTo: { value: 0 },
+          uMistAt: { value: -1e6 },
         },
         transparent: true,
         depthWrite: false,
@@ -260,11 +291,54 @@ export class StrandWeaves {
       mat.dispose = () => {};
       this.byLink.set(link, mat);
     }
-    const u = mat.uniforms as Record<"uColor" | "uOpacity" | "uWeave" | "uSeed", THREE.IUniform>;
+    const u = mat.uniforms as Record<
+      "uColor" | "uOpacity" | "uWeave" | "uSeed" | "uMistFrom" | "uMistTo" | "uMistAt",
+      THREE.IUniform
+    >;
     (u.uColor.value as THREE.Color).setRGB(color.r / 255, color.g / 255, color.b / 255, THREE.SRGBColorSpace);
     u.uOpacity.value = Math.min(1, color.a + 0.2);
     u.uWeave.value = WEAVE_INDEX[strandFor(relationship).weave];
     u.uSeed.value = seed;
+    // The mist eases from where it is now to where the strand's rest puts it (lifting over HUSH_LIFT_S when the
+    // strand is walked). Set only when the target changes, so the shader does the easing with no per-frame work.
+    const to = hushMist(rest);
+    if (fresh) {
+      // A strand that first appears is simply as rested as it is: no easing in from clear.
+      u.uMistFrom.value = to;
+      u.uMistTo.value = to;
+    } else if (to !== u.uMistTo.value) {
+      const now = clock.value;
+      const k = Math.min(1, Math.max(0, (now - u.uMistAt.value) / HUSH_LIFT_S));
+      u.uMistFrom.value = clockStill ? to : u.uMistFrom.value + (u.uMistTo.value - u.uMistFrom.value) * (k * k * (3 - 2 * k));
+      u.uMistTo.value = to;
+      u.uMistAt.value = clockStill ? -1e6 : now;
+    }
     return mat;
   }
 }
+
+/**
+ * Which strands are woven, and how big (spec §5: "a strand is drawn with its weave only when it is lit or near").
+ * - "selected": a strand of the selected memory. While a memory is selected, only its strands are woven (focus).
+ * - "near": nothing selected, the camera zoomed in (not the whole-galaxy view), and the line drawn FULL by Calm, which
+ *   already means "about what you're looking at" and is capped (≤ 40 laptop, ≤ 25 phone).
+ * Faint and hidden lines are never woven. Pure, so the rule is tested without WebGL.
+ */
+export type WeaveMode = "selected" | "near" | null;
+export function weaveMode(
+  selected: number | null,
+  source: number,
+  target: number,
+  tier: "full" | "faint" | "hidden" | undefined,
+  farView: boolean | null,
+  drawn: boolean,
+): WeaveMode {
+  if (!drawn || tier === "faint" || tier === "hidden") return null;
+  if (selected !== null) return source === selected || target === selected ? "selected" : null;
+  return farView === false && tier === "full" ? "near" : null;
+}
+/** On-screen width limits per mode, in px: [at least, at the strand's middle; at most, nearest the camera]. */
+export const WOVEN_PX: Record<Exclude<WeaveMode, null>, { min: number; max: number }> = {
+  selected: { min: 7, max: 12 },
+  near: { min: 5, max: 8 },
+};

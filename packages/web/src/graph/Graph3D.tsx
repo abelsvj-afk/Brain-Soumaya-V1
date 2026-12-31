@@ -12,7 +12,7 @@ import ForceGraph3D from "react-force-graph-3d";
 import * as THREE from "three";
 // Pure helpers (link LOD, figurine building, GPU disposal) live in graph3dHelpers.ts
 // (Post-MVP D4 split); behaviour unchanged.
-import { CALM_MAX_DIST, farViewTiers, frameLineWidth, WOVEN_MAX_PX, wovenMinWidth, FAINT_MAX_PX, FAINT_OPACITY, FAINT_WIDTH, FULL_MAX_PX, attentionRadius, segmentDistance, widthForPixels, calmTiers, screenShape, topLinesPerBody, packetLinks, type CalmLink, type LineTier } from "./calmLines.js";
+import { CALM_MAX_DIST, farViewTiers, frameLineWidth, FAINT_MAX_PX, FAINT_OPACITY, FAINT_WIDTH, FULL_MAX_PX, attentionRadius, segmentDistance, widthForPixels, calmTiers, screenShape, topLinesPerBody, packetLinks, type CalmLink, type LineTier } from "./calmLines.js";
 import { useLinesMode } from "../lib/linesMode.js";
 import { STARTUP_SETTLE_MS, isStartupSettled, markCinematicEnded, markHudReveal, markStartupSettled, setQualityFloor } from "../lib/startupSignals.js";
 import { LOAD_STAGE, reportLoadProgress } from "../lib/loadProgress.js";
@@ -50,6 +50,7 @@ import {
 import { selectDetailedLinks, isBoundedLinksEnabled, getDetailedLinkBudget, type LinkSelectionInput } from "./renderModel.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { GraphData, GraphNode } from "@brain/shared";
+import { strandRest } from "@brain/shared";
 import { bodyRadius, makeNodeObject, nodeVisualCacheKey, releaseNodeTextures, setSectorTitleIds, pickSectorHubIds, applyLabelViewportScale, labelScaleForViewport, rescaleCachedLabels } from "./nodeObject.js";
 import { makeFocusPlanet } from "./focusPlanet.js";
 
@@ -84,7 +85,7 @@ import {
 import { makeCollisionBursts, makeLinkForming } from "./effects.js";
 import { shouldCalmMotion } from "./motion.js";
 import { openStrandCard, strandEndOf, type StrandEnd } from "../lib/strandCard.js";
-import { StrandWeaves, WOVEN_WIDTH, setWeaveClock } from "./strandWeave.js";
+import { StrandWeaves, WOVEN_PX, WOVEN_WIDTH, setWeaveClock, weaveMode, type WeaveMode } from "./strandWeave.js";
 import { makeSoumaya, type SoumayaHandle, type LinkTask, type RemovalTask } from "./soumaya.js";
 import { makeEngineAudio } from "./engineAudio.js";
 import { playSfxSpatial } from "./sfx.js";
@@ -4691,6 +4692,22 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
   };
   const strandWeavesRef = useRef<StrandWeaves | null>(null);
   if (!strandWeavesRef.current) strandWeavesRef.current = new StrandWeaves();
+  // A strand's rest (shared strandRest: the stars' own entropy curve over its two memories' days since tended), for the
+  // Hush's mist on a resting strand. Read at digests only, like the colour.
+  const strandRestOf = (l: any): number => {
+    const byId = nodeByIdRef.current;
+    const now = Date.now();
+    const end = (id: number) => {
+      const n: any = byId.get(id);
+      const t = Date.parse(n?.lastTendedAt ?? n?.createdAt ?? "");
+      return { daysSinceTended: Number.isFinite(t) ? Math.max(0, (now - t) / 86_400_000) : 0, degree: n?.degree };
+    };
+    return strandRest(end(linkEnd(l.source)), end(linkEnd(l.target)));
+  };
+  // Which strands are woven right now (strandWeave.ts weaveMode). Reads refs only, so the stable width and per-frame
+  // callbacks below agree with the material accessor.
+  const weaveModeOf = (l: any, drawn: boolean): WeaveMode =>
+    weaveMode(activeIdRef.current, linkEnd(l.source), linkEnd(l.target), calmTiersRef.current?.get(linkKey(l)), calmFarRef.current, drawn);
 
   const linkWidthCb = useCallback(
     (l: any) => {
@@ -4709,13 +4726,12 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
       const drawn = shouldRenderLink(l, activeIdRef.current, adjacencyRef.current);
       const faint = drawn && calmTiersRef.current?.get(linkKey(l)) === "faint";
       let w = faint ? FAINT_WIDTH : linkDrawWidth(drawn, l.weight, getLinkActivity(l));
-      // A woven strand (one of the selected memory's, see linkMaterial) is drawn thicker so its weave can be read;
-      // the caps below and the per-frame on-screen cap still bound it.
-      const sel = activeIdRef.current;
-      const woven = drawn && !faint && sel !== null && (linkEnd(l.source) === sel || linkEnd(l.target) === sel);
-      if (woven) w *= WOVEN_WIDTH;
+      // A woven strand (see linkMaterial) is drawn thicker so its weave can be read; the caps below and the
+      // per-frame on-screen cap still bound it.
+      const mode = weaveModeOf(l, drawn);
+      if (mode) w *= WOVEN_WIDTH;
       const cap = drawn ? calmWidthCapRef.current?.get(linkKey(l)) : undefined;
-      if (cap !== undefined) w = Math.min(w, woven ? (cap * WOVEN_MAX_PX) / FULL_MAX_PX : cap);
+      if (cap !== undefined) w = Math.min(w, mode ? (cap * WOVEN_PX[mode].max) / FULL_MAX_PX : cap);
       // Galaxy line-latch H2 fix (2026-10-21): sync the link's cached tube
       // radius from THIS width before returning it. three-forcegraph's
       // onUpdateObj evaluates this accessor immediately before comparing
@@ -4862,14 +4878,11 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
           { x: pos.start.x, y: pos.start.y || 0, z: pos.start.z || 0 },
           { x: pos.end.x, y: pos.end.y || 0, z: pos.end.z || 0 },
         );
-        const sel = activeIdRef.current;
-        const woven =
-          sel !== null &&
-          (linkEnd(link.source) === sel || linkEnd(link.target) === sel) &&
-          calmTiersRef.current?.get(linkKey(link)) !== "faint";
-        // A woven strand is drawn at least WOVEN_MIN_PX wide at its middle, so its weave can be seen at any distance.
-        if (woven && unitsPerPx !== undefined) width = Math.max(width, wovenMinWidth(unitsPerPx));
-        const f = frameLineWidth(width, near, camera.fov, window.innerHeight || 800, woven ? WOVEN_MAX_PX : FULL_MAX_PX);
+        // A woven strand is drawn at least its mode's minimum wide at its middle (owner: "the lines need to be big
+        // enough to see"), and capped at its mode's maximum where it comes nearest the camera.
+        const mode = weaveModeOf(link, true);
+        if (mode && unitsPerPx !== undefined) width = Math.max(width, WOVEN_PX[mode].min * unitsPerPx);
+        const f = frameLineWidth(width, near, camera.fov, window.innerHeight || 800, mode ? WOVEN_PX[mode].max : FULL_MAX_PX);
         if (f.hide) {
           if (obj) obj.visible = false;
           return true;
@@ -5315,15 +5328,14 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
         const c = linkRgba(l);
         return `rgba(${c.r}, ${c.g}, ${c.b}, ${c.a.toFixed(2)})`;
       }}
-      // The Strands of the Mirror (strandWeave.ts): the strands of the SELECTED memory are drawn in their weave
-      // (braid, beads, four beats, twist, knot, loop, thread, ink). Every other line stays the plain calm line, so
-      // the cost is bounded by one memory's degree. Returning null hands the link back to the library's own line.
+      // The Strands of the Mirror (strandWeave.ts): the selected memory's strands, or with nothing selected the full
+      // lines near where you look, are drawn in their weave (braid, beads, four beats, twist, knot, loop, thread,
+      // ink). Every other line stays the plain calm line, so the cost stays bounded. Returning null hands the link
+      // back to the library's own line.
       linkMaterial={(l: any) => {
-        if (activeId === null || !l) return null;
+        if (!l || !weaveModeOf(l, shouldRenderLink(l))) return null;
         const s = linkEnd(l.source), t = linkEnd(l.target);
-        if (s !== activeId && t !== activeId) return null;
-        if (!shouldRenderLink(l) || calmTiersRef.current?.get(linkKey(l)) === "faint") return null;
-        return strandWeavesRef.current!.materialFor(l, String(l.relationship ?? ""), linkRgba(l), s * 31 + t);
+        return strandWeavesRef.current!.materialFor(l, String(l.relationship ?? ""), linkRgba(l), s * 31 + t, strandRestOf(l));
       }}
       linkWidth={linkWidthCb}
       linkCurvature={computeLinkCurvature}

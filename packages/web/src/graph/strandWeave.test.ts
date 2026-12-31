@@ -12,6 +12,12 @@ import {
   missingBead,
   setWeaveClock,
   weaveProfile,
+  weaveMode,
+  WOVEN_PX,
+  hushMist,
+  HUSH_FROM,
+  HUSH_FULL,
+  HUSH_LIFT_S,
 } from "./strandWeave";
 
 const N = 2000;
@@ -140,5 +146,67 @@ describe("StrandWeaves materials", () => {
     const still = a.uniforms.uTime!.value;
     setWeaveClock(99, true);
     expect(a.uniforms.uTime!.value).toBe(still);
+  });
+});
+
+describe("weaveMode: which strands are woven", () => {
+  it("weaves only the selected memory's strands while one is selected", () => {
+    expect(weaveMode(5, 5, 9, "full", false, true)).toBe("selected");
+    expect(weaveMode(5, 2, 5, undefined, true, true)).toBe("selected");
+    expect(weaveMode(5, 2, 9, "full", false, true)).toBeNull();
+  });
+  it("weaves full lines near the camera when nothing is selected, never at the whole-galaxy view", () => {
+    expect(weaveMode(null, 2, 9, "full", false, true)).toBe("near");
+    expect(weaveMode(null, 2, 9, "full", true, true)).toBeNull();
+    expect(weaveMode(null, 2, 9, undefined, false, true)).toBeNull(); // All mode / no Calm decision: no budget, no weave
+    expect(weaveMode(null, 2, 9, "full", null, true)).toBeNull();
+  });
+  it("never weaves faint, hidden or undrawn lines", () => {
+    expect(weaveMode(5, 5, 9, "faint", false, true)).toBeNull();
+    expect(weaveMode(null, 2, 9, "hidden", false, true)).toBeNull();
+    expect(weaveMode(5, 5, 9, "full", false, false)).toBeNull();
+  });
+  it("draws selected strands bigger than near ones, and both bigger than a plain line's 4 px", () => {
+    expect(WOVEN_PX.selected.min).toBeGreaterThan(WOVEN_PX.near.min);
+    expect(WOVEN_PX.near.min).toBeGreaterThan(4);
+  });
+});
+
+describe("the Hush on resting strands", () => {
+  it("gathers just before a strand rests, is full soon after, and never on a walked strand", () => {
+    expect(hushMist(0)).toBe(0);
+    expect(hushMist(HUSH_FROM)).toBe(0);
+    expect(hushMist(0.7)).toBeGreaterThan(0.3); // resting starts at 0.7: the mist is plainly there
+    expect(hushMist(HUSH_FULL)).toBe(1);
+    expect(hushMist(Number.NaN)).toBe(0);
+  });
+
+  it("eases the mist off over the lift when a resting strand is walked, and at once under reduced motion", () => {
+    const weaves = new StrandWeaves();
+    const link = {};
+    const c = { r: 1, g: 1, b: 1, a: 1 };
+    setWeaveClock(10, false);
+    const m = weaves.materialFor(link, "builds_on", c, 0, 1);
+    expect(m.uniforms.uMistTo!.value).toBe(1);
+    setWeaveClock(100, false);
+    weaves.materialFor(link, "builds_on", c, 0, 0); // walked: rest back to 0
+    expect(m.uniforms.uMistFrom!.value).toBe(1);
+    expect(m.uniforms.uMistTo!.value).toBe(0);
+    expect(m.uniforms.uMistAt!.value).toBe(100);
+    expect(HUSH_LIFT_S).toBeCloseTo(1.2, 5);
+
+    setWeaveClock(200, true);
+    weaves.materialFor(link, "builds_on", c, 0, 1);
+    expect(m.uniforms.uMistFrom!.value).toBe(1);
+    expect(m.uniforms.uMistAt!.value).toBeLessThan(-1000); // no easing: the mist simply is
+  });
+});
+
+describe("the Hush on a strand that first appears", () => {
+  it("starts in its mist, not easing in from clear", () => {
+    setWeaveClock(5, false);
+    const m = new StrandWeaves().materialFor({}, "relates_to", { r: 1, g: 1, b: 1, a: 1 }, 0, 1);
+    expect(m.uniforms.uMistFrom!.value).toBe(1);
+    expect(m.uniforms.uMistTo!.value).toBe(1);
   });
 });

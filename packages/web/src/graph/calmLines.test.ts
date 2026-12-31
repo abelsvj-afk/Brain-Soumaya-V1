@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CAPS, frameLineWidth, FULL_MAX_PX, WOVEN_MAX_PX, WOVEN_MIN_PX, wovenMinWidth, widthForPixels, attentionRadius, calmTiers, segmentDistance, topLinesPerBody, packetLinks, type CalmInput, type CalmLink } from "./calmLines.js";
+import { CAPS, frameLineWidth, FULL_MAX_PX, widthForPixels, attentionRadius, calmTiers, segmentDistance, topLinesPerBody, packetLinks, type CalmInput, type CalmLink } from "./calmLines.js";
 
 const at = (x: number, y = 0, z = 0) => ({ x, y, z });
 
@@ -144,20 +144,12 @@ describe("frameLineWidth (smooth frames round 2: the cap follows the camera ever
   });
 });
 
-describe("frameLineWidth for a woven strand (the selected memory's, strandWeave.ts)", () => {
-  it("lets it reach WOVEN_MAX_PX, still capped every frame and still hidden through the camera", () => {
+describe("frameLineWidth with a woven strand's own cap (strandWeave.ts WOVEN_PX)", () => {
+  it("scales with the cap given, still capped every frame and still hidden through the camera", () => {
     const [fov, h, near] = [60, 900, 50];
     const plain = frameLineWidth(30, near, fov, h).width;
-    const woven = frameLineWidth(30, near, fov, h, WOVEN_MAX_PX).width;
-    expect(woven / plain).toBeCloseTo(WOVEN_MAX_PX / FULL_MAX_PX, 5);
-    expect(frameLineWidth(30, 1, fov, h, WOVEN_MAX_PX).hide).toBe(true);
-  });
-});
-
-describe("woven strands are big enough to see", () => {
-  it("are at least WOVEN_MIN_PX at their middle, at any distance", () => {
-    for (const upp of [0.05, 1, 12]) expect(wovenMinWidth(upp) / upp).toBeCloseTo(WOVEN_MIN_PX, 5);
-    expect(WOVEN_MIN_PX).toBeGreaterThan(FULL_MAX_PX);
-    expect(WOVEN_MAX_PX).toBeGreaterThan(WOVEN_MIN_PX);
+    const woven = frameLineWidth(30, near, fov, h, 12).width;
+    expect(woven / plain).toBeCloseTo(12 / FULL_MAX_PX, 5);
+    expect(frameLineWidth(30, 1, fov, h, 12).hide).toBe(true);
   });
 });
