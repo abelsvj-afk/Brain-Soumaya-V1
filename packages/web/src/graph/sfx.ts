@@ -202,6 +202,54 @@ const RECIPES: Record<SfxName, (ac: AudioContext, dest: GainNode) => void> = {
   chime: (ac, dest) => tone(ac, dest, { freq: 1046, type: "sine", dur: 0.14, gain: 0.22 }),
 };
 
+export interface Breath {
+  /** 0 silent, 1 full. It fades by itself when it stops being fed, so a pause in the reading is a pause in the sound. */
+  set: (level: number) => void;
+  stop: () => void;
+}
+
+/** A breath held as long as you keep reading. Null when sound is off or unavailable. Never throws. */
+export function startBreath(): Breath | null {
+  if (!sfxEnabled()) return null;
+  const ac = ensure();
+  if (!ac || !master) return null;
+  try {
+    const buf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    const src = ac.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    const filt = ac.createBiquadFilter();
+    filt.type = "bandpass";
+    filt.Q.value = 0.8;
+    filt.frequency.value = 600;
+    const g = ac.createGain();
+    g.gain.value = 0;
+    src.connect(filt);
+    filt.connect(g);
+    g.connect(master);
+    src.start();
+    let quiet = 0;
+    return {
+      set: (level) => {
+        window.clearTimeout(quiet);
+        const l = Math.min(1, Math.max(0, level));
+        g.gain.setTargetAtTime(l * 0.05, ac.currentTime, 0.12);
+        filt.frequency.setTargetAtTime(600 + l * 1200, ac.currentTime, 0.12);
+        if (l > 0) quiet = window.setTimeout(() => g.gain.setTargetAtTime(0, ac.currentTime, 0.3), 350);
+      },
+      stop: () => {
+        window.clearTimeout(quiet);
+        g.gain.setTargetAtTime(0, ac.currentTime, 0.08);
+        src.stop(ac.currentTime + 0.5);
+      },
+    };
+  } catch {
+    return null;
+  }
+}
+
 /** Play a UI sound. No-op if disabled, unsupported, or throttled. Never throws. */
 export function playSfx(name: SfxName): void {
   playSfxInternal(name, undefined);

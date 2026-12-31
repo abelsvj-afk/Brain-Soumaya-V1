@@ -1,5 +1,6 @@
 import {
   EARN_LINK,
+  EARN_TRACE_LINE,
   EARN_LINK_MADE,
   EARN_LINK_MADE_DAILY_CAP,
   EARN_QUEST,
@@ -31,6 +32,7 @@ interface Row {
 const ROWS: Row[] = [
   { kind: "memory", icon: "＋", label: "Add a memory", amount: "+15", hint: "Your main income — add a memory and she grows the galaxy." },
   { icon: "🔗", label: "Links you make", amount: `+${EARN_LINK_MADE} each`, hint: `Accept a suggestion in Connections, or link two memories yourself. The first ${EARN_LINK_MADE_DAILY_CAP} a day pay.` },
+  { icon: "✧", label: "How you see it now", amount: `+${EARN_TRACE_LINE}`, hint: "When something of hers is resting beside an old memory, read it again and add a line. One line for each." },
   { icon: "✨", label: "Links on a new memory", amount: `+${EARN_LINK} each`, hint: "When a new memory links itself to older ones." },
   { icon: "🎯", label: "Today's tending", amount: `+${EARN_QUEST} each`, hint: "Up to three small cards a day, in the Observatory and the Progress tab." },
   { kind: "mind", icon: "🧠", label: "Add to your Mind", amount: "+6", hint: "A goal, person, skill, identity or idea — building your mind pays." },

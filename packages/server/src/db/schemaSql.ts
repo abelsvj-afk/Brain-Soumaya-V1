@@ -192,6 +192,8 @@ export const BOOTSTRAP_SQL = `
       last_seen_at TEXT,
       research_enabled TEXT,
       checkin_reminder INTEGER NOT NULL DEFAULT 0,
+      traces_seen_at TEXT,
+      traces_hold_day TEXT,
       relic_scarcity_off TEXT,
       relic_legacy_synced INTEGER NOT NULL DEFAULT 0,
       relic_legacy_eligible INTEGER NOT NULL DEFAULT 0,
@@ -798,6 +800,22 @@ export const BOOTSTRAP_SQL = `
       opening TEXT NOT NULL,
       seen_at TEXT,
       PRIMARY KEY (space_id, week_start)
+    );
+
+    -- Traces of her (docs/specs/traces-of-her-2026-12-30.md): one per memory, one new per local day. state is
+    -- waiting | collected | dismissed; line_node_id is the memory the user's "how I see it now" line became.
+    CREATE TABLE IF NOT EXISTS memory_traces (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      space_id TEXT NOT NULL,
+      node_id INTEGER NOT NULL,
+      day TEXT NOT NULL,
+      state TEXT NOT NULL DEFAULT 'waiting',
+      created_at TEXT NOT NULL,
+      collected_at TEXT,
+      collected_day TEXT,
+      line_node_id INTEGER,
+      UNIQUE (space_id, node_id),
+      UNIQUE (space_id, day)
     );
 
     CREATE TABLE IF NOT EXISTS space_progress (

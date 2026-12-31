@@ -74,6 +74,8 @@ export interface TendInput {
   text?: string;
   /** The memory to link to (mode "link"). */
   targetId?: number;
+  /** What this tend pays when it isn't EARN_MIND. Server callers only; the route's body has no such field. */
+  earn?: number;
   /** The affirmation judgment (mode "affirm"): true = changed since. */
   changed?: boolean;
   /** DATA-7: client-generated per-attempt key. A retry with the same key
@@ -466,11 +468,12 @@ export async function tendGardenPlot(
   // cap the tend still happened — it pays 0, and the plot is still warm.
   let fuelEarned = 0;
   let fuel = econ.get();
+  const pay = input.earn ?? EARN_MIND;
   if (earns && !alreadyLinked) {
     const day = localDay(new Date(), spaceTimezone(h.sqlite, spaceId));
     if (claimDailyEarn(h, spaceId, day, "mind", EARN_MIND_DAILY_CAP)) {
-      fuel = econ.add(EARN_MIND);
-      fuelEarned = EARN_MIND;
+      fuel = econ.add(pay);
+      fuelEarned = pay;
     }
   }
 

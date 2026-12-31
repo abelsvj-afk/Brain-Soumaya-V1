@@ -30,6 +30,7 @@ import { checkinsBetween } from "../checkin/checkin.js";
 import { NotificationsRepo } from "../repositories/notifications.repo.js";
 import { dispatchPush, type PushDeliveryOptions } from "../push/outbox.js";
 import { addDays, latestReadyWeek, nextReadyMs, recapWeek, type RecapWeek } from "./week.js";
+import { tracesBetween } from "../traces/traces.js";
 
 const iso = (ms: number) => new Date(ms).toISOString();
 /** Timestamps written by CURRENT_TIMESTAMP use a space; ISO ones a T. Compare both as ISO. */
@@ -191,6 +192,7 @@ export function gatherWeek(h: DbHandle, spaceId: string, wk: RecapWeek): WeeklyR
         `SELECT COUNT(*) AS n FROM nodes WHERE space_id = ? AND deleted_at IS NULL AND ${T("last_tended_at")} >= ? AND ${T("last_tended_at")} < ?`,
         [spaceId, from, to],
       ),
+      ...tracesBetween(h, spaceId, wk.weekStart, wk.weekEnd),
     },
     moved: { journeys: moved },
     her: {

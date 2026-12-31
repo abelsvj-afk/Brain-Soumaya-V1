@@ -1,6 +1,6 @@
 # Traces of her (step 2 of the gamification plan, first slice)
 
-Status: **proposed, waiting for the owner's OK. Nothing is built.** From "Traces of her" in
+Status: **approved by the owner 2026-12-31 as written; built on `claude/traces-of-her-build`.** From "Traces of her" in
 `GAMIFICATION_PLAN_DUET_2026-12-30.md` (branch `claude/gamification-plan-main`) and the owner's rulings on the crew board.
 
 Step 2 ships in four slices, each its own branch and OK: **traces (this one)**, the evening mood tap, the Sunday recap (it
@@ -28,14 +28,16 @@ reports the first two), then time capsules (which need a private setting on memo
 good memories in a hard stretch. On top of that:
 - It must be cold by the galaxy's own cooling rule.
 - A memory from this date in a past year goes first.
-- One memory gets one prompt a day: not one that is due for recall, on today's cards, or among her scout's finds.
+- One memory gets one prompt a day: not one on today's cards or among her scout's finds, and a memory carrying a trace sits out of
+  Recall for that day. (Corrected while building: this first said "not one that is due for recall", but a memory never put on a
+  recall schedule counts as due after two days, so almost no old memory would ever have qualified.)
 - None fits, no trace that day.
 
 ## Tying the animation to the reading (owner: "really important")
 - One number from 0 to 1 drives the trace, the star and the sound. It comes from how far you have read, never from a timer
   playing by itself. Stop reading and the trace waits; scroll back and it stays where it was.
 - A memory short enough to fit on screen has nothing to scroll, so there the number follows a calm reading pace (about four
-  words a second, between 2 and 8 seconds), with a **Read it** button to finish sooner.
+  words a second, between 2 and 8 seconds), with an **I've read it** button to finish sooner. The button is there for long memories too, for anyone reading by ear.
 - Closing early loses nothing: the trace settles back and waits.
 - The server records it only at the end. If that call fails, the trace stays, and trying again can't pay twice.
 - Reduced motion: no flight. The trace fades from the memory and appears with her Wisp. A line of text says so either way.

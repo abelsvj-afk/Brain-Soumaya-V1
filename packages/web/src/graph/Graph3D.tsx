@@ -108,6 +108,7 @@ import { createGalaxyDrifters, type GalaxyDrifters } from "./galaxyDrifters.js";
 import { isNodeProcessing, logVisits } from "../api/client.js";
 import { makeSatellites, type SatelliteSystem } from "./satellites.js";
 import { makeTaskSatellites, type TaskSatellites } from "./taskSatellites.js";
+import { makeTraceMarks, type TraceMarks } from "./traceMarks.js";
 import { makeTowRig, type TowParts } from "./towRig.js";
 import { makeSubAgents, type SubAgentSystem, type SubAgentHazard } from "./subAgents.js";
 import type { SceneIdentity } from "./sceneIdentity.js";
@@ -209,6 +210,8 @@ interface Props {
   showShipTask?: boolean;
   /** Her scout is out: the fleet tows the ship she left. */
   shipTowed?: boolean;
+  /** Memories with a trace of her resting beside them. */
+  traceIds?: readonly number[];
   /** Progression flight-speed multiplier for Soumaya (~1.0 → ~1.9). */
   pilotSpeed?: number;
   /** True when the initial API fetch of the real galaxy is done. */
@@ -244,6 +247,7 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
     showShipTask,
     pilotSpeed,
     shipTowed,
+    traceIds,
     loaded,
     onFirstFrame,
     onFuelBurn,
@@ -1078,6 +1082,11 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
   const hadPendingBeaconsRef = useRef(false);
   const subAgentsRef = useRef<SubAgentSystem | null>(null);
   const shipTowedRef = useRef(false);
+  const traceNodesRef = useRef<any[]>([]);
+  useEffect(() => {
+    const ids = new Set(traceIds);
+    traceNodesRef.current = ids.size ? (data.nodes as any[]).filter((n) => ids.has(n.id)) : [];
+  }, [traceIds, data]);
   const visitorsRef = useRef<VisitorSystem | null>(null);
   const visFollowIndexRef = useRef(0);
   const fleetFollowIndexRef = useRef(0);
@@ -1414,6 +1423,7 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
   let visitors: VisitorSystem | null = null;
   let galaxyDrifters: GalaxyDrifters | null = null;
   let satellites: SatelliteSystem | null = null;
+  let traceMarks: TraceMarks | null = null;
   let taskSatellites: TaskSatellites | null = null; // IM-140a: completed-task satellites
   let subAgents: SubAgentSystem | null = null;
   let towRig: ReturnType<typeof makeTowRig> | null = null;
@@ -1717,6 +1727,8 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
       taskSatellites = makeTaskSatellites();
       taskSatellitesRef.current = taskSatellites;
       scene.add(taskSatellites.group);
+      traceMarks = makeTraceMarks();
+      scene.add(traceMarks.group);
       subAgents = makeSubAgents();
       subAgentsRef.current = subAgents;
       towRig = makeTowRig();
@@ -2372,6 +2384,7 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
         : null;
       satellites?.update(dt, workNodes, stationWorld, soumayaPos);
       taskSatellites?.update(dt); // IM-140a: completed-task satellites orbit + merge
+      if (traceNodesRef.current.length || traceMarks?.group.children.length) traceMarks?.update(traceNodesRef.current, pcam, window.innerHeight);
       if (satellites && soumayaHandleRef.current) {
         const pending = satellites.getPendingDispatches();
         if (pending.length > 0) {
