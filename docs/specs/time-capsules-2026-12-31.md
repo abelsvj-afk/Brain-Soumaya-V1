@@ -246,8 +246,8 @@ Nothing about the rules, privacy, limits or pay changes.
 ## 11. Art list (2026-12-31): animate what exists
 
 Status: **#2 made and kept by the owner (2026-12-31); the rest proposed.** Nothing here is wired into the app yet.
-- Kept clip: `docs/lore/art/panels/set-down/alcove-loop.webm` (0.5 MB) / `.mp4` (0.8 MB), still `alcove-still.webp`. 1280×720, 9.9 s.
-- Made with kling-video-v2_5, 10 s, 720p, no sound, 30 credits (9 left after). Only the first 5 s are used, played forward then back: the
+- Kept clip: `docs/lore/art/panels/set-down/alcove-loop.webm` (0.5 MB) / `.mp4` (0.8 MB), still `alcove-still.webp`. 1280×720, 5.9 s.
+- Made with kling-video-v2_5, 10 s, 720p, no sound, 30 credits (9 left after). Only seconds 2 to 5 are used, played forward then back: the letter tips flat before that, and the
   second half filled with smoke and moved the figure's cloak.
 - Owner's rules, same day: stills are always King's, Kling is for video only. And **major scenes need real movement and cinematic
   action**; a quiet loop like this one is for page backgrounds only.
