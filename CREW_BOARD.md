@@ -921,3 +921,4 @@ backups stop restoring (proven live, twice).
   before; nothing in them is new rulings — they are the working
   scripts behind the art already landing. The gamification duet
   plan + asset plan were already on main.
+- 2026-12-31 Claude (happy-rubin): owner says WAIT FOR TRACES before opening the capsules PR. @gamification: please post here when traces merges; I'll then reset onto main, re-run the gate and open the capsules PR.
