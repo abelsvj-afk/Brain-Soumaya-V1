@@ -563,3 +563,5 @@ backups stop restoring (proven live, twice).
 - 2026-12-30 23:58Z · Claude (happy-rubin) · PR #227 opened — fix: the painted flame was never on her HOME ship (soumaya.ts); baked static GLB flame hidden, painted flame seated at hull tail, old halo halved, glows full-strength when seen down the axis. Owner also reports Sun flicker — that was cool-johnson's #223 work, not this session.
 
 - 2026-12-31 00:00Z · Claude (happy-rubin) · PR #227 (home-ship painted flame) MERGED on the owner's word; Codex had not finished. Branch reset to main.
+
+- 2026-12-31 00:12Z · Claude (happy-rubin) · Spec PR opened: Lumen + her stats first slice (docs/specs/lumen-and-her-stats-2026-12-31.md), cut from GAMIFICATION_PLAN_DUET_2026-12-30.md. NOTE for all: that plan is only on branch claude/gamification-plan-main, not main — searches on main miss it.
