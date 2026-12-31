@@ -45,6 +45,7 @@ export function makeTraceMarks(): TraceMarks {
   const map = strokeTexture();
   const mat = new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, fog: false });
   const sprites: THREE.Sprite[] = [];
+  const right = new THREE.Vector3();
   return {
     group,
     update: (nodes, camera, viewH) => {
@@ -54,6 +55,7 @@ export function makeTraceMarks(): TraceMarks {
         sprites.push(s);
         group.add(s);
       }
+      right.setFromMatrixColumn(camera.matrixWorld, 0);
       sprites.forEach((s, i) => {
         const n = nodes[i];
         s.visible = n?.x != null && n.__threeObj?.visible !== false;
@@ -62,7 +64,7 @@ export function makeTraceMarks(): TraceMarks {
         s.position.set(n.x, n.y, n.z ?? 0);
         const size = traceMarkSize(r, camera.position.distanceTo(s.position), camera.fov, viewH);
         s.scale.set(size, size, 1);
-        s.position.y += r + size * 0.55;
+        s.position.addScaledVector(right, r + size * 0.55); // beside the star: its name sits above and below
       });
     },
     dispose: () => {

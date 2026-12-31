@@ -15,8 +15,8 @@ describe("the mark beside a memory", () => {
     const n: any = { x: 5, y: 6, z: 7, mass: 0.3, celestial: "planet", __threeObj: { visible: true } };
     m.update([n], cam, 900);
     const s = m.group.children[0] as THREE.Sprite;
-    expect(s.position.x).toBe(5);
-    expect(s.position.y).toBeGreaterThan(6);
+    expect(s.position.x).toBeGreaterThan(5);
+    expect(s.position.y).toBe(6);
     const hits: any[] = [];
     s.raycast({} as any, hits);
     expect(hits).toEqual([]);

@@ -58,7 +58,7 @@ export default function TraceSheet({
     let raf = 0;
     let last = 0;
     const step = (t: number) => {
-      if (scrollProgress(el) === null && last) setProgress((p) => Math.min(1, p + Math.min(100, t - last) / ms));
+      if (scrollProgress(el) === null && last) setProgress((p) => Math.min(1, p + Math.min(500, t - last) / ms));
       last = t;
       raf = requestAnimationFrame(step);
     };
