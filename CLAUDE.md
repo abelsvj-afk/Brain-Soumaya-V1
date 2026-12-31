@@ -45,6 +45,9 @@ status log — a frozen verdict, re-run periodically, entries appended not overw
 what it found — **no tab removal, no rebuild; fix/consolidate/surface what's already built.** Weigh
 any new feature idea against closing the roadmap's open problems before adding more surface area.
 
+**MANDATORY — before release.** [`docs/BEFORE_RELEASE.md`](./docs/BEFORE_RELEASE.md) is the owner's must-do list before Soumaya ships or
+anything is sold, DLC included. First on it: her ship model is non-commercial, so she needs a newly generated, animated ship with her flames.
+
 **HISTORICAL NOTE**: [GEMINI_CHANGES.md](./GEMINI_CHANGES.md) records past modifications, asset additions, and infrastructure changes from earlier agent work, for continuity. It is a historical log, not an active agent's change log — the current agents are Claude, Muse, and ChatGPT (see below).
 
 Guidance for working in this repo. Read this before making changes.
@@ -200,6 +203,12 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
    code that measurement shows is already correct to chase a deploy/cache problem.
 
 ## Pending Validation
+
+- **Recall pay and server quests (2026-12-30; spec `docs/specs/recall-pay-and-server-quests-2026-12-30.md`):** a due recall
+  pays 10 and a link you make pays 4 (ten of each a day), and the three daily cards now come from the server and pay 5 each
+  (`server/src/quests/daily.ts`, table `daily_quests`). Only the user's own act pays: a new route that captures, recalls,
+  warms or links must call `completeQuest`. Checked in a real browser at 412x915: the Observatory cards, keeping a scout
+  find, and a recall; at 412x915 and 1440x900: the Progress tab. Look at: whether 5 per card feels right.
 
 - **Panels opened behind worlds, FIXED 2026-12-26** (index.css `body.in-world .panel`): Chat, Add, Search and the dock were
   z 10 under the worlds layer's 25, so inside a world they opened unseen. Checked headless at 1000x700 and 412x915.

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, beforeAll, afterAll } from "vitest";
 import { createDb, type DbHandle } from "../db/client.js";
-import { EconomyRepo } from "../economy.js";
+import { EARN_REVIEW, EconomyRepo } from "../economy.js";
 import { TravelRepo, TravelError } from "../repositories/travel.repo.js";
 import { RelicHoldingsStore, EMPTY_POOL_MESSAGE } from "../relics/holdings.js";
 import { buffsForSpace, computeRelicBuffs, applyGrowthMultiplier, swingDisplayPoint } from "../relics/buffs.js";
@@ -322,14 +322,14 @@ describe("buffs (A17–A23)", () => {
     expect(s.unhold("s1", "harbor-nail").ok).toBe(true);
     const after = buffsForSpace(handle, "s1");
     expect(after.fuelCap).toBe(200);
-    expect(after.reviewEarn).toBe(3);
+    expect(after.reviewEarn).toBe(EARN_REVIEW);
     // Economy seam follows: capacity reported is the buffed value while held.
     s.hold("s1", "harbor-nail");
     expect(new EconomyRepo(handle, "s1").toFuel().capacity).toBe(225);
     s.unhold("s1", "harbor-nail");
     expect(new EconomyRepo(handle, "s1").toFuel().capacity).toBe(200);
   });
-  it("A18: review deltas add — Nail + Shard pays 3, the Shard alone 4, the Nail alone 2; the Seal's gift is its permanent regen, never a held set-point", () => {
+  it("A18: review deltas add — Nail + Shard cancel out, the Shard alone pays 1 more, the Nail alone 1 less; the Seal's gift is its permanent regen, never a held set-point", () => {
     // The pre-tier form of this test paired the Nail with the Seal's
     // HELD −1 to reach the review floor exactly (3 − 1 − 1 = 1). The
     // Seal is a Seed since the tier rulings: it has no held effect,
@@ -337,11 +337,11 @@ describe("buffs (A17–A23)", () => {
     // that pairing no longer exists and the floor is not reachable
     // from the held set. What remains true, and is pinned here: the
     // deltas still add exactly.
-    expect(computeRelicBuffs(["harbor-nail", "first-light-shard"]).reviewEarn).toBe(3);
-    expect(computeRelicBuffs(["first-light-shard"]).reviewEarn).toBe(4);
-    expect(computeRelicBuffs(["harbor-nail"]).reviewEarn).toBe(2);
+    expect(computeRelicBuffs(["harbor-nail", "first-light-shard"]).reviewEarn).toBe(EARN_REVIEW);
+    expect(computeRelicBuffs(["first-light-shard"]).reviewEarn).toBe(EARN_REVIEW + 1);
+    expect(computeRelicBuffs(["harbor-nail"]).reviewEarn).toBe(EARN_REVIEW - 1);
     give("s1", "harbor-nail", { held: true }); give("s1", "first-light-shard", { held: true });
-    expect(buffsForSpace(handle, "s1").reviewEarn).toBe(3);
+    expect(buffsForSpace(handle, "s1").reviewEarn).toBe(EARN_REVIEW);
     // Seal regen seam, in its ruled form: a "held" Seal contributes
     // nothing (no held entry exists); its RECORDED consumption adds
     // +0.5/hr over the base — 4.0, not the old held set-point's 5.0.

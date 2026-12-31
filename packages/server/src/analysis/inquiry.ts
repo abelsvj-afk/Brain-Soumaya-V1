@@ -5,6 +5,7 @@ import { NodesRepo } from "../repositories/nodes.repo.js";
 import { EdgesRepo } from "../repositories/edges.repo.js";
 import { LensesRepo } from "../repositories/lenses.repo.js";
 import { EconomyRepo, EARN_MEMORY } from "../economy.js";
+import { completeQuest } from "../quests/daily.js";
 import { buffsForSpace } from "../relics/buffs.js";
 import { StreakRepo, STREAK_DAY_BONUS } from "../streak.js";
 import { knn, getEmbedding } from "../db/vec.js";
@@ -625,6 +626,7 @@ export async function answerInquiry(
   const fuelEarned =
     EARN_MEMORY + buffsForSpace(ctx.handle, spaceId).linkEarn * result.associativeEdges.length + (advanced ? STREAK_DAY_BONUS : 0);
   new EconomyRepo(ctx.handle, spaceId).add(fuelEarned);
+  completeQuest(ctx.handle, spaceId, "memory");
 
   s.prepare(`UPDATE inquiries SET status = 'answered' WHERE id = ? AND space_id = ?`).run(id, spaceId);
   return { nodeIds, fuelEarned };

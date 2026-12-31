@@ -25,6 +25,8 @@
  * resolves null and its find is never offered.
  */
 
+import { EARN_LINK, EARN_REVIEW } from "./economy.js";
+
 /** The six worlds a relic can belong to. Eternity has no relic placed in
  *  his world — his two relics live in the Deep Past and the Scale Space. */
 export type RelicWorld =
@@ -1075,7 +1077,7 @@ export const RELIC_COPY_LIMITS: Readonly<Record<string, RelicCopyLimit>> = {
 };
 
 export const MAX_HELD_RELICS = 3;
-export const RELIC_BASE = { fuelCap: 200, fuelRegenPerHour: 3.5, reviewEarn: 3, linkEarn: 2, discoveryEarn: 4, driftBonus: 3, driftDailyCap: 2, riseWindowDays: 30 } as const;
+export const RELIC_BASE = { fuelCap: 200, fuelRegenPerHour: 3.5, reviewEarn: EARN_REVIEW, linkEarn: EARN_LINK, discoveryEarn: 4, driftBonus: 3, driftDailyCap: 2, riseWindowDays: 30 } as const;
 export const REVIEW_EARN_FLOOR = 1;
 export const FUEL_REGEN_FLOOR_PER_HOUR = 0.5;
 export const DRIFT_BONUS_FLOOR = 1;

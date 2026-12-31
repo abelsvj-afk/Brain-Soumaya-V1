@@ -20,9 +20,13 @@ describe("REG-053 — earn sheet covers every earn/spend path", () => {
   it("names link income, the true Codex attribution, and all three user-directed spends", () => {
     render(<FuelEarnSheet fuel={fuel} onAction={vi.fn()} onClose={vi.fn()} />);
     // Earn side.
-    expect(screen.getByText("Links you forge")).toBeTruthy();
+    expect(screen.getByText("Links you make")).toBeTruthy();
+    expect(screen.getByText("+4 each")).toBeTruthy();
+    expect(screen.getByText("Links on a new memory")).toBeTruthy();
     expect(screen.getByText("+2 each")).toBeTruthy();
-    expect(screen.getByText(/Every associative link on a logged memory pays \+2/)).toBeTruthy();
+    expect(screen.getByText("Today's tending")).toBeTruthy();
+    expect(screen.getByText("+5 each")).toBeTruthy();
+    expect(screen.getByText("+10")).toBeTruthy();
     expect(screen.getByText(/claimed the moment they're found/)).toBeTruthy();
     expect(screen.queryByText(/Soumaya finds lore as she explores/)).toBeNull();
     // The recall row names the first-touch bonus (RC-07's omission).

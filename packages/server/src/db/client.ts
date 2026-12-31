@@ -2477,6 +2477,10 @@ export function migrateSchema(sqlite: RawDb): void {
     );
     CREATE INDEX IF NOT EXISTS daily_quests_space_date_idx ON daily_quests(space_id, created_date);
   `);
+  const questCols = sqlite.prepare(`PRAGMA table_info(daily_quests)`).all() as { name: string }[];
+  if (!questCols.some((c) => c.name === "target_ref")) {
+    sqlite.exec(`ALTER TABLE daily_quests ADD COLUMN target_ref TEXT`);
+  }
 
   // Fix round 2 (audit P1: direct-capture recovery): volumes created
   // by the V1 build (PR #104, pre-fix-2) already have a `sources`

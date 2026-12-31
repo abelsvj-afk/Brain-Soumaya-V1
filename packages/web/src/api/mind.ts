@@ -1,4 +1,5 @@
 import { API, afetch } from "./http.js";
+import { questsChanged } from "./quests.js";
 import { recordLensCreated } from "./lenses.js";
 
 /**
@@ -350,11 +351,14 @@ export async function getCandidates(): Promise<{ candidates: Candidate[]; count:
   if (!d || !Array.isArray(d.candidates)) throw new Error("candidates fetch returned a malformed payload");
   return d;
 }
-export async function acceptCandidate(id: number): Promise<boolean> {
+/** The fuel a new hand-made link paid (0 past the day's limit), or null when it wasn't saved. */
+export async function acceptCandidate(id: number): Promise<{ fuelEarned: number } | null> {
   try {
-    return (await afetch(`${API}/candidates/${id}/accept`, { method: "POST" })).ok;
+    const res = await afetch(`${API}/candidates/${id}/accept`, { method: "POST" });
+    if (res.ok) questsChanged();
+    return res.ok ? ((await res.json()) as { fuelEarned: number }) : null;
   } catch {
-    return false;
+    return null;
   }
 }
 export async function dismissCandidate(id: number): Promise<boolean> {
@@ -374,16 +378,17 @@ export async function restoreCandidate(id: number): Promise<boolean> {
   }
 }
 /** Connect two memories yourself (no Soumaya). */
-export async function linkMemories(source: number, target: number): Promise<boolean> {
+export async function linkMemories(source: number, target: number): Promise<{ fuelEarned: number } | null> {
   try {
     const res = await afetch(`${API}/candidates/link`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ source, target }),
     });
-    return res.ok;
+    if (res.ok) questsChanged();
+    return res.ok ? ((await res.json()) as { fuelEarned: number }) : null;
   } catch {
-    return false;
+    return null;
   }
 }
 /** Declutter: sever bogus anchor links + move the weakest associative links to the queue. */

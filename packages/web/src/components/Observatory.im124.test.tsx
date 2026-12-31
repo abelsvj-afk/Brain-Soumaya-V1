@@ -114,7 +114,6 @@ function renderObs(memories: GraphNode[]) {
       spaceName="You"
       memories={memories}
       streak={0}
-      fedToday={false}
       onCapture={vi.fn()}
       onFocus={vi.fn()}
       onOpenInsights={vi.fn()}

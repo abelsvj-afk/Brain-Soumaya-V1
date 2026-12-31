@@ -11,13 +11,7 @@ import {
   type DailyContact,
   type DueReview,
 } from "../api/client.js";
-import {
-  allQuestsDone,
-  loadQuestDayState,
-  questDayStorageKey,
-  resolveDailyQuests,
-  saveQuestDayState,
-} from "./quests.js";
+import { DailyQuests } from "./DailyQuests.js";
 import { playSfx } from "../graph/sfx.js";
 import { pushToast } from "./Toasts.js";
 import { SoumayaEye } from "./SoumayaEye.js";
@@ -27,7 +21,6 @@ import { getFinanceSummary, type FinanceSummary } from "../api/finance.js";
 import { getJourneys } from "../api/journeys.js";
 import { BOOT_TIMEOUT_MS } from "../api/http.js";
 import { isReminderDue } from "../utils/dueReminders.js";
-import { useSpaceTimeZone } from "../utils/spaceTimezone.js";
 
 /** Why she's asking — the icon that frames her daily question. */
 const CONTACT_ICON: Record<string, string> = {
@@ -151,12 +144,11 @@ const INSIGHT_TIER_LABEL: Record<number, string> = {
  */
 export function Observatory({
   spaceName,
-  spaceId,
   memories,
   streak,
-  fedToday,
   away,
   onCapture,
+  onReview,
   onFocus,
   onOpenInsights,
   onEnter,
@@ -169,14 +161,13 @@ export function Observatory({
   spaceName: string;
   /** Where the traveller is right now (null/home when in the galaxy) — the greeting names it. */
   place?: WorldPlace;
-  /** Brain id — scopes the persisted quest day state (per-brain localStorage). */
-  spaceId?: string;
   memories: GraphNode[]; // non-action nodes
   streak: number;
-  fedToday: boolean;
   /** "While you were away" digest (null/undefined = nothing to report). */
   away?: AwayDigest | null;
   onCapture: () => void;
+  /** Open the Recall session. */
+  onReview?: () => void;
   onFocus: (id: number) => void;
   onOpenInsights: () => void;
   onEnter: () => void;
@@ -189,7 +180,7 @@ export function Observatory({
   /** Open "action item" count — actions aren't in `memories`, so it's passed separately. */
   actionCount?: number;
   /** OB-06: fired after a verified Daily Contact answer, so App can refresh
-   *  the state the answer changed (streak, fedToday, memories) — without it
+   *  the state the answer changed (streak, memories) — without it
    *  the quests card and header kept contradicting the answer's own toast
    *  until the Observatory closed. */
   onAnswered?: () => void;
@@ -339,22 +330,6 @@ export function Observatory({
     // Mount-only: the loaders are stable setters + imported fetchers.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  // Today's tending (CL1): the day's quest targets are baselined once per
-  // space-local day and persisted per brain, so a quest can truthfully show
-  // itself complete (see quests.ts) instead of vanishing or treadmilling.
-  const questKey = questDayStorageKey(spaceId ?? spaceName);
-  // Audit-2 item 2: the quest day boundary, per-day state key and
-  // tendedOnDay checks all follow the SPACE's configured timezone (the
-  // hook re-renders us once it loads, and the memo re-derives).
-  const spaceTimeZone = useSpaceTimeZone();
-  const questResult = useMemo(
-    () => resolveDailyQuests(memories, fedToday, { dayState: loadQuestDayState(questKey), timeZone: spaceTimeZone }),
-    [memories, fedToday, questKey, spaceTimeZone],
-  );
-  useEffect(() => {
-    saveQuestDayState(questKey, questResult.dayState);
-  }, [questKey, questResult.dayState]);
 
   const failedSources = (Object.keys(sourceStatus) as SourceKey[]).filter((k) => sourceStatus[k] === "error");
   const anyLoading = (Object.keys(sourceStatus) as SourceKey[]).some((k) => sourceStatus[k] === "loading");
@@ -769,40 +744,13 @@ export function Observatory({
           </span>
         </button>
 
-        {(() => {
-          const quests = questResult.quests;
-          const doneCount = quests.filter((q) => q.done).length;
-          const allDone = allQuestsDone(quests);
-          return (
-            <div className="obs-card obs-quests">
-              <span className="obs-ic">🎯</span>
-              <span className="obs-body">
-                <span className="obs-title">Today's tending</span>
-                {quests.length > 0 && (
-                  <span className="obs-line obs-quest-progress">{`${doneCount}/${quests.length} done`}</span>
-                )}
-                {quests.length === 0 ? (
-                  <span className="obs-line">Nothing needs tending right now.</span>
-                ) : (
-                  <span className="obs-questlist">
-                    {quests.map((q) => (
-                      <button
-                        key={q.id}
-                        className={`obs-quest ${q.done ? "done" : ""}`}
-                        onClick={() => (q.action === "capture" ? onCapture() : q.focusId != null ? onFocus(q.focusId) : onOpenInsights())}
-                        disabled={q.done}
-                      >
-                        <span className="obs-quest-ic">{q.done ? "✓" : q.icon}</span>
-                        {q.text}
-                      </button>
-                    ))}
-                  </span>
-                )}
-                {allDone && <span className="obs-line obs-quests-done">All tended for today ✓</span>}
-              </span>
-            </div>
-          );
-        })()}
+        <div className="obs-card obs-quests">
+          <span className="obs-ic">🎯</span>
+          <span className="obs-body">
+            <span className="obs-title">Today's tending</span>
+            <DailyQuests onFocus={onFocus} onCapture={onCapture} onReview={onReview} refreshKey={contact?.answered} />
+          </span>
+        </div>
 
         {/* (The old "surfaced a connection" card merged into "Her discovery of the
             day" above — same data.) Shows up to 3 — previously only ever the first,

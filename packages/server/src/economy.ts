@@ -43,11 +43,13 @@ export {
   FUEL_JOB_COST,
   EARN_MEMORY,
   EARN_LINK,
+  EARN_LINK_MADE,
   EARN_ACTION_DONE,
   EARN_MIND,
   EARN_THOUGHT,
   EARN_CODEX_DISCOVERY,
   EARN_REVIEW,
+  EARN_QUEST,
   WARP_COST,
   EARN_JOURNEY_COMPLETE,
   EARN_JOURNEY_DRIFT,
@@ -57,6 +59,8 @@ export {
   LOW_FUEL_THRESHOLD,
   EARN_THOUGHT_DAILY_CAP,
   EARN_MIND_DAILY_CAP,
+  EARN_REVIEW_DAILY_CAP,
+  EARN_LINK_MADE_DAILY_CAP,
 } from "@brain/shared";
 import {
   FUEL_START,
@@ -204,7 +208,7 @@ export function claimDailyEarn(
   h: DbHandle,
   spaceId: string,
   day: string,
-  kind: "thought" | "mind",
+  kind: "thought" | "mind" | "review" | "link",
   cap: number,
 ): boolean {
   const run = h.sqlite.transaction(() => {

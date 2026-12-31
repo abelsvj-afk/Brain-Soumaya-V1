@@ -36,4 +36,5 @@ export * from "./storyFlavor.js";
 export * from "./storyReactions.js";
 export * from "./guide.js";
 export * from "./scout.js";
+export * from "./quests.js";
 export * from "./npcMind.js";
