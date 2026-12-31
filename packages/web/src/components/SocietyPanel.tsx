@@ -13,7 +13,7 @@ import {
   faithLabel,
   faithLine,
   npcLocation,
-  ordinanceFor,
+  ordinanceOf,
   rankFactions,
   societyHeadline,
   trendLines,
@@ -316,7 +316,7 @@ export default function SocietyPanel({
       ) : (
         <ul className="society-worlds">
           {reachedWorlds.map((w) => {
-            const o = ordinanceFor(w, society.currents, society.dayKey);
+            const o = ordinanceOf(society, w);
             const gov = faction(WORLD_GOVERNORS[w]);
             const here = worldLife(w, now, society);
             const metHere = here.filter((p) => known(p.member));
@@ -337,6 +337,7 @@ export default function SocietyPanel({
                     {w === currentWorld && <span className="society-here">You are here</span>}
                   </span>
                   <span className="society-ordinance">{o.text}</span>
+                  {o.effectWords && <span className="society-effect">⚖ {o.effectWords}</span>}
                   {here.length > 0 && (
                     <span className="society-faith">
                       {metHere.map((p) => p.member.name).join(", ")}

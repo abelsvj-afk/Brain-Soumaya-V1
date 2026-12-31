@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { buildRouteBoard } from "./routeBoard.js";
+import { buildRouteBoard, routeLegCost } from "./routeBoard.js";
+import { warpCost } from "@brain/shared";
 import type { TravelState } from "../api/travel.js";
 
 const state = (currentWorld: string, fuel: number, peopleGateOpen?: boolean): TravelState => ({
@@ -136,5 +137,22 @@ describe("buildRouteBoard", () => {
       { kind: "warp", label: "Warp", cost: 11, affordable: true },
       { kind: "drift", label: "Drift", cost: 0, affordable: true },
     ]);
+  });
+});
+
+describe("today's ordinances on the board (Society Slice B)", () => {
+  it("prices a warp with the destination's decree and says why; a drift under the Free Berth Charter says it arrives sooner", () => {
+    const base = warpCost("home", "great-station");
+    const board = buildRouteBoard({ ...state("home", 100), ordinances: { "great-station": "open-hands", scale: "free-berth", "deep-past": "festival" } });
+    const station = board.find((e) => e.world === "great-station")!;
+    const warp = station.options.find((o) => o.kind === "warp")!;
+    expect(warp.cost).toBe(base - 1);
+    expect(warp.note).toMatch(/^Open Hands Day: Warps here cost 1 less fuel today\.$/);
+    expect(station.options.find((o) => o.kind === "drift")!.note).toBeUndefined();
+    const scale = board.find((e) => e.world === "scale")!;
+    expect(scale.options.find((o) => o.kind === "drift")!.note).toMatch(/arrives sooner/);
+    // A decree with no travel effect adds no note.
+    expect(board.find((e) => e.world === "deep-past")!.options.every((o) => !o.note)).toBe(true);
+    expect(routeLegCost("warp", "home", "great-station", { "great-station": "tightened-lanes" })).toBe(base + 1);
   });
 });

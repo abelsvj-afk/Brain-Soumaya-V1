@@ -5,6 +5,7 @@ import { DEFAULT_SPACE } from "../db/schema.js";
 import { EconomyRepo, type JourneyBonusCreditor, type JourneyBonusResult } from "../economy.js";
 import { spaceTimezone } from "../agent/notify/policy.js";
 import { buffsForSpace } from "../relics/buffs.js";
+import { worldOrdinances } from "../society/society.js";
 import {
   warpArrivalBonus,
   EARN_JOURNEY_DRIFT,
@@ -25,7 +26,9 @@ import {
   PEOPLE_GATE_MIN_PEOPLE,
   PEOPLE_GATE_MIN_SHARED_MEMORIES,
   travelCancelWindowSeconds,
-  warpCost,
+  warpFare,
+  ordinanceEffect,
+  type WorldOrdinances,
   eternityGateOpens,
   type EternityGateHoldings,
   type TravelJourney,
@@ -447,8 +450,9 @@ export class TravelRepo implements JourneyBonusCreditor {
       if (!r) return null;
       if (r.state !== "arming" || nowMs < Date.parse(r.cancel_deadline)) return this.map(r, nowMs);
       const nowIso = new Date(nowMs).toISOString();
-      // Fuel follows distance (owner 2026-10-30): the price of THIS leg, origin → destination; a warp home is free.
-      const price = r.kind === "warp" ? warpCost(r.origin, r.destination) : 0;
+      // Fuel follows distance (owner 2026-10-30): the price of THIS leg, origin → destination; a warp home is free. Today's
+      // ordinance at the destination eases or tolls it (Slice B) — the same `warpFare` the board shows.
+      const price = r.kind === "warp" ? warpFare(r.origin, r.destination, this.ordinances(nowMs)) : 0;
       if (r.kind === "warp") {
         // Same connection: the debit joins this transaction.
         const paid = new EconomyRepo(this.h, this.spaceId).spendWarp(price);
@@ -668,7 +672,9 @@ export class TravelRepo implements JourneyBonusCreditor {
    *  reason the UI may show. */
   private decideBonus(r: JourneyRow, nowMs: number): { amount: number; reason: string | null } {
     if (r.kind === "warp") {
-      const amount = warpArrivalBonus(r.fuel_charged);
+      // Market Day pays travellers to come (Slice B): one more fuel back, on top of the usual share of the fare.
+      const extra = (r.fuel_charged ?? 0) > 0 ? (ordinanceEffect(this.ordinances(nowMs), r.destination).warpArrivalExtra ?? 0) : 0;
+      const amount = warpArrivalBonus(r.fuel_charged) + extra;
       return { amount, reason: amount > 0 ? null : BONUS_REASON_FREE_WARP };
     }
     const departedMs = r.departed_at ? Date.parse(r.departed_at) : Number.NaN;
@@ -775,6 +781,8 @@ export class TravelRepo implements JourneyBonusCreditor {
     /** Whether the way to the Folded Letter stands open (the Unopened Fold held). */
     foldedLetterGateOpen: boolean;
     eternityReachable: boolean;
+    /** Today's ordinance in each governed world (world → ordinance id): the server's word, so the board's prices are the prices charged. */
+    ordinances: Record<string, string>;
   } {
     this.settleActive(nowMs);
     const active = this.activeRow();
@@ -791,7 +799,17 @@ export class TravelRepo implements JourneyBonusCreditor {
       longMorningGateOpen: this.longMorningGateOpen(),
       foldedLetterGateOpen: this.foldedLetterGateOpen(),
       eternityReachable: this.eternityGateReachable(),
+      ordinances: { ...this.ordinances(nowMs) },
     };
+  }
+
+  /** Today's ordinances for this brain (Slice B). A failed read is a common day everywhere: no toll, no easing. */
+  ordinances(nowMs: number = Date.now()): WorldOrdinances {
+    try {
+      return worldOrdinances(this.h, this.spaceId, nowMs);
+    } catch {
+      return {};
+    }
   }
 
   /** Whether this brain's Book holds every entry of at least one of the sets (a story gate with more than one way in). */

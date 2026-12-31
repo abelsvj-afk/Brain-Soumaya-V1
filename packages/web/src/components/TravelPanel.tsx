@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { WORLDS_TRAVEL_ENABLED } from "@brain/shared";
+import { WORLDS_TRAVEL_ENABLED, ordinanceEffect, type TravelKind, type WorldOrdinances } from "@brain/shared";
 import { useTravel } from "../hooks/useTravel.js";
 import { WORLD_CHART, buildRouteBoard } from "../lib/routeBoard.js";
 import { requestEnterWorld } from "../lib/travelEvents.js";
@@ -18,6 +18,13 @@ import { requestEnterWorld } from "../lib/travelEvents.js";
  *  short band, drift the long one. A route travelled before may be
  *  skipped immediately; reduced-motion travellers are never held. */
 export const TRANSIT_MS = { warp: 12_000, drift: 45_000 } as const;
+
+/** This journey's flight time: a drift into a world under the Free Berth Charter arrives sooner (Slice B). Presentation only —
+ *  the server accepts arrival whenever asked; its drift bonus still needs half a minute, which the shorter drift keeps. */
+export function transitMs(kind: TravelKind, destination: string, ordinances?: WorldOrdinances | null): number {
+  if (kind === "drift") return ordinanceEffect(ordinances, destination).driftMs ?? TRANSIT_MS.drift;
+  return TRANSIT_MS.warp;
+}
 
 export default function TravelPanel({
   enabled = WORLDS_TRAVEL_ENABLED,
@@ -57,10 +64,10 @@ export default function TravelPanel({
     const id = activeJourney.id;
     const timer = window.setTimeout(
       () => setElapsedJourneyId(id),
-      TRANSIT_MS[activeJourney.kind],
+      transitMs(activeJourney.kind, activeJourney.destination, travel.state?.ordinances),
     );
     return () => window.clearTimeout(timer);
-  }, [activeJourney]);
+  }, [activeJourney, travel.state?.ordinances]);
 
   // Once per journey: hand the screen to the flight.
   const transitNotified = useRef<string | null>(null);
@@ -154,6 +161,13 @@ export default function TravelPanel({
                       {opt.cost > 0 ? ` · ${opt.cost} fuel` : " · free"}
                     </button>
                   ))}
+                  {entry.options
+                    .filter((o) => o.note)
+                    .map((o) => (
+                      <span key={`note-${o.kind}`} className="route-note route-ordinance">
+                        ⚖ {o.note}
+                      </span>
+                    ))}
                   {entry.options.some((o) => !o.affordable) && (
                     <span className="route-note">Not enough fuel to warp — drifting is always free.</span>
                   )}
