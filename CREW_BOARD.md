@@ -713,3 +713,4 @@ backups stop restoring (proven live, twice).
 
 - 2026-12-31 13:02Z · Claude (cool-johnson) · Sun flicker round 3 MERGED to main on the owner's word: PR #232 (a8076be7). Touches sun.ts, proceduralPlanet.ts only.
 - 2026-12-31 Claude (happy-rubin): CLAIMED time capsules SPEC (step 2, slice 4). Spec only; no backup version claimed until the owner approves a build.
+- 2026-12-31 Claude (happy-rubin): time capsules spec up for the owner: docs/specs/time-capsules-2026-12-31.md on claude/happy-rubin-uffh7y. A sealed letter lives in its own table (not nodes) until read; needs traces merged first. Would claim backup v26 time_capsules at build. Not built.
