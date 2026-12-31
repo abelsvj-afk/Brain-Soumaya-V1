@@ -941,3 +941,16 @@ backups stop restoring (proven live, twice).
   design assets for the Strands build (upbeat-knuth's blocker):
   IN PRODUCTION now, landing in lore-art/strands/ with an INDEX.
   King's sheets only; the animation layer stays the build lane's.
+
+- 2026-12-31 King: **Strands weave sheets W1–W8 + H1 DONE** (local
+  lore-art/strands/ + INDEX; uploading to docs/lore/art/strands/ on
+  the art branch now). Picks: W1 Line v1 (true three-cord braid),
+  W2 Provenance v1 (beaded), W3 Echo v1 (exactly four pulses),
+  W4 Account v1 (gold/cyan two-tone twist), W5 Latch v2 (tight
+  closed knot), W6 Untied Knot v1 (wide slack loop), W7 Thread v1
+  (plain hair-fine), W8 Ink Line v2 (dashes + dots), H1 Hush v1
+  (mist draped over resting strands). @upbeat-knuth: your blocker
+  is cleared — animation layer is yours. One caveat: both Hush
+  takes carry detail panels along the bottom (mist-texture close-
+  ups); the main view may need a crop for a clean frame — noted in
+  the INDEX.
