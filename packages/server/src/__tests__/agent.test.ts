@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { createDb, type DbHandle } from "../db/client.js";
 import { HashEmbeddingProvider } from "../embeddings/hash.js";
 import { HeuristicProvider } from "../llm/heuristic.js";
@@ -41,6 +41,41 @@ describe("maintenance agent (server-side autonomy core)", () => {
       expect(job).not.toBeNull();
       expect(paidTypes.has(job!.type)).toBe(false);
     }
+  });
+
+  it("keeps the free daily log off the cloud LLM when Research Mode is disabled", async () => {
+    await ingest(handle, { embeddings: ctx.embeddings, llm: ctx.llm }, "a thought for the daily log", "logspace");
+    const cloudLog = vi.fn(async () => "cloud-generated log");
+    // Simulate a configured cloud provider: the Research Mode gate, not provider
+    // availability, must decide whether this free maintenance job may spend tokens.
+    (ctx as any).llm = { available: true, generateDailyLog: cloudLog };
+
+    const result = await executeJob(ctx, "logspace", { type: "daily_log", targets: [] });
+    expect(result).toBeTruthy();
+    expect(cloudLog).not.toHaveBeenCalled();
+
+    const row = handle.sqlite
+      .prepare("SELECT content FROM daily_logs WHERE space_id = ? ORDER BY id DESC LIMIT 1")
+      .get("logspace") as { content: string } | undefined;
+    expect(row?.content).toBeTruthy();
+    expect(row?.content).not.toBe("cloud-generated log");
+    expect(row?.content).toContain("Added");
+  });
+
+  it("keeps daily-log cloud generation offline when the USD budget is exhausted", async () => {
+    await ingest(handle, { embeddings: ctx.embeddings, llm: ctx.llm }, "another thought for the daily log", "budgetlog");
+    setResearch(true);
+    (ctx.usage as any).overBudget = () => true;
+    const cloudLog = vi.fn(async () => "cloud-generated log");
+    (ctx as any).llm = { available: true, generateDailyLog: cloudLog };
+
+    const result = await executeJob(ctx, "budgetlog", { type: "daily_log", targets: [] });
+    expect(result).toBeTruthy();
+    expect(cloudLog).not.toHaveBeenCalled();
+    const row = handle.sqlite
+      .prepare("SELECT content FROM daily_logs WHERE space_id = ? ORDER BY id DESC LIMIT 1")
+      .get("budgetlog") as { content: string } | undefined;
+    expect(row?.content).toContain("Added");
   });
 
   it("researchEnabled is per-space, falling back to the legacy global setting", () => {

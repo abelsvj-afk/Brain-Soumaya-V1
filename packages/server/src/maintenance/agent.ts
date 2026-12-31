@@ -8,6 +8,7 @@ import { NodesRepo } from "../repositories/nodes.repo.js";
 import { EdgesRepo } from "../repositories/edges.repo.js";
 import { UserPersonaRepo } from "../repositories/knowledge.repo.js";
 import { deriveBehavior } from "../persona/behavior.js";
+import { HeuristicProvider } from "../llm/heuristic.js";
 import { GraphService } from "../graph/service.js";
 import { EconomyRepo, FUEL_JOB_COST } from "../economy.js";
 import { insights, agentLogs, settings, nodes, edges, dailyLogs } from "../db/schema.js";
@@ -63,7 +64,8 @@ const FUEL_JOBS = new Set<JobType>(["research", "sector_vibe"]);
 // with Research Mode off, but `complete-job` reaches `executeJob` with client-supplied
 // type/targets, so we re-check the SAME gate here — otherwise a tenant could loop these
 // to drain the shared deployment budget with Research Mode off. The free core duties
-// (daily_log genesis, calibration/pruning/harmonization/patrol) stay ungated.
+// (calibration/pruning/harmonization/patrol) stay ungated; daily_log genesis always
+// runs, but its optional cloud phrasing is gated the same way (see executeJob, SB-026).
 const PAID_JOBS = new Set<JobType>(["synthesis", "merging", "research", "sector_vibe"]);
 
 /** Best-effort label for a node id (falls back to "#id" / "a memory"). */
@@ -692,17 +694,27 @@ export async function executeJob(
       const recentLogs = ctx.handle.sqlite
         .prepare(`SELECT action, description FROM agent_logs WHERE space_id = ? ORDER BY id DESC LIMIT 10`)
         .all(spaceId) as { action: string; description: string }[];
-      // Persona awareness: her autonomous log is tailored to who you are (she's
-      // aware of you, never becomes you) — plus the live behavioral read so the
-      // log's tone matches the stretch you're actually in.
-      const personaBase = new UserPersonaRepo(ctx.handle, spaceId).get() ?? "";
-      const behavior = deriveBehavior(ctx.handle, spaceId);
-      const persona = [personaBase, behavior].filter(Boolean).join("\n\n") || undefined;
-      const logText = await ctx.llm.generateDailyLog(
-        recentNodes.map((n) => ({ label: n.label, content: n.content })),
-        recentLogs.map((l) => l.description),
-        persona,
-      );
+      const logNodes = recentNodes.map((n) => ({ label: n.label, content: n.content }));
+      const logActions = recentLogs.map((l) => l.description);
+      let logText: string;
+      // daily_log is a free core duty (not in PAID_JOBS). It must never bypass
+      // the Research Mode / USD budget gates merely because a cloud provider
+      // happens to be configured: cloud phrasing is allowed only when this
+      // space has Research Mode on, the budget is not exhausted, and a cloud
+      // provider is available. Otherwise the deterministic offline provider
+      // writes the log. (Security landing 2, SB-026 — extracted from the
+      // Codex repair branch; the persona construction below is main's own.)
+      if (researchEnabled(ctx, spaceId) && !ctx.usage.overBudget() && ctx.llm.available) {
+        // Persona awareness: her autonomous log is tailored to who you are
+        // (she's aware of you, never becomes you) — plus the live behavioral
+        // read so the log's tone matches the stretch you're actually in.
+        const personaBase = new UserPersonaRepo(ctx.handle, spaceId).get() ?? "";
+        const behavior = deriveBehavior(ctx.handle, spaceId);
+        const persona = [personaBase, behavior].filter(Boolean).join("\n\n") || undefined;
+        logText = await ctx.llm.generateDailyLog(logNodes, logActions, persona);
+      } else {
+        logText = await new HeuristicProvider().generateDailyLog(logNodes, logActions);
+      }
       // Stored under the SPACE's local day (owner decision 2026-10-20), matching
       // selectJobInner's membership read — which derives from created_at, so
       // this row reads back consistently the moment it lands.
