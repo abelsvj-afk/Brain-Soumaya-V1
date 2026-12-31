@@ -2,6 +2,7 @@
 import { useState, type ComponentProps } from "react";
 import type { GraphData } from "@brain/shared";
 import { FleetPanel } from "./FleetPanel.js";
+import { HerGrowth } from "./HerGrowth.js";
 import { lazyPanel } from "../lib/lazyPanel.js";
 
 const SoumayaPanel = lazyPanel(() => import("./SoumayaPanel.js").then((m) => m.SoumayaPanel));
@@ -16,6 +17,7 @@ type Props = Omit<ComponentProps<typeof SoumayaPanel>, "nodes"> & {
 };
 
 export default function HerShipPane({ graph, getFleetStatus, onShowShip, ...panel }: Props) {
+  const [growthOpen, setGrowthOpen] = useState(true);
   const [fleetOpen, setFleetOpen] = useState(true);
   const [defenseOpen, setDefenseOpen] = useState(false);
   return (
@@ -23,6 +25,10 @@ export default function HerShipPane({ graph, getFleetStatus, onShowShip, ...pane
       <button type="button" className="her-primary" onClick={onShowShip}>
         ◎ Show her ship in the galaxy
       </button>
+      <details className="dock-section growth-section" open={growthOpen} onToggle={(e) => setGrowthOpen((e.target as HTMLDetailsElement).open)}>
+        <summary>✦ Her light — Lumen and her stats</summary>
+        {growthOpen && <HerGrowth />}
+      </details>
       <SoumayaPanel {...panel} nodes={graph.nodes} />
       <details className="dock-section fleet-section" open={fleetOpen} onToggle={(e) => setFleetOpen((e.target as HTMLDetailsElement).open)}>
         <summary>🚀 Fleet — her support craft</summary>

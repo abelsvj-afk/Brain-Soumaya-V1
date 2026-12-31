@@ -11,6 +11,7 @@ import {
   declutterGraph,
 } from "../../analysis/candidates.js";
 import { spaceOf } from "../middleware.js";
+import { noteOwnLink } from "../../soumaya/lumen.js";
 
 const LinkBody = z.object({ source: z.number().int(), target: z.number().int() });
 
@@ -40,6 +41,7 @@ export function candidateRoutes(ctx: AppContext): Router {
       res.status(400).json({ error: "Invalid pair (unknown memory or same node)" });
       return;
     }
+    noteOwnLink(ctx.handle, spaceOf(res)); // Thread: a day you linked memories yourself.
     res.json({ ok: true, pair });
   });
 
@@ -63,6 +65,7 @@ export function candidateRoutes(ctx: AppContext): Router {
       res.status(404).json({ error: "Not found or already resolved" });
       return;
     }
+    noteOwnLink(ctx.handle, spaceOf(res)); // Accepting a suggested link is your choice too.
     res.json({ ok: true, pair });
   });
 
