@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
-import { neutralizeSunMaterial, unlitSunMaterial } from "./sun.js";
+import { neutralizeSunMaterial, unlitSunMaterial, SHELL_DEPTH_OFFSET } from "./sun.js";
 
 /**
  * Regression coverage for the single most expensive thing the galaxy was doing.
@@ -72,5 +72,14 @@ describe("unlitSunMaterial", () => {
     expect(s.transparent).toBe(true);
     expect(s.depthWrite).toBe(false);
     expect(s.color.r).toBeLessThan(out.color.r); // the shell keeps its own, weaker strength
+  });
+
+  it("puts the thin outer shell a few depth steps in front of the core, so far off it can't flicker against it", () => {
+    const core = unlitSunMaterial(new THREE.MeshStandardMaterial({ map: new THREE.Texture() }));
+    const shell = unlitSunMaterial(new THREE.MeshStandardMaterial({ map: new THREE.Texture(), transparent: true, depthWrite: false }));
+    expect(core.polygonOffset).toBe(false); // the core stays where it is
+    expect(shell.polygonOffset).toBe(true);
+    expect(shell.polygonOffsetFactor).toBe(SHELL_DEPTH_OFFSET[0]);
+    expect(shell.polygonOffsetUnits).toBeLessThan(0); // negative = towards the camera
   });
 });
