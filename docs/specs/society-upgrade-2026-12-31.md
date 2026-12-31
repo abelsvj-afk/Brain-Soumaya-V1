@@ -1,6 +1,6 @@
 # The Society, upgraded: easier to read, tied to the lore, useful in the worlds (2026-12-31)
 
-**Status: proposed, waiting for the owner.** Owner, 2026-12-31: *"inside tools. audit the society section for ui ux upgrade and
+**Status: Slices A, B and C APPROVED by the owner as written (2026-12-31, "Approve all three"), which includes the gentle offer (§3) and faction history drafted for his line-by-line approval before it ships. Slice D (the economy, §9) added on the owner's word ("takeover economy with this as well same factors"), waiting for his OK.** Owner, 2026-12-31: *"inside tools. audit the society section for ui ux upgrade and
 usability and relation to lore and make it better and also deeper with real use in the world and user tools for gamification."*
 New systems stay with Claude (owner, 2026-12-31). Nothing is built until the owner answers §8.
 
@@ -174,7 +174,7 @@ The one new mechanic. It answers G1 and G2 without adding a to-do list.
 | Rising/easing marks | ▲ ▼ – shapes with words | none | static | none |
 | Petition | no new art | the backed faction's mark settles on the world in the Worlds page | ~0.6 s; instant under reduced motion | one tap, "Back the Open Hand here tomorrow?" with Back / Not today |
 
-## 8. Questions for the owner
+## 8. Questions for the owner (A–C answered 2026-12-31: all yes)
 
 1. **Slice A (the redesign):** build it as described: four pages, ranked standing, rising/easing, lore that opens with the Book,
    met-only names?
@@ -185,3 +185,42 @@ The one new mechanic. It answers G1 and G2 without adding a to-do list.
 4. **Slice C (petitions):** build the once-a-day petition, needing one person met in the faction?
 5. **Faction history paragraphs:** may I write them from the locked drafts, for your approval line by line before they ship?
 6. **Order:** A first, then B, then C, each merged on your OK? (C waits for B, since a petition's effect is an ordinance's effect.)
+
+## 9. Slice D: the worlds' economy, moved by the same factors (owner, 2026-12-31: "takeover economy with this as well same factors")
+
+**Lane:** the economy's society-driven side moves to this spec. On the crew board: happy-rubin keeps the Hold *screen and items*
+(step 3d), and they read their prices through the function below; the "faction buffs" happy-rubin's spec held back for later move
+here. Fuel and Credits stay separate ledgers (the G1 wall O-1: nothing converts one into the other).
+
+**What exists:** Fuel (travel energy, `shared/economy.ts`) and Credits (the G1 Hold economy, `shared/gameEconomy.ts` +
+`server/game/economy.ts`): gather ore/salvage/data, refine, sell to five Station buyers at **fixed** posted prices. Its own
+requirements name moving prices as a later step (G4). This slice is that step, driven by the society.
+
+**One pure function, server authority.** `marketDay(society, world)` in a new `shared/societyEconomy.ts` turns the day's
+currents, the factions' ranked standing and the world's ordinance (including a petition's effect from §5) into a few bounded
+multipliers. The server computes every price (G1 invariant I-1: a request never carries a price); the web only shows them.
+
+| Piece | Moved by | Bound |
+|---|---|---|
+| **Warp fares** (Fuel) | the destination's ordinance (§4: Open Hands −1, Tightened Lanes +1) | ±1 fuel, never below 1 |
+| **Buyers' posted prices** (Credits) | each buyer answers to a faction: Exchange and Foundry → the Ledger, Salvage Yard → the Undertow, Archive Broker → the Choir, Fleet Quartermaster → the Wardens. Its faction leading lifts its premiums; Market Day lifts the Ledger's buyers | 0.85×–1.25× of the premium price; the Exchange never pays below base (the never-punish floor stays) |
+| **Buyers' daily demand caps** | the same faction's place in the ranking | ±25 % |
+| **Belt and signal yields** | ambition lifts ore, reverence lifts data, weight makes the belts a little leaner (wrecks unchanged) | ±20 % |
+
+- **Prices are fixed for the local day** (computed once per brain per day, like the ordinance), so a sale never races a
+  change, and the G1 idempotency rules hold unchanged.
+- **A mirror, not a verdict, still:** nothing rewards or punishes a kind of memory. Every number is bounded, and the floor never
+  moves, so no reading of your galaxy can make the Hold worse than its G1 prices for the Exchange route.
+- **Visible where it matters:** the Society's Worlds page shows the Station's market for today ("The Ledger leads: the Foundry
+  pays more for ore today ▲") with an arrow shape and words, never colour alone. The Hold screen (step 3d) shows the same prices.
+- **Petitions reach the market:** backing the Ledger at the Station makes tomorrow's Market Day likelier, which lifts its
+  buyers (through the ordinance, no separate rule).
+- **Faction buffs** (step 3's "later" item, Soumaya's faction giving a small fading edge) are specced here once 3a has run a
+  few weeks, as that spec says. Not in this slice.
+
+**Tests:** every multiplier within its bound for random currents; the Exchange floor never below base; a sale's price equals the
+day's posted price; prices identical on a reload within the day; reflection off gives the neutral day's prices.
+
+**Questions for the owner (Slice D):**
+1. Build Slice D after C, with the bounds above (prices 0.85×–1.25×, caps ±25 %, yields ±20 %)?
+2. Include the yields, or keep it to prices and caps for now?
