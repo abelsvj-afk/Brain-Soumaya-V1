@@ -27,6 +27,7 @@ import { soumayaGrowthRoutes } from "./routes/soumayaGrowth.js";
 import { checkinRoutes } from "./routes/checkin.js";
 import { recapRoutes } from "./routes/recap.js";
 import { traceRoutes } from "./routes/traces.js";
+import { capsuleRoutes } from "./routes/capsules.js";
 import { constellationRoutes } from "./routes/constellations.js";
 import { loreRoutes } from "./routes/lore.js";
 import { instructionsRoutes } from "./routes/instructions.js";
@@ -170,6 +171,7 @@ export function createApp(ctx: AppContext): Express {
   app.use("/api/checkin", guard, llmLimiter, checkinRoutes(ctx));
   app.use("/api/recap", guard, recapRoutes(ctx));
   app.use("/api/traces", guard, traceRoutes(ctx));
+  app.use("/api/capsules", guard, capsuleRoutes(ctx));
   app.use("/api/graph", guard, graphRoutes(ctx));
   app.use("/api/nodes", guard, nodesRoutes(ctx));
   app.use("/api/search", guard, searchRoutes(ctx));

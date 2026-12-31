@@ -31,6 +31,7 @@ import { NotificationsRepo } from "../repositories/notifications.repo.js";
 import { dispatchPush, type PushDeliveryOptions } from "../push/outbox.js";
 import { addDays, latestReadyWeek, nextReadyMs, recapWeek, type RecapWeek } from "./week.js";
 import { tracesBetween } from "../traces/traces.js";
+import { capsulesReadBetween } from "../capsules/capsules.js";
 
 const iso = (ms: number) => new Date(ms).toISOString();
 /** Timestamps written by CURRENT_TIMESTAMP use a space; ISO ones a T. Compare both as ISO. */
@@ -175,7 +176,12 @@ export function gatherWeek(h: DbHandle, spaceId: string, wk: RecapWeek): WeeklyR
     weekStart: wk.weekStart,
     weekEnd: wk.weekEnd,
     feel: feel(h, spaceId, wk, mems, tz),
-    kept: { count: mems.length, standout, grewMost: grewMost(h, spaceId, mems.map((m) => m.id), wk.fromMs) },
+    kept: {
+      count: mems.length,
+      standout,
+      grewMost: grewMost(h, spaceId, mems.map((m) => m.id), wk.fromMs),
+      returned: capsulesReadBetween(h, spaceId, from, to),
+    },
     lookingBack: {
       recalls: count(
         h,

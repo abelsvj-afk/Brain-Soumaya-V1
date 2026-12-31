@@ -1,8 +1,7 @@
 # Time capsules (step 2 of the gamification plan, fourth slice)
 
-Status: **approved by the owner 2026-12-31 (all six picks). Then the owner asked that it serve a real purpose and the story
-("everything in game needs to contribute to the story … all functions in the HUD"). §0 and §8 below answer that; the changes
-they make to the approved spec are listed in §9 and wait for the owner's OK before they are built.**
+Status: **approved by the owner 2026-12-31 (all six picks, then the four story changes in §9); built on
+`claude/happy-rubin-uffh7y`.** §10 says what was built and what was left for later.
 
 Sources:
 - "No time capsules" and "Where the two differ" in `GAMIFICATION_PLAN_DUET_2026-12-30.md`: a capsule is a kind of trace,
@@ -214,3 +213,29 @@ The lore already has this exact act, so a capsule should be *that*, not an app f
 4. **The words** in the table above replace the plain ones everywhere.
 
 Nothing about the rules, privacy, limits or pay changes.
+
+## 10. Built (2026-12-31)
+
+- **Server:**
+  - `capsules/capsules.ts` and `/api/capsules`: seal, list, waiting, move, open-now, read, line, delete.
+  - Table `time_capsules`, backup v26, account deletion.
+  - The minute tick brings things back (Inbox source "quiet", and a push).
+  - Soumaya's context: only on a day something came back, and only its date.
+  - The recap's "kept" line.
+  - `captureMemory(…, { pays: false })`, so a read letter pays nothing twice.
+- **Web:**
+  - Add's "Set it down in the Quiet" (`QuietSeal.tsx`).
+  - A memory's "Give it to the Archivist for a while" (`GiveToArchivist.tsx`, in `NodeInspector`).
+  - The Book's "Set down" page (`BookSetDown.tsx`).
+  - The traces sheet reads capsules with her wax seal (`TraceSheet kind="capsule"`).
+  - One Observatory line, a guide topic, and the Inbox label.
+- **Tests:**
+  - `timeCapsules.test.ts` (15). It includes a scan of every table for the letter's words: found nowhere until read, then
+    found in the memory. That second check proves the scan works.
+  - `TimeCapsules.test.tsx` (4).
+- **Not built (§9.3, left for later as the spec allows):** the alcoves in the Quiet/Archive world.
+- **Dropped, on purpose:** "In a year" and "This day next year" were the same date, so there is one choice, "This day next
+  year".
+- **Honest limits:** the date choices are worked out on the device. The server checks again in the brain's own time zone,
+  so near midnight a choice can be refused with "She keeps things for at least 7 days".
+

@@ -9192,3 +9192,26 @@ body.in-transit .perf-suggest { display: none; }
 .trace-main { flex: 1 1 auto; font-weight: 700; }
 .trace-quiet { background: transparent; }
 .trace-main:disabled, .trace-quiet:disabled { opacity: 0.5; }
+
+/* Time capsules (docs/specs/time-capsules-2026-12-31.md): set down in the Quiet. Shape and words carry the state, never colour
+   alone: ◉ kept, ◠ come back. */
+.quiet-seal { margin: 6px 0 10px; padding: 8px 10px; border: 1px dashed rgba(207, 216, 255, 0.35); border-radius: 8px; }
+.quiet-seal legend { padding: 0 4px; font-size: 0.9rem; }
+.quiet-seal-say { margin: 0 0 6px; font-size: 0.82rem; opacity: 0.85; }
+.quiet-seal-choices { display: grid; gap: 4px; }
+.quiet-seal-choices label { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.quiet-seal-choices input[type="date"], .quiet-seal-choices select { min-height: 44px; font: inherit; }
+.quiet-seal-when { margin: 6px 0 0; font-size: 0.85rem; color: #ffe9a8; }
+.book-setdown { margin: 10px 0; padding: 8px 10px; border: 1px dashed rgba(255, 233, 168, 0.3); border-radius: 8px; }
+.book-setdown h3 { margin: 0 0 6px; font-size: 1rem; }
+.book-setdown-say { margin: 0 0 8px; font-size: 0.85rem; opacity: 0.85; }
+.book-setdown ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.book-alcove { display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; align-items: start; }
+.book-alcove-mark { font-size: 1.1rem; line-height: 1.4; }
+.book-alcove.is-waiting .book-alcove-mark { color: #ffe9a8; }
+.book-alcove-acts, .book-alcove-move, .book-alcove-confirm { grid-column: 2; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.book-btn { min-height: 44px; padding: 8px 12px; background: rgba(255, 233, 168, 0.1); color: inherit; border: 1px solid rgba(255, 233, 168, 0.4); border-radius: 8px; font: inherit; cursor: pointer; }
+.book-btn-quiet { background: transparent; border-color: rgba(180, 200, 235, 0.35); }
+.book-btn:focus-visible { outline: 2px solid #ffe9a8; outline-offset: 2px; }
+.book-alcove-move input { min-height: 44px; font: inherit; }
+.trace-seal { fill: #f2e6cf; stroke: #fffaf0; stroke-width: 1.5; filter: drop-shadow(0 0 5px #fff1d6); }
