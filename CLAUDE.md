@@ -1088,6 +1088,12 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
   Soumaya and Hangar dock tabs, Tools → Her scout and the Focus fan's ship moved into it (old links and keys 7 and =
   land there). Look at: whether the header feels crowded beside "On screen", and Recenter as the way to stop following
   her ship.
+- **Traces of her (2026-12-31; spec `docs/specs/traces-of-her-2026-12-30.md`, owner-approved, step 2 of the gamification plan) —
+  MEASURED in a real browser at 412×915 (81 scroll steps: the light within 0.05% of the reading position, holds when you stop, never
+  slips back), needs the owner's phone AND laptop** (server traces/traces.ts, table `memory_traces` (backup v25), web TraceSheet.tsx,
+  lib/tracePose.ts, graph/traceMarks.ts, BookTraces.tsx, an Observatory row): one a day, three waiting, none new on the day you come
+  back after three days; a memory carrying one sits out of Recall that day. Look at: the mark beside a star at both zooms, the
+  held-breath sound's level (not heard on a real device), and the pace on a memory short enough not to scroll.
 - **Fly billing hold, ongoing since 2026-08-29:** most of the above (and everything shipped since)
   still hasn't been visually verified on a real device via this app's own deploy pipeline. On
   2026-09-03 the owner sent real on-device screenshots of two screens (Observatory, the galaxy

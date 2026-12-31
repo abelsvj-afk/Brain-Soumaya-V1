@@ -30,7 +30,8 @@ export interface WeeklyRecapData {
   weekEnd: string;
   feel: { days: RecapDay[]; phrase: string | null };
   kept: { count: number; standout: RecapRef | null; grewMost: RecapRef | null };
-  lookingBack: { recalls: number; links: number; tended: number };
+  /** `traces` and `seenNow` came later, so weeks recorded before them have neither. */
+  lookingBack: { recalls: number; links: number; tended: number; traces?: RecapRef[]; seenNow?: RecapRef[] };
   moved: { journeys: { id: number; title: string; done: number; finished: boolean }[] };
   her: { trips: number; finds: number; lumen: number; worlds: string[]; book: string[] };
   society: { faction: string; why: string } | null;
@@ -64,6 +65,8 @@ export function recapSectionLines(d: WeeklyRecapData): Record<"kept" | "lookingB
   if (d.lookingBack.recalls > 0) lookingBack.push(`You came back to ${plural(d.lookingBack.recalls, "memory", "memories")} to recall them.`);
   if (d.lookingBack.links > 0) lookingBack.push(`You joined ${plural(d.lookingBack.links, "pair")} of memories yourself.`);
   if (d.lookingBack.tended > 0) lookingBack.push(`You tended ${plural(d.lookingBack.tended, "memory", "memories")} in the garden.`);
+  for (const t of d.lookingBack.traces ?? []) lookingBack.push(`You reread “${t.label}”, and something of hers came home.`);
+  for (const l of d.lookingBack.seenNow ?? []) lookingBack.push(`How you see it now: “${l.label}”`);
 
   const moved = d.moved.journeys.map((j) =>
     j.finished ? `♛ ${j.title}: finished this week.` : `${j.title}: ${plural(j.done, "step")} done.`,

@@ -54,16 +54,21 @@ const WHY: Record<Mood, string> = {
   unclear: "A gentle one, from a while ago.",
 };
 
-/** What may be brought back, best first by the rules. Every floor is applied here. */
-export function memoryShortList(h: DbHandle, spaceId: string, nowMs: number, max = 6): { id: number; label: string; why: string }[] {
+/** What may be brought back, best first by the rules. Every floor is applied here; `ok` can only narrow it further. */
+export function memoryShortList(h: DbHandle, spaceId: string, nowMs: number, max = 6, ok?: (id: number) => boolean): { id: number; label: string; why: string }[] {
   const mood = moodNow(h, spaceId, nowMs);
   const args = { space: spaceId, now: iso(nowMs), since: iso(nowMs - MEMORY_RESTS_MS), old: iso(nowMs - 7 * DAY) };
-  const oldestFirst = `ORDER BY COALESCE(last_reviewed_at, last_tended_at, created_at), id LIMIT ${max}`;
-  // Not brought back lately, never one the user waved off, and not something just written.
+  const oldestFirst = `ORDER BY COALESCE(last_reviewed_at, last_tended_at, created_at), id ${ok ? "" : `LIMIT ${max}`}`;
+  // Not brought back lately (by her scout or by a trace), never one the user waved off, and not something just written.
   const fresh = `${LIVE} AND created_at < @old AND CAST(id AS TEXT) NOT IN (SELECT ref FROM scout_finds
-    WHERE space_id = @space AND kind = 'memory' AND (dismissed = 1 OR found_at >= @since))`;
+    WHERE space_id = @space AND kind = 'memory' AND (dismissed = 1 OR found_at >= @since))
+    AND id NOT IN (SELECT node_id FROM memory_traces
+    WHERE space_id = @space AND (state <> 'collected' OR collected_at >= @since))`;
   const pick = (extra: string, why: string) =>
-    (h.sqlite.prepare(`SELECT id, label FROM nodes WHERE ${fresh} ${extra} ${oldestFirst}`).all(args) as { id: number; label: string }[]).map((r) => ({ ...r, why }));
+    (h.sqlite.prepare(`SELECT id, label FROM nodes WHERE ${fresh} ${extra} ${oldestFirst}`).all(args) as { id: number; label: string }[])
+      .filter((r) => !ok || ok(r.id))
+      .slice(0, max)
+      .map((r) => ({ ...r, why }));
   // In a hard stretch only something plainly good, or nothing.
   if (mood === "hard") return pick("AND emotional_weight > 0.2", WHY.hard);
   if (mood === "unclear") return pick("AND emotional_weight >= 0", WHY.unclear);

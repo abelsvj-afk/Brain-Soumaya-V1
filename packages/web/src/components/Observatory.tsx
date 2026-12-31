@@ -152,6 +152,7 @@ export function Observatory({
   away,
   onCapture,
   onCheckin,
+  onTrace,
   onAnswer,
   onReview,
   onFocus,
@@ -173,6 +174,8 @@ export function Observatory({
   onCapture: () => void;
   /** A check-in was kept from the evening row: refresh the galaxy for the new star (and its fuel). */
   onCheckin?: (kept: CheckinKept) => void;
+  /** Set while a trace of her is resting beside an old memory: opens it. */
+  onTrace?: () => void;
   /** The recap's question: open Add with it written in. */
   onAnswer?: (question: string) => void;
   /** Open the Recall session. */
@@ -472,6 +475,13 @@ export function Observatory({
         <EveningCheckin onKept={onCheckin} />
         {/* The Sunday recap: from Sunday 17:00, while it is new (spec §4.1). */}
         <SundayRecapRow onFocus={onFocus} onAnswer={onAnswer ?? (() => onCapture())} />
+
+        {onTrace && (
+          <button type="button" className="obs-card sunday-recap-row" onClick={onTrace}>
+            <span className="srr-title">✧ Something of hers is resting beside an old memory</span>
+            <span className="srr-sub">Read the memory again, and it comes home. It will wait as long as you like.</span>
+          </button>
+        )}
 
         {loadingCard}
         {errorCard}
