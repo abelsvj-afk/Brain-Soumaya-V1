@@ -20,6 +20,7 @@ import {
   type EffectiveRelicBuffs,
 } from "@brain/shared";
 import type { DbHandle } from "../db/client.js";
+import { factionGiftNow } from "../soumaya/factionLog.js";
 
 interface RelicEffect {
   fuelCapDelta?: number; fuelRegenSet?: number; reviewDelta?: number;
@@ -146,8 +147,25 @@ export function seedEffectIdsForSpace(h: DbHandle, spaceId: string): string[] {
     return rows.map((r) => r.relic_id).filter((id) => RELIC_BY_ID.has(id));
   } catch { return []; }
 }
-export function buffsForSpace(h: DbHandle, spaceId: string): EffectiveRelicBuffs {
-  return computeRelicBuffs(heldRelicIds(h, spaceId), seedEffectIdsForSpace(h, spaceId));
+/**
+ * The buffs in force for a space: relics, then Soumaya's faction gift on top
+ * (docs/specs/step-3-visitors-factions-hold-2026-12-31.md §2b). A faction's
+ * doubling and a relic's don't double twice: the larger multiplier applies.
+ * Every other faction gift adds. Floors are kept.
+ */
+export function buffsForSpace(h: DbHandle, spaceId: string, nowMs = Date.now()): EffectiveRelicBuffs {
+  const b = computeRelicBuffs(heldRelicIds(h, spaceId), seedEffectIdsForSpace(h, spaceId));
+  const g = factionGiftNow(h, spaceId, nowMs);
+  const relicLinkMult = b.linkEarn / RELIC_BASE.linkEarn;
+  return {
+    ...b,
+    fuelCap: b.fuelCap + g.fuelCapDelta,
+    fuelRegenPerHour: Math.max(FUEL_REGEN_FLOOR_PER_HOUR, b.fuelRegenPerHour + g.fuelRegenDelta),
+    reviewEarn: Math.max(REVIEW_EARN_FLOOR, b.reviewEarn + g.reviewDelta),
+    linkEarn: Math.round(RELIC_BASE.linkEarn * Math.max(relicLinkMult, 1 + g.linkMultiplier)),
+    discoveryEarn: b.discoveryEarn + g.discoveryDelta,
+    driftBonus: Math.max(DRIFT_BONUS_FLOOR, b.driftBonus + g.driftDelta),
+  };
 }
 export function applyGrowthMultiplier(current: number, requested: number, multiplier: number): number {
   const c = Math.max(0, Math.min(1, current)); const r = Math.max(0, Math.min(1, requested));

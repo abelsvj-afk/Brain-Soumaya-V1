@@ -194,7 +194,11 @@ Everything marked **Tool** stays plainly named.
 - **Who builds what:** the owner's rule is that light tasks in systems already built can be delegated to King, and new
   systems always stay with Claude. So Proposal A went to King as an exact handoff, `docs/specs/king-drifters-hostile-2026-12-31.md`.
 
-Still open: Q3–Q6.
+- **Q3 (what drifters do):** "Drifts are also attracted to the static". They are drawn to the Static, which gathers on
+  cooled memories. This is added to King's handoff as item 10. Anything beyond the pull stays the owner's canon.
+- **Q4:** **Observatory** is the one name. Added to King's handoff as item 11.
+
+Still open: Q5 and Q6.
 
 
 1. **"Booking/check-in":** is my reading right? Do the aliens never book in at the Station, and stay out of check-ins and the

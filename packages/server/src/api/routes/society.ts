@@ -3,6 +3,8 @@ import { z } from "zod";
 import type { AppContext } from "../../context.js";
 import { spaceOf } from "../middleware.js";
 import { computeSociety, setReflect } from "../../society/society.js";
+import { visitedWorlds } from "../../worlds/worldEvents.js";
+import { TravelRepo } from "../../repositories/travel.repo.js";
 
 /**
  * The society's reading of this brain (docs/specs/npc-hive-society-2026-10-30.md). Numbers and words only — never memory text. Optional: PUT /reflect turns the
@@ -11,8 +13,20 @@ import { computeSociety, setReflect } from "../../society/society.js";
 export function societyRoutes(ctx: AppContext): Router {
   const r = Router();
 
+  // Where this brain has been (docs/specs/society-upgrade-2026-12-31.md §3): the panel lists only reached worlds, and a petition (§5) is only valid in one.
+  const reading = (spaceId: string) => {
+    let currentWorld = "home";
+    try {
+      currentWorld = new TravelRepo(ctx.handle, spaceId).currentWorld();
+    } catch {
+      /* travel tables missing on a very old volume: home */
+    }
+    const reached = [...new Set([...visitedWorlds(ctx.handle, spaceId), currentWorld])].filter((w) => w !== "home");
+    return { ...computeSociety(ctx.handle, spaceId), reached, currentWorld };
+  };
+
   r.get("/", (_req, res) => {
-    res.json(computeSociety(ctx.handle, spaceOf(res)));
+    res.json(reading(spaceOf(res)));
   });
 
   const body = z.object({ reflect: z.boolean() });
@@ -23,7 +37,7 @@ export function societyRoutes(ctx: AppContext): Router {
       return;
     }
     setReflect(ctx.handle, spaceOf(res), parsed.data.reflect);
-    res.json(computeSociety(ctx.handle, spaceOf(res)));
+    res.json(reading(spaceOf(res)));
   });
 
   return r;

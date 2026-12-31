@@ -296,6 +296,7 @@ export default function App() {
   const [showSociety, setShowSociety] = useState(false);
   const [showBook, setShowBook] = useState(false);
   const [bookOpenId, setBookOpenId] = useState<string | null>(null);
+  const [bookTab, setBookTab] = useState<"lines" | null>(null);
   // A new find, when the player has asked for the lore to be read to them, opens in the Book (docs/specs/lore-narration-2026-10-30.md §5).
   useEffect(() => {
     const on = (e: Event) => {
@@ -1776,8 +1777,9 @@ export default function App() {
     // Job 10 removed the legendPending hold: the legend no longer opens by
     // itself, so holding toasts until it had been seen could mute them for
     // a whole first session.
-    setToastsPaused(!!space && (showObs || !obsSettled || showIntro || showLegend));
-  }, [space, showObs, obsSettled, showIntro, showLegend]);
+    // The Society holds them too: they sat on top of its header (docs/specs/society-upgrade-2026-12-31.md U4).
+    setToastsPaused(!!space && (showObs || !obsSettled || showIntro || showLegend || showSociety));
+  }, [space, showObs, obsSettled, showIntro, showLegend, showSociety]);
 
   // Autonomous hail: once per app open, if Soumaya has surfaced something worth
   // seeing (a latent insight), she flies into view with a message and the 💬 FAB
@@ -2988,11 +2990,29 @@ export default function App() {
       {/* World map (Rev 116) — the full-screen star map from the Tools
           popup menu. Travelling still happens in the travel panel: the
           map hands over with a focus world, closes, and opens the sheet. */}
-      {space && showSociety && <SocietyPanel onClose={() => setShowSociety(false)} />}
+      {space && showSociety && (
+        <SocietyPanel
+          onClose={() => setShowSociety(false)}
+          onTravel={(world) => {
+            setShowSociety(false);
+            openTravel(world);
+          }}
+          onBook={() => {
+            setShowSociety(false);
+            setBookTab("lines");
+            setShowBook(true);
+          }}
+          onTalkToHer={() => {
+            setShowSociety(false);
+            openHer("talk");
+          }}
+        />
+      )}
       {space && showBook && (
         <StoryBook
           openId={bookOpenId}
-          onClose={() => { setShowBook(false); setBookOpenId(null); }}
+          initialTab={bookTab ?? undefined}
+          onClose={() => { setShowBook(false); setBookOpenId(null); setBookTab(null); }}
           onReadCapsule={(id) => {
             const t = capsuleAsTrace(id);
             if (!t) return;

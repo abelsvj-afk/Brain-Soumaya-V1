@@ -3,6 +3,7 @@ import { useState, type ComponentProps } from "react";
 import type { GraphData } from "@brain/shared";
 import { FleetPanel } from "./FleetPanel.js";
 import { HerGrowth } from "./HerGrowth.js";
+import { HerFaction } from "./HerFaction.js";
 import { lazyPanel } from "../lib/lazyPanel.js";
 
 const SoumayaPanel = lazyPanel(() => import("./SoumayaPanel.js").then((m) => m.SoumayaPanel));
@@ -25,6 +26,7 @@ export default function HerShipPane({ graph, getFleetStatus, onShowShip, ...pane
       <button type="button" className="her-primary" onClick={onShowShip}>
         ◎ Show her ship in the galaxy
       </button>
+      <HerFaction />
       <details className="dock-section growth-section" open={growthOpen} onToggle={(e) => setGrowthOpen((e.target as HTMLDetailsElement).open)}>
         <summary>✦ Her light — Lumen and her stats</summary>
         {growthOpen && <HerGrowth />}

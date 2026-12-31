@@ -6,6 +6,7 @@ import { createApp } from "../api/server.js";
 import { HashEmbeddingProvider } from "../embeddings/hash.js";
 import { HeuristicProvider } from "../llm/heuristic.js";
 import { EMBED_DIM } from "../db/vec.js";
+import { resetSocietyCache } from "./society.js";
 
 /**
  * NPC autonomy — HTTP contract. The routes are thin: the loop owns
@@ -81,6 +82,22 @@ describe("Society routes", () => {
     expect((await call("GET", "/api/society", space2)).body.reflect).toBe(true);
     const on = await call("PUT", "/api/society/reflect", spaceId, { reflect: true });
     expect(on.body.reflect).toBe(true);
+  });
+
+  it("says what is rising this week, and lists only worlds this brain has reached (society upgrade §3)", async () => {
+    const add = ctx.handle.sqlite.prepare(`INSERT INTO nodes (space_id, label, type, content, emotional_weight, created_at) VALUES (?, ?, 'memory', ?, 0.5, ?)`);
+    const old = new Date(Date.now() - 40 * 86_400_000).toISOString();
+    for (let i = 0; i < 20; i++) add.run(space2, `calm ${i}`, "a quiet walk, rest and calm", old);
+    for (let i = 0; i < 6; i++) add.run(space2, `hard ${i}`, "tired, worried and lonely, so much stress", new Date().toISOString());
+    resetSocietyCache(); // the reflect test above read this brain moments ago
+    const r = await call("GET", "/api/society", space2);
+    expect((r.body.trend as Record<string, string>).weight).toBe("rising");
+    expect(r.body.reached).toEqual([]);
+    expect(r.body.currentWorld).toBe("home");
+    ctx.handle.sqlite
+      .prepare(`INSERT INTO travel_journeys (id, space_id, client_key, origin, destination, kind, state, created_at, cancel_deadline) VALUES ('j-soc', ?, 'k-soc', 'home', 'great-station', 'drift', 'arrived', ?, ?)`)
+      .run(space2, new Date().toISOString(), new Date().toISOString());
+    expect((await call("GET", "/api/society", space2)).body.reached).toContain("great-station");
   });
 
   it("needs a brain", async () => {

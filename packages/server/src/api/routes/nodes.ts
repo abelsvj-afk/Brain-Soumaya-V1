@@ -9,6 +9,7 @@ import { GraphService } from "../../graph/service.js";
 import { NodesRepo } from "../../repositories/nodes.repo.js";
 import { AttachmentsRepo } from "../../repositories/attachments.repo.js";
 import { EconomyRepo, EARN_ACTION_DONE, actionEarnsFuel } from "../../economy.js";
+import { factionGiftNow } from "../../soumaya/factionLog.js";
 import { completeQuest } from "../../quests/daily.js";
 import { JourneysRepo } from "../../repositories/journeys.repo.js";
 import { requestMaintenance } from "../../maintenance/agent.js";
@@ -371,7 +372,7 @@ export function nodesRoutes(ctx: AppContext): Router {
       return;
     }
     // Clearing a (real, aged) day-to-day action item earns a little fuel.
-    if (oldEnough) new EconomyRepo(ctx.handle, spaceId).add(EARN_ACTION_DONE);
+    if (oldEnough) new EconomyRepo(ctx.handle, spaceId).add(EARN_ACTION_DONE + factionGiftNow(ctx.handle, spaceId).actionDoneDelta);
     const journeyProgress = linkedJourneys
       .map((j) => new JourneysRepo(ctx.handle, spaceId).creditCompletedMission(j.id, id))
       .filter((c): c is NonNullable<typeof c> => c != null)
