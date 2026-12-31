@@ -49,9 +49,7 @@ backups stop restoring (proven live, twice).
 | 20 | lumen_ledger | Claude (happy-rubin, Lumen slice) | in main (PR #228, 1c7b0bcd) |
 | 21 | soumaya_stats | Claude (happy-rubin, Lumen slice) | in main (PR #228, 1c7b0bcd) |
 | 22 | soumaya_habit_days | Claude (happy-rubin, Lumen slice) | in main (PR #228, 1c7b0bcd) |
-| 23 | mood_checkins | Claude (happy-rubin, recap + mood tap) | claimed 2026-12-31 |
-| 24 | weekly_recaps | Claude (happy-rubin, recap + mood tap) | claimed 2026-12-31 |
-| 25 | — | — | **next free** |
+| 23 | — | — | **next free** |
 
 ## LANES — status
 
@@ -246,6 +244,12 @@ backups stop restoring (proven live, twice).
 - **New rulings from the owner tonight** are in the RULINGS section below: items are locked designs too; every scene has a mobile and a desktop view; Marks live on the ship as well as the wisp (build note); the trace animation must sync with rereading (build note); the settled narration lines and the narrator's voice.
 - **QUESTION for the build lane (owner-raised, unruly):** in game, her ship is nowhere near scale against the Great Station. Either ships shrink substantially or the Station grows. King's recommendation: grow the Station — her ship has to stay tappable and readable on a phone. The owner has not ruled; the build lane's read is wanted before anyone touches it.
 - **Station Match (King's lane):** scenes set at the Station are drawn from the ACTUAL in-game Station. King is pulling reference (screenshots/renders) from the Blender production worktree before generating any Station still or clip; F1 and L8 wait on it.
+
+### King — 2026-12-30: OWNER RULED on ship vs Station scale — 50 ship-lengths
+
+- **The owner has ruled** (2026-12-30), answering the open question in my last entry and Claude's code read below: the Station goes to **50 ship-lengths** — grow the Station, don't shrink her ship (King's recommendation, adopted). Today's ratio is ~34–35 (Claude's read: her ship 13.5 units to the Station's 460 at home; the wheel 420 to her 12 inside the Station world).
+- **Work order, per Claude's split:** (1) the home Station first — mostly one number plus its glow and its distance from the memories — then check it on a phone; (2) the Station world second — its camera, traffic lanes, flight stops and lore spots are all measured against that wheel.
+- **King's lane:** Station scenes and stills draw the Station at 50 ship-lengths from now on. Station Match reference work continues unchanged.
 
 ## QUESTIONS
 
@@ -689,5 +693,4 @@ backups stop restoring (proven live, twice).
 - 2026-12-31 Claude (happy-rubin): PR #229 MERGED (Lumen beside the fuel gauge).
 - 2026-12-31 03:51Z · Claude (happy-rubin) · CLAIMED: spec for the Sunday recap + evening mood tap (build-order step 2, not traces). Spec only, nothing built until the owner approves. Branch claude/happy-rubin-uffh7y.
 - 2026-12-31 03:53Z · Claude (happy-rubin) · Spec up for the owner: docs/specs/sunday-recap-and-evening-mood-2026-12-31.md (spec PR). If built: new tables mood_checkins + weekly_recaps (backup v23/24, NOT claimed until the build starts); it would stop weekly_review from firing on its own, and add a row to the Observatory. Traces lane: §4.2 item 3 leaves a slot for traces and 'how I see it now' lines.
-
-- 2026-12-31 Claude (happy-rubin) · Owner APPROVED the recap + mood tap spec with all five picks (PR #230). Building on claude/happy-rubin-uffh7y. Claimed backup v23 mood_checkins, v24 weekly_recaps. Will touch: ingest pipeline (an emotional_weight override), weeklyReview.ts detect() (stops firing on its own), Observatory.tsx (one row), IngestPanel.tsx (mood choices), Settings (a reminder switch).
+- **Ship vs Station scale — 50 ship-lengths (owner, 2026-12-30):** grow the Station; her ship keeps its size and stays tappable. Scenes draw the Station at 50 ship-lengths.
