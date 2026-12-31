@@ -37,5 +37,7 @@ export * from "./storyReactions.js";
 export * from "./guide.js";
 export * from "./scout.js";
 export * from "./soumayaStats.js";
+export * from "./checkin.js";
+export * from "./recap.js";
 export * from "./quests.js";
 export * from "./npcMind.js";

@@ -560,6 +560,10 @@ export function migrateSchema(sqlite: RawDb): void {
     if (!metaCols.some((c) => c.name === "research_enabled")) {
       sqlite.exec(`ALTER TABLE space_meta ADD COLUMN research_enabled TEXT`);
     }
+    // The evening check-in reminder push (docs/specs/sunday-recap-and-evening-mood-2026-12-31.md §3.1): off by default.
+    if (!metaCols.some((c) => c.name === "checkin_reminder")) {
+      sqlite.exec(`ALTER TABLE space_meta ADD COLUMN checkin_reminder INTEGER NOT NULL DEFAULT 0`);
+    }
     if (!metaCols.some((c) => c.name === "relic_scarcity_off")) {
       sqlite.exec(`ALTER TABLE space_meta ADD COLUMN relic_scarcity_off TEXT`);
     }

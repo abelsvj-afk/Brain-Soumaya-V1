@@ -1,3 +1,4 @@
+import type { CheckinKept } from "@brain/shared";
 import { requestGoHome, type WorldPlace } from "../lib/worldPlace.js";
 import { worldPurpose, placeName } from "../graph/worldPurpose.js";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -12,6 +13,8 @@ import {
   type DueReview,
 } from "../api/client.js";
 import { DailyQuests } from "./DailyQuests.js";
+import { EveningCheckin } from "./EveningCheckin.js";
+import { SundayRecapRow } from "./SundayRecap.js";
 import { playSfx } from "../graph/sfx.js";
 import { pushToast } from "./Toasts.js";
 import { SoumayaEye } from "./SoumayaEye.js";
@@ -148,6 +151,8 @@ export function Observatory({
   streak,
   away,
   onCapture,
+  onCheckin,
+  onAnswer,
   onReview,
   onFocus,
   onOpenInsights,
@@ -166,6 +171,10 @@ export function Observatory({
   /** "While you were away" digest (null/undefined = nothing to report). */
   away?: AwayDigest | null;
   onCapture: () => void;
+  /** A check-in was kept from the evening row: refresh the galaxy for the new star (and its fuel). */
+  onCheckin?: (kept: CheckinKept) => void;
+  /** The recap's question: open Add with it written in. */
+  onAnswer?: (question: string) => void;
   /** Open the Recall session. */
   onReview?: () => void;
   onFocus: (id: number) => void;
@@ -459,6 +468,11 @@ export function Observatory({
         {/* IM-124: fetched sections announce themselves while loading / on
             failure instead of silently never appearing. Prop-derived cards
             (away, agenda, capture, quests, recent) render immediately. */}
+        {/* The evening mood tap: one row, 18:00 to midnight, gone once answered (spec §3.1). */}
+        <EveningCheckin onKept={onCheckin} />
+        {/* The Sunday recap: from Sunday 17:00, while it is new (spec §4.1). */}
+        <SundayRecapRow onFocus={onFocus} onAnswer={onAnswer ?? (() => onCapture())} />
+
         {loadingCard}
         {errorCard}
 

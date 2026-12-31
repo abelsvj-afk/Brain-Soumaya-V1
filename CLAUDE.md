@@ -1059,6 +1059,15 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
   whether the numbers feel right, and the screen's length on a phone.
   Same day, owner rulings: the numbers stay; respec later, not now; Lumen also shows as "✦ N Lumen" under the fuel gauge (checked
   headless at 412×915, 1440×900 and 915×412; in landscape the tube is 20 px so the line ends above Zoom +).
+- **Evening mood tap + Sunday recap (2026-12-31; spec `docs/specs/sunday-recap-and-evening-mood-2026-12-31.md`, owner-approved)
+  — checked headless at 412×915, 1440×900 and 915×412. Not yet checked on the owner's phone or laptop.**
+  (`server/checkin/*`, `server/recap/*`, `components/EveningCheckin.tsx`, `components/SundayRecap.tsx`):
+  - From 18:00 local, the Observatory and Add offer five feelings. A tap is a small star, and a line makes it a real memory.
+  - An optional 20:00 reminder push lives in Settings and is off by default.
+  - From Sunday 17:00 local, "🗓️ Your week" sums up the week from records: feel, kept, looking back, what moved, her week, the
+    society and one question. Empty sections are left out. It is in the Inbox and on Telegram, and pushes at 18:00 if push is on.
+  - The rolling weekly review no longer fires on its own.
+  - Look at: whether the evening row feels welcome rather than nagging, the recap's length on a phone, and its opening wording.
 - **Her one panel (2026-12-30; spec `docs/specs/soumaya-panel-2026-12-30.md`, owner-approved) — MEASURED in a real
   headless browser at 412×915 and 1440×900, needs the owner's phone AND laptop** (ChatDock.tsx, HerHeader.tsx,
   HerShipPane.tsx, App.tsx `openHer`/`openDockTab`): her button opens one panel with Talk, Ship, Scout and Hangar; the

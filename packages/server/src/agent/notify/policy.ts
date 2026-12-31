@@ -401,6 +401,10 @@ export function stalenessLimitMs(tool: string): number | null {
       return 7 * 24 * 3600 * 1000;
     case "billRisk":
       return 7 * 24 * 3600 * 1000;
+    case "checkin_reminder":
+      return 4 * 3600 * 1000; // asks about TODAY: never delivered after midnight (sent at 20:00 local)
+    case "sunday_recap":
+      return 2 * 24 * 3600 * 1000; // the recap waits in the app; a push about it is only worth it near Sunday
     case "create_task":
       return null; // the task itself carries expiry
     default:

@@ -28,6 +28,7 @@ import {
   type Level,
 } from "../graph/graphicsConfig.js";
 import { perfHudEnabled, setPerfHudEnabled } from "./PerfHUD.js";
+import { CheckinReminderToggle } from "./CheckinReminderToggle.js";
 import { PushToggle } from "./PushToggle.js";
 import { getModelFallbacks } from "../graph/gltf.js";
 import { ModelFallbackNote } from "./GalaxyHud.js";
@@ -531,6 +532,11 @@ export function SettingsPanel({
             the browser supports push AND the server has VAPID configured;
             otherwise it renders nothing at all. */}
         <PushToggle />
+
+        <section className="settings-section">
+          <h3>🌙 Evening check-in</h3>
+          <CheckinReminderToggle />
+        </section>
 
         <section className="settings-section">
           <h3>♿ Accessibility</h3>

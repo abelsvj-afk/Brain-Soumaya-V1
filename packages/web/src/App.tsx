@@ -3602,6 +3602,7 @@ export default function App() {
 
       {showObs && space && (
         <Observatory
+          onCheckin={(k) => { if (k.created) void refresh(k.nodeIds, k.fuelEarned, 0); }}
           place={place}
           spaceName={space.name}
           memories={(data.nodes as GraphNode[]).filter((n) => n.kind !== "action")}
@@ -3614,6 +3615,11 @@ export default function App() {
           away={awayDigest}
           onCapture={() => {
             dismissObs();
+            setPanel("ingest");
+          }}
+          onAnswer={(q) => {
+            dismissObs();
+            setIngestSeed({ text: `${q}\n\n`, nonce: Date.now() });
             setPanel("ingest");
           }}
           onFocus={(id) => {

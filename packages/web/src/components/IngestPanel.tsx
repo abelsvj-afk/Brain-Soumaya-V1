@@ -66,6 +66,8 @@ const draftIsEmpty = (d: Partial<IngestDraft>) => !(d.text?.trim() || d.details?
 /** Chat's patient mic window (ChatDock MIC_SILENCE_MS) — IM-117 mic parity. */
 const MIC_SILENCE_MS = 2800;
 
+import { EveningCheckin } from "./EveningCheckin.js";
+
 export function IngestPanel({
   onIngested,
   onClose,
@@ -482,6 +484,8 @@ export function IngestPanel({
         )}
         <span className="msg">{msg}</span>
       </div>
+      {/* The mood tap, all day here (spec §3.1): its own memory, kept at once, separate from the box above. */}
+      <EveningCheckin always onKept={(k) => { if (k.created) onIngested(k.nodeIds, k.fuelEarned, 0); }} />
       {/* IM-117: separated error surface (never the success span). */}
       {error && (
         <div className="ingest-error" role="alert">

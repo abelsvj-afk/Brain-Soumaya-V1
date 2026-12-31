@@ -1,6 +1,9 @@
 import type { Tool, ToolContext, ToolInvocation, ToolResult } from "./types.js";
 import { getGroundedInsight } from "../../identity.js";
 import { buildCommunicationContext } from "../../communication/context.js";
+import { spaceTimezone } from "../notify/policy.js";
+import { getRecap } from "../../recap/recap.js";
+import { latestReadyWeek } from "../../recap/week.js";
 
 /**
  * Weekly review (SOUMAYA_TOOLS.md tool #7). Once a week Soumaya looks back over the
@@ -28,7 +31,6 @@ import { buildCommunicationContext } from "../../communication/context.js";
  */
 
 const WEEK_MS = 1000 * 60 * 60 * 24 * 7;
-const MIN_MEMORIES = 3; // don't reflect on a near-empty week
 
 function toMs(iso: string): number {
   const s = iso.includes("T") ? iso : iso.replace(" ", "T");
@@ -55,7 +57,7 @@ function weekMemories(tc: ToolContext): WeekMem[] {
 }
 
 /** A gentle mood word from the week's mean emotional charge + its spread. */
-function moodPhrase(mems: WeekMem[]): string {
+export function moodPhrase(mems: { w: number | null }[]): string {
   const ws = mems.map((m) => m.w ?? 0);
   const mean = ws.reduce((a, b) => a + b, 0) / (ws.length || 1);
   const hasHigh = ws.some((w) => w > 0.25);
@@ -81,21 +83,20 @@ export const weeklyReviewTool: Tool = {
     "Compose a short reflective review of the user's past 7 days (how many moments they logged, the mood running through them, a standout memory). Call with NO arguments in conversation when the user asks for their weekly review / a look back at their week. (Also fires proactively via the router at most once per week.)",
   parameters: { type: "object", properties: {}, required: [], additionalProperties: false },
 
-  detect(tc: ToolContext): ToolInvocation[] {
-    // Rate-limit: at most one weekly review in any rolling 7-day window.
-    const last = tc.ctx.handle.sqlite
-      .prepare(
-        `SELECT created_at FROM agent_logs WHERE space_id = ? AND action = 'tool:weekly_review' ORDER BY id DESC LIMIT 1`,
-      )
-      .get(tc.spaceId) as { created_at: string } | undefined;
-    if (last && toMs(last.created_at) >= tc.now - WEEK_MS) return [];
-
-    const mems = weekMemories(tc);
-    if (mems.length < MIN_MEMORIES) return [];
-    return [{ tool: "weekly_review", args: {}, reason: `${mems.length} memories in the past week` }];
+  detect(_tc: ToolContext): ToolInvocation[] {
+    // The Sunday recap replaced this tool's own weekly firing (owner, 2026-12-31: one weekly message, not two;
+    // docs/specs/sunday-recap-and-evening-mood-2026-12-31.md §4.1). It still answers when asked in chat.
+    return [];
   },
 
   async run(tc: ToolContext, _args: Record<string, unknown>): Promise<ToolResult> {
+    // Asked in chat in the days after a Sunday recap: answer from it, so the two never disagree.
+    const tz = spaceTimezone(tc.ctx.handle.sqlite, tc.spaceId);
+    const recap = getRecap(tc.ctx.handle, tc.spaceId, latestReadyWeek(tc.now, tz).weekStart);
+    if (recap && tc.now - Date.parse(recap.builtAt) < WEEK_MS) {
+      const message = `🗓️ ${recap.opening} Your full week is in the Observatory, under “Your week”.`;
+      return { ok: true, summary: message, delivered: false, message };
+    }
     const mems = weekMemories(tc);
     if (mems.length === 0) return { ok: false, summary: "nothing to review this week" };
 

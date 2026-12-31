@@ -367,7 +367,7 @@ describe("Phase 4 registry", () => {
 // ---------------------------------------------------------------------------
 
 describe("router regression (promoted tools still fire via detect)", () => {
-  it("runToolRouter fires a due reminder + the weekly review from the same seeded brain", async () => {
+  it("runToolRouter fires a due reminder; the weekly review no longer fires on its own (the Sunday recap replaced it)", async () => {
     insertNode({ label: "call mom", kind: "memory", createdAt: new Date(NOW - DAY_MS).toISOString(), remindAt: new Date(NOW - 3600_000).toISOString() });
     for (let i = 0; i < 4; i++) {
       insertNode({ label: `week moment ${i}`, kind: "memory", createdAt: new Date(NOW - (i + 1) * DAY_MS).toISOString() });
@@ -375,7 +375,7 @@ describe("router regression (promoted tools still fire via detect)", () => {
     const sent: string[] = [];
     const results = await runToolRouter(ctx, SPACE, { now: NOW, notify: async (_s, t) => void sent.push(t) });
     expect(results.some((r) => r.summary.includes('Reminder: "call mom"') || r.summary.includes("call mom"))).toBe(true);
-    expect(results.some((r) => r.summary.includes("Looking back on your week"))).toBe(true);
+    expect(results.some((r) => r.summary.includes("Looking back on your week"))).toBe(false);
     expect(sent.some((t) => t.includes("call mom"))).toBe(true);
   });
 });
