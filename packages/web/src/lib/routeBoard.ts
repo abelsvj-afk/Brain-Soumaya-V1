@@ -1,4 +1,4 @@
-import { ETERNITY_WORLD_KEY, FADED_WARD_WORLD_KEY, ROAD_WORLD_KEY, FOLDED_LETTER_WORLD_KEY, LONG_MORNING_WORLD_KEY, SIEGE_WORLD_KEY, UNMADE_WORLD_KEY, YARD_WORLD_KEY, VILLAGE_WORLD_KEY, warpCost, type TravelKind } from "@brain/shared";
+import { ORDINANCE_BY_ID, ETERNITY_WORLD_KEY, FADED_WARD_WORLD_KEY, ROAD_WORLD_KEY, FOLDED_LETTER_WORLD_KEY, LONG_MORNING_WORLD_KEY, SIEGE_WORLD_KEY, UNMADE_WORLD_KEY, YARD_WORLD_KEY, VILLAGE_WORLD_KEY, warpFare, type TravelKind, type WorldOrdinances } from "@brain/shared";
 import type { TravelState } from "../api/travel.js";
 
 /**
@@ -117,6 +117,8 @@ export interface RouteOption {
    *  drift are always free). Display only — the server settles. */
   cost: number;
   affordable: boolean;
+  /** Why today's price differs from the usual one (an ordinance at the destination), in words; absent when it doesn't. */
+  note?: string;
 }
 
 export interface RouteEntry {
@@ -133,20 +135,33 @@ export interface RouteEntry {
   lockNote?: string;
 }
 
-/** Fuel the server charges for one leg of this kind from `origin` to `destination` — the shared `warpCost` (it follows
- *  distance), displayed only; the server settles with the same function. Warp home and drift are always free. The board, the
- *  world map and the tours all read this, so they can never disagree. */
-export function routeLegCost(kind: TravelKind, origin: string, destination: string): number {
-  return kind === "drift" ? 0 : warpCost(origin, destination);
+/** Fuel the server charges for one leg of this kind from `origin` to `destination` — the shared `warpFare` (distance, eased or
+ *  tolled by today's ordinance at the destination), displayed only; the server settles with the same function. Warp home and
+ *  drift are always free. The board, the world map and the tours all read this, so they can never disagree. */
+export function routeLegCost(kind: TravelKind, origin: string, destination: string, ordinances?: WorldOrdinances | null): number {
+  return kind === "drift" ? 0 : warpFare(origin, destination, ordinances);
 }
 
-function option(kind: TravelKind, origin: string, world: string, balance: number): RouteOption {
-  const cost = routeLegCost(kind, origin, world);
+/** What today's ordinance at a destination does to this kind of leg, in words (absent when it does nothing to it). */
+export function ordinanceNote(kind: TravelKind, destination: string, ordinances?: WorldOrdinances | null): string | undefined {
+  const o = ordinances?.[destination] ? ORDINANCE_BY_ID.get(ordinances[destination]!) : undefined;
+  if (!o || destination === "home") return undefined;
+  const e = o.effect;
+  const name = o.text.split(" — ")[0];
+  if (kind === "warp" && (e.warpFuelDelta || e.warpArrivalExtra)) return `${name}: ${o.effectWords}`;
+  if (kind === "drift" && e.driftMs) return `${name}: ${o.effectWords}`;
+  return undefined;
+}
+
+function option(kind: TravelKind, origin: string, world: string, balance: number, ordinances?: WorldOrdinances): RouteOption {
+  const cost = routeLegCost(kind, origin, world, ordinances);
+  const note = ordinanceNote(kind, world, ordinances);
   return {
     kind,
     label: kind === "warp" ? "Warp" : "Drift",
     cost,
     affordable: balance >= cost,
+    ...(note ? { note } : {}),
   };
 }
 
@@ -187,7 +202,7 @@ export function buildRouteBoard(state: TravelState): RouteEntry[] {
       options:
         isCurrent || locked
           ? []
-          : [option("warp", state.currentWorld, w.key, state.fuel.fuel), option("drift", state.currentWorld, w.key, state.fuel.fuel)],
+          : [option("warp", state.currentWorld, w.key, state.fuel.fuel, state.ordinances), option("drift", state.currentWorld, w.key, state.fuel.fuel, state.ordinances)],
     };
   });
 }

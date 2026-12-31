@@ -41,6 +41,8 @@ export interface TravelState {
   longMorningGateOpen?: boolean;
   /** Whether the way to the Folded Letter stands open (the Unopened Fold held) — the server's verdict; absent on an older server (read as closed). */
   foldedLetterGateOpen?: boolean;
+  /** Today's ordinance in each governed world (world → id), the server's word; absent on an older server (a common day: no toll, no easing). */
+  ordinances?: Record<string, string>;
 }
 
 /**

@@ -8,7 +8,7 @@ import {
   PEOPLE_GATE_MIN_PEOPLE,
   PEOPLE_GATE_MIN_SHARED_MEMORIES,
   WARP_COST,
-  warpCost,
+  warpFare,
   type NpcQuestionKind,
 } from "@brain/shared";
 import { NpcRepo, localDateKey } from "./repo.js";
@@ -49,6 +49,8 @@ export interface HarborPerception {
   fuel: number;
   fuelCap: number;
   peopleGateOpen: boolean;
+  /** Today's ordinances (world → id), so the prices she quotes are the prices charged. Missing = a common day everywhere. */
+  ordinances?: Record<string, string>;
   /** The NPC's own gate verdict (its separate-pool holdings only). */
   gate: ReturnType<typeof checkNpcEternityGate>;
   /** Whether the controller already welcomed this arrival. */
@@ -142,6 +144,7 @@ export function perceive(h: DbHandle, spaceId: string, nowMs: number = Date.now(
     fuel: fuel.fuel,
     fuelCap: fuel.capacity,
     peopleGateOpen: state.peopleGateOpen,
+    ordinances: state.ordinances,
     gate,
     alreadyWelcomedArrivalId: npcState.lastWelcomeJourneyId,
     exploredToday: npcState.lastExploreDay === today,
@@ -157,7 +160,7 @@ export function answerQuestion(kind: NpcQuestionKind, p: HarborPerception): stri
         (w) => w !== "people" || p.peopleGateOpen,
       );
       const lines = open.map((w) => {
-        const price = warpCost(p.currentWorld, w);
+        const price = warpFare(p.currentWorld, w, p.ordinances);
         const cost = w === "home" ? "free" : `a warp costs ${price} fuel from here, a drift is free`;
         return `— ${worldName(w)}: ${cost}.`;
       });
@@ -199,7 +202,7 @@ export function answerQuestion(kind: NpcQuestionKind, p: HarborPerception): stri
     case "fuel": {
       // The nearest worlds cost the least; say what the cheapest warp from here costs, not a flat number.
       const prices = TRAVEL_WORLD_KEYS.filter((w) => w !== p.currentWorld && w !== "home" && (w !== "people" || p.peopleGateOpen))
-        .map((w) => warpCost(p.currentWorld, w));
+        .map((w) => warpFare(p.currentWorld, w, p.ordinances));
       const cheapest = prices.length ? Math.min(...prices) : WARP_COST;
       const warp = p.fuel >= cheapest ? "enough for a warp" : "short of a warp";
       return `You hold ${Math.floor(p.fuel)} fuel of ${p.fuelCap} — ${warp}. A warp costs fuel by distance — from here the nearest is ${cheapest}; going home and drifting are always free, and fuel comes back at ${FUEL_REGEN_PER_HOUR} an hour.`;

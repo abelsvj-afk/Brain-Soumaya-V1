@@ -8390,6 +8390,8 @@ body.in-transit .perf-suggest { display: none; }
 .society-rank, .society-gov, .society-here { font-weight: 600; font-size: 0.74rem; padding: 1px 8px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.22); color: #cfe0ff; }
 .society-here { border-color: #7ac8ff; color: #eaf6ff; }
 .society-ordinance { color: #dfe8fa; }
+/* Slice B: what the decree really does today — a mark and words, never colour alone. */
+.society-effect { color: #f3d98c; font-size: 0.8rem; font-weight: 600; }
 .society-faction-members, .society-faith { color: #93a3c6; font-size: 0.78rem; }
 .society-people li { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 10px; }
 .society-unmet { color: #93a3c6; }
@@ -8579,6 +8581,7 @@ body.society-open .toast-wrap { visibility: hidden; }
 .npc-talk-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin-bottom: 6px; }
 .npc-talk-role { opacity: 0.75; font-size: 0.85rem; }
 .npc-talk-say { margin: 6px 0 10px; line-height: 1.5; font-style: italic; }
+.npc-talk-decree { margin: -4px 0 10px; font-size: 0.8rem; font-weight: 600; color: #f3d98c; }
 .npc-talk-choices { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
 .npc-talk-choices button, .npc-talk-bye {
   width: 100%;
@@ -9428,3 +9431,6 @@ button.strand-end:hover { background: rgba(122, 249, 255, 0.16); }
   .gift-thread { background-position: 50% 0; }
 }
 .faction-note { margin: 8px 0; font-size: 0.85rem; color: #b9c0e6; }
+
+/* Slice B (society): a decree that changes today's price or flight, beside the route's buttons. */
+.route-ordinance { flex-basis: 100%; color: #f3d98c; }

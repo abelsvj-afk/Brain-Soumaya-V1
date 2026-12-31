@@ -12,6 +12,7 @@ import { createApp } from "../api/server.js";
 import { HashEmbeddingProvider } from "../embeddings/hash.js";
 import { HeuristicProvider } from "../llm/heuristic.js";
 import { EMBED_DIM } from "../db/vec.js";
+import { setOrdinancesForTests } from "../society/society.js";
 
 /** docs/specs/lore-storage-2026-10-30.md — progress is private, id-only, idempotent, server-authoritative and never a number. */
 const T0 = Date.parse("2026-10-30T07:00:00.000Z"); // 07:00 UTC = First Light for a brain whose clock is UTC (set below)
@@ -121,6 +122,27 @@ describe("finds", () => {
     expect(() => repo().find("sight.missing-stratum", "regard", quiet! + 600_000)).toThrow(/Nothing stirs/); // same day, same answer
     expect(at).toBeGreaterThan(0);
     expect(repo().find("sight.missing-stratum", "regard", good!).isNew).toBe(true);
+  });
+
+  it("under the Quiet Watch a sighting answers on a day it otherwise would not (Society Slice B); once a day still holds", () => {
+    const at = goTo("deep-past");
+    expect(repo().find("obj.follower-ribbon", "regard", Date.parse("2026-10-31T13:00:00.000Z")).isNew).toBe(true); // the first taste
+    let quiet: number | null = null;
+    for (let d = 1; d <= 28 && quiet === null; d++) {
+      const t = Date.parse(`2026-11-${String(d).padStart(2, "0")}T15:00:00.000Z`);
+      if (!worldAnswers({ entryId: "sight.missing-stratum", hour: "first-light" }, 15, "spaceA", new Date(t).toISOString().slice(0, 10))) quiet = t;
+    }
+    expect(quiet).not.toBeNull();
+    expect(at).toBeGreaterThan(0);
+    expect(() => repo().find("sight.missing-stratum", "regard", quiet!)).toThrow(/Nothing stirs/); // a common day: silent
+    setOrdinancesForTests({ "deep-past": "quiet-watch" });
+    try {
+      // (the refusal above recorded nothing, so the world has not answered today)
+      expect(repo().find("sight.missing-stratum", "regard", quiet! + 60_000).isNew).toBe(true);
+      expect(() => repo().find("obj.orus-bead", "regard", quiet! + 120_000)).toThrow(/Nothing stirs/); // still once a day
+    } finally {
+      setOrdinancesForTests({});
+    }
   });
 
   it("the first stillness a brain keeps in a world is always answered — even on a quiet day", () => {

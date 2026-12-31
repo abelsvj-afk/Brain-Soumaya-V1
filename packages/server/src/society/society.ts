@@ -1,5 +1,5 @@
 import type { DbHandle } from "../db/client.js";
-import { NEUTRAL_CURRENTS, currentTrends, currentsInWords, faction, scoreCurrentsDetailed, societyDay, type CurrentKey, type MemoryLite, type SocietyDay, type Trend } from "@brain/shared";
+import { NEUTRAL_CURRENTS, currentTrends, currentsInWords, faction, ordinancesToday, scoreCurrentsDetailed, societyDay, type CurrentKey, type MemoryLite, type SocietyDay, type Trend, type WorldOrdinances } from "@brain/shared";
 import { spaceTimezone } from "../agent/notify/policy.js";
 import { localDateKey } from "../npcs/repo.js";
 
@@ -20,6 +20,33 @@ export const SOCIETY_TREND_DAYS = 7;
 /** Tests only. */
 export function resetSocietyCache(): void {
   cache.clear();
+  dayOrdinances.clear();
+}
+
+/**
+ * Each brain's ordinances, fixed for its local day (Slice B): the first reading of the day sets them, so a memory added at noon
+ * cannot change a fare between the board showing it and the server charging it. Held in memory: after a restart the day is
+ * read once more (from the same memories, so almost always the same answer).
+ */
+let ordinanceOverride: WorldOrdinances | null = null;
+/**
+ * Tests only. The server's test setup pins every world to a common day, so a test about the cancel window or a bonus does
+ * not change with the calendar; a test about ordinances sets the ones it needs and calls this with null when done.
+ */
+export function setOrdinancesForTests(o: WorldOrdinances | null): void {
+  ordinanceOverride = o;
+}
+const dayOrdinances = new Map<string, { dayKey: string; ordinances: WorldOrdinances }>();
+
+/** Today's ordinance in every governed world for this brain: the server's word, used to charge fares and sent to the web. */
+export function worldOrdinances(h: DbHandle, spaceId: string, nowMs: number = Date.now()): WorldOrdinances {
+  if (ordinanceOverride) return ordinanceOverride;
+  const dayKey = localDateKey(spaceTimezone(h.sqlite, spaceId), nowMs);
+  const hit = dayOrdinances.get(spaceId);
+  if (hit && hit.dayKey === dayKey) return hit.ordinances;
+  const ordinances = ordinancesToday(computeSociety(h, spaceId, nowMs).society);
+  dayOrdinances.set(spaceId, { dayKey, ordinances });
+  return ordinances;
 }
 
 export function getReflect(h: DbHandle, spaceId: string): boolean {
@@ -32,6 +59,7 @@ export function setReflect(h: DbHandle, spaceId: string, reflect: boolean): void
     .prepare(`INSERT INTO society_prefs (space_id, reflect) VALUES (?, ?) ON CONFLICT(space_id) DO UPDATE SET reflect = excluded.reflect`)
     .run(spaceId, reflect ? 1 : 0);
   for (const k of [...cache.keys()]) if (k.startsWith(`${spaceId}|`)) cache.delete(k);
+  dayOrdinances.delete(spaceId); // reflection changed: the day is read again
 }
 
 /** The user's own recent memories (never the agent's hubs or action items), as plain text + weight. Stays on the server. */
