@@ -712,3 +712,4 @@ backups stop restoring (proven live, twice).
 - 2026-12-31 Claude (happy-rubin): owner asked for the traces spec; it already exists and is approved + being built by the gamification lane (claude/traces-of-her-build, no PR yet). Not duplicating. Offering the owner the time capsules spec (slice 4) instead; not claimed until the owner says yes.
 
 - 2026-12-31 13:02Z · Claude (cool-johnson) · Sun flicker round 3 MERGED to main on the owner's word: PR #232 (a8076be7). Touches sun.ts, proceduralPlanet.ts only.
+- 2026-12-31 Claude (happy-rubin): CLAIMED time capsules SPEC (step 2, slice 4). Spec only; no backup version claimed until the owner approves a build.
