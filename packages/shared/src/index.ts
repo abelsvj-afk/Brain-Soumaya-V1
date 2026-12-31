@@ -20,6 +20,7 @@ export * from "./happenings.js";
 export * from "./errands.js";
 export * from "./society.js";
 export * from "./societyLife.js";
+export * from "./societyView.js";
 export * from "./captains.js";
 export * from "./tours.js";
 export * from "./fleetDefense.js";

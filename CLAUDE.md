@@ -204,6 +204,15 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
 
 ## Pending Validation
 
+- **Society redesign, Slice A (2026-12-31; spec `docs/specs/society-upgrade-2026-12-31.md`, owner-approved) — MEASURED in a real headless
+  browser at 412×915, 360×640 and 1440×900 (0 errors; no page taller than the sheet), needs the owner's phone AND laptop**
+  (components/SocietyPanel.tsx, shared/societyView.ts, server society.ts `trend`, route `reached`/`currentWorld`): four pages (Today ·
+  Factions · Worlds · People; on a laptop Today and Factions side by side), factions ranked against each other instead of the stuck
+  "Standing low", "This week" rising/easing (7 days vs 90, dead band 0.15, ≥ 4 memories), "Talk it through with Soumaya" only when weight
+  is rising, faction history that opens with Book finds (drafted by me from the locked lore: **owner to approve the lines in
+  `FACTION_LORE` before merge**), only reached worlds (tap = plan the trip), people named only once met, toasts held and hidden while open.
+  Look at: the wording of the headline and history lines, and the sheet's height on a short phone.
+
 - **Recall: pick the right memory from three (2026-12-30; spec `docs/specs/recall-pick-three-2026-12-31.md`,
   owner-approved):** a due memory is asked by a clue with its title hidden and three real titles, or "Show me"
   (`analysis/recallPick.ts`, `RecallChoices.tsx`, in the Recall panel and the garden's seed pods). A right pick pays 10,
