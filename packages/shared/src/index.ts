@@ -18,3 +18,4 @@ export * from "./tours.js";
 export * from "./fleetDefense.js";
 export * from "./fleetDefenseEngine.js";
 export * from "./missions.js";
+export * from "./strands.js";
