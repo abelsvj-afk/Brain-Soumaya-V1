@@ -1,6 +1,6 @@
 # The Society, upgraded: easier to read, tied to the lore, useful in the worlds (2026-12-31)
 
-**Status: Slices A, B and C APPROVED by the owner as written (2026-12-31, "Approve all three"), which includes the gentle offer (§3) and faction history drafted for his line-by-line approval before it ships. Slice D (the economy, §9) added on the owner's word ("takeover economy with this as well same factors"), waiting for his OK.** Owner, 2026-12-31: *"inside tools. audit the society section for ui ux upgrade and
+**Status: Slices A, B and C APPROVED by the owner as written (2026-12-31, "Approve all three"), which includes the gentle offer (§3) and faction history drafted for his line-by-line approval before it ships. Slice D (the economy, §9) added on the owner's word ("takeover economy with this as well same factors") and APPROVED with the yields (2026-12-31). Art for the market goods goes to King (owner: "king can generate the stills needed … and their small animations"), §9 art.** Owner, 2026-12-31: *"inside tools. audit the society section for ui ux upgrade and
 usability and relation to lore and make it better and also deeper with real use in the world and user tools for gamification."*
 New systems stay with Claude (owner, 2026-12-31). Nothing is built until the owner answers §8.
 
@@ -224,3 +224,8 @@ day's posted price; prices identical on a reload within the day; reflection off 
 **Questions for the owner (Slice D):**
 1. Build Slice D after C, with the bounds above (prices 0.85×–1.25×, caps ±25 %, yields ±20 %)?
 2. Include the yields, or keep it to prices and caps for now?
+
+**Owner, 2026-12-31:** "yes with yields". **Art (King, on the crew board):** one still per good (ore, salvage, data, component,
+circuit) and a short seamless loop of each (a few seconds; the still is the reduced-motion fallback), plus one still per buyer's
+stall (the five Station buyers). Shown on the market rows in the Society's Worlds page and on the Hold screen; until they land the
+rows use code-drawn icons.
