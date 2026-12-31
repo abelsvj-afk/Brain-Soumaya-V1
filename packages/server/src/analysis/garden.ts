@@ -5,6 +5,7 @@ import { DEFAULT_SPACE } from "../db/schema.js";
 import { NodesRepo } from "../repositories/nodes.repo.js";
 import { EdgesRepo } from "../repositories/edges.repo.js";
 import { EconomyRepo, EARN_MIND, EARN_MIND_DAILY_CAP, claimDailyEarn } from "../economy.js";
+import { completeQuest } from "../quests/daily.js";
 import { spaceTimezone, localDay } from "../agent/notify/policy.js";
 import { DORMANT_DAYS } from "./dormant.js";
 
@@ -472,6 +473,10 @@ export async function tendGardenPlot(
       fuelEarned = EARN_MIND;
     }
   }
+
+  completeQuest(h, spaceId, "warm", [input.nodeId]);
+  if (input.mode === "line") completeQuest(h, spaceId, "memory");
+  if (input.mode === "link" && !alreadyLinked) completeQuest(h, spaceId, "connect", [input.nodeId, input.targetId!]);
 
   // Soumaya notes the tend in the galaxy: one content-free agent_logs
   // row (templated description, ids only — never user text).

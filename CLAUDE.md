@@ -45,6 +45,9 @@ status log — a frozen verdict, re-run periodically, entries appended not overw
 what it found — **no tab removal, no rebuild; fix/consolidate/surface what's already built.** Weigh
 any new feature idea against closing the roadmap's open problems before adding more surface area.
 
+**MANDATORY — before release.** [`docs/BEFORE_RELEASE.md`](./docs/BEFORE_RELEASE.md) is the owner's must-do list before Soumaya ships or
+anything is sold, DLC included. First on it: her ship model is non-commercial, so she needs a newly generated, animated ship with her flames.
+
 **HISTORICAL NOTE**: [GEMINI_CHANGES.md](./GEMINI_CHANGES.md) records past modifications, asset additions, and infrastructure changes from earlier agent work, for continuity. It is a historical log, not an active agent's change log — the current agents are Claude, Muse, and ChatGPT (see below).
 
 Guidance for working in this repo. Read this before making changes.
@@ -200,6 +203,12 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
    code that measurement shows is already correct to chase a deploy/cache problem.
 
 ## Pending Validation
+
+- **Recall pay and server quests (2026-12-30; spec `docs/specs/recall-pay-and-server-quests-2026-12-30.md`):** a due recall
+  pays 10 and a link you make pays 4 (ten of each a day), and the three daily cards now come from the server and pay 5 each
+  (`server/src/quests/daily.ts`, table `daily_quests`). Only the user's own act pays: a new route that captures, recalls,
+  warms or links must call `completeQuest`. Checked in a real browser at 412x915: the Observatory cards, keeping a scout
+  find, and a recall; at 412x915 and 1440x900: the Progress tab. Look at: whether 5 per card feels right.
 
 - **Panels opened behind worlds, FIXED 2026-12-26** (index.css `body.in-world .panel`): Chat, Add, Search and the dock were
   z 10 under the worlds layer's 25, so inside a world they opened unseen. Checked headless at 1000x700 and 412x915.
@@ -1042,6 +1051,12 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
   screen and not covered at all three sizes (before: below the screen and under the sticky bar); every world entry in
   its wedge (before: 72%), smallest gap 26.7. Sky positions moved once. Look at: the sky's size above an open entry on a
   real phone, whether the rays read as groups, and the voice line now beside Listen.
+- **Lumen and her stats (2026-12-31; spec `docs/specs/lumen-and-her-stats-2026-12-31.md`, owner-approved) — MEASURED headless at
+  412×915 and 1440×900, needs the owner's phone AND laptop** (shared/soumayaStats.ts, server soumaya/lumen.ts + `/api/soumaya/*`,
+  components/HerGrowth.tsx in the Ship tab of her panel): Lumen is earned from the day's first memory, her trips home and finds,
+  and streak milestones. It is never bought or traded. It raises four stats that change her scout trips: Swift, Hold, Reach and
+  Rekindle, capped at 40%. Sense waits for expeditions. Her three skills rank up from habits counted by distinct days. Look at:
+  whether the numbers feel right, and the screen's length on a phone.
 - **Her one panel (2026-12-30; spec `docs/specs/soumaya-panel-2026-12-30.md`, owner-approved) — MEASURED in a real
   headless browser at 412×915 and 1440×900, needs the owner's phone AND laptop** (ChatDock.tsx, HerHeader.tsx,
   HerShipPane.tsx, App.tsx `openHer`/`openDockTab`): her button opens one panel with Talk, Ship, Scout and Hangar; the

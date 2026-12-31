@@ -1,6 +1,6 @@
 # Lumen and her stats: the first playable slice
 
-Dec 31, 2026 · Status: **proposed, waiting for the owner's approval** (no code before it)
+Dec 31, 2026 · Status: **approved by the owner Dec 31, built** (see §10 for what the build measured and changed)
 
 Source: `docs/GAMIFICATION_PLAN_DUET_2026-12-30.md` (on branch `claude/gamification-plan-main`, not yet on `main`). Its sections
 "Her Wisp's stats, a build like Elden Ring", "Lumen and the space between worlds", "Skills: Thread, Flare and Echo" and "Her
@@ -122,3 +122,21 @@ Laid out as the plan's "Her stat screen", trimmed to what exists in this slice:
    HUD doesn't grow.
 4. **Merge the plan:** `docs/GAMIFICATION_PLAN_DUET_2026-12-30.md` lives only on `claude/gamification-plan-main`. Should it be
    merged to `main`, so every session can find it? Searches on `main` missed it today.
+
+## 10. Built (Dec 31): what the build measured and changed
+
+- **Sense waits.** Her finds aren't chance today: each scout knack brings back one thing per trip, chosen by the world and her mood
+  (`knacks.ts`). With no odds to raise, Sense shows "Opens with expeditions" and its Raise is off, instead of taking Lumen for nothing.
+- **Lumen is settled from records, not hooks.** The day's first memory (`nodes.created_at`), trips home (`scout_trips`), finds
+  (`scout_finds`) and streak milestones (`space_meta`) are all read when the growth view or a raise is asked for, and paid once
+  through the unique (space_id, reason, ref). So ingest isn't touched, and a missed hook can't lose an earning. Nothing before
+  Dec 31 2026 pays. A streak milestone pays only for a streak still alive since then.
+- **Skills, by habit:** Flare counts days with a graded recall (`review_grade_attempts`, which covers reviews and seed pods). Echo
+  counts days with a memory of at least 400 characters, a daily log or an answered daily question. Thread had no record of its own
+  (a link you make looks like any other edge), so a third table, `soumaya_habit_days`, notes the day on `/api/candidates/link` and
+  on accepting a suggested link. Thread counts from Dec 31 on; the others count from their full history.
+- **Backup:** the three tables take inventory v20 (`lumen_ledger`), v21 (`soumaya_stats`) and v22 (`soumaya_habit_days`), one
+  version each (the backup test requires it). All three are claimed on the crew board.
+- **Undo** shows for 5 s on screen; the server keeps it open for 10 s.
+- **Checked:** server 3,401 tests and web 3,244 tests, plus new `soumayaLumen.test.ts` and `HerGrowth.test.tsx`. Headless at
+  412×915 and 1440×900: every Raise and Undo is 44 px tall, a raise spends Lumen and offers Undo, 0 page errors.

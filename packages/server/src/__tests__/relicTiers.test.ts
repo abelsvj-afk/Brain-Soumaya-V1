@@ -15,6 +15,7 @@ import { checkNpcEternityGate } from "../npcs/gate.js";
 import {
   RELICS, RELIC_BY_ID, RELIC_BLESSINGS, RELIC_ANCHOR_POINTS,
   RELIC_COPY_LIMITS, FUEL_REGEN_FLOOR_PER_HOUR,
+  EARN_REVIEW,
 } from "@brain/shared";
 import { useScarceRelics } from "./scarceRelics.js";
 
@@ -131,7 +132,7 @@ describe("Seed effects — the ruled values, and only those", () => {
   it("the Seal's permanent arithmetic: regen 4.0/hr (base 3.5 + 0.5), and NO permanent review cost", () => {
     const b = computeRelicBuffs([], ["stillness-seal"]);
     expect(b.fuelRegenPerHour).toBe(4.0);
-    expect(b.reviewEarn).toBe(3); // the held form's −1 was the price of HOLDING; consumption ends holding
+    expect(b.reviewEarn).toBe(EARN_REVIEW); // the held form's −1 was the price of HOLDING; consumption ends holding
   });
 
   it("fuelRegenDelta is ADDITIVE over a held set-point, never a set-point itself (the ruled formula)", () => {

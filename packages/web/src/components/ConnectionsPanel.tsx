@@ -15,6 +15,8 @@ import { ConfirmDialog } from "./ConfirmDialog.js";
 import { useDialogA11y } from "../hooks/useDialogA11y.js";
 import { playSfx } from "../graph/sfx.js";
 
+const paid = (made: { fuelEarned: number }) => (made.fuelEarned > 0 ? ` +${made.fuelEarned} ⛽` : "");
+
 /**
  * Suggested Connections — YOU control the linking. Soumaya no longer silently wires
  * everything together: the ones she's unsure of (or holds back past her per-memory
@@ -74,13 +76,11 @@ export function ConnectionsPanel({
   const accept = async (c: Candidate) => {
     const idx = items.findIndex((x) => x.id === c.id);
     setItems((xs) => xs.filter((x) => x.id !== c.id));
-    if (await acceptCandidate(c.id)) {
-      // Batch H (REG-212 / CN-13): accepting pays no fuel and the earn sheet
-      // names no link income — so this is a neutral confirmation ("complete"),
-      // not the achievement jingle, which is reserved for moments that
-      // actually pay or unlock.
+    const made = await acceptCandidate(c.id);
+    if (made) {
+      // A small, repeatable act: the neutral sound, not the achievement jingle.
       playSfx("complete");
-      pushToast("Connected ✦", "🔗", 2500);
+      pushToast(`Connected ✦${paid(made)}`, "🔗", 2500);
       setLastAction({ c, kind: "accept", idx });
       // Batch H (REG-201 D1): the header shows the true total — a resolved
       // candidate leaves the queue, so the total drops with the row.
@@ -313,11 +313,10 @@ function ManualLink({ onLinked }: { onLinked: () => void }) {
   };
   const connect = async () => {
     if (!a || !b) return;
-    if (await linkMemories(a.id, b.id)) {
-      // Batch H (REG-212 / CN-13): hand-linking pays no fuel either — neutral
-      // confirmation, not the achievement jingle.
+    const made = await linkMemories(a.id, b.id);
+    if (made) {
       playSfx("complete");
-      pushToast("Linked ✦", "🔗", 2500);
+      pushToast(`Linked ✦${paid(made)}`, "🔗", 2500);
       setA(null);
       setB(null);
       onLinked();

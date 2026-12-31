@@ -18,7 +18,6 @@ import type { GraphNode, TimelineChapter } from "@brain/shared";
 import { spaceLocalDay, localDateOfStored } from "./localDay.js";
 import { parseTolerantMs } from "./dueReminders.js";
 import { getSpaceTimeZone, resetSpaceTimeZoneForTests, setSpaceTimeZone } from "./spaceTimezone.js";
-import { questLocalDay, resolveDailyQuests } from "../components/quests.js";
 import { formatLocalDate, buildRows } from "../components/TimelineView.js";
 import { billNotificationKey, hasLoggedToday } from "../App.helpers.js";
 import { emptyDailyDigest, getDailyDigest } from "../api/client.js";
@@ -86,7 +85,6 @@ describe("fixture sanity — the two zones really disagree", () => {
   it("pre-load (no configured zone set), the same helpers fall back to the device day", () => {
     resetSpaceTimeZoneForTests();
     expect(spaceLocalDay(INSTANT)).toBe(DEVICE_DAY);
-    expect(questLocalDay(INSTANT)).toBe(DEVICE_DAY);
   });
 });
 
@@ -102,25 +100,6 @@ describe("canonical helpers — localDay.ts", () => {
     expect(localDateOfStored(stored, parseTolerantMs)).not.toBe(
       dayIn(new Date("2026-10-22T01:30:00.000Z"), DEVICE_ZONE),
     );
-  });
-});
-
-describe("site 1 — Observatory quests (resolveDailyQuests with no timeZone opt)", () => {
-  it("the quest day + per-day state key follow the SPACE zone", () => {
-    const { dayState } = resolveDailyQuests([], false, { now: INSTANT, dayState: null });
-    expect(dayState.day).toBe(SPACE_DAY);
-    expect(questLocalDay(INSTANT)).toBe(SPACE_DAY);
-  });
-
-  it("tendedOnDay completion is judged on the SPACE day", () => {
-    const cold = memory({ id: 7, entropy: 0.9, degree: 2 });
-    const first = resolveDailyQuests([cold], false, { now: INSTANT, dayState: null });
-    const tendedToday = memory({ id: 7, entropy: 0.9, degree: 2, lastTendedAt: TENDED_TODAY_ISO });
-    const second = resolveDailyQuests([tendedToday], false, { now: INSTANT, dayState: first.dayState });
-    expect(second.quests.find((q) => q.id === "warm")!.done).toBe(true);
-    const tendedOtherDay = memory({ id: 7, entropy: 0.9, degree: 2, lastTendedAt: NOT_TODAY_ISO });
-    const third = resolveDailyQuests([tendedOtherDay], false, { now: INSTANT, dayState: first.dayState });
-    expect(third.quests.find((q) => q.id === "warm")!.done).toBe(false);
   });
 });
 

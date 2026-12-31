@@ -16,12 +16,18 @@ export const FUEL_JOB_COST = 2;
 
 // --- Earnings ---
 export const EARN_MEMORY = 15;
+/** Per link the app makes on capture. */
 export const EARN_LINK = 2;
+/** Per new link the user makes themselves. */
+export const EARN_LINK_MADE = 4;
 export const EARN_ACTION_DONE = 3;
 export const EARN_MIND = 6;
 export const EARN_THOUGHT = 2;
 export const EARN_CODEX_DISCOVERY = 4;
-export const EARN_REVIEW = 3;
+/** Looking back pays near capture; capped per day below. */
+export const EARN_REVIEW = 10;
+/** Per finished daily card, once each. */
+export const EARN_QUEST = 5;
 
 // --- Worlds travel (Phase 2) ---
 /**
@@ -99,9 +105,11 @@ export const LOW_FUEL_THRESHOLD = 15;
  * two per-call earns whose rows vanish on dismiss/delete, so no live-row count
  * can bound them. 10/day each is generous for honest use (a real session
  * captures a handful of thoughts / builds a few Mind entries) and only binds
- * the add→dismiss→add / create→delete→create loop. The review-grading cap is
- * deliberately NOT here — it stays client-side; REG-197 covers only the
- * retry-ambiguity case for grades.
+ * the add→dismiss→add / create→delete→create loop. Reviews and
+ * hand-made links are capped the same way since they pay near what capture does;
+ * past the cap they still count for the schedule and the streak.
  */
 export const EARN_THOUGHT_DAILY_CAP = 10;
 export const EARN_MIND_DAILY_CAP = 10;
+export const EARN_REVIEW_DAILY_CAP = 10;
+export const EARN_LINK_MADE_DAILY_CAP = 10;

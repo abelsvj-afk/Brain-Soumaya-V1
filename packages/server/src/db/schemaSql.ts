@@ -2158,7 +2158,8 @@ export const BOOTSTRAP_SQL = `
       fuel_reward REAL NOT NULL,
       completed INTEGER NOT NULL DEFAULT 0,
       reward_claimed INTEGER NOT NULL DEFAULT 0,
-      created_date TEXT NOT NULL
+      created_date TEXT NOT NULL,
+      target_ref TEXT                       -- the memory or scout trip the card is about, by id only
     );
     CREATE INDEX IF NOT EXISTS daily_quests_space_date_idx ON daily_quests(space_id, created_date);
     -- G1 "The Hold" economy (requirements v0.2.1, signed off 2026-10-29):

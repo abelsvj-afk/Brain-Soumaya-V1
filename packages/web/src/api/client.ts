@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 // Transport primitives live in http.ts (Post-MVP D4 split); re-export the public ones
 // so existing `import { getSpaceId, BOOT_TIMEOUT_MS } from "../api/client"` keep working.
 import { API, afetch, getSpaceId, getSpaceName, storeSpace, BOOT_TIMEOUT_MS, DEFAULT_TIMEOUT_MS } from "./http.js";
+import { questsChanged } from "./quests.js";
 import { CHAT_TIMEOUT_MS, ChatRequestError, chatErrorForStatus, chatTimeoutError, sanitizeChatPayload } from "./chatSend.js";
 
 export * from "./chatSend.js";
@@ -858,7 +859,8 @@ export async function getStreak(): Promise<Streak | null> {
 /** "Tend" a memory (reset its entropy) — called when you focus it. Fire-and-forget. */
 export async function tendNode(id: number): Promise<void> {
   try {
-    await afetch(`${API}/nodes/${id}/tend`, { method: "POST" });
+    const res = await afetch(`${API}/nodes/${id}/tend`, { method: "POST" });
+    if (res.ok) questsChanged();
   } catch {
     /* best-effort */
   }

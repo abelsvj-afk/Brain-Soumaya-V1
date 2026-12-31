@@ -8,7 +8,6 @@ import type { HangarViewTarget } from "./HangarPanel.js";
 import type { UnlockStats } from "@brain/shared";
 import { InboxPanel } from "./InboxPanel.js";
 import { DailyQuests } from "./DailyQuests.js";
-import { questDayStorageKey } from "./quests.js";
 import { SoumayaEye } from "./SoumayaEye.js";
 import type { FleetStatus } from "../graph/Graph3D.js";
 import type { Fuel, Streak } from "@brain/shared";
@@ -83,6 +82,8 @@ interface Props {
   fuel?: Fuel | null;
   streak?: Streak | null;
   spaceId?: string;
+  /** Open the Recall session. */
+  onReview?: () => void;
   spaceName?: string;
   /** Refresh the galaxy after a constellation hub is created (Insights tab). */
   onPromoted?: () => void;
@@ -210,6 +211,7 @@ export function RightDock({
   fuel,
   streak,
   spaceId,
+  onReview,
   spaceName = "Soumaya",
   onPromoted,
   focusJourney,
@@ -413,17 +415,10 @@ export function RightDock({
             {/* IM-90: today's tending quests live in Progress (the "what do I
                 do next" tab), above the Codex/Awards switch so they're visible
                 from either half — previously only the Observatory showed them. */}
-            <DailyQuests
-              graph={graph}
-              fedToday={!!streak?.today}
-              onFocus={onFocus}
-              onCapture={onCapture}
-              onOpenInsights={() => setTab("insights")}
-              // REG-045 (PG-01): the same persisted dayState key the Observatory
-              // uses (`questDayStorageKey(spaceId)`), so both surfaces render
-              // the same quests, targets, and done states for the day.
-              questKey={questDayStorageKey(spaceId || spaceName || "default")}
-            />
+            <div className="dq-wrap">
+              <h4 className="dq-title">🎯 Today's tending</h4>
+              <DailyQuests onFocus={onFocus} onCapture={onCapture} onReview={onReview} />
+            </div>
             <div className="subtabs" role="tablist" aria-label="Progress view">
               <button className={progressView === "codex" ? "on" : ""} onClick={() => setProgressView("codex")}>
                 📖 Codex

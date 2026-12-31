@@ -3601,11 +3601,13 @@ export default function App() {
         <Observatory
           place={place}
           spaceName={space.name}
-          spaceId={space.id}
           memories={(data.nodes as GraphNode[]).filter((n) => n.kind !== "action")}
           actionCount={(data.nodes as GraphNode[]).filter((n) => n.kind === "action").length}
           streak={streak?.current ?? 0}
-          fedToday={!!streak?.today}
+          onReview={() => {
+            dismissObs();
+            setShowReview(true);
+          }}
           away={awayDigest}
           onCapture={() => {
             dismissObs();
@@ -3715,6 +3717,7 @@ export default function App() {
           focusGoal={focusGoal}
           focusBill={focusBill}
           onCapture={() => setPanel("ingest")}
+          onReview={() => setShowReview(true)}
           unlockStats={unlockStats}
           devUnlockAll={devUnlockAll}
           onViewInGalaxy={handleViewInGalaxy}

@@ -9,6 +9,7 @@ import { GraphService } from "../../graph/service.js";
 import { NodesRepo } from "../../repositories/nodes.repo.js";
 import { AttachmentsRepo } from "../../repositories/attachments.repo.js";
 import { EconomyRepo, EARN_ACTION_DONE, actionEarnsFuel } from "../../economy.js";
+import { completeQuest } from "../../quests/daily.js";
 import { JourneysRepo } from "../../repositories/journeys.repo.js";
 import { requestMaintenance } from "../../maintenance/agent.js";
 import { spaceOf, rateLimit } from "../middleware.js";
@@ -68,7 +69,9 @@ export function nodesRoutes(ctx: AppContext): Router {
       res.status(400).json({ error: "Invalid id" });
       return;
     }
-    const ok = new NodesRepo(ctx.handle, spaceOf(res)).tend(id);
+    const spaceId = spaceOf(res);
+    const ok = new NodesRepo(ctx.handle, spaceId).tend(id);
+    if (ok) completeQuest(ctx.handle, spaceId, "warm", [id]);
     res.json({ ok });
   });
 

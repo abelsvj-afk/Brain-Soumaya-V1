@@ -1,75 +1,116 @@
-import { useEffect, useMemo } from "react";
-import type { GraphData, GraphNode } from "@brain/shared";
-import { dailyQuests, loadQuestDayState, resolveDailyQuests, saveQuestDayState } from "./quests.js";
-import { useSpaceTimeZone } from "../utils/spaceTimezone.js";
+import { useCallback, useEffect, useState } from "react";
+import type { DailyQuest, DailyQuests as Quests } from "@brain/shared";
+import { answerScoutFind, getQuests, onQuestsChanged } from "../api/quests.js";
+import { pushToast } from "./Toasts.js";
+
+const ICON: Record<DailyQuest["kind"], string> = { recall: "🧠", warm: "❄️", scout: "◆", connect: "🪐", memory: "✍️" };
+
+function label(q: DailyQuest): string {
+  const name = q.name ? `“${q.name}”` : "a memory";
+  switch (q.kind) {
+    case "recall":
+      return q.done ? "Recalled a memory today" : "Recall a memory that's due";
+    case "warm":
+      return q.done ? `${name} is warm again` : `Warm ${name} before it goes cold`;
+    case "connect":
+      return q.done ? `${name} is linked` : `Link ${name} to another memory`;
+    case "scout":
+      return q.done ? "Read what her scout brought back" : `Her scout brought back: ${q.find?.line ?? "something"}`;
+    case "memory":
+      return q.done ? "Added a memory today" : "Add one quick memory";
+  }
+}
 
 /**
- * IM-90: today's tending quests, surfaced in Progress (the "what do I do
- * next to advance" tab) — until now `dailyQuests()` was consumed only by
- * the Observatory arrival screen. Same quests, same wiring as Observatory:
- * a focus quest flies to its memory, the capture quest opens the ingest
- * panel, the insights quest jumps to the Insights tab.
- *
- * REG-045 (PG-01): with `questKey` this tab derives from the SAME persisted
- * dayState the Observatory persists (same quest list, targets, done states)
- * instead of re-deriving a fresh baseline on every render — warming the
- * named memory shows ✓ here and in the Observatory for the rest of the day.
- * Without `questKey` it derives unpersisted, as before (old callers / tests).
+ * Today's cards, in the Observatory and the Progress tab. The server chooses them, finishes them and pays them
+ * (server/src/quests/daily.ts), so every device shows the same three.
  */
 export function DailyQuests({
-  graph,
-  fedToday,
   onFocus,
   onCapture,
-  onOpenInsights,
-  questKey,
+  onReview,
+  refreshKey,
 }: {
-  graph: GraphData;
-  fedToday: boolean;
   onFocus: (id: number) => void;
   onCapture?: () => void;
-  onOpenInsights?: () => void;
-  /** Persisted day-state key — `questDayStorageKey(spaceId)` — shared with the Observatory. */
-  questKey?: string;
+  onReview?: () => void;
+  /** Change it to read the cards again. */
+  refreshKey?: unknown;
 }) {
-  const memories = (graph.nodes as GraphNode[]).filter((n) => n.kind !== "action");
-  const spaceTimeZone = useSpaceTimeZone();
-  const questResult = useMemo(
-    () =>
-      questKey
-        ? resolveDailyQuests(memories, fedToday, {
-            dayState: loadQuestDayState(questKey),
-            timeZone: spaceTimeZone,
-          })
-        : { quests: dailyQuests(memories, fedToday), dayState: null },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [memories, fedToday, questKey, spaceTimeZone],
-  );
+  const [today, setToday] = useState<Quests | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    const next = await getQuests();
+    setFailed(!next);
+    if (next) setToday(next);
+  }, []);
   useEffect(() => {
-    if (questKey && questResult.dayState) saveQuestDayState(questKey, questResult.dayState);
-  }, [questKey, questResult.dayState]);
-  const quests = questResult.quests;
-  if (quests.length === 0) return null;
+    void load();
+    return onQuestsChanged(() => void load());
+  }, [load, refreshKey]);
+
+  const answer = async (tripId: string, keep: boolean) => {
+    if (busy) return;
+    setBusy(true);
+    const next = await answerScoutFind(tripId, keep);
+    setBusy(false);
+    if (next) setToday(next);
+    else pushToast("Couldn't save that — try again.", "⚠️", 3500);
+  };
+
+  if (!today) {
+    return failed ? (
+      <span className="obs-questlist">
+        <span className="obs-line">Couldn't load today's cards.</span>
+        <button className="obs-quest" onClick={() => void load()}>Try again</button>
+      </span>
+    ) : null;
+  }
+
+  const { quests } = today;
   return (
-    <div className="dq-wrap">
-      <h4 className="dq-title">🎯 Today's tending</h4>
-      <div className="dq-list">
-        {quests.map((q) => (
-          <button
-            key={q.id}
-            className={`dq-quest ${q.done ? "done" : ""}`}
-            disabled={q.done && q.action === "capture"}
-            onClick={() => {
-              if (q.action === "capture") onCapture?.();
-              else if (q.action === "insights") onOpenInsights?.();
-              else if (q.focusId != null) onFocus(q.focusId);
-            }}
-          >
-            <span className="dq-ic">{q.done ? "✓" : q.icon}</span>
-            <span className="dq-text">{q.text}</span>
-          </button>
-        ))}
-      </div>
-    </div>
+    <>
+      <span className="obs-questlist">
+        {quests.map((q) => {
+          const body = (
+            <>
+              <span className="obs-quest-ic">{q.done ? "✓" : ICON[q.kind]}</span>
+              <span className="obs-quest-text">{label(q)}</span>
+              {(!q.done || q.paid) && <span className="obs-quest-fuel">+{q.fuel} ⛽</span>}
+            </>
+          );
+          if (q.kind === "scout" && !q.done && q.find) {
+            const { tripId, why } = q.find;
+            return (
+              <span key={q.kind} className="obs-quest obs-quest-find">
+                {body}
+                <span className="obs-quest-why">{why}</span>
+                <button className="obs-chip" disabled={busy} onClick={() => void answer(tripId, true)}>Keep it</button>
+                <button className="obs-chip" disabled={busy} onClick={() => void answer(tripId, false)}>Wave it off</button>
+              </span>
+            );
+          }
+          return (
+            <button
+              key={q.kind}
+              className={`obs-quest ${q.done ? "done" : ""}`}
+              disabled={q.done}
+              onClick={() => {
+                if (q.kind === "recall") onReview?.();
+                else if (q.kind === "memory") onCapture?.();
+                else if (q.nodeId != null) onFocus(q.nodeId);
+              }}
+            >
+              {body}
+            </button>
+          );
+        })}
+      </span>
+      {quests.length > 0 && quests.every((q) => q.done) && (
+        <span className="obs-line obs-quests-done">That's a complete day ✓</span>
+      )}
+    </>
   );
 }
