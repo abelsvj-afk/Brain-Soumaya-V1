@@ -1033,6 +1033,12 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
   tapped planet's (and the worlds' planets') vertex maths is camera-relative; sector titles show only when the camera is
   pulled back past 2,600. Look at: does the Sun still flash near it, is the tapped planet a smooth sphere, do any thick
   bands or teal washes remain, and do titles appear when you zoom back out.
+- **Sun flicker round 3 — depth fight between the Sun's core and its shell (2026-12-31, owner: "still flickers … more noticeable
+  going closer or away from the sun"; spec `docs/specs/smooth-frames-2026-12-30.md` §Round 3) — MEASURED headless (camera stepped
+  3 units at ~7,000 with the Sun's spin frozen: per-step change 1.6–3.8 → ≤ 0.15), needs the owner's phone** (sun.ts
+  `SHELL_DEPTH_OFFSET`, proceduralPlanet.ts air shell): the shell is 1 % outside the core and the depth range is 0.1 → 30,000+, so
+  from mid-distance the two fought pixel by pixel as the camera moved; the shell is now drawn a few depth steps in front. Look at:
+  flying toward and away from the Sun, and the planets' glow in Scale.
 - **Recenter back on the phone's left column (2026-12-30, owner)** (index.css phone + landscape blocks, ToolsMenu.tsx,
   App.tsx): UX review #2 had moved it into Tools; it is back above Panels (bottom 74), Music moved up to 130, below Search.
   In landscape the fuel gauge moved to the top of the right column (the left one is full).

@@ -194,6 +194,12 @@ export function createProceduralPlanet(spec: PlanetSpec, opts: { reducedMotion?:
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
+      // The air sits 3.5 % outside the body; far off (the worlds hang planets thousands of units out) the depth buffer
+      // can no longer separate the two and the glow flickers as the camera moves — the sun's shell bug (sun.ts,
+      // SHELL_DEPTH_OFFSET). A few depth steps forward keeps it in front at any distance.
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -4,
       uniforms: { uAir: { value: col(pal.air) }, uAirK: { value: pal.airStrength }, uSun: { value: sun } },
     }),
   );
