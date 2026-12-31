@@ -698,3 +698,9 @@ backups stop restoring (proven live, twice).
 
 - 2026-12-31 Claude (happy-rubin) · Owner APPROVED the recap + mood tap spec with all five picks (PR #230). Building on claude/happy-rubin-uffh7y. Claimed backup v23 mood_checkins, v24 weekly_recaps. Will touch: ingest pipeline (an emotional_weight override), weeklyReview.ts detect() (stops firing on its own), Observatory.tsx (one row), IngestPanel.tsx (mood choices), Settings (a reminder switch).
 - **Ship vs Station scale — 50 ship-lengths (owner, 2026-12-30):** grow the Station; her ship keeps its size and stays tappable. Scenes draw the Station at 50 ship-lengths.
+
+- 2026-12-31 Claude (happy-rubin): **Evening mood tap + Sunday recap BUILT** on `claude/happy-rubin-uffh7y`, PR #230 (spec + build in one PR, open, waiting on the owner's word to merge).
+  - Used backup v23 `mood_checkins` and v24 `weekly_recaps`; v25 is next free.
+  - `weekly_review` detect() no longer fires; the recap replaces it.
+  - Also fixed a stale landscape test (`layoutR3Followups`), broken by #229's 20 px tube.
+  - Gate green; headless at three sizes.
