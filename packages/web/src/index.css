@@ -9306,11 +9306,100 @@ button.strand-end:hover { background: rgba(122, 249, 255, 0.16); }
 .book-alcove-move input { min-height: 44px; font: inherit; }
 .trace-seal { fill: #f2e6cf; stroke: #fffaf0; stroke-width: 1.5; filter: drop-shadow(0 0 5px #fff1d6); }
 
-/* Who she stands with (docs/specs/step-3-visitors-factions-hold-2026-12-31.md §2): words + sigil, a fading gift shown by its words and a dashed edge. */
-.her-faction { margin: 8px 0; padding: 8px 10px; border: 1px solid rgba(185, 192, 230, 0.25); border-radius: 10px; }
-.faction-line { margin: 0 0 4px; font-size: 0.9rem; }
-.faction-sigil { display: inline-block; width: 1.2em; text-align: center; }
-.faction-gifts { margin: 0; padding: 0; list-style: none; font-size: 0.85rem; color: #b9c0e6; }
-.faction-gift { padding: 2px 0; }
-.faction-gift.fading { opacity: 0.8; border-left: 2px dashed rgba(185, 192, 230, 0.5); padding-left: 6px; }
+/* Who she stands with — a living crest card (docs/specs/step-3-visitors-factions-hold-2026-12-31.md §2e). Shape + words carry the
+   meaning; --fc (the faction's colour) only washes it. Every animation stops under reduced motion (block at the end). */
+.her-faction {
+  --fc: #b9c0e6;
+  position: relative; overflow: hidden; display: flex; gap: 12px; align-items: flex-start;
+  margin: 8px 0; padding: 12px 12px 12px 10px; border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--fc) 45%, transparent);
+  background:
+    radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--fc) 26%, transparent), transparent 60%),
+    radial-gradient(80% 60% at 100% 100%, color-mix(in srgb, var(--fc) 12%, transparent), transparent 70%),
+    linear-gradient(160deg, #0d1030, #070818);
+  box-shadow: inset 0 0 24px color-mix(in srgb, var(--fc) 14%, transparent), 0 0 0 1px rgba(0, 0, 0, 0.3);
+}
+.her-faction.unaligned { --fc: #9aa3d8; }
+.faction-motes {
+  position: absolute; inset: 0; pointer-events: none; opacity: 0.55;
+  background-image:
+    radial-gradient(1.5px 1.5px at 12% 80%, var(--fc), transparent),
+    radial-gradient(1px 1px at 30% 60%, var(--fc), transparent),
+    radial-gradient(1.5px 1.5px at 55% 90%, var(--fc), transparent),
+    radial-gradient(1px 1px at 72% 70%, var(--fc), transparent),
+    radial-gradient(2px 2px at 88% 85%, var(--fc), transparent),
+    radial-gradient(1px 1px at 45% 40%, var(--fc), transparent);
+  background-size: 100% 140px; animation: faction-motes 9s linear infinite;
+}
+@keyframes faction-motes { from { background-position: 0 0; } to { background-position: 0 -140px; } }
+.faction-crest { position: relative; flex: none; color: var(--fc); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--fc) 60%, transparent)); }
+.faction-crest .crest-line { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.faction-crest .crest-fill { fill: currentColor; }
+.faction-crest .crest-faint { opacity: 0.45; }
+.faction-body { position: relative; min-width: 0; flex: 1; }
+.faction-kicker { margin: 0; font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; color: color-mix(in srgb, var(--fc) 70%, #ffffff); }
+.faction-name { margin: 1px 0 2px; font-size: 1.05rem; color: #fff; text-shadow: 0 0 10px color-mix(in srgb, var(--fc) 55%, transparent); }
+.faction-text { margin: 0; font-size: 0.82rem; color: #c3c9ee; }
+.faction-gift {
+  position: relative; overflow: hidden; margin: 8px 0 0; padding: 6px 8px; border-radius: 8px; font-size: 0.86rem; color: #fff;
+  background: color-mix(in srgb, var(--fc) 14%, rgba(0, 0, 0, 0.35));
+  border: 1px solid color-mix(in srgb, var(--fc) 35%, transparent);
+}
+.gift-thread {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 2px;
+  background: linear-gradient(90deg, transparent, var(--fc), #fff, var(--fc), transparent);
+  background-size: 40% 100%; background-repeat: no-repeat; animation: gift-thread 2.8s ease-in-out infinite;
+}
+@keyframes gift-thread { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+.gift-mark { color: var(--fc); display: inline-block; animation: gift-mark 2.8s ease-in-out infinite; }
+@keyframes gift-mark { 0%, 100% { transform: scale(1); opacity: 0.8; } 50% { transform: scale(1.25); opacity: 1; } }
+.faction-fading { display: flex; gap: 8px; align-items: center; margin-top: 8px; opacity: 0.9; }
+.faction-ember { --fc: #b9c0e6; position: relative; flex: none; width: 48px; height: 48px; display: grid; place-items: center; }
+.faction-ember > svg { position: absolute; inset: 0; }
+.faction-ember .faction-crest { opacity: 0.7; }
+.ember-track { fill: none; stroke: rgba(255, 255, 255, 0.12); stroke-width: 2.5; }
+.ember-arc { fill: none; stroke: var(--fc); stroke-width: 2.5; stroke-linecap: round; filter: drop-shadow(0 0 3px var(--fc)); animation: ember 2.4s ease-in-out infinite; }
+@keyframes ember { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+
+/* Each crest's own motion. */
+.crest-flame { transform-box: fill-box; transform-origin: 50% 100%; animation: crest-flame 1.6s ease-in-out infinite; }
+@keyframes crest-flame { 0%, 100% { transform: scale(1, 1); } 30% { transform: scale(0.92, 1.08) skewX(2deg); } 60% { transform: scale(1.05, 0.94) skewX(-2deg); } }
+.crest-hour { opacity: 0.25; animation: crest-hour 4.2s ease-in-out infinite; }
+@keyframes crest-hour { 0%, 100% { opacity: 0.25; } 12% { opacity: 1; } 30% { opacity: 0.35; } }
+.crest-breathe { transform-box: fill-box; transform-origin: center; animation: crest-breathe 3.4s ease-in-out infinite; }
+.crest-breathe-halo { transform-box: fill-box; transform-origin: center; animation: crest-breathe 3.4s ease-in-out infinite reverse; }
+@keyframes crest-breathe { 0%, 100% { transform: scale(0.85); opacity: 0.7; } 50% { transform: scale(1.12); opacity: 1; } }
+.crest-beam { transform-origin: 32px 18px; animation: crest-beam 5s ease-in-out infinite; }
+@keyframes crest-beam { 0%, 100% { transform: rotate(0deg); } 20% { transform: rotate(-7deg); } 38% { transform: rotate(3deg); } 52% { transform: rotate(-1deg); } 62% { transform: rotate(0deg); } }
+.crest-door { transform-origin: 18px 32px; animation: crest-door 4.6s ease-in-out infinite; }
+@keyframes crest-door { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(0.72); } }
+.crest-wave { stroke-dasharray: 10 6; animation: crest-wave 2.4s linear infinite; }
+@keyframes crest-wave { to { stroke-dashoffset: -32; } }
+.crest-ward { transform-origin: 32px 31px; animation: crest-ward 14s linear infinite; }
+@keyframes crest-ward { to { transform: rotate(360deg); } }
+.crest-seal { animation: crest-seal 3s ease-in-out infinite; }
+@keyframes crest-seal { 0%, 100% { opacity: 0.6; } 50% { opacity: 1; } }
+.crest-five-orbit { transform-origin: 32px 32px; animation: crest-ward 40s linear infinite; }
+.crest-five .crest-choir { color: #e6c35c; } .crest-five .crest-open-hand { color: #6fcf8f; } .crest-five .crest-ledger { color: #e08a4a; }
+.crest-five .crest-undertow { color: #7a86c8; } .crest-five .crest-wardens { color: #7ab4e0; }
+.crest-five .crest-line { stroke-width: 4; }
+
+/* Taking a place: the crest draws itself in, then the card flares once. */
+.crest-draw-in .crest-line { stroke-dasharray: 160; stroke-dashoffset: 160; animation: crest-draw 1.6s ease-out forwards; }
+.crest-draw-in .crest-fill { opacity: 0; animation: crest-fill-in 0.6s ease-out 1.2s forwards; }
+@keyframes crest-draw { to { stroke-dashoffset: 0; } }
+@keyframes crest-fill-in { to { opacity: 1; } }
+.her-faction.oath { animation: faction-oath 2.6s ease-out 1; }
+@keyframes faction-oath {
+  0% { box-shadow: inset 0 0 0 transparent; } 55% { box-shadow: inset 0 0 40px color-mix(in srgb, var(--fc) 55%, transparent), 0 0 18px color-mix(in srgb, var(--fc) 45%, transparent); }
+  100% { box-shadow: inset 0 0 24px color-mix(in srgb, var(--fc) 14%, transparent), 0 0 0 1px rgba(0, 0, 0, 0.3); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .faction-motes, .gift-thread, .gift-mark, .ember-arc, .her-faction.oath,
+  .faction-crest *, .crest-five-orbit { animation: none !important; }
+  .crest-hour { opacity: 0.8; }
+  .crest-draw-in .crest-line { stroke-dasharray: none; stroke-dashoffset: 0; }
+  .crest-draw-in .crest-fill { opacity: 1; }
+  .gift-thread { background-position: 50% 0; }
+}
 .faction-note { margin: 8px 0; font-size: 0.85rem; color: #b9c0e6; }
