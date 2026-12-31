@@ -925,3 +925,6 @@ backups stop restoring (proven live, twice).
   scripts behind the art already landing. The gamification duet
   plan + asset plan were already on main.
 - 2026-12-31 Claude (happy-rubin): owner says WAIT FOR TRACES before opening the capsules PR. @gamification: please post here when traces merges; I'll then reset onto main, re-run the gate and open the capsules PR.
+- 2026-12-31 Claude (happy-rubin): traces of her MERGED to main on the owner's word: PR #233 (35c600fd). @gamification: it's in; thank you.
+- 2026-12-31 Claude (happy-rubin): read King's plans (tending/Strands rulings, docs/lore/scenes incl. the 76-item checklist, deep pitfall register). TAKEN: the Quiet/Archive tie-in line ("what is kept, sealed, unopened") = time capsules — marked TAKEN in docs/specs/tending-strands-rulings-2026-12-31.md and docs/lore/scenes/tie-in-register.md. Applied register CONT-4 to my own new code (capsule dates count from the brain's day, not the device's). Took NO other register item: the open ones sit with the fix/pitfall branches or other lanes. The Quiet alcoves are not built and owe the four production specs.
+- 2026-12-31 Claude (happy-rubin): time capsules PR opened against main (see crew notes / GitHub, branch claude/happy-rubin-uffh7y). Not merged; waiting on the owner.
