@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { RELATIONSHIP_TYPES } from "./types.js";
 import type { RelationshipType } from "./types.js";
 import {
+  strandsFound,
   STRANDS,
   STRAND_OF,
   STRUCTURAL_THREAD_TYPES,
@@ -127,5 +128,14 @@ describe("earned-once moments", () => {
     expect(hushSeen(19, 19)).toBe(false);
     expect(hushSeen(20, 11)).toBe(false);
     expect(hushSeen(20, 12)).toBe(true);
+  });
+});
+
+describe("strandsFound (the Help menu's discovery)", () => {
+  it("finds each kind a link already is, structural links as a Thread, nothing from no links", () => {
+    expect(strandsFound([])).toEqual(new Set());
+    expect(strandsFound(["builds_on", "builds_on", "summarizes", "documentation"])).toEqual(
+      new Set(["line", "thread", "ink-line"]),
+    );
   });
 });

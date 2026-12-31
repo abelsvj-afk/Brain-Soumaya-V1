@@ -12,7 +12,7 @@ import ForceGraph3D from "react-force-graph-3d";
 import * as THREE from "three";
 // Pure helpers (link LOD, figurine building, GPU disposal) live in graph3dHelpers.ts
 // (Post-MVP D4 split); behaviour unchanged.
-import { CALM_MAX_DIST, farViewTiers, frameLineWidth, WOVEN_MAX_PX, FAINT_MAX_PX, FAINT_OPACITY, FAINT_WIDTH, FULL_MAX_PX, attentionRadius, segmentDistance, widthForPixels, calmTiers, screenShape, topLinesPerBody, packetLinks, type CalmLink, type LineTier } from "./calmLines.js";
+import { CALM_MAX_DIST, farViewTiers, frameLineWidth, WOVEN_MAX_PX, wovenMinWidth, FAINT_MAX_PX, FAINT_OPACITY, FAINT_WIDTH, FULL_MAX_PX, attentionRadius, segmentDistance, widthForPixels, calmTiers, screenShape, topLinesPerBody, packetLinks, type CalmLink, type LineTier } from "./calmLines.js";
 import { useLinesMode } from "../lib/linesMode.js";
 import { STARTUP_SETTLE_MS, isStartupSettled, markCinematicEnded, markHudReveal, markStartupSettled, setQualityFloor } from "../lib/startupSignals.js";
 import { LOAD_STAGE, reportLoadProgress } from "../lib/loadProgress.js";
@@ -4863,7 +4863,12 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
           { x: pos.end.x, y: pos.end.y || 0, z: pos.end.z || 0 },
         );
         const sel = activeIdRef.current;
-        const woven = sel !== null && (linkEnd(link.source) === sel || linkEnd(link.target) === sel);
+        const woven =
+          sel !== null &&
+          (linkEnd(link.source) === sel || linkEnd(link.target) === sel) &&
+          calmTiersRef.current?.get(linkKey(link)) !== "faint";
+        // A woven strand is drawn at least WOVEN_MIN_PX wide at its middle, so its weave can be seen at any distance.
+        if (woven && unitsPerPx !== undefined) width = Math.max(width, wovenMinWidth(unitsPerPx));
         const f = frameLineWidth(width, near, camera.fov, window.innerHeight || 800, woven ? WOVEN_MAX_PX : FULL_MAX_PX);
         if (f.hide) {
           if (obj) obj.visible = false;

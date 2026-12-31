@@ -125,8 +125,18 @@ export function screenShape(width: number): "phone" | "laptop" {
 /** On-screen thickness caps in Calm, in CSS pixels. Measured 2026-12-29: close up (≈115 units) a lit, active line was
  *  drawn ≈50 px wide, a slab the size of the planet, so thickness is clutter too, not only count. */
 export const FULL_MAX_PX = 4;
-/** The selected memory's woven strands (strandWeave.ts) may reach this, so a weave can be read; still capped every frame. */
-export const WOVEN_MAX_PX = 6;
+/**
+ * The selected memory's woven strands (strandWeave.ts), owner 2026-12-31: "the lines need to be big enough to see".
+ * At most a handful of lines (one memory's), so they get their own sizes: at least WOVEN_MIN_PX wide at their middle,
+ * at most WOVEN_MAX_PX where they come nearest the camera (judged every frame, like every line), and still hidden when
+ * one passes through the camera.
+ */
+export const WOVEN_MIN_PX = 7;
+export const WOVEN_MAX_PX = 12;
+/** World width that shows as WOVEN_MIN_PX, given world units per screen pixel at the strand's middle. */
+export function wovenMinWidth(unitsPerPx: number): number {
+  return WOVEN_MIN_PX * Math.max(0, unitsPerPx);
+}
 export const FAINT_MAX_PX = 1.5;
 
 /** The world-unit width that shows as `px` pixels at `dist` units, for a vertical field of view `fovDeg` on a
