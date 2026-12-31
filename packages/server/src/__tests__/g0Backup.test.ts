@@ -131,10 +131,10 @@ afterEach(() => {
 });
 
 describe("G0 B1 inventory", () => {
-  it("pins 168 named tables: 167 included + tts_audio_cache excluded", () => {
+  it("pins 170 named tables: 169 included + tts_audio_cache excluded", () => {
     const names = Object.keys(BACKUP_TABLE_INVENTORY);
-    expect(names.length).toBe(168);
-    expect(INCLUDED_TABLES.length).toBe(167);
+    expect(names.length).toBe(170);
+    expect(INCLUDED_TABLES.length).toBe(169);
     expect(INCLUDED_TABLES).not.toContain("tts_audio_cache");
     expect(BACKUP_TABLE_INVENTORY["tts_audio_cache"]).toBe("excluded");
     // v11: only what every database with an account holds.
@@ -302,7 +302,7 @@ describe("G0 B1 snapshot + manifest + local verification", () => {
     // Manifest basics (spec §1).
     expect(res.manifest.backupId).toBe(res.attempt.id);
     expect(res.manifest.appCommit).toBe("test-commit");
-    expect(res.manifest.inventoryVersion).toBe(22);
+    expect(res.manifest.inventoryVersion).toBe(24);
     expect(typeof res.manifest.schemaVersion).toBe("number");
     // SHA-256 in the manifest is the hash of the actual snapshot file.
     const fileBytes = fs.readFileSync(res.attempt.snapshotPath!);
@@ -311,7 +311,7 @@ describe("G0 B1 snapshot + manifest + local verification", () => {
     expect(res.manifest.snapshotBytes).toBe(fileBytes.length);
     // Per-table counts for every included table; excluded table absent.
     // 164 included tables: scout_finds (v19) is the newest.
-    expect(Object.keys(res.manifest.tableCounts).length).toBe(167);
+    expect(Object.keys(res.manifest.tableCounts).length).toBe(169);
     expect(res.manifest.tableCounts["spaces"]).toBe(1);
     expect(res.manifest.tableCounts["nodes"]).toBe(1);
     expect(res.manifest.tableCounts["travel_journeys"]).toBe(0);

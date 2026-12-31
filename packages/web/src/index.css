@@ -9032,3 +9032,76 @@ body.in-transit .perf-suggest { display: none; }
 @media (max-width: 720px) {
   .fuel-gauge .fg-lumen { grid-column: 1 / span 2; grid-row: 5; justify-self: start; margin-top: 2px; }
 }
+
+/* The evening mood tap (docs/specs/sunday-recap-and-evening-mood-2026-12-31.md §3). Shape + word on every choice;
+   the chosen one gets a heavier outline and a filled look, never colour alone. */
+.evening-checkin {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(16, 24, 46, 0.88);
+  border: 1px solid rgba(180, 200, 255, 0.22);
+  color: #e6eeff;
+}
+.evening-checkin.compact { background: rgba(255, 255, 255, 0.04); margin-top: 10px; }
+.evening-checkin .ec-title { font-weight: 700; font-size: 0.95rem; }
+.evening-checkin.compact .ec-title { font-weight: 600; font-size: 0.82rem; opacity: 0.85; }
+.evening-checkin .ec-moods { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.evening-checkin .ec-mood {
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 4px 2px;
+  border-radius: 10px;
+  border: 1px solid rgba(200, 215, 255, 0.28);
+  background: rgba(255, 255, 255, 0.04);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+.evening-checkin .ec-mood:hover { background: rgba(255, 255, 255, 0.09); }
+.evening-checkin .ec-mood.chosen {
+  border: 2px solid #ffffff;
+  background: rgba(255, 255, 255, 0.16);
+  font-weight: 700;
+  animation: ec-pulse 0.6s ease-out 1;
+}
+.evening-checkin .ec-shape { font-size: 16px; line-height: 1; }
+.evening-checkin .ec-word { font-size: 0.72rem; }
+@keyframes ec-pulse { 0% { transform: scale(1); } 40% { transform: scale(1.07); } 100% { transform: scale(1); } }
+.evening-checkin .ec-line { display: flex; flex-direction: column; gap: 6px; }
+.evening-checkin .ec-line-label { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; opacity: 0.9; }
+.evening-checkin .ec-line input {
+  min-height: 40px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(200, 215, 255, 0.28);
+  background: rgba(0, 0, 0, 0.3);
+  color: inherit;
+  font: inherit;
+}
+.evening-checkin .ec-line-actions { display: flex; gap: 8px; }
+.evening-checkin .ec-keep,
+.evening-checkin .ec-skip {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(200, 215, 255, 0.35);
+  background: rgba(255, 255, 255, 0.08);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.evening-checkin .ec-keep:disabled { opacity: 0.45; cursor: default; }
+.evening-checkin .ec-note { font-size: 0.78rem; opacity: 0.85; }
+@media (prefers-reduced-motion: reduce) {
+  .evening-checkin .ec-mood.chosen { animation: none; }
+  .evening-checkin .ec-mood { transition: none; }
+}

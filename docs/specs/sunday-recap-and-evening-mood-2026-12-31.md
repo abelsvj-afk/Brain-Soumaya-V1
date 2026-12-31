@@ -1,6 +1,6 @@
 # The Sunday recap and the evening mood tap
 
-**Status:** spec, awaiting the owner's approval. Nothing is built.
+**Status:** APPROVED by the owner 2026-12-31 ("That's fine"), with all five picks in §9 as written. Building.
 **Date:** 2026-12-31. **Author:** Claude (happy-rubin).
 **Source:** build-order step 2 in `docs/GAMIFICATION_PLAN_DUET_2026-12-30.md` ("Traces of her, the Sunday recap, the evening
 mood tap, and time capsules as a kind of trace"), the plan's "Folded in from the Spade read" table, and C2 "The Sunday Signal"

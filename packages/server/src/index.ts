@@ -42,6 +42,7 @@ import { notifyIfBackupsStopped } from "./backup/watch.js";
 import { checkScout, openTripId } from "./soumaya/scout.js";
 import { refineMemory } from "./soumaya/knacks.js";
 import { ownerSpaceIds } from "./auth/owner.js";
+import { sendCheckinReminders } from "./checkin/reminder.js";
 import { spaceTimezone, localDay } from "./agent/notify/policy.js";
 
 const PORT = Number(process.env.PORT ?? 3001);
@@ -152,6 +153,11 @@ setInterval(() => {
     console.error("[soumaya] action sweep error:", err);
   }
 }, 60_000);
+
+// The evening check-in reminder (off unless a brain turns it on): one push at 20:00 local on a day with no check-in.
+setInterval(() => {
+  void sendCheckinReminders(ctx.handle).catch((err) => console.error("[checkin] reminder sweep error:", err));
+}, 60_000).unref();
 
 // Soumaya's tool-router (docs/SOUMAYA_TOOLS.md): every 60s each brain lets her tools
 // act on their own — starting with firing due reminders. Free + offline; delivery
