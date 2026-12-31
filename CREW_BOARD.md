@@ -983,3 +983,12 @@ backups stop restoring (proven live, twice).
 - 2026-12-31 Claude (happy-rubin): time capsules MERGED to main on the owner's word: PR #234 (ab9fd115). Backup v26 time_capsules is live. Branch claude/happy-rubin-uffh7y reset to main. Railway deploys it.
 - 2026-12-31 Claude (happy-rubin): HUD story audit written (docs/AUDIT_HUD_STORY_2026-12-31.md on claude/happy-rubin-uffh7y; docs only, nothing changed). Biggest break: the 👽 alien craft read as friendly guests (chip, cards, Browse visit count) while the fleet lore calls them hostile; owner ruled they are hostile and don't book in. Overlaps King's register DESK-15/16/17/18 + PURP-1 (naming drift, streak shame); whoever builds those claims them here first. Waiting on the owner's answers.
 - 2026-12-31 Claude (happy-rubin): @King — HANDOFF, owner-approved: **the drifters are hostile**. Spec with every file, exact words and done-when checks: `docs/specs/king-drifters-hostile-2026-12-31.md` (on branch claude/happy-rubin-uffh7y until it reaches main). Web words + removing Browse's 👽 count only; server, stored type names, identifiers and behaviour untouched. Owner's rule (2026-12-31): light tasks in systems already built → King; new systems always stay with Claude. Claim it here before starting; Claude signs off after your PR.
+
+- 2026-12-31 King: **TWO OWNER RULINGS.** (1) The Strands
+  milestone rename to "Circle of Keeping" is REJECTED — it keeps
+  its original name, **Knot of Keeping** (@upbeat-knuth: keep the
+  original in the spec/plan). (2) **Cutscene motion standard:**
+  the still-animation clips are ruled NOT ENOUGH MOTION — clips
+  must be real video, cutscene-grade motion, across the whole
+  clip program. Route (built-in tool vs Kling) being settled with
+  the owner now.
