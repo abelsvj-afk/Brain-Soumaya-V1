@@ -9193,6 +9193,73 @@ body.in-transit .perf-suggest { display: none; }
 .trace-quiet { background: transparent; }
 .trace-main:disabled, .trace-quiet:disabled { opacity: 0.5; }
 
+/* ── The strand card (docs/specs/lore-strands-plan-2026-12-31.md) ─────────────
+   A bottom sheet over the galaxy, the same family as the other z-200 sheets.
+   The weave glyph draws itself in when the card opens, so the card is never a
+   static box; the Echo's glyph keeps its four-beat pulse. Reduced motion stills
+   both. Meaning rides on the glyph's SHAPE and the name, never colour alone. */
+.strand-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(2, 4, 18, 0.42);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0 12px calc(16px + env(safe-area-inset-bottom));
+}
+.strand-card {
+  width: min(440px, 100%);
+  background: var(--glass);
+  border: 1px solid var(--glass-border);
+  border-radius: 14px;
+  padding: 12px 14px 10px;
+  backdrop-filter: blur(14px);
+  box-shadow: 0 8px 40px rgba(0, 0, 0, 0.5);
+  color: var(--text);
+}
+.strand-card-enter { animation: strand-rise 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+.strand-card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.strand-card-weave { color: #f3d9a4; display: inline-flex; flex: none; }
+.strand-card.is-resting .strand-card-weave { color: #b9bccb; opacity: 0.75; }
+.strand-card-name { font-size: 15px; font-weight: 700; color: var(--accent); letter-spacing: 0.01em; flex: 1; }
+.strand-card-close {
+  background: none; border: none; color: var(--muted); font-size: 18px; line-height: 1;
+  cursor: pointer; padding: 6px 10px; margin: -4px -6px -4px 0; flex: none;
+}
+.strand-card-close:hover { color: #fff; }
+.strand-card-line { margin: 0 0 8px; font-size: 13.5px; line-height: 1.5; font-style: italic; color: #e4dfc8; }
+.strand-card-ends { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 6px; font-size: 12.5px; }
+.strand-end {
+  background: rgba(122, 249, 255, 0.07); border: 1px solid var(--glass-border); border-radius: 999px;
+  color: var(--text); padding: 5px 10px; font-size: 12.5px; max-width: 100%;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer;
+}
+span.strand-end { cursor: default; }
+button.strand-end:hover { background: rgba(122, 249, 255, 0.16); }
+.strand-card-between { color: var(--muted); }
+.strand-card-rest { margin: 0 0 4px; font-size: 12px; color: #b9bccb; }
+.strand-card-plain { margin: 0; font-size: 11.5px; color: var(--muted); }
+.strand-glyph path, .strand-glyph circle { stroke-dasharray: 90; stroke-dashoffset: 0; animation: strand-draw 0.9s ease-out both; }
+.strand-glyph-dotted path { stroke-dasharray: 1 5; animation: none; }
+.strand-glyph-two-tone-twist path + path { stroke-dasharray: 3 3; animation: none; }
+.strand-glyph-four-beat-pulse { animation: strand-beat 2.4s ease-in-out 0.9s infinite; }
+@keyframes strand-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes strand-draw { from { stroke-dashoffset: 90; } to { stroke-dashoffset: 0; } }
+@keyframes strand-beat { 0%, 100% { opacity: 1; } 12%, 37%, 62%, 87% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) {
+  .strand-card-enter, .strand-glyph, .strand-glyph path, .strand-glyph circle { animation: none; }
+}
+
+/* A memory's Connected list: each row keeps its fly-to button and gains a strand chip beside it. */
+.neighbors li.neighbor-row { display: flex; align-items: center; gap: 4px; }
+.neighbors li.neighbor-row > button:first-child { flex: 1; min-width: 0; }
+.neighbors li.neighbor-row > button.neighbor-strand {
+  width: auto; flex: none; font-size: 11.5px; color: #f3d9a4; padding: 5px 8px;
+  border: 1px solid rgba(243, 217, 164, 0.28); border-radius: 999px; white-space: nowrap;
+}
+.neighbors li.neighbor-row > button.neighbor-strand:hover { background: rgba(243, 217, 164, 0.1); }
+
 /* Time capsules (docs/specs/time-capsules-2026-12-31.md): set down in the Quiet. Shape and words carry the state, never colour
    alone: ◉ kept, ◠ come back. */
 .quiet-seal { margin: 6px 0 10px; padding: 8px 10px; border: 1px dashed rgba(207, 216, 255, 0.35); border-radius: 8px; }

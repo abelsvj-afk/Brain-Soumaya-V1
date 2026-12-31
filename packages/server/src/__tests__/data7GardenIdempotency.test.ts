@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import { buildContext, type AppContext } from "../context.js";
@@ -7,6 +7,7 @@ import { HashEmbeddingProvider } from "../embeddings/hash.js";
 import { HeuristicProvider } from "../llm/heuristic.js";
 import { EMBED_DIM } from "../db/vec.js";
 import { EconomyRepo, EARN_MIND } from "../economy.js";
+import { tendGardenPlot } from "../analysis/garden.js";
 
 /**
  * DATA-7 regression: POST /api/garden/tend accepts a client-generated
@@ -104,6 +105,31 @@ describe("DATA-7 garden tend idempotency", () => {
     expect(tends.filter((t) => t.nodeId === plot && t.kind === "line")).toHaveLength(1);
     // …and fuel was paid exactly once.
     expect(new EconomyRepo(ctx.handle, spaceId).get()).toBe(fuelBefore + EARN_MIND);
+  });
+
+  it("the replayed tend is the stored row, not a re-stamped one (createdAt cannot drift)", async () => {
+    // The flake this pins: the first response once stamped createdAt from
+    // the JS clock AFTER the INSERT while the replay read the row SQLite
+    // stamped — equal only when no millisecond ticked in between. Freezing
+    // the JS clock far from SQLite's makes any JS-side stamp differ every
+    // time instead of 1 run in ~75. Only Date is faked; SQLite is untouched.
+    const plot = await createNode("A plot for the frozen clock replay test");
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2001-01-01T00:00:00.000Z") });
+    try {
+      const input = { nodeId: plot, mode: "affirm" as const, changed: true, idempotencyKey: "data7-tend-key-clock" };
+      const first = await tendGardenPlot(ctx, spaceId, input);
+      const replay = await tendGardenPlot(ctx, spaceId, input);
+      expect(first.ok && replay.ok).toBe(true);
+      if (!first.ok || !replay.ok) return;
+      expect(replay.idempotentReplay).toBe(true);
+      expect(replay.tend).toEqual(first.tend);
+      const row = ctx.handle.sqlite
+        .prepare(`SELECT created_at AS createdAt FROM garden_tends WHERE id = ?`)
+        .get(first.tend.id) as { createdAt: string };
+      expect(first.tend.createdAt).toBe(row.createdAt);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("a different key performs a genuinely separate tend (no over-dedupe)", async () => {
