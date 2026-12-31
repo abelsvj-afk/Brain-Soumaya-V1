@@ -6,13 +6,15 @@ import { WARP_COST_MIN, WORLD_COORDS, warpCost } from "./worlds.js";
  */
 export const SCOUT_UNITS_PER_HOUR = 120;
 
-/** One way from Home, in milliseconds. A tired scout (empty reserve) goes at half pace. */
-export function scoutTravelMs(destination: string, tired = false): number {
+/** One way from Home, in milliseconds. A tired scout (empty reserve) goes at half pace. `factor` is her Swift
+ *  (soumayaStats.ts `scoutNumbers().travelFactor`): 1 today, never below 0.6. */
+export function scoutTravelMs(destination: string, tired = false, factor = 1): number {
   const a = WORLD_COORDS.home!;
   const b = WORLD_COORDS[destination];
-  if (!b) return 2 * 3_600_000;
+  const f = Math.min(1, Math.max(0.6, factor));
+  if (!b) return Math.round(2 * 3_600_000 * f);
   const hours = Math.hypot(a.x - b.x, a.y - b.y) / SCOUT_UNITS_PER_HOUR;
-  return Math.round(hours * (tired ? 2 : 1) * 3_600_000);
+  return Math.round(hours * (tired ? 2 : 1) * f * 3_600_000);
 }
 
 /** "2 h 25 min", "45 min". */

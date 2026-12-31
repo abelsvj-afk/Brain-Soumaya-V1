@@ -1051,6 +1051,12 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
   screen and not covered at all three sizes (before: below the screen and under the sticky bar); every world entry in
   its wedge (before: 72%), smallest gap 26.7. Sky positions moved once. Look at: the sky's size above an open entry on a
   real phone, whether the rays read as groups, and the voice line now beside Listen.
+- **Lumen and her stats (2026-12-31; spec `docs/specs/lumen-and-her-stats-2026-12-31.md`, owner-approved) — MEASURED headless at
+  412×915 and 1440×900, needs the owner's phone AND laptop** (shared/soumayaStats.ts, server soumaya/lumen.ts + `/api/soumaya/*`,
+  components/HerGrowth.tsx in the Ship tab of her panel): Lumen is earned from the day's first memory, her trips home and finds,
+  and streak milestones. It is never bought or traded. It raises four stats that change her scout trips: Swift, Hold, Reach and
+  Rekindle, capped at 40%. Sense waits for expeditions. Her three skills rank up from habits counted by distinct days. Look at:
+  whether the numbers feel right, and the screen's length on a phone.
 - **Her one panel (2026-12-30; spec `docs/specs/soumaya-panel-2026-12-30.md`, owner-approved) — MEASURED in a real
   headless browser at 412×915 and 1440×900, needs the owner's phone AND laptop** (ChatDock.tsx, HerHeader.tsx,
   HerShipPane.tsx, App.tsx `openHer`/`openDockTab`): her button opens one panel with Talk, Ship, Scout and Hangar; the

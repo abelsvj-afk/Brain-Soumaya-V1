@@ -751,6 +751,32 @@ export const BOOTSTRAP_SQL = `
       PRIMARY KEY (space_id, trip_id)
     );
 
+    -- Lumen and her stats (docs/specs/lumen-and-her-stats-2026-12-31.md). Lumen is its own ledger: no exchange with fuel
+    -- or Credits, never bought. (space_id, reason, ref) makes every earning pay once: one day, one trip, one milestone.
+    CREATE TABLE IF NOT EXISTS lumen_ledger (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      space_id TEXT NOT NULL,
+      delta INTEGER NOT NULL,
+      reason TEXT NOT NULL,
+      ref TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+      UNIQUE (space_id, reason, ref)
+    );
+    CREATE INDEX IF NOT EXISTS idx_lumen_ledger_space ON lumen_ledger (space_id, created_at);
+    CREATE TABLE IF NOT EXISTS soumaya_stats (
+      space_id TEXT NOT NULL,
+      stat TEXT NOT NULL,
+      level INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (space_id, stat)
+    );
+    -- Days a habit was done that no other table can tell apart (a link you made yourself looks like any other edge).
+    CREATE TABLE IF NOT EXISTS soumaya_habit_days (
+      space_id TEXT NOT NULL,
+      habit TEXT NOT NULL,
+      day TEXT NOT NULL,
+      PRIMARY KEY (space_id, habit, day)
+    );
+
     CREATE TABLE IF NOT EXISTS space_progress (
       space_id TEXT PRIMARY KEY,
       counters TEXT NOT NULL DEFAULT '{}',
