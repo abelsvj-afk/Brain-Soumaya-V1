@@ -1,0 +1,234 @@
+# Step 3: visitors who book in, the faction ground, and the Hold (2026-12-31)
+
+**Status: proposed, waiting for the owner.** This is step 3 of the gamification plan
+(`docs/GAMIFICATION_PLAN_DUET_2026-12-30.md`): *"visitors who wait and bring quests, the faction ground ledger, and the Hold
+screen with its shop."* These are new systems, so they stay with Claude (owner, 2026-12-31). Nothing is built until the owner
+answers §9. Each slice below is built and merged on its own OK, in order.
+
+**Built on:**
+
+| Source | What it gives this spec |
+|---|---|
+| The plan | the core loop, Station booking, the buffs, the build order |
+| `docs/specs/the-hold-shop-2026-12-30.md` | the Hold shop: approved list, names awaiting the owner's look |
+| King's rulings, `docs/specs/tending-strands-rulings-2026-12-31.md` | NPCs remember how you treated them; you can't fly to someone you haven't met; no static screens; the four production specs for anything with assets |
+| The HUD story audit, `docs/AUDIT_HUD_STORY_2026-12-31.md` | drifters are hostile, unbooked, and drawn to the Static |
+| `LORE_CANON.md` | rule 7: no NPC enters a personal brain except by invitation |
+| Draft 8 §2 | the Small Lives |
+
+## 0. Why someone would use this, and what it is in the story
+
+**Why.** Writing a memory feels like a chore when nothing comes of it. Here, what you write decides **who arrives tomorrow**.
+- A worried week draws the Open Hand.
+- A driven month draws the Ledger.
+
+Someone is waiting when you open the app: a person, with a name and a small favour. The favour is always one of the app's own
+useful jobs: look back at a memory, warm a cooling one, link two, write a line. So the game never asks you to do busywork
+beside your life. It asks you to tend your life.
+
+**In the story.**
+- The people of the worlds hear the Calling. Some travel toward the galaxy whose currents pull at them.
+- The Waystation at your galaxy's edge is where they **book in**: Soumaya's scouts clear them, and only then may they come
+  inside. Booking is the invitation the lore requires (Q1).
+- Once cleared, a visitor goes to the memory that drew them and waits there until you meet them. Nobody leaves unseen.
+- Finishing their favour gives that faction **ground** in your galaxy: a lasting record of what you chose to do, never a
+  judgement of what you wrote.
+- **Drifters are the opposite.** They are hostile, they never book, and they slip past the Station toward the Static. The two
+  must never read alike: visitors arrive through the Station, booked and named; drifters don't.
+
+## 1. Slices, in order
+
+| Slice | What | New tables | Needs first |
+|---|---|---|---|
+| **3a** | **Soumaya's faction**: which faction she stands with, how she joins, stays and switches; its log | `soumaya_faction_log` | nothing |
+| **3b** | **Booking and waiting visitors**: arrival, booking at the Waystation, docking at a memory, meeting, one favour | `station_visitors` | 3a (booking speed depends on her faction), Q1 |
+| **3c** | **Faction ground**: an append-only record of finished favours, shown in the Society panel and the Chronicle | `faction_ground` | 3b |
+| **3d** | **The Hold**: the screen for Credits, and its shop (step 3 items only) | `hold_purchases` | the owner's look at the names; King's art |
+| later | **Faction buffs with fade-out** (plan §"A buff for each faction") | none (computed) | 3a running a few weeks |
+
+The buffs are held back on purpose. They touch fuel, recall, travel and fleet defence at once, and they should be tuned on a
+faction choice that has actually been running (Q7).
+
+## 2. Slice 3a: Soumaya's faction
+
+- **Reads** the society currents that already exist: `server/src/society/society.ts`, which reads the last 90 days and up to
+  400 memories, and `factionStanding()`. Nothing new is read from memories.
+- **Join:** once the reading's confidence is above a floor, she stands with the faction of highest standing. Below the floor
+  she is **unaligned**, the same as with reflection off.
+- **Stay** at least 21 days.
+- **Switch** only when another faction leads hers by **0.10 standing on 7 days in a row** (a day counts once, checked lazily on
+  read). One hard week never moves her.
+- **Record:** `soumaya_faction_log (id, space_id, faction, from_at, reason)`, append-only, in backups and account deletion.
+  The Chronicle says plainly "Soumaya left the Ledger and stood with the Open Hand".
+- **Reflection off** (the Society switch): nothing is read, she is unaligned, and every visitor books at the standard pace.
+- **Where it shows:**
+  - her panel (Ship tab), one line: "She stands with the Open Hand, since 4 January";
+  - the Society panel, which marks her faction.
+
+  The words stay a reflection, never a verdict on you (plan rule).
+- **Not here:** buffs (later).
+
+## 3. Slice 3b: booking and waiting visitors
+
+### Who visits (Q2)
+- **Ordinary visitors** are Draft 8's **Small Lives**: named ordinary people (Brisa the ferrywoman, Pod the berth-boy, Sister
+  Tevey of the Choir, Baker Corvin, Gardener Joss and the rest).
+  - Each has a home world, one or two lines, and a faction. Draft 8 gives a faction to only a few of them, so I propose the
+    rest for the owner's approval (Q3).
+  - They are cheap to add and make the worlds a town.
+- **Rare visitors** come later: canon cast members, long-road characters or a Lost Signal, at the plan's 2% rising with
+  bright stars. Slice 3b ships ordinary visitors only.
+
+### How one arrives
+- **One choosing a day, at 06:00 brain time.** If fewer than 3 visitors are inside or booking, one new visitor is drawn:
+  - from the faction the day's **strongest current** leans to, weighted by the factions' callings;
+  - picking someone from that faction not met in the last 7 days.
+- The memory that drew them is chosen by that current's words among memories of the last 90 days, the same reading the
+  society already does. **Never a heavy memory** (grief, worry, very negative weight) for a favour (Q4). A visitor drawn by
+  weight sits with it quietly and asks nothing (§3 "Gentle visits").
+- **Booking at the Waystation:** every visitor waits there first.
+  - Soumaya's own faction: about **1 hour**.
+  - Others: **6–24 hours**, shorter for higher standing.
+  - Unaligned: a standard **8 hours** (Q5).
+  - It runs on timestamps and catches up while the app is closed (the scout's pattern).
+- **Cleared:** they fly to their memory and **wait there until met**. At most 3 inside; the rest wait at the Station. Nobody
+  leaves unseen and nobody expires.
+- **Discovery before fast travel** (King's ruling):
+  - The Observatory says who is waiting and **at which memory**, but there is no "fly to them" button until you've met them
+    once.
+  - You find them by going to that star (tap it, or Search).
+  - After the first meeting, they can be flown to from then on.
+
+### Meeting
+- At the memory, a small ship sits beside the star with a **name tag**, the same tag the worlds' NPCs already wear
+  (`graph/npcBodies.ts`, `NpcTalk.tsx`).
+- Tapping it opens the **talk sheet** with three things:
+  1. who they are (their line);
+  2. what drew them, naming the memory;
+  3. **one favour**.
+- **They remember how you treated them** (King's ruling). The choices are **Take it up**, **Not now** and **Wave them off**:
+  - *Not now* keeps them waiting, with no mark.
+  - *Wave them off* sends them home, and is remembered: next time they are cooler, with shorter lines and slower to book.
+  - It changes only through kept favours over later visits, never by time or a single apology.
+  - Stored in the existing `npc_knows_you` facts (new kind `"visit"`), so their mind lives where the cast's already does.
+- **Gentle visits:** a visitor drawn by a heavy memory offers no favour, only a line ("I'll sit here a while"). Meeting them
+  pays like a recall's visit and nothing more.
+
+### The favour (slice 1 kinds)
+Only kinds whose routes already call `completeQuest` (`server/src/quests/daily.ts`), so finishing one needs no new hook:
+
+| Favour | Done by | Pays |
+|---|---|---|
+| Look back at this memory | recall it (`review.ts`) | fuel 6, ground 1 |
+| Warm a cooling star | tend a cold memory | fuel 6, ground 1 |
+| Tie two together | link this memory to another | fuel 6, ground 1 |
+| Write a line about it | add a memory linked to it | fuel 6, ground 1 |
+
+- `completeQuest` gets one more step: after the daily card, it finishes any taken visitor favour of the same kind and memory.
+  The rule is unchanged: only the user's own act pays.
+- Journey steps, world visits and bills join later, when their routes call the hook.
+
+**Daily cards and favours are one signpost, not two** (King's register PURP-13 says the daily cards already duplicate a
+signpost). While a visitor's favour is taken, it **takes one of the three daily-card slots**, and that card names who asked.
+The cards stop being anonymous chores and become requests from people (Q6).
+
+**Afterward:**
+- the visitor thanks you in a line, then goes home;
+- the faction gains **ground** (3c);
+- the Chronicle gets a line;
+- a kept visitor's next visit books faster.
+
+### Drifters versus visitors
+- The two never share a word or a look:
+  - visitors have a name tag and a talk sheet and come booked through the Station;
+  - drifters (King's handoff) have neither, and circle cold stars.
+- A visitor never waits at a memory a drifter is circling. Their placement avoids it, so the two moods never overlap on one
+  star.
+
+## 4. Slice 3c: faction ground
+
+- **Table:** `faction_ground (id, space_id, faction, source, ref, amount, at)`, append-only.
+  - `source = 'favour'` for slice 3b. Later sources are fleet defence and the Commission Board.
+- **Never drops while you're away**, and never moves from what you wrote. Only what you chose to do moves it (the plan's
+  rule; it is a record, not a mood).
+- **Shown:**
+  - the Society panel, per faction: a mark plus words ("You've stood with the Open Hand 12 times"), never a bar alone;
+  - the Chronicle, a line each time;
+  - the Sunday recap, which already has a "society" section and gains one line on ground that moved this week.
+- **Thresholds** that open lore, roads and regions are step 5, not here. 3c only keeps the record honestly so step 5 has
+  something true to read.
+
+## 5. Slice 3d: the Hold
+
+- Build the **step 3 rows** of the already-approved list in `docs/specs/the-hold-shop-2026-12-30.md`: Longshore Net,
+  Wreck-Teller's Word, and the three ship Wakes. Its rules carry over unchanged:
+  - Credits never buy fuel, Lumen, stats, endings or standing;
+  - nothing is needed to finish anything;
+  - supplies never expire.
+- **Where:** the Great Station, as a place you visit, not a menu. The Hold opens from the Station's interior (it already has
+  rooms) and from Tools, then **Hold**.
+- **Table:** `hold_purchases (id, space_id, item, at, credits)`. Credits are spent through the existing
+  `server/src/game/economy.ts` ledger. Prices live in one shared file (`shared/src/hold.ts`).
+- **Waiting on:**
+  - the owner's look at the item names (that spec's status line);
+  - King's item paintings (the board has the request);
+  - the four production specs below.
+
+## 6. Production specs (owner's rule, 2026-12-31: four per piece)
+
+| Piece | Clean asset | Animation layer | Length | Interaction |
+|---|---|---|---|---|
+| A visitor's ship | the existing Quaternius cast ships (`graph/npcBodies.ts`), tinted by faction **plus** a faction sigil on the tag (never colour alone) | engine flame (shared `flameStrip.ts`); a slow bob while waiting | arrives over ~6 s; waits indefinitely | tap the tag to open the talk sheet; flies home over ~6 s after |
+| Booking at the Waystation | the existing Waystation model | ships hold in a small ring around it, one beacon blinking per ship while booking | live, until cleared | tap a booking ship to read "{name}, booking in · cleared in about 3 hours" |
+| A visitor's portrait in the talk sheet | **King: one still per Small Life** (16:9 crop to a circle), from the Continuity Bible | a slow light drift over the still (code) | loops while open | none beyond the sheet |
+| Hold items | the shop spec's King paintings | per that spec | per that spec | buy → the item lands in the hold, with one line from the shopkeeper |
+
+**No static screens** (owner, 2026-12-31): booking is a ring of real ships at a real Station you can fly to, not a list. The
+Hold is a room at the Station.
+
+## 7. Build notes
+
+- **Backup versions:** claimed on the crew board at build time, one per new table (v27 onward).
+  - Each table goes into the backup inventory, account deletion and the legacy claim lists.
+  - Each is added through `schemaSql` with `CREATE TABLE IF NOT EXISTS`, the same additive pattern as `time_capsules`.
+- **Routes:**
+  - `GET /api/visitors/waiting`
+  - `POST /api/visitors/:id/meet`
+  - `POST /api/visitors/:id/favour` (take / not now / wave off)
+  - `GET /api/society/ground`
+  - `GET /api/soumaya/faction`
+
+  **Note:** the old `api/routes/visitors.ts` (drifter visit counts) keeps its path; the new routes go under
+  `/api/station/visitors` so the two never mix.
+- **Lazy on read:** arrivals, booking and switches are all worked out from timestamps when read, like the scout. There is no
+  background job beyond the minute tick's push.
+- **Notices:** one push when a visitor clears booking, inside the daily notice cap (build step 6 of the plan, folded in here
+  because it is one line).
+- **Offline:** works without a cloud key. Lines are authored; the daily NPC script may add flavour when a key exists.
+
+## 8. Done when (per slice)
+
+- **3a:**
+  - tests show join, the 21-day stay, the 7-day switch, reflection off → unaligned, and a log line;
+  - her panel and the Society panel show it at 412×915 and 1440×900.
+- **3b:**
+  - tests show booking times, the cap of 3, nobody expiring, the favour paying once (retries included), heavy memories
+    never getting a favour, wave-off remembered, nothing crossing brains, and no fly-to before the first meeting;
+  - a real browser shows a ship waiting at a star and the talk sheet, at three sizes.
+- **3c:**
+  - tests show append-only, never dropping, and Society, Chronicle and recap reading the same numbers.
+- **3d:**
+  - tests show Credits only, a purchase recorded, nothing buyable with the wrong currency;
+  - the room shows at the Station.
+
+## 9. Questions for the owner
+
+1. **Booking is the invitation.** LOCKED lore rule 7 says no NPC enters a personal brain except by invitation. Does booking
+   in at the Station count as that invitation? (Without a yes, visitors can't come inside at all.)
+2. **Who visits:** Draft 8's Small Lives for ordinary visitors, canon cast and long-road characters as rare ones later?
+3. **Their factions:** Draft 8 names a faction for only some. May I propose the rest, for your approval line by line?
+4. **Heavy memories:** a visitor drawn by grief or worry sits quietly and asks nothing. Right?
+5. **Booking times:** own faction about 1 h, others 6–24 h, unaligned 8 h. Fine as a start?
+6. **One signpost:** may a taken favour take one of the three daily-card slots, so cards become requests from people?
+7. **Buffs later:** build the faction buffs after 3a has run a few weeks, not in this step?
+8. **Hold item names** (from the shop spec): approve as written, or rename?
