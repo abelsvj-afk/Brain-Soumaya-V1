@@ -3617,6 +3617,11 @@ export default function App() {
             dismissObs();
             setPanel("ingest");
           }}
+          onAnswer={(q) => {
+            dismissObs();
+            setIngestSeed({ text: `${q}\n\n`, nonce: Date.now() });
+            setPanel("ingest");
+          }}
           onFocus={(id) => {
             dismissObs();
             focus(id);

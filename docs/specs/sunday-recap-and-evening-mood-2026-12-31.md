@@ -188,3 +188,27 @@ Reading it pays nothing (a reward for reading turns it into a chore). Answering 
 4. **Sunday 17:00** for the recap to be ready, and its push at 18:00 (only if push is on, using the day's one push). Good, or a
    different day or time?
 5. **The postcard** (a shareable picture of your week's galaxy, from the Spade read) is left for later. Agree?
+
+## 10. Built (2026-12-31)
+
+All five picks as approved. What was built, and what differs from the text above:
+
+- **Mood tap:** `shared/checkin.ts`, `server/checkin/*`, `/api/checkin/today|reminder`, table `mood_checkins` (backup v23),
+  `space_meta.checkin_reminder`. Add's bookkeeping became `captureMemory()` so the check-in is the same capture as Add
+  (streak, Fuel), except that it does not finish the day's memory card. Changing your mind the same day updates the same star
+  and pays nothing. A check-in whose memory was deleted is gone from the table too.
+- **Recap:** `shared/recap.ts`, `server/recap/week.ts` (local weeks, DST-exact), `server/recap/recap.ts`, `/api/recap/*`, table
+  `weekly_recaps` (backup v24). Built once per week, lazily or by the minute tick after Sunday 17:00. Concurrent requests share one
+  build, so there is never a second model call. The tick delivers it only up to 36 hours late, never a week late.
+- **Sections:** "What you kept" leaves the mood taps out of the standout. "The part that grew most" needs at least two of the
+  week's new memories linked to the same older one. "Looking back" counts recalls by distinct memory and links from the day's
+  link-pay counter (your own links only). The society line names the faction whose standing rose most against the week before.
+  It needs at least three memories in each week and is left out when reflection is off.
+- **Weekly review:** `detect()` returns nothing. When asked in chat within a week of a recap, it answers from the recap, so the
+  two never disagree. Three tests that pinned the old firing were rewritten to pin the new rule.
+- **Web:** the "🗓️ Your week" row in the Observatory (while new, or for 36 hours after it is made) opens a sheet portalled to the
+  page above toasts. It has ✕ Close, Escape, a tap outside, and "Earlier weeks". Each day's mark is a shape and a word, and says
+  in its label whether it was chosen or read. "Answer it" opens Add with the question written in. The Inbox labels the item
+  "🗓️ Your week".
+- **Checked headless** at 412×915, 1440×900 and 915×412: the row, the sheet, Close reachable, Escape closes it, 0 page errors.
+  The first look found the sheet trapped inside the Observatory, with toasts over its Close button; it is now portalled.

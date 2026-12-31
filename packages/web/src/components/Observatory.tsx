@@ -14,6 +14,7 @@ import {
 } from "../api/client.js";
 import { DailyQuests } from "./DailyQuests.js";
 import { EveningCheckin } from "./EveningCheckin.js";
+import { SundayRecapRow } from "./SundayRecap.js";
 import { playSfx } from "../graph/sfx.js";
 import { pushToast } from "./Toasts.js";
 import { SoumayaEye } from "./SoumayaEye.js";
@@ -151,6 +152,7 @@ export function Observatory({
   away,
   onCapture,
   onCheckin,
+  onAnswer,
   onReview,
   onFocus,
   onOpenInsights,
@@ -171,6 +173,8 @@ export function Observatory({
   onCapture: () => void;
   /** A check-in was kept from the evening row: refresh the galaxy for the new star (and its fuel). */
   onCheckin?: (kept: CheckinKept) => void;
+  /** The recap's question: open Add with it written in. */
+  onAnswer?: (question: string) => void;
   /** Open the Recall session. */
   onReview?: () => void;
   onFocus: (id: number) => void;
@@ -466,6 +470,8 @@ export function Observatory({
             (away, agenda, capture, quests, recent) render immediately. */}
         {/* The evening mood tap: one row, 18:00 to midnight, gone once answered (spec §3.1). */}
         <EveningCheckin onKept={onCheckin} />
+        {/* The Sunday recap: from Sunday 17:00, while it is new (spec §4.1). */}
+        <SundayRecapRow onFocus={onFocus} onAnswer={onAnswer ?? (() => onCapture())} />
 
         {loadingCard}
         {errorCard}

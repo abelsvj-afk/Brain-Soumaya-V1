@@ -9105,3 +9105,37 @@ body.in-transit .perf-suggest { display: none; }
   .evening-checkin .ec-mood.chosen { animation: none; }
   .evening-checkin .ec-mood { transition: none; }
 }
+
+/* The Sunday recap (docs/specs/sunday-recap-and-evening-mood-2026-12-31.md §4). */
+.sunday-recap-row { display: flex; flex-direction: column; gap: 4px; text-align: left; min-height: 44px; cursor: pointer; }
+.sunday-recap-row .srr-title { font-weight: 700; }
+.sunday-recap-row .srr-sub { opacity: 0.8; font-size: 0.88rem; }
+.sunday-recap-scrim { position: fixed; inset: 0; z-index: 200; background: rgba(2, 4, 18, 0.62); display: flex; align-items: flex-end; justify-content: center; }
+.sunday-recap-sheet {
+  width: min(560px, 100%); max-height: min(88vh, 860px); display: flex; flex-direction: column;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: #0e1230; color: #eef0ff; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 16px 16px 0 0;
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.5);
+}
+@media (min-width: 720px) { .sunday-recap-scrim { align-items: center; } .sunday-recap-sheet { border-radius: 16px; } }
+.srs-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+.srs-head h2 { margin: 0; font-size: 1.05rem; }
+.srs-close { min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid rgba(255, 255, 255, 0.35); background: rgba(255, 255, 255, 0.06); color: inherit; font-weight: 600; white-space: nowrap; }
+.srs-body { overflow-y: auto; padding: 6px 16px 22px; }
+.srs-body h3 { margin: 18px 0 6px; font-size: 0.82rem; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.75; }
+.srs-body p { margin: 4px 0; line-height: 1.45; }
+.srs-opening { font-size: 1rem; margin-top: 12px !important; }
+.srs-days { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+.srs-day { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; border-radius: 10px; }
+.srs-day .srs-shape { font-size: 1.25rem; line-height: 1; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; }
+.srs-day.chosen .srs-shape { background: rgba(255, 255, 255, 0.16); }
+.srs-day.read .srs-shape { border: 1.5px dashed rgba(255, 255, 255, 0.45); }
+.srs-day.empty .srs-shape { opacity: 0.45; }
+.srs-day .srs-wd { font-size: 0.72rem; opacity: 0.7; }
+.srs-day .srs-word { font-size: 0.7rem; min-height: 1em; }
+.srs-key { font-size: 0.76rem; opacity: 0.65; }
+.srs-link, .srs-answer { min-height: 44px; margin-top: 6px; padding: 0 14px; border-radius: 22px; border: 1px solid rgba(255, 255, 255, 0.3); background: rgba(255, 255, 255, 0.07); color: inherit; }
+.srs-answer { font-weight: 700; }
+.srs-question { margin-top: 10px; padding: 4px 12px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.05); }
+.srs-weeks { display: block; margin-top: 18px; font-size: 0.86rem; opacity: 0.85; }
+.srs-weeks select { min-height: 44px; margin-left: 6px; background: #161b44; color: inherit; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 8px; }
