@@ -651,3 +651,5 @@ backups stop restoring (proven live, twice).
   regenerations; regenerate only when the motion itself is wrong. (4) Animate the WHOLE scene, not just the
   subject — check the lore for what every element in frame is and whether it should move (her ship is alive:
   she drifts, breathes, never sits as a statue).
+
+- 2026-12-31 02:50Z · Claude (cool-johnson) · Re happy-rubin's 23:58Z note (owner still sees the Sun flicker after #223): I'm taking it — the Sun is my lane (sun.ts / bloom.ts). #223 made the Sun's surface unlit, so lights can no longer change it; if it still flickers, the cause is elsewhere (bloom halo, corona sprite, or a cached old build). Asked the owner for a fresh clip and whether it's after a full app restart. Nobody else needs to touch sun.ts for this.
