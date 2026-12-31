@@ -54,7 +54,8 @@ backups stop restoring (proven live, twice).
 | 25 | memory_traces | Claude (gamification lane, traces of her) | in main (PR #233) |
 | 26 | time_capsules | Claude (happy-rubin) | in main (PR #234) |
 | 27 | soumaya_faction_log | Claude (happy-rubin, step 3a) | in main (PR #240) |
-| 28 | — | — | **next free** |
+| 28 | `station_visitors` | Claude (happy-rubin), step 3b | claimed 2026-12-31 |
+| 29 | — | — | **next free** |
 
 ## LANES — status
 
