@@ -20,6 +20,8 @@ import {
   HUSH_LIFT_S,
   HUSH_MIST_URL,
   FOG_PX,
+  setShipForMist,
+  clearShipForMist,
 } from "./strandWeave";
 
 const N = 2000;
@@ -250,5 +252,43 @@ describe("the Hush's fog around a resting strand", () => {
     fog.raycast({} as any, hits as any);
     expect(hits).toHaveLength(0);
     expect(fu.uFogPx.value).toBe(FOG_PX);
+  });
+});
+
+describe("A2: the Hush parts around her ship and lifts behind her on a walked strand", () => {
+  const c = { r: 1, g: 1, b: 1, a: 1 };
+  it("shares one ship position with every strand and its fog", () => {
+    const weaves = new StrandWeaves();
+    const l1 = {}, l2 = {};
+    const m1 = weaves.materialFor(l1, "builds_on", c, 0, 1);
+    const m2 = weaves.materialFor(l2, "resolves", c, 0, 1);
+    const fog = weaves.fogFor(l1)!;
+    expect(m1.uniforms.uShipPos).toBe(m2.uniforms.uShipPos);
+    expect((fog.material as any).uniforms.uShipPos).toBe(m1.uniforms.uShipPos);
+    setShipForMist(10, 20, 30, 6);
+    expect((m1.uniforms.uShipPos!.value as any).toArray()).toEqual([10, 20, 30]);
+    expect(m1.uniforms.uShipR!.value).toBe(6);
+    clearShipForMist();
+    expect((m1.uniforms.uShipPos!.value as any).x).toBeGreaterThan(1e8);
+    expect(m1.fragmentShader).toContain("hushPart()");
+    expect((fog.material as any).fragmentShader).toContain("hushPart()");
+  });
+
+  it("the walk's trail only grows, is the fog's too, and gives way to the lift once the tend lands", () => {
+    const weaves = new StrandWeaves();
+    const link = {};
+    const m = weaves.materialFor(link, "builds_on", c, 0, 1);
+    const fog = weaves.fogFor(link)!;
+    expect(m.uniforms.uWalkU!.value).toBe(-1);
+    weaves.walkTo(link, 0.4);
+    weaves.walkTo(link, 0.3); // her flight wobbles back: the mist does not creep back behind her
+    expect(m.uniforms.uWalkU!.value).toBe(0.4);
+    expect((fog.material as any).uniforms.uWalkU).toBe(m.uniforms.uWalkU);
+    weaves.materialFor(link, "builds_on", c, 0, 0); // tended: rest falls, the mist target changes
+    expect(m.uniforms.uWalkU!.value).toBe(-1);
+    weaves.walkTo(link, 0.5);
+    weaves.endWalk(link);
+    expect(m.uniforms.uWalkU!.value).toBe(-1);
+    weaves.walkTo({}, 0.5); // a strand never woven: nothing to do, no throw
   });
 });

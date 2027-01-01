@@ -9282,6 +9282,25 @@ button.strand-end:hover { background: rgba(122, 249, 255, 0.16); }
 .strand-card-between { color: var(--muted); }
 .strand-card-rest { margin: 0 0 4px; font-size: 12px; color: #b9bccb; }
 .strand-card-plain { margin: 0; font-size: 11.5px; color: var(--muted); }
+/* Fly the line (A2): a pale band of the Hush drifts across the button, parting where the label sits. */
+.strand-fly {
+  position: relative; overflow: hidden; display: grid; gap: 2px; width: 100%; margin: 6px 0 8px; padding: 9px 12px;
+  text-align: left; border-radius: 10px; cursor: pointer; color: #f3e6c4;
+  background: linear-gradient(100deg, rgba(20, 24, 44, 0.92), rgba(32, 38, 64, 0.92));
+  border: 1px solid rgba(243, 217, 164, 0.45); box-shadow: 0 0 14px rgba(243, 217, 164, 0.12) inset;
+}
+.strand-fly:hover, .strand-fly:focus-visible { border-color: rgba(243, 217, 164, 0.85); outline: none; }
+.strand-fly-label { position: relative; font-size: 13.5px; font-weight: 600; letter-spacing: 0.04em; }
+.strand-fly-label::before { content: "⟿ "; color: #b3e5ff; }
+.strand-fly-sub { position: relative; font-size: 11.5px; color: #b9bccb; }
+.strand-fly-mist {
+  position: absolute; inset: -20% -60%; pointer-events: none;
+  background: linear-gradient(90deg, transparent 0%, rgba(204, 209, 219, 0.16) 30%, transparent 45%,
+    rgba(204, 209, 219, 0.12) 65%, transparent 80%);
+  animation: strand-fly-drift 8s linear infinite;
+}
+@keyframes strand-fly-drift { from { transform: translateX(-25%); } to { transform: translateX(25%); } }
+@media (prefers-reduced-motion: reduce) { .strand-fly-mist { animation: none; } }
 .strand-glyph path, .strand-glyph circle { stroke-dasharray: 90; stroke-dashoffset: 0; animation: strand-draw 0.9s ease-out both; }
 .strand-glyph-dotted path { stroke-dasharray: 1 5; animation: none; }
 .strand-glyph-two-tone-twist path + path { stroke-dasharray: 3 3; animation: none; }
