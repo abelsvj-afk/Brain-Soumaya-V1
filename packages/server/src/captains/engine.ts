@@ -60,6 +60,7 @@ import {
   runPurposeDecisionPoint,
   type PurposeExec,
 } from "./purpose.js";
+import { groundChronicle } from "../station/ground.js";
 
 /**
  * The captain engine (NPC-Player Layer L1 — Presence; P1 —
@@ -1682,5 +1683,29 @@ export function getChronicle(
     ...CAPTAIN_DEFINITIONS.map((d) => [d.id as string, `${d.name} — ${d.role}`] as const),
   ]);
   const ids = ["harbor-controller", ...CAPTAIN_DEFINITIONS.map((d) => d.id)];
-  return new CaptainRepo(h, spaceId).chronicle(ids, names, Math.min(100, Math.max(1, limit)));
+  const cap = Math.min(100, Math.max(1, limit));
+  const acts = new CaptainRepo(h, spaceId).chronicle(ids, names, cap);
+  // Faction ground (step 3 §4): each favour you kept is a line too, read from the same record the Society panel counts.
+  const ground: ChronicleLine[] = groundChronicle(h, spaceId, cap).map((g) => ({
+    id: g.id,
+    npcId: null,
+    npcName: g.who,
+    kind: "kept-favour",
+    faction: g.faction,
+    line: g.line,
+    cause: g.cause,
+    createdAt: g.at,
+  }));
+  // A merge, not a sort: the NPC log keeps its own order (newest id first, as it always has), and each favour line slots in
+  // where its time falls against the head of that list.
+  const out: ChronicleLine[] = [];
+  let i = 0;
+  let j = 0;
+  while (out.length < cap && (i < acts.length || j < ground.length)) {
+    const a = acts[i];
+    const g = ground[j];
+    if (g && (!a || Date.parse(g.createdAt) >= Date.parse(a.createdAt))) out.push(ground[j++]!);
+    else out.push(acts[i++]!);
+  }
+  return out;
 }

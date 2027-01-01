@@ -218,6 +218,14 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
   A taken favour takes a daily-card slot. **Any new route that recalls, warms, links or adds a line must call
   `keepVisitorFavour` beside `completeQuest`.** Their factions are settled (the 19 I proposed were approved by the owner 2027-01-01).
   Look at: the ship beside the star at both zooms, the booking ring at the Waystation, the talk sheet on a phone, the wording.
+- **Faction ground (2027-01-01; spec `docs/specs/step-3-visitors-factions-hold-2026-12-31.md` §4/§4z, owner-approved) — MEASURED
+  in a real headless browser at 412×915, 1440×900 and with reduced motion (0 errors), needs the owner's phone AND laptop**
+  (shared/factionGround.ts, server station/ground.ts + table `faction_ground` (backup v30), Society panel, Chronicle, recap): every
+  favour you keep is kept for good as ground with that faction. It never drops and never moves from what you wrote. The Society
+  panel shows it as breathing marks beside words, the Chronicle gets a line, and the recap gets "You stood with … this week". **Only
+  `station/ground.ts` writes that table, and only by INSERT.** A later source (fleet defence, the Commission Board) calls
+  `recordGround` with its own `source`/`ref`. The recap's reading line now says "drew nearer", not "gained ground". Look at: whether
+  the stones feel earned, and the wording.
 - **Society redesign, Slice A (2026-12-31; spec `docs/specs/society-upgrade-2026-12-31.md`, owner-approved) — MEASURED in a real headless
   browser at 412×915, 360×640 and 1440×900 (0 errors; no page taller than the sheet), needs the owner's phone AND laptop**
   (components/SocietyPanel.tsx, shared/societyView.ts, server society.ts `trend`, route `reached`/`currentWorld`): four pages (Today ·

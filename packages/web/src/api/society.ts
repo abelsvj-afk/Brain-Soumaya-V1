@@ -1,4 +1,4 @@
-import type { CurrentKey, FactionId, SocietyDay, Trend } from "@brain/shared";
+import type { CurrentKey, FactionGround, FactionId, SocietyDay, Trend } from "@brain/shared";
 import { API, afetch } from "./http.js";
 
 /** The society's reading of this brain: numbers and words only (never memory text). Null when the brain is unreachable — callers fall back to a neutral society. */
@@ -12,6 +12,8 @@ export interface SocietyReading {
   currentWorld?: string;
   /** Petitions (Slice C). Absent on an older server: no petitions are offered. */
   petitions?: SocietyPetitions;
+  /** Faction ground: what you chose to do for each faction (step 3 §4). Absent on an older server: none shown. */
+  ground?: FactionGround[];
   /** The Station's market today (Slice D): what the society moved at the stalls, in words with an arrow each. Absent on an older server. */
   market?: SocietyMarket;
 }

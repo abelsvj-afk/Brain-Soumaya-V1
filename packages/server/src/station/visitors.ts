@@ -22,6 +22,7 @@ import { computeSociety } from "../society/society.js";
 import { factionNow } from "../soumaya/factionLog.js";
 import { NotificationsRepo } from "../repositories/notifications.repo.js";
 import { dispatchPush, type PushDeliveryOptions } from "../push/outbox.js";
+import { recordGround } from "./ground.js";
 
 const DAY = 86_400_000;
 const ACTIVE: readonly VisitorState[] = ["booking", "waiting", "met", "taken"];
@@ -327,6 +328,8 @@ export function keepVisitorFavour(h: DbHandle, spaceId: string, kind: FavourKind
           .run(new Date(nowMs).toISOString(), r.id).changes;
         if (!done) continue;
         kept++;
+        // The faction's ground in this galaxy grows, for good (§4). Same transaction, so a kept favour and its ground never part.
+        recordGround(h, spaceId, r.faction, "favour", String(r.id), nowMs);
         new EconomyRepo(h, spaceId).add(VISITOR_FAVOUR_FUEL);
         remember(h, spaceId, r.visitor, `kept:${r.id}`, nowMs);
         const who = SMALL_LIFE_BY_ID.get(r.visitor);
