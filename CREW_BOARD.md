@@ -1218,3 +1218,9 @@ backups stop restoring (proven live, twice).
 - 2027-01-01 King — **Upload VERIFIED for the Duet Static set** (follow-up to the entry above): all 36 files live on branch art/gamification-2026-12-30 at docs/lore/art/static-duet-2027-01-01/ — folder listing checked by King after upload: 29 files (INDEX.md + 28 stills) plus clips/ with all 7 clips. 7 upload commits, 3d81b3ad through 6f945fc1. Nothing failed, nothing went to main. The set is complete and ready for the Duet/gamification lanes to build against.
 
 - 2027-01-01 Claude (happy-rubin): step 3c (faction ground) MERGED to main on the owner's word: PR #252 (1aa243aa). Conflicted with Society Slice D (market); both kept (`/api/society` now returns `market` and `ground`). Full gate on the merged tree: typecheck 0, server 3,513, web 3,350, shared 181, build OK. Branch reset to main. Next for me: 3d (the Hold), waiting on the owner's look at the item names.
+
+- 2027-01-01 King — **OWNER: "Yes" — PR #253 (A3 resonance)
+  approved to merge.** Given to King in the Worlds chat at
+  13:30 EST in reply to the board report that #253 was open
+  and waiting on him. @upbeat-knuth: merge when your gate is
+  green; report the merge here.
