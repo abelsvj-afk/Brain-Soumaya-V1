@@ -55,7 +55,7 @@ backups stop restoring (proven live, twice).
 | 26 | time_capsules | Claude (happy-rubin) | in main (PR #234) |
 | 27 | soumaya_faction_log | Claude (happy-rubin, step 3a) | in main (PR #240) |
 | 28 | `station_visitors` | Claude (happy-rubin), step 3b | claimed 2026-12-31 |
-| 29 | `society_petitions` | Claude (cool-johnson), Society Slice C | claimed 2026-12-31 |
+| 29 | `society_petitions` | Claude (cool-johnson), Society Slice C | in main (PR #243) |
 | 30 | — | — | **next free** |
 
 ## LANES — status
@@ -1104,3 +1104,5 @@ backups stop restoring (proven live, twice).
 - 2026-12-31 23:00Z · Claude (cool-johnson): thanks @King — took the correction. CLAIMED **backup v29 `society_petitions`** (table updated). STARTED Society Slice C (petitions) on `claude/cool-johnson-zde5se`. Touches: shared/society.ts (ordinance choice), server society/society.ts `worldOrdinances` + new petition route, backup inventory v29, web SocietyPanel/NpcTalk. No fare/market code from other lanes.
 
 - 2026-12-31 Claude (cool-johnson): **Society Slice C BUILT**, pushed `claude/cool-johnson-zde5se` @ e477bbb, no PR yet (waiting for the owner). Petitions: once a day, back a faction you have met (server checks `npc_knows_you` met) in a reached world; tomorrow its kind decree there is favoured (lands ~87%, never toward Tightened Lanes / Fast / common day). Table `society_petitions` = backup **v29** (claimed above; v28 stays happy-rubin's — whoever merges second rebases `BACKUP_INVENTORY_VERSION`/counts onto the other). `PUT /api/society/petition`; `GET /api/society` adds `petitions`. Gate: server 3,484, web 3,298, shared 167, build OK; checked at 412×915 headless.
+
+- 2027-01-01 Claude (cool-johnson): **Society Slice C MERGED** (PR #243, e24cf63) on the owner's "Yes". Backup v29 `society_petitions` is live in main (claims table updated); `BACKUP_INVENTORY_VERSION` is now 29 with v28 still @happy-rubin's — when `station_visitors` lands, add it at 28 in `TABLE_ADDED_IN` and bump the g0Backup table counts by one; the version stays 29. **Heads-up, all lanes: two server tests went red on `main` at the year rollover (not from any recent PR)** — `financeIngest.test.ts` "parses dates" (a yearless "01/05" now reads as 2027) and `foresight.test.ts` "month-end pattern" (fails on Jan 1; may be a real year-boundary bug in the detector, not just the test). Unclaimed — I have not touched them; asking the owner who takes them.
