@@ -348,4 +348,6 @@ Hold is a room at the Station.
 5. **Booking times:** own faction about 1 h, others 6–24 h, unaligned 8 h. Fine as a start?
 6. **One signpost:** may a taken favour take one of the three daily-card slots, so cards become requests from people?
 7. **Buffs later:** build the faction buffs after 3a has run a few weeks, not in this step?
-8. **Hold item names** (from the shop spec): approve as written, or rename?
+8. **ANSWERED (owner, 2027-01-01: "Yes"):** the step 3 Hold names stand as written: Longshore Net, the Wreck-Teller's Word, and the
+   Bloom, Ember and Dawn Wakes.
+   *Was:* **Hold item names** (from the shop spec): approve as written, or rename?

@@ -1,7 +1,8 @@
 # The Hold: a screen and a shop for Credits (2026-12-30)
 
 **Status:** the owner approved the list and adding the Hold screen to build step 3, on two conditions: every name fits the lore, and
-each item says what generated art it needs. The names below are Claude's and wait for the owner's look. Not built.
+each item says what generated art it needs. The names below are Claude's; the owner approved the step 3 names (Longshore Net, the
+Wreck-Teller's Word, the Bloom, Ember and Dawn Wakes) on 2027-01-01. Not built.
 
 ## Rules
 - Nothing here is ever needed to finish anything. Supplies never expire.
