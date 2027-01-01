@@ -1,0 +1,505 @@
+From 174b928efe9fd015dd30c538a278aa6bfe247236 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 18:44:37 +0000
+Subject: [PATCH] Seat her flame on both engines and make her ship smaller
+
+One painted flame per engine, starting at the nozzle, at home, in the
+worlds, the garden and the warp; the model's static flames are hidden
+everywhere. Home hull 9.75 -> 5 units with a 6 px on-screen minimum.
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01FcjCDSqKhd6idwBbb2a6yg
+---
+ CLAUDE.md                                   |  5 ++
+ docs/specs/her-flame-and-size-2027-01-01.md | 15 ++++++
+ packages/web/src/graph/Graph3D.tsx          |  6 ++-
+ packages/web/src/graph/enginePlume.ts       | 25 ++++++++++
+ packages/web/src/graph/gardenScene.ts       | 12 +++--
+ packages/web/src/graph/shipAvatar.ts        | 14 +++---
+ packages/web/src/graph/shipSize.test.ts     | 34 +++++++++++++
+ packages/web/src/graph/shipSize.ts          | 13 +++++
+ packages/web/src/graph/soumaya.ts           | 54 ++++++++++-----------
+ packages/web/src/graph/soumayaShip.ts       | 21 ++++++++
+ packages/web/src/graph/towRig.ts            |  2 +-
+ packages/web/src/graph/transitScene.ts      | 12 +++--
+ 12 files changed, 167 insertions(+), 46 deletions(-)
+ create mode 100644 docs/specs/her-flame-and-size-2027-01-01.md
+ create mode 100644 packages/web/src/graph/shipSize.test.ts
+ create mode 100644 packages/web/src/graph/shipSize.ts
+
+diff --git a/CLAUDE.md b/CLAUDE.md
+index f5618fb9..c28cd210 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -1125,6 +1125,11 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
+   The list is the Book's "Set down" page, and it is read in the traces sheet with her wax seal. Any new reader of memories needs no
+   change, but **never copy a capsule's `body` into another table**. Look at: the Add panel's length on a phone with the seal open,
+   and the wording.
++- **Her flame on her engines, and a smaller ship (2027-01-01; spec `docs/specs/her-flame-and-size-2027-01-01.md`) — LOOKED AT
++  headless (her ship alone, side and top), needs the owner's phone AND laptop** (graph/soumayaShip.ts `hideBakedFlames`/
++  `soumayaNozzle`, enginePlume.ts `createTwinFlame`, shipSize.ts): one painted flame per engine, starting at the nozzle, at home,
++  in the worlds, garden and warp (the gap was 2 to 10 units; the worlds also showed the model's static flames). Home hull 9.75 → 5
++  units, never under 6 px on screen. Look at: whether she is easy to find and tap, and her size beside planets.
+ - **A parked Waystation and real visitor ships (2027-01-01; spec `docs/specs/station-berth-visitor-ships-2027-01-01.md`) —
+   MEASURED headless at 412×915 and 1440×900, needs the owner's phone AND laptop** (graph/spaceStation.ts, graph/visitorMarks.ts):
+   the station is berthed above the sun (it used to circle outside the galaxy as a ~4 px ring), never under 44 px; visitor
+diff --git a/docs/specs/her-flame-and-size-2027-01-01.md b/docs/specs/her-flame-and-size-2027-01-01.md
+new file mode 100644
+index 00000000..bd1b4824
+--- /dev/null
++++ b/docs/specs/her-flame-and-size-2027-01-01.md
+@@ -0,0 +1,15 @@
++# Her flame on her engines, and a smaller ship (2027-01-01, owner: "fix her flame", "yes" to shrinking)
++
++## Measured (home galaxy, her hull in ship units; nose +z)
++- Her hull has TWO engines, nozzles at x = ±0.73, z = −1.3 (where the model's baked flames begin).
++- The painted flame sat at z = −2.59 (home: ~2-unit gap), at 7.5 in worlds/warp (nozzles at 1.73: ~6-unit gap) and at 13 in the
++  garden (~10). Worlds never hid the baked static flames, so they showed inside that gap.
++- Visible hull 9.75 world units (planets 8–16, moons 6–11).
++
++## Change
++- `soumayaShip.ts`: the shared loader hides the baked flames; `soumayaNozzle(length)` gives the two nozzles.
++- `createTwinFlame`: one painted flame per engine, used at home, in every world, the garden and the warp. The organic skin
++  keeps one flame at its tail.
++- Home ship scale 1.5 → 0.77 (hull 5 units, about a third of a planet), never under 6 px on screen. Flame, glow, trail,
++  label offsets and the scouts' tow point shrink with her. Following her looks the same. Memory sizes are unchanged.
++- World ships keep their size.
+diff --git a/packages/web/src/graph/Graph3D.tsx b/packages/web/src/graph/Graph3D.tsx
+index f9ceeb9e..adb76cfe 100644
+--- a/packages/web/src/graph/Graph3D.tsx
++++ b/packages/web/src/graph/Graph3D.tsx
+@@ -103,6 +103,7 @@ import {
+ } from "./sunProximity.js";
+ import { cameraDepthFromNdc, clampLabelCenter, isPhonePortraitViewport, labelHalfExtentsPx } from "./labelFrame.js";
+ import { shipHullRadius } from "./shipHull.js";
++import { SHIP_SCALE, shipScaleAt } from "./shipSize.js";
+ import { focusDistance, shipFollowDistance, galaxyFitRadius, labelCapFactor, labelNearFade, sunlitDirection } from "./galaxyFraming.js";
+ import { crowdedNames, type NameBox } from "./labelCrowding.js";
+ import { makeOrbitSystem } from "./orbits.js";
+@@ -3419,6 +3420,9 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
+           fuelRef.current,
+           controls?.target,
+         );
++        soumaya.object.scale.setScalar(
++          shipScaleAt(camera.position.distanceTo(soumaya.object.position), (camera as THREE.PerspectiveCamera).fov ?? 50, window.innerHeight),
++        );
+         towRig?.after(tow, dt, shipTowedRef.current, calmMotionRef.current);
+         // Render audit R3: her task pill and speech bubble are sized in world units too, so following her (camera a
+         // few dozen units away) drew "Deploying an Aura beacon" across the whole screen. Cap them on screen like names.
+@@ -4178,7 +4182,7 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
+     const ship = soumayaObjRef.current;
+     const cam = fgRef.current?.camera?.() as THREE.PerspectiveCamera | undefined;
+     if (!ship) return 26;
+-    const fd = shipFollowDistance(shipHullRadius(ship), cam?.fov ?? 50, window.innerWidth, window.innerHeight);
++    const fd = shipFollowDistance((shipHullRadius(ship) * SHIP_SCALE) / ship.scale.x, cam?.fov ?? 50, window.innerWidth, window.innerHeight);
+     return Number.isFinite(fd) && fd > 0 ? fd : 26;
+   };
+   shipFollowDistRef.current = shipFollowDist;
+diff --git a/packages/web/src/graph/enginePlume.ts b/packages/web/src/graph/enginePlume.ts
+index 844a5251..2fd02b81 100644
+--- a/packages/web/src/graph/enginePlume.ts
++++ b/packages/web/src/graph/enginePlume.ts
+@@ -177,6 +177,31 @@ export function flameStripLength(thrust: number): number {
+   return 4 + 14 * t;
+ }
+ 
++export interface TwinFlame extends EngineFlame {
++  /** Distance of each flame from the centre line (0 = one flame's place, both on top of each other). */
++  setHalf: (half: number) => void;
++}
++
++/** One flame per engine (her hull has two), driven as one. `scale` sizes each flame. */
++export function createTwinFlame(trail = "blue", opts: { scale?: number; half?: number } = {}): TwinFlame {
++  const flames = [createEngineFlame(trail, opts), createEngineFlame(trail, opts)];
++  const group = new THREE.Group();
++  group.name = "engine-flames";
++  for (const f of flames) group.add(f.group);
++  const setHalf = (half: number) => flames.forEach((f, i) => (f.group.position.x = i === 0 ? -half : half));
++  setHalf(opts.half ?? 0);
++  return {
++    group,
++    setHalf,
++    setThrust: (level) => flames.forEach((f) => f.setThrust(level)),
++    setTrail: (t) => flames.forEach((f) => f.setTrail(t)),
++    dispose() {
++      flames.forEach((f) => f.dispose());
++      group.removeFromParent();
++    },
++  };
++}
++
+ export function createEngineFlame(trail = "blue", opts: { scale?: number } = {}): EngineFlame {
+   const scale = opts.scale ?? 1;
+   const tex = glowTexture();
+diff --git a/packages/web/src/graph/gardenScene.ts b/packages/web/src/graph/gardenScene.ts
+index 26b6caa1..90db33ad 100644
+--- a/packages/web/src/graph/gardenScene.ts
++++ b/packages/web/src/graph/gardenScene.ts
+@@ -1,12 +1,13 @@
+ import * as THREE from "three";
+-import { createEngineFlame } from "./enginePlume.js";
++import { createTwinFlame } from "./enginePlume.js";
+ import { disposeObject3D } from "./graph3dHelpers.js";
+ import { GARDEN_BACKDROP_PLANETS, GARDEN_WITNESS_TREE_URL, loadGardenAsset } from "./gardenAssets.js";
+ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+ import { glowTexture } from "./softGlow.js";
+ import { fbm, groundMist, horizonGlow, surfaceMaterial } from "./worldCraft.js";
+ import { buildHygStarfield } from "./hygStars.js";
+-import { loadSoumayaShip } from "./soumayaShip.js";
++import { loadSoumayaShip, soumayaNozzle } from "./soumayaShip.js";
++import { HERO_SHIP_FORWARD_LENGTH } from "./stationLayout.js";
+ import { buildProceduralShip } from "./transitScene.js";
+ import { placeWorldRelics } from "./relicAssets.js";
+ import {
+@@ -899,9 +900,10 @@ export function createGardenScene(
+   carried.position.y = 14;
+   carried.visible = false;
+   avatar.add(carried);
+-  // Her flame (graph/enginePlume.ts): her ship is ~24 long in the garden, so the tail sits at z≈13.
+-  const engineFlame = createEngineFlame("blue", { scale: 1.8 });
+-  engineFlame.group.position.set(0, 0, 13);
++  // Her flames (graph/enginePlume.ts), one at each engine. The body is drawn at twice her world size.
++  const nozzle = soumayaNozzle(HERO_SHIP_FORWARD_LENGTH * 2);
++  const engineFlame = createTwinFlame("blue", { scale: 1.1, half: nozzle.half });
++  engineFlame.group.position.set(0, 0, nozzle.back);
+   avatar.add(engineFlame.group);
+   group.add(avatar);
+   // "Place it here": a gold ring on each grove's lawn, shown only while she carries a memory.
+diff --git a/packages/web/src/graph/shipAvatar.ts b/packages/web/src/graph/shipAvatar.ts
+index d7901e04..7ce93730 100644
+--- a/packages/web/src/graph/shipAvatar.ts
++++ b/packages/web/src/graph/shipAvatar.ts
+@@ -1,9 +1,10 @@
+ import * as THREE from "three";
+ import { disposeObject3D } from "./graph3dHelpers.js";
+-import { loadSoumayaShip } from "./soumayaShip.js";
++import { loadSoumayaShip, soumayaNozzle } from "./soumayaShip.js";
++import { HERO_SHIP_FORWARD_LENGTH } from "./stationLayout.js";
+ import { buildProceduralShip } from "./transitScene.js";
+ import { glowTexture, heatColor, heatGlow } from "./shipHeat.js";
+-import { createEngineFlame } from "./enginePlume.js";
++import { createTwinFlame } from "./enginePlume.js";
+ import type { V3 } from "./worldFlight.js";
+ 
+ /**
+@@ -33,14 +34,15 @@ export function createShipAvatar(trail = "blue"): ShipAvatar {
+   // load-FAILURE fallback only.
+   body.visible = false;
+   group.add(body);
++  const nozzle = soumayaNozzle(HERO_SHIP_FORWARD_LENGTH);
+   const glow = new THREE.Sprite(
+     new THREE.SpriteMaterial({ map: glowTexture(), color: 0x9fe8ff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }),
+   );
+   glow.name = "avatar-engine-glow";
+-  glow.position.set(0, 0, 7.5);
++  glow.position.set(0, 0, nozzle.back + 0.6);
+   body.add(glow);
+-  const flame = createEngineFlame(trail);
+-  flame.group.position.set(0, 0, 7.5);
++  const flame = createTwinFlame(trail, { scale: 0.55, half: nozzle.half });
++  flame.group.position.set(0, 0, nozzle.back);
+   body.add(flame.group);
+ 
+   let disposed = false;
+@@ -73,7 +75,7 @@ export function createShipAvatar(trail = "blue"): ShipAvatar {
+       (glow.material as THREE.SpriteMaterial).opacity = g.opacity;
+     },
+     setThrust: (level) => flame.setThrust(level),
+-    exhaust: (out) => out.set(0, 0, 8.5).applyMatrix4(group.matrixWorld),
++    exhaust: (out) => out.set(0, 0, nozzle.back + 1).applyMatrix4(group.matrixWorld),
+     setTrail: (t) => flame.setTrail(t),
+     dispose() {
+       if (disposed) return;
+diff --git a/packages/web/src/graph/shipSize.test.ts b/packages/web/src/graph/shipSize.test.ts
+new file mode 100644
+index 00000000..63255d85
+--- /dev/null
++++ b/packages/web/src/graph/shipSize.test.ts
+@@ -0,0 +1,34 @@
++import { describe, it, expect } from "vitest";
++import * as THREE from "three";
++import { SHIP_SCALE, SHIP_MIN_PX, shipScaleAt } from "./shipSize.js";
++import { hideBakedFlames, soumayaNozzle } from "./soumayaShip.js";
++import { createTwinFlame } from "./enginePlume.js";
++
++describe("her size in the home galaxy", () => {
++  it("is 5 units of hull up close", () => {
++    expect(6.5 * shipScaleAt(20, 50, 900)).toBeCloseTo(5, 1);
++    expect(shipScaleAt(20, 50, 900)).toBe(SHIP_SCALE);
++  });
++  it("never falls under the smallest size on screen", () => {
++    const d = 80_000;
++    const px = (6.5 * shipScaleAt(d, 50, 900) * 900) / (2 * Math.tan((50 * Math.PI) / 360) * d);
++    expect(px).toBeCloseTo(SHIP_MIN_PX, 5);
++  });
++});
++
++describe("her engines", () => {
++  it("hides the model's static flames and leaves the hull", () => {
++    const hull = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
++    const baked = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial({ transparent: true }));
++    hideBakedFlames(new THREE.Group().add(hull, baked));
++    expect(hull.visible).toBe(true);
++    expect(baked.visible).toBe(false);
++  });
++  it("puts one flame at each nozzle", () => {
++    const n = soumayaNozzle(12);
++    expect(n.back).toBeCloseTo(1.73, 2);
++    const twin = createTwinFlame("blue", { half: n.half });
++    expect(twin.group.children.map((c) => c.position.x)).toEqual([-n.half, n.half]);
++    twin.dispose();
++  });
++});
+diff --git a/packages/web/src/graph/shipSize.ts b/packages/web/src/graph/shipSize.ts
+new file mode 100644
+index 00000000..1283af07
+--- /dev/null
++++ b/packages/web/src/graph/shipSize.ts
+@@ -0,0 +1,13 @@
++/** Her size in the home galaxy (spec her-flame-and-size-2027-01-01). At 1 ship unit her hull is 6.5 long (flames
++ *  aside), so this makes her 5 units: about a third of a planet. */
++export const SHIP_SCALE = 0.77;
++const HULL_UNITS = 6.5;
++/** She never draws smaller than this on screen, so she can still be found from far away. */
++export const SHIP_MIN_PX = 6;
++
++/** Her scale at `distance` from the camera: SHIP_SCALE, or more if she would fall under SHIP_MIN_PX. */
++export function shipScaleAt(distance: number, fovDeg: number, viewH: number): number {
++  if (!(distance > 0) || !(viewH > 0)) return SHIP_SCALE;
++  const pxPerUnit = viewH / (2 * Math.tan((fovDeg * Math.PI) / 360) * distance);
++  return Math.max(SHIP_SCALE, SHIP_MIN_PX / (HULL_UNITS * pxPerUnit));
++}
+diff --git a/packages/web/src/graph/soumaya.ts b/packages/web/src/graph/soumaya.ts
+index e5e90f8e..6f28fac6 100644
+--- a/packages/web/src/graph/soumaya.ts
++++ b/packages/web/src/graph/soumaya.ts
+@@ -1,5 +1,7 @@
+ /* eslint-disable @typescript-eslint/no-explicit-any */
+ import * as THREE from "three";
++import { hideBakedFlames, soumayaNozzle } from "./soumayaShip.js";
++import { SHIP_SCALE } from "./shipSize.js";
+ // Pure helpers (vector conv, smoothstep, task-label sprite, body radius) live in
+ // soumayaHelpers.ts (Post-MVP D4 split); behaviour unchanged.
+ import { vecOf, smooth, makeTaskLabel, makeSpeechBubble, bodyRadius } from "./soumayaHelpers.js";
+@@ -8,7 +10,7 @@ import { SUN_RADIUS_MAX } from "./sun.js";
+ import { getNextMaintenanceJob, completeMaintenanceJob, type MaintenanceJob } from "../api/client.js";
+ import { createJobFetchGate } from "./jobFetchGate.js";
+ import { playSfx } from "./sfx.js";
+-import { createEngineFlame } from "./enginePlume.js";
++import { createTwinFlame } from "./enginePlume.js";
+ import { shipTaskLabel } from "../lib/jobLabels.js";
+ 
+ /** Free GPU resources for a swapped-out ship model so skin changes don't leak VRAM. */
+@@ -200,15 +202,8 @@ export function makeSoumaya(initialSkin = "default"): SoumayaHandle {
+ 
+         // The default hull's see-through parts are its baked-in exhaust flames: a static shape that read as noise.
+         // Hide them before any skin changes materials; the painted engine flame takes their place.
+-        if (modelPath === "/soumaya-ship.glb") {
+-          model.traverse((o: any) => {
+-            if (o.isMesh && o.material?.transparent) {
+-              // Kept marked, but never shown: the painted engine flame (engineFlame below) replaces this static one.
+-              o.userData.flame = true;
+-              o.visible = false;
+-            }
+-          });
+-        }
++        const twinEngines = modelPath === "/soumaya-ship.glb";
++        if (twinEngines) hideBakedFlames(model);
+         
+         // If holographic, make all meshes transparent wireframes
+         if (skin === "holographic") {
+@@ -263,7 +258,7 @@ export function makeSoumaya(initialSkin = "default"): SoumayaHandle {
+ 
+         currentLoadedModel = model;
+         group.add(model);
+-        seatEngineFlame(model);
++        seatEngineFlame(model, twinEngines);
+         // IM-24: crossfade the real hull in over the procedural one.
+         fadeSwapIn(model, () => {
+           hull.visible = false;
+@@ -332,23 +327,26 @@ export function makeSoumaya(initialSkin = "default"): SoumayaHandle {
+     engineFlame.setTrail(color);
+   };
+ 
+-  // The painted engine flame (render audit A3) — the same one she wears in the worlds and the warp. Her hull here is
+-  // normalised to 9 long and centred, nose toward +z, so the nozzle is near z −4.5; the flame trails along its own +z,
+-  // turned round to point out of her tail. Scaled to this hull (the flame is sized for the worlds' 12-long one).
+-  const engineFlame = createEngineFlame("blue", { scale: 0.75 });
+-  engineFlame.group.position.set(0, 0, -4);
++  // The painted engine flames (render audit A3) — the same ones she wears in the worlds and the warp. Her hull here is
++  // normalised to 9 long and centred, nose toward +z, with an engine on each side. A flame trails along its own +z,
++  // turned round to point out of her tail.
++  const nozzle = soumayaNozzle(9);
++  const engineFlame = createTwinFlame("blue", { scale: 0.4, half: nozzle.half });
++  engineFlame.group.position.set(0, 0, -nozzle.back + 0.15);
+   engineFlame.group.rotation.y = Math.PI;
+   group.add(engineFlame.group);
+ 
+-  /** Put the flame at the hull's real tail: the back of its solid meshes, ignoring the hidden baked flames (they reach
+-   *  well past the hull, which is why the model's own bounding box puts the tail too far back). */
+-  const seatEngineFlame = (model: THREE.Object3D) => {
++  /** Seat the flames: her own hull at its two nozzles; another hull with one flame at the back of its solid meshes. */
++  const seatEngineFlame = (model: THREE.Object3D, twin: boolean) => {
++    engineFlame.setHalf(twin ? nozzle.half : 0);
++    engineFlame.group.scale.setScalar(twin ? 1 : 1.6);
++    if (twin) return void engineFlame.group.position.set(0, 0, -nozzle.back + 0.15);
+     group.updateMatrixWorld(true);
+     const inv = group.matrixWorld.clone().invert();
+     const box = new THREE.Box3();
+     const part = new THREE.Box3();
+     model.traverse((o: any) => {
+-      if (!o.isMesh || o.userData.flame || !o.geometry) return;
++      if (!o.isMesh || !o.geometry) return;
+       if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+       part.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).applyMatrix4(inv);
+       box.union(part);
+@@ -361,16 +359,16 @@ export function makeSoumaya(initialSkin = "default"): SoumayaHandle {
+   setTrailColor("blue");
+ 
+   glow.scale.set(9, 9, 1);
+-  glow.position.set(0, 0, -2.5);
++  glow.position.set(0, 0, -nozzle.back - 0.2);
+   group.add(glow);
+-  group.scale.setScalar(1.5);
++  group.scale.setScalar(SHIP_SCALE);
+   group.visible = false;
+ 
+   // --- Engine plume: a pool of soft additive puffs that form a thick, cylinder-
+   // like exhaust which dissipates quickly (still lingers a moment when she stops). ---
+-  const PLUME_N = 40; // bigger pool so a fast, interpolated streak stays continuous
++  const PLUME_N = 60; // bigger pool so a fast, interpolated streak stays continuous
+   const PLUME_LIFE = 0.55; // seconds each puff lives → fast dissipation
+-  const PLUME_STEP = 3.2; // world distance between spawned puffs (also the streak spacing)
++  const PLUME_STEP = 1.6; // world distance between spawned puffs (also the streak spacing)
+   const plume = new THREE.Group();
+   plume.frustumCulled = false;
+   const puffs = Array.from({ length: PLUME_N }, () => {
+@@ -819,7 +817,7 @@ export function makeSoumaya(initialSkin = "default"): SoumayaHandle {
+     // Position task label dynamically above her head, slightly to the rear, aligned to her local coordinates.
+     const upVec = new THREE.Vector3(0, 1, 0).applyQuaternion(group.quaternion).normalize();
+     const fwdVec = new THREE.Vector3(0, 0, 1).applyQuaternion(group.quaternion).normalize();
+-    const pos = group.position.clone().addScaledVector(upVec, 6.0).addScaledVector(fwdVec, -2.5);
++    const pos = group.position.clone().addScaledVector(upVec, 4).addScaledVector(fwdVec, -1.3);
+     taskLabel.sprite.position.copy(pos);
+     taskLabel.tick(dt);
+     // Hails + distress always show (attention grab); routine task labels honor the toggle.
+@@ -1355,7 +1353,7 @@ export function makeSoumaya(initialSkin = "default"): SoumayaHandle {
+           // Half the size it was: the painted flame now carries her thrust, and a 12-unit halo drowned it.
+           const s = 2 + 5 * vRatio;
+           glow.scale.set(s, s, 1);
+-          glow.position.z = -2.5 - (s * 0.1);
++          glow.position.z = -nozzle.back - 0.2 - s * 0.1;
+           mat.opacity = 0.3 + 0.7 * vRatio;
+         }
+       }
+@@ -1406,7 +1404,7 @@ export function makeSoumaya(initialSkin = "default"): SoumayaHandle {
+     // puff leaves big gaps and the trail looks like scattered dots. Evenly-spaced +
+     // overlapping puffs read as one continuous streak at any speed.
+     if (group.visible && currentVel > 2) {
+-      const exhaust = group.position.clone().add(new THREE.Vector3(0, 0, -3.5).applyQuaternion(group.quaternion));
++      const exhaust = group.position.clone().add(new THREE.Vector3(0, 0, -nozzle.back * group.scale.x).applyQuaternion(group.quaternion));
+       if (!lastPuffPos) lastPuffPos = exhaust.clone();
+       if (lastPuffPos.distanceTo(exhaust) > PLUME_STEP * 24) {
+         // A teleport / big jump (mode reset, re-frame) — don't streak across the void.
+@@ -1435,7 +1433,7 @@ export function makeSoumaya(initialSkin = "default"): SoumayaHandle {
+       const k = Math.max(0, p.life / PLUME_LIFE); // 1 = fresh → 0 = gone
+       const mat = p.sprite.material as THREE.SpriteMaterial;
+       mat.opacity = 0.7 * k;
+-      const sc = 7 + (1 - k) * 7; // bigger as it puffs out (cylinder-ish overlap)
++      const sc = (7 + (1 - k) * 7) * (group.scale.x / 1.5); // bigger as it puffs out, in proportion to her
+       p.sprite.scale.set(sc, sc, 1);
+       if (p.life <= 0) p.sprite.visible = false;
+     }
+diff --git a/packages/web/src/graph/soumayaShip.ts b/packages/web/src/graph/soumayaShip.ts
+index bc8a2ff1..ee6ba9a9 100644
+--- a/packages/web/src/graph/soumayaShip.ts
++++ b/packages/web/src/graph/soumayaShip.ts
+@@ -29,6 +29,26 @@ import { HERO_SHIP_FORWARD_LENGTH } from "./stationLayout.js";
+  */
+ export const SOUMAYA_SHIP_URL = "/soumaya-ship.glb";
+ 
++/** Her two engine nozzles for a hull `length` long (the model's full box, baked flames included, centred):
++ *  `half` each side of the centre line, `back` behind the centre. Measured from the file: 0.73 and 1.3 on a 9-long hull. */
++export function soumayaNozzle(length: number): { half: number; back: number } {
++  return { half: (length * 0.73) / 9, back: (length * 1.3) / 9 };
++}
++
++/** The model carries its own static exhaust flames (its only see-through parts). Mark and hide them: the painted
++ *  engine flame takes their place. Must run before anything replaces materials. */
++export function hideBakedFlames(root: THREE.Object3D): void {
++  root.traverse((o) => {
++    const mesh = o as THREE.Mesh;
++    if (!mesh.isMesh) return;
++    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
++    if (mats.some((m) => m.transparent)) {
++      mesh.userData.flame = true;
++      mesh.visible = false;
++    }
++  });
++}
++
+ /**
+  * The default-skin treatment, verbatim from `graph/soumaya.ts` (the
+  * galaxy's own loader — tint #c2d4f5, sheen #2f7bff,
+@@ -96,6 +116,7 @@ export function loadSoumayaShip(): Promise<THREE.Object3D | null> {
+       SOUMAYA_SHIP_URL,
+       (gltf) => {
+         const root = gltf.scene;
++        hideBakedFlames(root);
+         applySoumayaShipTreatment(root);
+         normalizeSoumayaShipScale(root);
+         resolve(root);
+diff --git a/packages/web/src/graph/towRig.ts b/packages/web/src/graph/towRig.ts
+index bfb9bd62..055e0934 100644
+--- a/packages/web/src/graph/towRig.ts
++++ b/packages/web/src/graph/towRig.ts
+@@ -138,7 +138,7 @@ export function makeTowRig() {
+     up.set(0, 1, 0).applyQuaternion(ship.quaternion);
+     errandT = Math.max(0, errandT - dt);
+     blend = Math.min(1, blend + dt * 0.6);
+-    nose.copy(ship.position).addScaledVector(fwd, NOSE);
++    nose.copy(ship.position).addScaledVector(fwd, (NOSE * ship.scale.x) / 1.5);
+     moved.copy(ship.position).sub(lastShip);
+     lastShip.copy(ship.position);
+ 
+diff --git a/packages/web/src/graph/transitScene.ts b/packages/web/src/graph/transitScene.ts
+index 056f3266..b5d2e1ed 100644
+--- a/packages/web/src/graph/transitScene.ts
++++ b/packages/web/src/graph/transitScene.ts
+@@ -1,9 +1,10 @@
+ import * as THREE from "three";
+ import { disposeObject3D } from "./graph3dHelpers.js";
+ import { buildGate } from "./gateScene.js";
+-import { loadSoumayaShip } from "./soumayaShip.js";
++import { loadSoumayaShip, soumayaNozzle } from "./soumayaShip.js";
++import { HERO_SHIP_FORWARD_LENGTH } from "./stationLayout.js";
+ import { glowTexture, heatColor, heatGlow } from "./shipHeat.js";
+-import { createEngineFlame } from "./enginePlume.js";
++import { createTwinFlame } from "./enginePlume.js";
+ 
+ /**
+  * Transit scene (Phase 2, P2-5) — the space you fly through between
+@@ -258,16 +259,17 @@ export function createTransitScene(opts: {
+   group.add(ship);
+   // The engines' heat, independent of which hull is loaded: an additive glow
+   // behind the tail whose colour and size ramp white → amber → deep red.
++  const nozzle = soumayaNozzle(HERO_SHIP_FORWARD_LENGTH);
+   const engineGlow = new THREE.Sprite(
+     new THREE.SpriteMaterial({ map: glowTexture(), color: 0x9fe8ff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }),
+   );
+   engineGlow.name = "engine-glow";
+-  engineGlow.position.set(0, 0, 7.5);
++  engineGlow.position.set(0, 0, nozzle.back + 0.6);
+   engineGlow.scale.setScalar(8);
+   ship.add(engineGlow);
+   // The flame at her nozzle (graph/enginePlume.ts): the same trail colour she wears at home, lengthening with thrust.
+-  const flame = createEngineFlame(opts.trail ?? "blue");
+-  flame.group.position.set(0, 0, 7.5);
++  const flame = createTwinFlame(opts.trail ?? "blue", { scale: 0.55, half: nozzle.half });
++  flame.group.position.set(0, 0, nozzle.back);
+   ship.add(flame.group);
+   let disposed = false;
+   void loadSoumayaShip().then((hero) => {
+-- 
+2.43.0
+
