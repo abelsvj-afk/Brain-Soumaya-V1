@@ -1,6 +1,6 @@
 # The First Morning: shot list
 
-Status: **PROPOSED, for the owner. Nothing generated, no credits spent, nothing built.**
+Status: **the split between film and play is approved by the owner (2027-01-01). Shot 5 is being tested. Nothing is built.**
 
 Builds on, and does not replace, King's approved plots (`docs/lore/scenes/first-morning-clips-script.md`, L1–L8) and the plan's "Day one:
 your First Morning" (`docs/GAMIFICATION_PLAN_DUET_2026-12-30.md`). It adds what the newer rule asks for: major scenes need real movement and
@@ -31,7 +31,7 @@ everything that teaches.
 **Why 8, 10 and 11 are played, not filmed.** The ship rule (`ship-canon-and-cutscenes.md`) says film shows her first, feathered form and the
 game shows the player's own ship. Waking is the natural handover: black, then your own ship, and you have the controls. It also costs no
 credits, and the Station is then the real one. This changes two approved plots, L6 (waking) and L8 (the lane), from clips to play; their
-stills become the reduced-motion and Book pictures. **Needs the owner's OK (§5, question 1).**
+stills become the reduced-motion and Book pictures. **Approved by the owner, 2027-01-01.**
 
 ## 2. The film, shot by shot
 
@@ -85,8 +85,8 @@ stills become the reduced-motion and Book pictures. **Needs the owner's OK (§5,
 ## 3. Phone and desktop
 
 One clip serves both. The film fills a wide screen; on a phone the app shows a tall window of it and **slides that window to follow the
-action**, so the ship and the wisp are never cut off. Checked on the stills: shots 1, 4, 6 and 7 fit a fixed tall crop; shots 2, 3 and 5 need
-the slide, because the ship is wider than a phone. If a shot still fails on a phone, King paints a tall version and it is priced separately.
+action**, so the ship and the wisp are never cut off. Six stills were test-cropped (shots 1, 2, 4, 5, 6, 7): her ship is wider than a
+phone, so shots 2 and 5 need the slide, and shot 3 probably does too. Every finished clip still gets its own check. If a shot still fails on a phone, King paints a tall version and it is priced separately.
 
 Reduced motion, Data Saver or a slow line: King's stills, cross-faded, with the same sound. Skippable at any moment. Replays from the Book.
 
@@ -111,10 +111,10 @@ That leaves roughly 70 to 130 for retakes. An end picture makes a shot land on K
 **Order:** shot 5 first, alone. Its picture is ready, and it tests the hardest things: her real ship holding its shape through violent movement,
 and real action. If it works, the rest will. Then 1, 2, 3, 6; then 4 and 7 when King's two pictures are in. One at a time, each shown before the next.
 
-## 5. Questions for the owner
+## 5. Owner's decisions
 
-1. Waking alone and the lane to the Station played in your own ship instead of filmed (§1)? *Recommended.*
-2. Shot 5 first, as the test, for 30 credits? *Recommended.*
+- 2027-01-01: waking alone and the lane to the Station are played in the player's own ship, not filmed.
+- 2027-01-01: one clip approved, shot 5, 30 credits. Every other clip still needs its own yes.
 
 ## 6. For King
 
