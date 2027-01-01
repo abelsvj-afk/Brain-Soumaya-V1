@@ -7,7 +7,7 @@
  * unseen. Drifters are the opposite and share nothing here: they never book and have no name.
  *
  * The roster is Draft 8's Small Lives (docs/lore/DRAFT_8_THE_SMALL_LIVES_AND_THE_SIDE_ROADS.md §2). Draft 8 names a faction
- * for only a few; the rest are PROPOSED (`factionProposed: true`) and wait for the owner's line-by-line look (Q3).
+ * for only two; Claude proposed the other nineteen and the owner approved them all (2027-01-01, Q3).
  */
 import type { FactionId } from "./society.js";
 
@@ -35,54 +35,54 @@ export interface SmallLife {
   /** The world they come from. */
   home: string;
   faction: FactionId;
-  /** True when the faction is Claude's proposal, not Draft 8's (owner to approve line by line). */
+  /** True while a faction is only proposed and awaits the owner. None are now: all were approved 2027-01-01. */
   factionProposed: boolean;
   /** Their first words when you meet them: who they are, in their own voice. */
   line: string;
 }
 
 export const SMALL_LIVES: readonly SmallLife[] = [
-  { id: "brisa", name: "Brisa", title: "the ferrywoman", home: "great-station", faction: "ledger", factionProposed: true,
+  { id: "brisa", name: "Brisa", title: "the ferrywoman", home: "great-station", faction: "ledger", factionProposed: false,
     line: "Brisa. I run the tender between the berths. I count everyone aboard — I always come out one short, and then I find them." },
-  { id: "tomas", name: "Old Tomas", title: "of the annex bar", home: "great-station", faction: "open-hand", factionProposed: true,
+  { id: "tomas", name: "Old Tomas", title: "of the annex bar", home: "great-station", faction: "open-hand", factionProposed: false,
     line: "Tomas, from the annex bar. I keep a glass clean for whoever comes in. One of them never gets used. I clean it anyway." },
   { id: "lysa", name: "Lysa", title: "a Warden cadet", home: "great-station", faction: "wardens", factionProposed: false,
     line: "Cadet Lysa, Wardens. I drill under Hesk. I'm told to keep the lanes. Nobody tells me what's behind the locked door." },
-  { id: "pod", name: "Pod", title: "the berth-boy", home: "great-station", faction: "ledger", factionProposed: true,
+  { id: "pod", name: "Pod", title: "the berth-boy", home: "great-station", faction: "ledger", factionProposed: false,
     line: "I'm Pod. I take parcels for ships that don't dock. I can play four notes on this whistle. Want to hear them? Later, maybe." },
-  { id: "orin", name: "Orin Vale", title: "a fuel-seller's widow", home: "great-station", faction: "open-hand", factionProposed: true,
+  { id: "orin", name: "Orin Vale", title: "a fuel-seller's widow", home: "great-station", faction: "open-hand", factionProposed: false,
     line: "Orin Vale. I buy fuel and sell it again at what I paid. People ask why. I tell them it's none of their margin." },
-  { id: "marta", name: "Marta Quill", title: "the Dig-Warden", home: "deep-past", faction: "wardens", factionProposed: true,
+  { id: "marta", name: "Marta Quill", title: "the Dig-Warden", home: "deep-past", faction: "wardens", factionProposed: false,
     line: "Marta Quill, Dig-Warden. I count the strata. I always come up one short. I count again; it doesn't help." },
-  { id: "eno", name: "Eno", title: "the stone-reader", home: "deep-past", faction: "undertow", factionProposed: true,
+  { id: "eno", name: "Eno", title: "the stone-reader", home: "deep-past", faction: "undertow", factionProposed: false,
     line: "Eno. I read the rim with my thumb. Every layer but one. Don't ask me which one." },
-  { id: "fen", name: "Fen", title: "a child of the dig", home: "deep-past", faction: "choir", factionProposed: true,
+  { id: "fen", name: "Fen", title: "a child of the dig", home: "deep-past", faction: "choir", factionProposed: false,
     line: "I'm Fen! I draw the layers in chalk. The grown-ups say there are six. I draw seven. The seventh is the nice one." },
-  { id: "anselm", name: "Brother Anselm", title: "the binder", home: "quiet-archive", faction: "choir", factionProposed: true,
+  { id: "anselm", name: "Brother Anselm", title: "the binder", home: "quiet-archive", faction: "choir", factionProposed: false,
     line: "Brother Anselm. I mend torn pages in the Quiet. I will mend anything but one — and that one I keep, unmended, where I can see it." },
-  { id: "hollis", name: "Hollis", title: "a scribe", home: "quiet-archive", faction: "undertow", factionProposed: true,
+  { id: "hollis", name: "Hollis", title: "a scribe", home: "quiet-archive", faction: "undertow", factionProposed: false,
     line: "Hollis. I copy out a question someone asked long ago. I've copied it a thousand times. I can't seem to stop asking it." },
   { id: "tevey", name: "Sister Tevey", title: "of the Choir", home: "quiet-archive", faction: "choir", factionProposed: false,
     line: "Sister Tevey of the Choir. They tell me I hum in my sleep — a held breath, they say. I don't remember learning it." },
-  { id: "rho", name: "Cadet Rho", title: "of the Plumb", home: "scale", faction: "ledger", factionProposed: true,
+  { id: "rho", name: "Cadet Rho", title: "of the Plumb", home: "scale", faction: "ledger", factionProposed: false,
     line: "Cadet Rho, of the Plumb. I'm learning the cord knots. My favourite is the one that's left untied. It's the honest one." },
-  { id: "sennet", name: "Sennet", title: "a lamplighter", home: "scale", faction: "choir", factionProposed: true,
+  { id: "sennet", name: "Sennet", title: "a lamplighter", home: "scale", faction: "choir", factionProposed: false,
     line: "Sennet. I tend the lamps along the Necklace. I keep one lit for no one. Somebody has to." },
-  { id: "joss", name: "Joss", title: "the gardener", home: "growing-place", faction: "open-hand", factionProposed: true,
+  { id: "joss", name: "Joss", title: "the gardener", home: "growing-place", faction: "open-hand", factionProposed: false,
     line: "Joss. I water the terraces at dawn. All but one. It doesn't need me; it needs to be left. That's a kind of watering too." },
-  { id: "maud-anne", name: "Maud-Anne", title: "the beekeeper", home: "growing-place", faction: "open-hand", factionProposed: true,
+  { id: "maud-anne", name: "Maud-Anne", title: "the beekeeper", home: "growing-place", faction: "open-hand", factionProposed: false,
     line: "Maud-Anne, keeper of the garden's bees. I name each hive after someone who walked in. I might name one after you." },
-  { id: "corvin", name: "Corvin", title: "the baker", home: "people", faction: "open-hand", factionProposed: true,
+  { id: "corvin", name: "Corvin", title: "the baker", home: "people", faction: "open-hand", factionProposed: false,
     line: "Corvin, the baker. I leave a loaf at one table nobody sits at. It's always gone by morning. I don't ask." },
-  { id: "arlo-nell", name: "Arlo and Nell", title: "the twins", home: "people", faction: "undertow", factionProposed: true,
+  { id: "arlo-nell", name: "Arlo and Nell", title: "the twins", home: "people", faction: "undertow", factionProposed: false,
     line: "We're Arlo and Nell. We play a game where one of us is the one who went away. Today it's Nell. — No, it's you, Arlo." },
-  { id: "piet", name: "Piet", title: "the seamstress", home: "people", faction: "open-hand", factionProposed: true,
+  { id: "piet", name: "Piet", title: "the seamstress", home: "people", faction: "open-hand", factionProposed: false,
     line: "Piet. I sew buttons on coats and keep a jar of spares. Someone always needs one. Usually a small someone." },
-  { id: "crier", name: "The Crier", title: "who calls the hours", home: "great-station", faction: "wardens", factionProposed: true,
+  { id: "crier", name: "The Crier", title: "who calls the hours", home: "great-station", faction: "wardens", factionProposed: false,
     line: "THE HOUR IS— sorry. Habit. I walk the worlds calling the hours. Somebody has to say them out loud." },
-  { id: "reva", name: "Reva Skell", title: "a pilot", home: "great-station", faction: "ledger", factionProposed: true,
+  { id: "reva", name: "Reva Skell", title: "a pilot", home: "great-station", faction: "ledger", factionProposed: false,
     line: "Reva Skell. I ferry goods between the worlds. Once I overtook myself on the long lane. I waved. I didn't wave back." },
-  { id: "postman", name: "The Postman", title: "who never delivers", home: "quiet-archive", faction: "undertow", factionProposed: true,
+  { id: "postman", name: "The Postman", title: "who never delivers", home: "quiet-archive", faction: "undertow", factionProposed: false,
     line: "I carry letters addressed to the one who is here. I've never found them. You're here, though. Hm." },
 ];
 

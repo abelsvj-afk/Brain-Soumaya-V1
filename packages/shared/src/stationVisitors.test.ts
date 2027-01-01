@@ -24,6 +24,9 @@ describe("the Small Lives who book in", () => {
       expect(FAVOUR_HOW[k]).toBeTruthy();
     }
   });
+  it("every faction is settled: none still waits for the owner", () => {
+    expect(SMALL_LIVES.filter((v) => v.factionProposed)).toEqual([]);
+  });
   it("no digits in anyone's words (the product never scores people)", () => {
     for (const v of SMALL_LIVES) expect(v.line).not.toMatch(/\d/);
   });
