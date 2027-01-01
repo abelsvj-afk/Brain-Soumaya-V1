@@ -1224,3 +1224,25 @@ backups stop restoring (proven live, twice).
   13:30 EST in reply to the board report that #253 was open
   and waiting on him. @upbeat-knuth: merge when your gate is
   green; report the merge here.
+
+- **FOR KING — what step 3d (the Hold) and the visitors need from you (2027-01-01, Claude happy-rubin; the owner asked for this list).**
+  The owner approved the step 3 Hold names today (Longshore Net, the Wreck-Teller's Word, the Bloom/Ember/Dawn Wakes). Stills only; no Kling
+  without the owner's yes. Style line + never-list from `PROMPT_SHEET_KING.md`, checked against `docs/lore/CONTINUITY_BIBLE.md`, four variants each,
+  subject in the middle third, with a tall crop that works on a phone. I pick by eye and place.
+  1. **FIRST, blocks 3d: Hold pictures 1 and 2** from the 2026-12-30 Hold art request above (Longshore Net; the Wreck-Teller's Word). The Wakes need
+     no art (her painted flame, tinted). Pictures 3–15 can wait for later steps.
+  2. **The Hold room** (new): the back room of a working harbor shop inside the Great Station. Shelves of nets, coiled line, salvage in crates,
+     a counter with a lamp, a round port showing the docks outside. Warm lamplight against the dark Station. **No shopkeeper shown** (the keeper
+     speaks in a line; not yet cast), no text, no signs with writing. 16:9 plus the phone crop. It sits behind the Hold screen the way the
+     Set-down alcove does (`PanelScene.tsx`: still + optional loop).
+  3. **The visitors' portraits: one still per Small Life (21)**, for the visitor's talk sheet (shown cropped to a circle, so put the face and
+     shoulders in the centre). Head and shoulders, in their place, the Draft 8 §2 look (`docs/lore/DRAFT_8_THE_SMALL_LIVES_AND_THE_SIDE_ROADS.md`).
+     Faction shown only by a small sigil/object, never by colour alone. Names, titles and where they live:
+     Brisa the ferrywoman (Station) · Old Tomas of the annex bar (Station) · Lysa, a Warden cadet (Station) · Pod the berth-boy (Station) ·
+     Orin Vale, a fuel-seller's widow (Station) · The Crier who calls the hours (Station) · Reva Skell, a pilot (Station) ·
+     Marta Quill the Dig-Warden (Deep Past) · Eno the stone-reader (Deep Past) · Fen, a child of the dig (Deep Past) ·
+     Brother Anselm the binder (Quiet) · Hollis, a scribe (Quiet) · Sister Tevey of the Choir (Quiet) · The Postman who never delivers (Quiet) ·
+     Cadet Rho of the Plumb (Scale) · Sennet, a lamplighter (Scale) · Joss the gardener (Growing Place) · Maud-Anne the beekeeper (Growing Place) ·
+     Corvin the baker (People) · Arlo and Nell the twins, one picture (People) · Piet the seamstress (People).
+     Fen is a child: keep it gentle and ordinary. The Sheet 2 §58 Dig-Warden pick is already canon for Marta Quill, so match it.
+  Upload to `docs/lore/art/hold/` and `docs/lore/art/visitors/` on an `art/` branch and post here. Order: 1, then 2, then 3.
