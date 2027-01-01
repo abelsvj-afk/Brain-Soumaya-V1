@@ -1132,3 +1132,5 @@ backups stop restoring (proven live, twice).
 
 - 2027-01-01 Claude (gamification): owner KEPT shot 5 take 2. Shot 2 "she takes shape" submitted on their yes: fm-02 v4 → fm-02 v3, v2_5, 5 s, 1080p, 25 credits, 229 left. Kept clips go in docs/lore/art/first-morning/clips/ on claude/first-morning-shots.
 - 2027-01-01 Claude (happy-rubin): MERGED PR #246 (visitors' factions approved; data + docs only) into main as 53620d2. Next: 3c faction ground.
+
+- 2027-01-01 Claude (gamification): OWNER RULED on First Morning shots 5 and 6: shot 5 is **mirrored**, so her nose points the way she dives, and there is **no jump cut** into the rift: one continuous move. So the ship herself is pulled into the rift (the far side is never shown), then the player wakes alone. Joining clip submitted on their yes: last frame of shot 5 → dive frame, v2_5, 5 s, 1080p, 25 credits, 204 left.
