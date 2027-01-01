@@ -85,7 +85,7 @@ import {
 import { makeCollisionBursts, makeLinkForming } from "./effects.js";
 import { shouldCalmMotion } from "./motion.js";
 import { openStrandCard, strandEndOf, type StrandEnd } from "../lib/strandCard.js";
-import { StrandWeaves, clearShipForMist, setFogPixelScale, setShipForMist, WOVEN_PX, WOVEN_WIDTH, setWeaveClock, weaveMode, type WeaveMode } from "./strandWeave.js";
+import { DRAW_ON_GIVE_UP_MS, DRAW_ON_MIN_S, StrandWeaves, clearShipForMist, drawOnProgress, drawOnSeconds, shouldDrawOn, setFogPixelScale, setShipForMist, WOVEN_PX, WOVEN_WIDTH, setWeaveClock, weaveMode, type WeaveMode } from "./strandWeave.js";
 import { makeSoumaya, type SoumayaHandle, type LinkTask, type RemovalTask } from "./soumaya.js";
 import { makeEngineAudio } from "./engineAudio.js";
 import { playSfxSpatial } from "./sfx.js";
@@ -623,6 +623,9 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
   // Fly the line (A2, docs/specs/strands-fly-the-line-2027-01-01.md): the one strand the player asked her to fly.
   // A ref, not App state (PERF-4); cleared when she completes it or a new one is asked for.
   const walkRef = useRef<{ key: string; link: object; a: number; b: number } | null>(null);
+  // A1 (docs/specs/strands-draw-on-2027-01-01.md): new strands waiting to thread themselves (≤ 3), or threading now.
+  const drawOnRef = useRef(new Map<object, { formedMs: number; startMs: number | null; sec: number }>());
+  const drawOnScratch = useRef(new THREE.Vector3());
   const onStrandWalkedRef = useRef(onStrandWalked);
   onStrandWalkedRef.current = onStrandWalked;
   // Her hull radius for the Hush's parting, re-measured every few seconds (her model swaps in after load).
@@ -909,10 +912,16 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
       // fades) — but the line itself is already there the whole time.
       const fresh: LinkTask[] = [];
       const calm = shouldCalmMotion();
+      let drawOnFiled = false;
       for (const l of data.links as any[]) {
         const k = linkKey(l);
         if (!knownLinksRef.current.has(k)) {
           knownLinksRef.current.add(k);
+          // A1: file it to thread itself across the sky once both its memories are in view (≤ 3 wait; calm: plain).
+          if (shouldDrawOn(drawOnRef.current.size, calm)) {
+            drawOnRef.current.set(l, { formedMs: performance.now(), startMs: null, sec: DRAW_ON_MIN_S });
+            drawOnFiled = true;
+          }
           if (fresh.length < PULSE_VISIT_CAP) {
             fresh.push({ id: `link-${k}`, source: linkEnd(l.source), target: linkEnd(l.target), key: k });
             // A comet sweeps along the new connection as it forms (#1b) — skipped under
@@ -932,6 +941,9 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
         }
       }
       if (fresh.length > 0) soumayaHandleRef.current?.enqueueLinks(fresh);
+      // The digest that took this data ran before the new strands were filed: re-digest once so they get the weave
+      // material they draw themselves with.
+      if (drawOnFiled) fgRef.current?.refresh?.();
 
       // New MEMORIES: park each at the waystation "dock" and have Soumaya ferry it
       // into its orbit slot (Phase 2). The orbit system holds it (won't place it)
@@ -2158,6 +2170,7 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
           clearShipForMist();
         }
       }
+      if (drawOnRef.current.size > 0) stepDrawOn(nowMs);
       {
         const cam = fgRef.current?.camera?.() as THREE.PerspectiveCamera | undefined;
         if (cam?.isPerspectiveCamera) setFogPixelScale(cam.fov, window.innerHeight || 800);
@@ -4780,6 +4793,39 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
     };
     return strandRest(end(linkEnd(l.source)), end(linkEnd(l.target)));
   };
+  // A1: wait until both memories are in view, then thread the strand over its duration; give up after 60 s.
+  // At most three entries, a scratch vector for the projection, nothing allocated.
+  const inViewNow = (id: number, cam: THREE.Camera): boolean => {
+    const n = nodeByIdRef.current.get(id) as any;
+    if (!n || n.x == null) return false;
+    const v = drawOnScratch.current.set(n.x, n.y ?? 0, n.z ?? 0).project(cam);
+    return v.z < 1 && Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1;
+  };
+  const stepDrawOn = (nowMs: number): void => {
+    const weaves = strandWeavesRef.current;
+    const cam = fgRef.current?.camera?.() as THREE.Camera | undefined;
+    drawOnRef.current.forEach((d, l: any) => {
+      if (d.startMs === null) {
+        if (nowMs - d.formedMs > DRAW_ON_GIVE_UP_MS) {
+          weaves?.drawTo(l, 1);
+          drawOnRef.current.delete(l);
+          return;
+        }
+        weaves?.drawTo(l, 0); // waiting: not yet threaded
+        const a = linkEnd(l.source), b = linkEnd(l.target);
+        if (cam && inViewNow(a, cam) && inViewNow(b, cam)) {
+          const na = nodeByIdRef.current.get(a) as any, nb = nodeByIdRef.current.get(b) as any;
+          const dx = na.x - nb.x, dy = (na.y ?? 0) - (nb.y ?? 0), dz = (na.z ?? 0) - (nb.z ?? 0);
+          d.sec = drawOnSeconds(Math.sqrt(dx * dx + dy * dy + dz * dz));
+          d.startMs = nowMs;
+        }
+        return;
+      }
+      const p = drawOnProgress(nowMs, d.startMs, d.sec);
+      weaves?.drawTo(l, p);
+      if (p >= 1) drawOnRef.current.delete(l);
+    });
+  };
   const hideStrandFog = (l: any): void => {
     const fog = strandWeavesRef.current?.existingFog(l);
     if (fog) fog.visible = false;
@@ -4788,8 +4834,9 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
   // callbacks below agree with the material accessor.
   const weaveModeOf = (l: any, drawn: boolean): WeaveMode => {
     const mode = weaveMode(activeIdRef.current, linkEnd(l.source), linkEnd(l.target), calmTiersRef.current?.get(linkKey(l)), calmFarRef.current, drawn);
-    // The strand she is flying for the player is always woven while drawn, so its mist and trail can be seen.
-    return mode ?? (drawn && walkRef.current?.link === l ? "near" : null);
+    // The strand she is flying for the player, and a new strand threading itself (A1), are woven while drawn, so
+    // their mist, trail or draw can be seen.
+    return mode ?? (drawn && (walkRef.current?.link === l || drawOnRef.current.has(l)) ? "near" : null);
   };
 
   const linkWidthCb = useCallback(
