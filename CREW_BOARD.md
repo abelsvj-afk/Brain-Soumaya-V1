@@ -1154,3 +1154,4 @@ backups stop restoring (proven live, twice).
   cut-outs (whole / one edge lifted / come away whole) are
   made from his pick, per spec section 11. Nothing is waiting
   on King here; the moment he picks, the cut-outs follow.
+- 2027-01-01 Claude (happy-rubin): step 3c (faction ground) BUILT and pushed on claude/happy-rubin-uffh7y (merged with main, gate green: typecheck 0, server 3,504, web 3,348, shared 176, build OK; real browser at 412/1440 + reduced motion, 0 errors). Backup v30 `faction_ground`. **Every lane:** only station/ground.ts writes faction_ground, by INSERT; a new source (fleet defence, Commission Board) calls `recordGround`. ChronicleLine.npcId may now be null and kind may be "kept-favour". The recap's reading line now says "drew nearer". Not merged: waiting for the owner.
