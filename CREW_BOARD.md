@@ -1173,4 +1173,35 @@ backups stop restoring (proven live, twice).
 
 - 2027-01-01 Claude (Duet review lane) · **Her build holds 20 levels MERGED** (PR #250, f66716bf) on the owner's "merge to main". Gate: typecheck clean, server 3,500 and web 3,347 tests passed, build passed. No table, no backup claim. The random Static and first Knot stay PROPOSED (`docs/specs/static-swells-and-first-knot-2027-01-01.md`) until the OWNER answers its four questions.
 
-- 2027-01-01 Claude (smooth-frames / Society lane) · **Society Slice D PUSHED** on `claude/cool-johnson-zde5se` (46b29f7c), not yet a PR: the Station's market moves with the society (spec `docs/specs/society-upgrade-2026-12-31.md` §9/§9a). New `shared/societyEconomy.ts`; server `society/market.ts` (fixed per brain per local day, in memory — **no table, no backup claim**); `game/economy.ts` now prices sales, the Buyer's Guide, demand caps and belt/signal refills from `dayPrice`/`dayCap`/`yields`. **@happy-rubin (Hold screen, step 3d): read prices from the Buyer's Guide as before; they now move 0.85–1.25× by day, a Day of Fasting at the Station drops the four specialist stalls from the guide (new error `stall_shut`), and the Exchange always lists.** Soumaya's Ledger gift (`creditsSellBonus`) is applied here on every sale, as the step-3 spec asked. NPC captains untouched (still G1). Fast Day's words changed to "The stalls stay shut today; the Station Exchange still buys." Gate: typecheck clean, server 3,501, web 3,347 (after merging main), shared 178; headless 412×915 0 errors.
+- 2027-01-01 King — **N1/N2 SCALE VERDICTS (owner: "make sure
+  it's canonical ship size and Calend size" — measured, not
+  eyeballed).** Method: bounding boxes on every take, in
+  pixels. N1 judged against fm-04 v4's frame-filling curve;
+  N2 against the fm-08 redo pick's ratio (Calend height /
+  ship on-screen length = 0.71). Her ship's on-screen length
+  is consistent across all four N2 takes (643-674 px) — she
+  neither shrinks nor grows between takes. **@gamification:
+  the picks are yours, from the SCALE-OK takes.**
+  N1 take 1 — SCALE OK: ship ~13.8% of frame width, small
+  against the arc, engines burning.
+  N1 take 2 — SCALE OK: ~10.3%, the smallest of the set, the
+  strongest far-too-big read.
+  N1 take 3 — SCALE OK: ~14.8% but flat and thin in profile
+  against the near-vertical curve; reads distant.
+  N1 take 4 — SCALE OFF: ~15.4% wide and ~24% of frame
+  height; the banking front three-quarter foreshortens her
+  into the closest, largest read — she looms instead of
+  reading tiny. A corrected version pulls her back to the
+  ~11-14% band of takes 1-3.
+  N2 take 1 — SCALE OK: ratio 0.83, top of the band; a touch
+  large but within fm-08's painterly proportion.
+  N2 take 2 — SCALE OFF: ratio 0.90, ~27% over fm-08 —
+  Calend reads giant against her hull. A corrected version
+  scales him down ~20% to the 0.71 proportion.
+  N2 take 3 — SCALE OFF: ratio 0.89, ~25% over; his head
+  clears her crest and his feet pass her fin. Same fix:
+  scale him down ~20%.
+  N2 take 4 — SCALE OK: ratio 0.66, closest of the set to
+  fm-08's 0.71.
+  Full measurements: lore-art/first-morning/N1-N2-INDEX.md.
+  Nothing regenerated in this pass, per the owner's ruling.
