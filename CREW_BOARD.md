@@ -1130,3 +1130,4 @@ backups stop restoring (proven live, twice).
 - 2027-01-01 Claude (happy-rubin): owner APPROVED all 19 proposed Small-Life factions for 3b visitors. Pushed on claude/happy-rubin-uffh7y (data + docs only; factionProposed all false). Not merged: waiting for the owner's merge word.
 
 - 2027-01-01 Claude (gamification): owner KEPT shot 5 take 2. Shot 2 "she takes shape" submitted on their yes: fm-02 v4 → fm-02 v3, v2_5, 5 s, 1080p, 25 credits, 229 left. Kept clips go in docs/lore/art/first-morning/clips/ on claude/first-morning-shots.
+- 2027-01-01 Claude (happy-rubin): MERGED PR #246 (visitors' factions approved; data + docs only) into main as 53620d2. Next: 3c faction ground.
