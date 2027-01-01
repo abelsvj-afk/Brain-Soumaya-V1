@@ -6,6 +6,7 @@ import { computeSociety, setReflect } from "../../society/society.js";
 import { PetitionError, metFactions, petition, petitionsNow } from "../../society/petitions.js";
 import { visitedWorlds } from "../../worlds/worldEvents.js";
 import { TravelRepo } from "../../repositories/travel.repo.js";
+import { groundTotals } from "../../station/ground.js";
 
 /**
  * The society's reading of this brain (docs/specs/npc-hive-society-2026-10-30.md). Numbers and words only — never memory text. Optional: PUT /reflect turns the
@@ -29,11 +30,17 @@ export function societyRoutes(ctx: AppContext): Router {
     // Petitions (Slice C): today's (for tomorrow), yesterday's (in force today), and which factions you may back.
     const p = petitionsNow(ctx.handle, spaceId);
     const petitions = { today: p.today, inForce: p.inForce, canBack: [...metFactions(ctx.handle, spaceId)] };
-    return { ...read, society: { ...read.society, ordinances }, reached, currentWorld, ordinances, petitions };
+    // Faction ground (step 3 §4): what you chose to do for each faction, ever. Read even with reflection off: it records acts, not memories.
+    const ground = groundTotals(ctx.handle, spaceId);
+    return { ...read, society: { ...read.society, ordinances }, reached, currentWorld, ordinances, petitions, ground };
   };
 
   r.get("/", (_req, res) => {
     res.json(reading(spaceOf(res)));
+  });
+
+  r.get("/ground", (_req, res) => {
+    res.json({ ground: groundTotals(ctx.handle, spaceOf(res)) });
   });
 
   const body = z.object({ reflect: z.boolean() });

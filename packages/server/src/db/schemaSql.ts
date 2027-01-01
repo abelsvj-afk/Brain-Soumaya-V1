@@ -865,6 +865,20 @@ export const BOOTSTRAP_SQL = `
     );
     CREATE INDEX IF NOT EXISTS station_visitors_space_idx ON station_visitors(space_id, state);
 
+    -- Faction ground (docs/specs/step-3-visitors-factions-hold-2026-12-31.md §4): append-only, one row per thing you chose to do
+    -- for a faction. Never updated, never trimmed; (space_id, source, ref) is unique so a retry can never count twice.
+    CREATE TABLE IF NOT EXISTS faction_ground (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      space_id TEXT NOT NULL,
+      faction TEXT NOT NULL,
+      source TEXT NOT NULL,
+      ref TEXT NOT NULL,
+      amount INTEGER NOT NULL DEFAULT 1,
+      at TEXT NOT NULL,
+      UNIQUE (space_id, source, ref)
+    );
+    CREATE INDEX IF NOT EXISTS faction_ground_space_idx ON faction_ground(space_id, faction);
+
     CREATE TABLE IF NOT EXISTS time_capsules (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       space_id TEXT NOT NULL,

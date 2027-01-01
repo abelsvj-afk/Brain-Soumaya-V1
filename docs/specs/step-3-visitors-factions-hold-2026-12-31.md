@@ -254,6 +254,26 @@ The cards stop being anonymous chores and become requests from people (Q6).
 - **Thresholds** that open lore, roads and regions are step 5, not here. 3c only keeps the record honestly so step 5 has
   something true to read.
 
+### 4z. Built (2027-01-01)
+
+- **Record:** `faction_ground` (backup v30), written only by `server/src/station/ground.ts`, which only INSERTs (a test reads
+  the file to hold that). `(space_id, source, ref)` is unique, so a retried favour never counts twice. `keepVisitorFavour`
+  records the ground in the same transaction that keeps the favour. Favours kept before the table existed are carried in once,
+  dated when they were kept.
+- **One reading for every screen:** `groundTotals` (Society panel + `GET /api/society/ground`, also inside `GET /api/society`),
+  `groundChronicle` (merged into the Chronicle without reordering the NPC log) and `groundBetween` (the recap's week). A test
+  checks all three agree. The words are in `shared/factionGround.ts`.
+- **Shown:**
+  - the Society panel: on each faction card "✋ You've stood with the Open Hand 5 times" (only once there is some);
+  - on its page, one breathing stone per time (up to twelve, then "…"), the words, and "This week: twice". The stones hold
+    still under reduced motion.
+  - the Chronicle: "Brisa, the ferrywoman — Was helped — You kept their favour… (what you did)", with the faction's mark;
+  - the recap: "You stood with the Open Hand twice this week." under the society section.
+- **Wording change:** the recap used to say "{faction} gained ground" about the memory reading. It now says "{faction} drew
+  nearer", so "ground" only ever means what you did.
+- **The faction mark** (♪ ✋ ◈ ≈ ⛨) moved to one shared copy, `FACTION_MARK`.
+- Checked in a real browser at 412×915, 1440×900 and 412×915 with reduced motion: 0 errors.
+
 ## 5. Slice 3d: the Hold
 
 - Build the **step 3 rows** of the already-approved list in `docs/specs/the-hold-shop-2026-12-30.md`: Longshore Net,

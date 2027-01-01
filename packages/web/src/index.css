@@ -9497,3 +9497,20 @@ button.strand-end:hover { background: rgba(122, 249, 255, 0.16); }
 .vh-go { font-weight: 600; padding: 4px 12px; border-radius: 14px; background: color-mix(in srgb, var(--fc) 28%, transparent); }
 /* Slice B (society): a decree that changes today's price or flight, beside the route's buttons. */
 .route-ordinance { flex-basis: 100%; color: #f3d98c; }
+
+/* Faction ground (step 3 §4): a stone per time you stood with a faction, each breathing slowly out of step with the others, so
+   the record reads as something living, not a bar. Words always sit beside it. */
+.society-ground { margin: 8px 0 10px; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(255, 255, 255, 0.03); }
+.society-ground-stones { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; font-size: 1.05rem; }
+.society-ground-stone { display: inline-block; animation: society-ground-breathe 3.2s ease-in-out infinite; text-shadow: 0 0 6px currentColor; }
+.society-ground-more { opacity: 0.7; }
+.society-ground-words { margin: 0; }
+.society-faction-ground { font-size: 0.8rem; color: #d8e6ff; }
+.chronicle-ground-mark { font-weight: 700; }
+@keyframes society-ground-breathe {
+  0%, 100% { opacity: 0.72; transform: translateY(0) scale(1); }
+  50% { opacity: 1; transform: translateY(-2px) scale(1.08); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .society-ground-stone { animation: none; opacity: 1; }
+}

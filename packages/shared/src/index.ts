@@ -47,3 +47,4 @@ export * from "./npcMind.js";
 export * from "./soumayaFaction.js";
 export * from "./strands.js";
 export * from "./stationVisitors.js";
+export * from "./factionGround.js";

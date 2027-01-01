@@ -1,4 +1,4 @@
-import type { ChronicleLine } from "@brain/shared";
+import { FACTION_MARK, faction, type ChronicleLine } from "@brain/shared";
 
 /**
  * The Chronicle (NPC-Player Layer L1, design §8.1): the world's
@@ -22,6 +22,7 @@ const KIND_VERB: Record<string, string> = {
   "reorder-light": "Reordered the light",
   "summon-ship": "Summoned a ship",
   "dismiss-ship": "Dismissed a ship",
+  "kept-favour": "Was helped",
 };
 
 /** Local time, in the viewer's own timezone — the standing rule:
@@ -49,7 +50,12 @@ export default function ChronicleFeed({ lines }: { lines: ChronicleLine[] | null
       {lines !== null && lines.length > 0 && (
         <ul>
           {lines.map((l) => (
-            <li key={l.id}>
+            <li key={`${l.kind}-${l.id}`} className={l.faction ? "chronicle-ground" : undefined}>
+              {l.faction && (
+                <span className="chronicle-ground-mark" style={{ color: faction(l.faction)?.color }} aria-label={faction(l.faction)?.name}>
+                  {FACTION_MARK[l.faction]}{" "}
+                </span>
+              )}
               <strong>
                 {l.npcName} — {KIND_VERB[l.kind] ?? "Acted"}
               </strong>{" "}

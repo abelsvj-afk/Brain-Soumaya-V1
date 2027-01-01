@@ -1,4 +1,5 @@
 import type { NpcActKind, NpcId, NpcLogEntry } from "./npcs.js";
+import type { FactionId } from "./society.js";
 
 /**
  * Player NPCs — the captains (NPC-Player Layer, L1 — Presence;
@@ -823,9 +824,13 @@ export interface CaptainState {
  *  with their causes. */
 export interface ChronicleLine {
   id: number;
-  npcId: NpcId;
+  /** The NPC who acted; null for a line that is yours, such as a favour you kept (faction ground). */
+  npcId: NpcId | null;
   npcName: string;
-  kind: NpcActKind;
+  /** "kept-favour" is a piece of faction ground (docs/specs/step-3-visitors-factions-hold-2026-12-31.md §4). */
+  kind: NpcActKind | "kept-favour";
+  /** Set on a faction-ground line, so the feed can show its mark (never colour alone). */
+  faction?: FactionId;
   /** What happened, in plain words. */
   line: string;
   /** Why, in plain words. */

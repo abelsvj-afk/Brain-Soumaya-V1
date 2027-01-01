@@ -3,6 +3,9 @@ import {
   CURRENT_KEYS,
   CURRENT_LABELS,
   FACTIONS,
+  FACTION_MARK,
+  groundWords,
+  timesWords,
   NPC_CAST,
   WORLD_GOVERNORS,
   WORLD_NAMES,
@@ -47,8 +50,6 @@ const worldTitle = (w: string) => {
 };
 const DOING_WORD: Partial<Record<string, string>> = { work: "working", trade: "trading", refuel: "refuelling", travel: "travelling", discuss: "talking", worship: "at worship", rest: "resting", patrol: "on patrol", wander: "wandering" };
 
-/** A small mark per faction (shape, so the name never rides on colour alone). */
-const FACTION_MARK: Record<FactionId, string> = { choir: "♪", "open-hand": "✋", ledger: "◈", undertow: "≈", wardens: "⛨" };
 
 function useWide(): boolean {
   const [wide, setWide] = useState(() => typeof window !== "undefined" && !!window.matchMedia?.(WIDE_QUERY).matches);
@@ -83,7 +84,8 @@ export default function SocietyPanel({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useDialogA11y(ref, onClose);
-  const { society, reflect, loaded, setReflect, trend, reached, currentWorld, petitions, petition } = useSociety(true);
+  const { society, reflect, loaded, setReflect, trend, reached, currentWorld, petitions, petition, ground } = useSociety(true);
+  const groundOf = (id: FactionId) => ground.find((g) => g.faction === id) ?? { faction: id, times: 0, thisWeek: 0, lastAt: null };
   const { book } = useStoryBook(true);
   const wide = useWide();
   const [tab, setTab] = useState<SocietyTab>("today");
@@ -339,6 +341,32 @@ export default function SocietyPanel({
     );
   }
 
+  /** Faction ground (step 3 §4): one stone per time you stood with them, beside the words (never a bar alone). */
+  function groundBlock(id: FactionId) {
+    const g = groundOf(id);
+    const def = faction(id)!;
+    const stones = Math.min(g.times, 12);
+    return (
+      <div className="society-ground" data-times={g.times}>
+        {g.times > 0 && (
+          <span className="society-ground-stones" aria-hidden="true">
+            {Array.from({ length: stones }, (_, i) => (
+              <span key={i} className="society-ground-stone" style={{ color: def.color, animationDelay: `${(i * 0.37) % 3}s` }}>
+                {FACTION_MARK[id]}
+              </span>
+            ))}
+            {g.times > stones && <span className="society-ground-more">…</span>}
+          </span>
+        )}
+        <p className="society-ground-words">
+          {groundWords(g)}
+          {g.thisWeek > 0 && <> {g.thisWeek === g.times ? "All of it this week." : `This week: ${timesWords(g.thisWeek)}.`}</>}
+        </p>
+        {g.times === 0 && <p className="society-note">When one of their people books in and you do what they ask, it is kept here for good.</p>}
+      </div>
+    );
+  }
+
   function factionPage(id: FactionId) {
     const def = faction(id)!;
     const f = society.factions.find((x) => x.id === id)!;
@@ -360,6 +388,7 @@ export default function SocietyPanel({
           {def.name}
         </h3>
         <p className="society-charter">{def.charter}</p>
+        {groundBlock(id)}
         {lore.open.map((t) => (
           <p key={t} className="society-lore">
             {t}
@@ -411,7 +440,7 @@ export default function SocietyPanel({
             const f = society.factions.find((x) => x.id === r.id)!;
             return (
               <li key={r.id}>
-                <button type="button" className="society-faction-card" onClick={() => setOpenFaction(r.id)} aria-label={`${def.name}: ${r.word}. Open its page.`}>
+                <button type="button" className="society-faction-card" onClick={() => setOpenFaction(r.id)} aria-label={`${def.name}: ${r.word}.${groundOf(r.id).times > 0 ? ` ${groundWords(groundOf(r.id))}` : ""} Open its page.`}>
                   <span className="society-faction-name">
                     <span className="society-mark" style={{ color: def.color }} aria-hidden="true">
                       {FACTION_MARK[r.id]}
@@ -421,6 +450,14 @@ export default function SocietyPanel({
                   <span className="society-faction-line">
                     {def.tagline} Called today to <em>{f.calling.text.toLowerCase()}</em>.
                   </span>
+                  {groundOf(r.id).times > 0 && (
+                    <span className="society-faction-ground">
+                      <span className="society-ground-stone" style={{ color: def.color }} aria-hidden="true">
+                        {FACTION_MARK[r.id]}
+                      </span>{" "}
+                      {groundWords(groundOf(r.id))}
+                    </span>
+                  )}
                   <span className="society-chev" aria-hidden="true">
                     ›
                   </span>

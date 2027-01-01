@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { societyDay, type CurrentKey, type FactionId, type SocietyDay, type Trend } from "@brain/shared";
+import { NO_GROUND, societyDay, type CurrentKey, type FactionGround, type FactionId, type SocietyDay, type Trend } from "@brain/shared";
 import { getSociety, petitionSociety, setSocietyReflect, type SocietyPetitions, type SocietyReading } from "../api/society.js";
 
 const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -13,6 +13,7 @@ const fromReading = (r: SocietyReading): SocietyState => ({
   reached: r.reached ?? (r.currentWorld && r.currentWorld !== "home" ? [r.currentWorld] : []),
   currentWorld: r.currentWorld ?? "home",
   petitions: r.petitions ?? NO_PETITIONS,
+  ground: r.ground ?? NO_GROUND,
 });
 
 export interface SocietyState {
@@ -23,6 +24,7 @@ export interface SocietyState {
   reached: string[];
   currentWorld: string;
   petitions: SocietyPetitions;
+  ground: readonly FactionGround[];
 }
 
 /**
@@ -34,7 +36,7 @@ export function useSociety(enabled: boolean = true): SocietyState & {
   /** Back a faction in a world for tomorrow; resolves to null on success, else the server's reason in words. */
   petition: (world: string, faction: FactionId) => Promise<string | null>;
 } {
-  const [state, setState] = useState<SocietyState>(() => ({ society: societyDay(null, localDay()), reflect: true, loaded: false, trend: {}, reached: [], currentWorld: "home", petitions: NO_PETITIONS }));
+  const [state, setState] = useState<SocietyState>(() => ({ society: societyDay(null, localDay()), reflect: true, loaded: false, trend: {}, reached: [], currentWorld: "home", petitions: NO_PETITIONS, ground: NO_GROUND }));
 
   const alive = useRef(true);
   useEffect(() => {
