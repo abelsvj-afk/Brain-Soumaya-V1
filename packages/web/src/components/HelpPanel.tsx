@@ -4,6 +4,8 @@ import { useDialogA11y } from "../hooks/useDialogA11y.js";
 import { getSpaceId } from "../api/client.js";
 import { playSfx } from "../graph/sfx.js";
 import { pushToast } from "./Toasts.js";
+import { StrandsLegend } from "./StrandsLegend.js";
+import type { StrandKind } from "@brain/shared";
 
 interface Props {
   onClose: () => void;
@@ -11,6 +13,8 @@ interface Props {
   onGuide?: () => void;
   installPrompt?: any;
   onInstall?: () => void;
+  /** The strands this brain has found (`strandsFound` over its links): the Strands page reveals only these. */
+  strandsFound?: ReadonlySet<StrandKind>;
 }
 
 interface HelpItem {
@@ -105,6 +109,15 @@ const CATEGORIES: {
       { icon: "✦", title: "Provenance (who charted it)", body: "Memories remember their origin. Ones you logged are yours; ones your companion created (a synthesized hub, a researched expansion) are marked '✦ Charted by Soumaya' in their details — except beliefs, which she also concludes but which never carry the mark — so you always know what came from you versus from her.", tags: ["provenance", "origin", "charted", "agent", "soumaya", "authorship"] },
       { icon: "🪐", title: "Drifting (orphan memories)", body: "Memories with no connections are 'drifting' — filter for them in the Browse tab (📚): in the All view, tap the '🪐 drifting' chip. They're candidates to link, fold into a constellation, or revisit. It keeps stray thoughts from getting lost in the dark.", tags: ["drifting", "orphan", "isolated", "lint", "unlinked", "browse"], tryIt: { label: "📚 Open Browse", action: { kind: "tab", value: "list" } } }
     ]
+  },
+  {
+    id: "strands",
+    title: "Strands of the Mirror",
+    icon: "🧵",
+    desc: "The lines between your memories are strands of the Mirror. Each way two memories can be joined is its own strand, with its own pattern. Select a memory and its strands show their weave. A strand's meaning is revealed here once your galaxy has one.",
+    items: [
+      { icon: "🧵", title: "Strands (the lines between memories)", body: "Every line in your galaxy is a strand of the Mirror, and how it is woven tells you how the two memories are joined: braided when one builds on another, beaded for a cause, four beats for two things alike, a two-tone twist when they disagree, a closed knot when one resolves another, an open loop when one complicates another, plain thread when they're simply related, and dashes and dots when one documents another. Select a memory to see its strands in their weave; tap a line, or the strand beside a link in its details, to read that strand. When the memories at either end go untended for a while, a strand rests and the Hush, a pale grey mist, lies on it; tend both memories again and the mist lifts. A strand never breaks.", tags: ["strand", "strands", "lines", "links", "connections", "pattern", "weave", "braid", "beads", "knot", "loop", "mirror"] },
+    ],
   },
   {
     id: "talk",
@@ -298,6 +311,17 @@ const CATEGORY_TRY_IT: Record<string, { label: string; action: { kind: string; v
  *  on every render (a new ~200-line string on every keystroke in the search
  *  box), even though it's pure static CSS with no interpolation. */
 const HELP_CSS = `
+  .strands-legend { margin: 0 0 14px; }
+  .strands-legend-count { margin: 0 0 8px; font-size: 0.85rem; opacity: 0.85; }
+  .strands-legend ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .strands-legend-row { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid rgba(243, 217, 164, 0.22); border-radius: 10px; }
+  .strands-legend-row.is-unfound { border-style: dashed; opacity: 0.6; }
+  .strands-legend-glyph { flex: 0 0 64px; height: 24px; display: flex; align-items: center; justify-content: center; font-weight: 700; }
+  .strands-legend-glyph svg { width: 64px; height: 24px; }
+  .strands-legend-row strong { display: block; }
+  .strands-legend-look { display: block; font-size: 0.82rem; opacity: 0.85; }
+  .strands-legend-row em { display: block; font-size: 0.8rem; opacity: 0.75; margin-top: 2px; }
+  .strands-legend-foot { margin: 8px 0 0; font-size: 0.78rem; opacity: 0.7; }
         .help-overlay {
           padding: 24px;
         }
@@ -495,7 +519,7 @@ const HELP_CSS = `
         }
 `;
 
-export function HelpPanel({ onClose, onGuide, installPrompt, onInstall }: Props) {
+export function HelpPanel({ onClose, onGuide, installPrompt, onInstall, strandsFound }: Props) {
   const [activeTab, setActiveTab] = useState<string>("start");
   const [search, setSearch] = useState<string>("");
 
@@ -694,6 +718,7 @@ export function HelpPanel({ onClose, onGuide, installPrompt, onInstall }: Props)
                   )}
                 </div>
 
+                {selectedCategory.id === "strands" && <StrandsLegend found={strandsFound ?? new Set()} />}
                 <div className="help-cards-grid">
                   {selectedCategory.items.map((item) => (
                     <div key={item.title} className="help-card">

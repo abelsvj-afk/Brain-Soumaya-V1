@@ -139,3 +139,15 @@ export function mirrorHolds(memories: number, heldByAwakeStrand: number): boolea
 export function hushSeen(strands: number, resting: number): boolean {
   return strands >= HUSH_SEEN.minStrands && resting >= HUSH_SEEN.minResting;
 }
+
+/**
+ * The strands this brain has found: every kind that at least one of its links already is. Derived from the brain's own
+ * links, so it is per-brain by construction and nothing is stored (pitfalls CONT-8/9). The Help menu's Strands page
+ * reveals a pattern's meaning only once it is found; this never decreases while the links stand (a strand never
+ * breaks, guardrail 1).
+ */
+export function strandsFound(relationships: Iterable<string | null | undefined>): Set<StrandKind> {
+  const found = new Set<StrandKind>();
+  for (const r of relationships) found.add(strandFor(r).kind);
+  return found;
+}

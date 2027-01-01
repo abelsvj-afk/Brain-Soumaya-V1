@@ -145,9 +145,15 @@ const CURVE_SLACK = 0.7;
  * whole-screen colour wash. This caps a line every frame from its nearest point to the camera now.
  * `near` is the camera's distance to the line's chord.
  */
-export function frameLineWidth(width: number, near: number, fovDeg: number, heightPx: number): { width: number; hide: boolean } {
+export function frameLineWidth(
+  width: number,
+  near: number,
+  fovDeg: number,
+  heightPx: number,
+  maxPx: number = FULL_MAX_PX,
+): { width: number; hide: boolean } {
   if (near < LINE_NEAR_HIDE) return { width, hide: true };
-  return { width: Math.min(width, widthForPixels(FULL_MAX_PX, near * CURVE_SLACK, fovDeg, heightPx)), hide: false };
+  return { width: Math.min(width, widthForPixels(maxPx, near * CURVE_SLACK, fovDeg, heightPx)), hide: false };
 }
 
 /**

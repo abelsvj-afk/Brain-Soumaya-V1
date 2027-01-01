@@ -102,6 +102,7 @@ import { LoaderScreen } from "./components/LoaderScreen.js";
 import { LOAD_STAGE, reportLoadProgress } from "./lib/loadProgress.js";
 import { ObjectLoreCard } from "./components/ObjectLoreCard.js";
 import { StrandCard } from "./components/StrandCard.js";
+import { strandsFound } from "@brain/shared";
 import { NotificationsBar } from "./components/NotificationsBar.js";
 import { NavRail } from "./components/NavRail.js";
 import { ToolsMenu } from "./components/ToolsMenu.js";
@@ -2899,6 +2900,7 @@ export default function App() {
       {help && (
         <HelpPanel
           onClose={() => setHelp(false)}
+          strandsFound={strandsFound(data.links.map((l) => l.relationship))}
           onGuide={space ? () => {
             setHelp(false);
             setShowGuide(true);
