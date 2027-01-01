@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { createDb, type DbHandle } from "../db/client.js";
 import { detectForesight } from "../analysis/foresight.js";
+import { spaceTimezone } from "../agent/notify/policy.js";
+import { localDayInZone } from "../lib/time.js";
 
 let handle: DbHandle;
 
@@ -28,9 +30,12 @@ describe("foresight (recurring-negative pattern → heads-up)", () => {
   it("calls a month-end pattern when it's about to recur", () => {
     // Heavy memories at month-end across the last two months, plus one landing in
     // the window that opens within ~5 days of "now".
-    const now = new Date();
-    const y = now.getUTCFullYear();
-    const m = now.getUTCMonth();
+    // "Today" is the SPACE's calendar day, as in the detector: a UTC date here
+    // failed every month turn for the hours when UTC had moved on and the space's
+    // zone had not (found on 1 Jan 2027 at 00:30 UTC = 31 Dec in New York).
+    const today = localDayInZone(Date.now(), spaceTimezone(handle.sqlite, "legacy"));
+    const [y, m1, todayDom] = today.split("-").map(Number) as [number, number, number];
+    const m = m1 - 1;
     const dim = (yy: number, mm: number) => new Date(Date.UTC(yy, mm + 1, 0)).getUTCDate();
     // Two prior months, near month-end.
     for (const back of [1, 2]) {
@@ -38,12 +43,12 @@ describe("foresight (recurring-negative pattern → heads-up)", () => {
       const yy = mm < 0 ? y - 1 : y;
       const mo = (mm + 12) % 12;
       const d = dim(yy, mo);
-      neg("legacy", new Date(Date.UTC(yy, mo, d - 1)).toISOString());
-      neg("legacy", new Date(Date.UTC(yy, mo, d)).toISOString());
+      neg("legacy", new Date(Date.UTC(yy, mo, d - 1, 12)).toISOString());
+      neg("legacy", new Date(Date.UTC(yy, mo, d, 12)).toISOString());
     }
     // This month's own month-end, to strengthen the band.
     const dNow = dim(y, m);
-    neg("legacy", new Date(Date.UTC(y, m, dNow - 1)).toISOString());
+    neg("legacy", new Date(Date.UTC(y, m, dNow - 1, 12)).toISOString());
 
     const f = detectForesight(handle, "legacy");
     // Only asserts when today is actually near month-end; otherwise the detector
@@ -53,7 +58,7 @@ describe("foresight (recurring-negative pattern → heads-up)", () => {
     // real trigger (`bandStart - todayDom <= 5`, i.e. `dNow - 8`) as wall-clock time
     // moved, which is exactly the kind of date-drift flakiness to avoid here.
     const bandStart = Math.max(1, dNow - 3);
-    let inDays = bandStart - now.getUTCDate();
+    let inDays = bandStart - todayDom;
     if (inDays < -3) inDays += dim(y, m);
     const inWindow = inDays <= 5 && inDays >= -3;
     if (inWindow) {

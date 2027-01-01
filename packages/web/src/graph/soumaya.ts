@@ -32,6 +32,8 @@ export interface LinkTask {
   source: number;
   target: number;
   key: string;
+  /** Fly down the strand itself, not her usual bowed arc (Fly the line, A2): the Hush parts on the line as she goes. */
+  along?: boolean;
 }
 
 /** A discarded memory Soumaya should drag to the Sun and fling in (deletion). */
@@ -58,8 +60,11 @@ export interface SoumayaHandle {
     fuel?: any,
     cameraTarget?: THREE.Vector3 | null,
   ) => void;
-  /** Queue new connections for her to draw herself (takes priority over patrol). */
-  enqueueLinks: (tasks: LinkTask[]) => void;
+  /** Queue new connections for her to draw herself (takes priority over patrol). `front`: fly these next, ahead of
+   *  her own rounds (a strand the player asked her to fly). */
+  enqueueLinks: (tasks: LinkTask[], opts?: { front?: boolean }) => void;
+  /** The link she is flying down right now (source to target), or null: for the Hush's trail behind her (A2). */
+  walkingLinkKey: () => string | null;
   /** Queue brand-new memories for her to physically ferry from the dock into their
    *  orbit slot (held by the orbit system until she drops them). */
   enqueuePlacements: (ids: number[]) => void;
@@ -691,22 +696,25 @@ export function makeSoumaya(initialSkin = "default"): SoumayaHandle {
   };
 
   // Curve from the current position to a standoff point near a given body.
-  const curveTo = (node: any): boolean => {
+  const curveTo = (node: any, along?: boolean, toward?: any): boolean => {
     if (!node || node.x == null) return false;
     const to = vecOf(node);
     const standoff = bodyRadius(node) + 12;
-    const off = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5)
+    const from0 = group.visible ? group.position.clone() : null;
+    // A strand's end (toward = the memory at its other end): arrive on the strand's side of the body. Down the strand
+    // (along): also keep the path straight, so she flies the strand itself. Otherwise her usual arrival from a random
+    // side on a bowed arc.
+    const side = toward?.x != null ? vecOf(toward).sub(to) : null;
+    const off = (side && side.lengthSq() > 1e-6
+      ? side
+      : new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5)
+    )
       .normalize()
       .multiplyScalar(standoff);
     const endpoint = to.clone().add(off);
-    const from = group.visible
-      ? group.position.clone()
-      : endpoint.clone().add(new THREE.Vector3(80, 50, 80));
-    const mid = from
-      .clone()
-      .add(endpoint)
-      .multiplyScalar(0.5)
-      .add(new THREE.Vector3((Math.random() - 0.5) * 40, 20 + Math.random() * 30, (Math.random() - 0.5) * 40));
+    const from = from0 ?? endpoint.clone().add(new THREE.Vector3(80, 50, 80));
+    const mid = from.clone().add(endpoint).multiplyScalar(0.5);
+    if (!along) mid.add(new THREE.Vector3((Math.random() - 0.5) * 40, 20 + Math.random() * 30, (Math.random() - 0.5) * 40));
     curve = new THREE.QuadraticBezierCurve3(from, mid, endpoint);
     t = 0;
     speed = cruise(from.distanceTo(endpoint), 170, 0.6, 5);
@@ -720,7 +728,7 @@ export function makeSoumaya(initialSkin = "default"): SoumayaHandle {
       const task = linkQueue.shift()!;
       const src = nodes.find((n) => n.id === task.source);
       const tgt = nodes.find((n) => n.id === task.target);
-      if (src?.x != null && tgt?.x != null && curveTo(src)) {
+      if (src?.x != null && tgt?.x != null && curveTo(src, false, task.along ? tgt : undefined)) {
         activeLink = task;
         target = src;
         linkTgtNode = tgt;
@@ -987,10 +995,16 @@ export function makeSoumaya(initialSkin = "default"): SoumayaHandle {
               const task = linkQueue.splice(matchIdx, 1)[0]!;
               activeLink = task;
               target = nodes.find((n) => n.id === task.source);
-              if (target && target.x != null && curveTo(target)) {
+              // The far end too: without it she reached the first memory and gave the connection up (linkToSource
+              // found no linkTgtNode), so no link she took from this planner was ever finished. startLink set it;
+              // this path, the only one used, did not.
+              linkTgtNode = nodes.find((n) => n.id === task.target) ?? null;
+              // Fly the line: arrive at the strand's first memory on the strand's side, ready to fly down it.
+              if (target && target.x != null && linkTgtNode?.x != null && curveTo(target, false, task.along ? linkTgtNode : undefined)) {
                 mode = "linkToSource";
               } else {
                 activeLink = null;
+                linkTgtNode = null;
                 mode = "idle";
               }
               return;
@@ -1221,7 +1235,7 @@ export function makeSoumaya(initialSkin = "default"): SoumayaHandle {
           onArrive(p.x, p.y, p.z, "synthesis", target?.id);
           curve = null;
           currentVel = 0;
-          if (linkTgtNode && curveTo(linkTgtNode)) {
+          if (linkTgtNode && curveTo(linkTgtNode, activeLink?.along, activeLink?.along ? target : undefined)) {
             target = linkTgtNode;
             mode = "linkToTarget";
           } else {
@@ -1427,17 +1441,31 @@ export function makeSoumaya(initialSkin = "default"): SoumayaHandle {
     }
   };
 
-  const enqueueLinks = (tasks: LinkTask[]) => {
+  const enqueueLinks = (tasks: LinkTask[], opts?: { front?: boolean }) => {
     for (const task of tasks) {
-      if (!linkQueue.some((q) => q.key === task.key) && activeLink?.key !== task.key) {
+      if (activeLink?.key === task.key) continue;
+      const queued = linkQueue.findIndex((q) => q.key === task.key);
+      if (opts?.front) {
+        // Asked for by the player: next, ahead of her own rounds (moved up if it was already waiting).
+        if (queued >= 0) linkQueue.splice(queued, 1);
+        linkQueue.unshift(task);
+      } else if (queued < 0) {
         linkQueue.push(task);
-        const id = task.id || `link-${task.key}`;
-        if (!taskOrder.includes(id)) {
-          taskOrder.push(id);
-        }
+      } else {
+        continue;
+      }
+      const id = task.id || `link-${task.key}`;
+      const at = taskOrder.indexOf(id);
+      if (opts?.front) {
+        if (at >= 0) taskOrder.splice(at, 1);
+        taskOrder.unshift(id);
+      } else if (at < 0) {
+        taskOrder.push(id);
       }
     }
   };
+
+  const walkingLinkKey = (): string | null => (mode === "linkToTarget" && activeLink ? activeLink.key : null);
 
   const enqueuePlacements = (ids: number[]) => {
     for (const id of ids) {
@@ -1704,6 +1732,7 @@ export function makeSoumaya(initialSkin = "default"): SoumayaHandle {
       return b;
     },
     enqueueLinks,
+    walkingLinkKey,
     enqueuePlacements,
     enqueueBeacons,
     enqueueRemovals,

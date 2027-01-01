@@ -85,7 +85,7 @@ import {
 import { makeCollisionBursts, makeLinkForming } from "./effects.js";
 import { shouldCalmMotion } from "./motion.js";
 import { openStrandCard, strandEndOf, type StrandEnd } from "../lib/strandCard.js";
-import { StrandWeaves, setFogPixelScale, WOVEN_PX, WOVEN_WIDTH, setWeaveClock, weaveMode, type WeaveMode } from "./strandWeave.js";
+import { DRAW_ON_GIVE_UP_MS, DRAW_ON_MIN_S, StrandWeaves, clearShipForMist, drawOnProgress, drawOnSeconds, shouldDrawOn, setFogPixelScale, setShipForMist, WOVEN_PX, WOVEN_WIDTH, setWeaveClock, weaveMode, type WeaveMode } from "./strandWeave.js";
 import { makeSoumaya, type SoumayaHandle, type LinkTask, type RemovalTask } from "./soumaya.js";
 import { makeEngineAudio } from "./engineAudio.js";
 import { playSfxSpatial } from "./sfx.js";
@@ -135,6 +135,9 @@ export interface Graph3DHandle {
   zoomBy: (factor: number) => void;
   /** Toggle the camera focusing Soumaya's ship; returns the new state. */
   toggleFollowShip: (forceState?: boolean) => boolean;
+  /** Fly the line (A2): she flies the strand between these two memories next, down the line itself. False if there
+   *  is no such strand or no ship. */
+  flyTheLine: (a: number, b: number) => boolean;
   /** Re-level the camera on the ship: a wide, right-side-up external view (undoes the
    *  upside-down/sideways drift that banking + free orbit can leave you in). */
   levelShipView: () => void;
@@ -197,6 +200,8 @@ export interface Graph3DHandle {
 interface Props {
   data: GraphData;
   onSelect: (node: GraphNode) => void;
+  /** She finished flying a strand the player asked for (Fly the line, A2): tend both memories. */
+  onStrandWalked?: (a: number, b: number) => void;
   onSoumayaClick?: () => void;
   /** Fires when a Journey hub or Money-sky star is clicked (Maya Intelligence Part I3) —
    *  these are plain overlay scenery, not force-graph "nodes", so they need their own
@@ -244,6 +249,7 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
   {
     data,
     onSelect,
+    onStrandWalked,
     onSoumayaClick,
     onGalaxyEntityClick,
     onSatelliteCount,
@@ -614,6 +620,16 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
   // Ref mirror for callbacks captured once (the imperative handle only rebuilds on
   // [data], so reading `activeId` there directly recalled from a stale selection).
   const activeIdRef = useRef<number | null>(null);
+  // Fly the line (A2, docs/specs/strands-fly-the-line-2027-01-01.md): the one strand the player asked her to fly.
+  // A ref, not App state (PERF-4); cleared when she completes it or a new one is asked for.
+  const walkRef = useRef<{ key: string; link: object; a: number; b: number } | null>(null);
+  // A1 (docs/specs/strands-draw-on-2027-01-01.md): new strands waiting to thread themselves (≤ 3), or threading now.
+  const drawOnRef = useRef(new Map<object, { formedMs: number; startMs: number | null; sec: number }>());
+  const drawOnScratch = useRef(new THREE.Vector3());
+  const onStrandWalkedRef = useRef(onStrandWalked);
+  onStrandWalkedRef.current = onStrandWalked;
+  // Her hull radius for the Hush's parting, re-measured every few seconds (her model swaps in after load).
+  const mistShipRef = useRef<{ r: number; at: number }>({ r: 4, at: -1e9 });
   // The tapped memory alone (not hover): the one that gets the close-up planet look (focusPlanet.ts).
   const selectedIdRef = useRef<number | null>(null);
   selectedIdRef.current = selectedId ?? null;
@@ -896,10 +912,16 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
       // fades) — but the line itself is already there the whole time.
       const fresh: LinkTask[] = [];
       const calm = shouldCalmMotion();
+      let drawOnFiled = false;
       for (const l of data.links as any[]) {
         const k = linkKey(l);
         if (!knownLinksRef.current.has(k)) {
           knownLinksRef.current.add(k);
+          // A1: file it to thread itself across the sky once both its memories are in view (≤ 3 wait; calm: plain).
+          if (shouldDrawOn(drawOnRef.current.size, calm)) {
+            drawOnRef.current.set(l, { formedMs: performance.now(), startMs: null, sec: DRAW_ON_MIN_S });
+            drawOnFiled = true;
+          }
           if (fresh.length < PULSE_VISIT_CAP) {
             fresh.push({ id: `link-${k}`, source: linkEnd(l.source), target: linkEnd(l.target), key: k });
             // A comet sweeps along the new connection as it forms (#1b) — skipped under
@@ -919,6 +941,9 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
         }
       }
       if (fresh.length > 0) soumayaHandleRef.current?.enqueueLinks(fresh);
+      // The digest that took this data ran before the new strands were filed: re-digest once so they get the weave
+      // material they draw themselves with.
+      if (drawOnFiled) fgRef.current?.refresh?.();
 
       // New MEMORIES: park each at the waystation "dock" and have Soumaya ferry it
       // into its orbit slot (Phase 2). The orbit system holds it (won't place it)
@@ -2131,6 +2156,21 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
       const nowMs = performance.now();
       frameCount++;
       setWeaveClock(nowMs / 1000, calmMotionRef.current);
+      {
+        // The Hush parts around her ship (A2): one shared position a frame; her hull re-measured every few seconds.
+        const ship = soumayaObjRef.current;
+        if (ship?.visible) {
+          const m = mistShipRef.current;
+          if (nowMs - m.at > 3000) {
+            m.r = shipHullRadius(ship);
+            m.at = nowMs;
+          }
+          setShipForMist(ship.position.x, ship.position.y, ship.position.z, m.r * 1.5);
+        } else {
+          clearShipForMist();
+        }
+      }
+      if (drawOnRef.current.size > 0) stepDrawOn(nowMs);
       {
         const cam = fgRef.current?.camera?.() as THREE.PerspectiveCamera | undefined;
         if (cam?.isPerspectiveCamera) setFogPixelScale(cam.fov, window.innerHeight || 800);
@@ -3351,7 +3391,15 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
           },
           stationP,
           // When she fastens a new connection, fire a burst of pulses down it.
-          (key: string) => fireLink(key),
+          (key: string) => {
+            fireLink(key);
+            // The strand the player asked her to fly is done: hand it to App to tend both memories (the Hush lifts).
+            const walk = walkRef.current;
+            if (walk && walk.key === key) {
+              walkRef.current = null;
+              onStrandWalkedRef.current?.(walk.a, walk.b);
+            }
+          },
           // Orbit seam: lets her ferry a held new memory to its live slot, then
           // release it back to normal orbiting once she drops it home.
           {
@@ -4206,6 +4254,21 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
         controls.update?.();
       },
       toggleFollowShip: (forceState?: boolean) => toggleFollowShipImpl(forceState),
+      flyTheLine: (a: number, b: number) => {
+        const handle = soumayaHandleRef.current;
+        const l = (dataRef.current.links as any[]).find((x) => {
+          const s = linkEnd(x.source), t = linkEnd(x.target);
+          return (s === a && t === b) || (s === b && t === a);
+        });
+        if (!handle || !l) return false;
+        const prev = walkRef.current;
+        if (prev && prev.link !== l) strandWeavesRef.current?.endWalk(prev.link);
+        const key = linkKey(l);
+        // Source to target in the link's own order, so "how far she has come" runs the same way as the strand's u.
+        walkRef.current = { key, link: l, a: linkEnd(l.source), b: linkEnd(l.target) };
+        handle.enqueueLinks([{ source: linkEnd(l.source), target: linkEnd(l.target), key, along: true }], { front: true });
+        return true;
+      },
       levelShipView: () => {
         const fg = fgRef.current;
         if (!fg || !soumayaObjRef.current) return;
@@ -4730,14 +4793,51 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
     };
     return strandRest(end(linkEnd(l.source)), end(linkEnd(l.target)));
   };
+  // A1: wait until both memories are in view, then thread the strand over its duration; give up after 60 s.
+  // At most three entries, a scratch vector for the projection, nothing allocated.
+  const inViewNow = (id: number, cam: THREE.Camera): boolean => {
+    const n = nodeByIdRef.current.get(id) as any;
+    if (!n || n.x == null) return false;
+    const v = drawOnScratch.current.set(n.x, n.y ?? 0, n.z ?? 0).project(cam);
+    return v.z < 1 && Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1;
+  };
+  const stepDrawOn = (nowMs: number): void => {
+    const weaves = strandWeavesRef.current;
+    const cam = fgRef.current?.camera?.() as THREE.Camera | undefined;
+    drawOnRef.current.forEach((d, l: any) => {
+      if (d.startMs === null) {
+        if (nowMs - d.formedMs > DRAW_ON_GIVE_UP_MS) {
+          weaves?.drawTo(l, 1);
+          drawOnRef.current.delete(l);
+          return;
+        }
+        weaves?.drawTo(l, 0); // waiting: not yet threaded
+        const a = linkEnd(l.source), b = linkEnd(l.target);
+        if (cam && inViewNow(a, cam) && inViewNow(b, cam)) {
+          const na = nodeByIdRef.current.get(a) as any, nb = nodeByIdRef.current.get(b) as any;
+          const dx = na.x - nb.x, dy = (na.y ?? 0) - (nb.y ?? 0), dz = (na.z ?? 0) - (nb.z ?? 0);
+          d.sec = drawOnSeconds(Math.sqrt(dx * dx + dy * dy + dz * dz));
+          d.startMs = nowMs;
+        }
+        return;
+      }
+      const p = drawOnProgress(nowMs, d.startMs, d.sec);
+      weaves?.drawTo(l, p);
+      if (p >= 1) drawOnRef.current.delete(l);
+    });
+  };
   const hideStrandFog = (l: any): void => {
     const fog = strandWeavesRef.current?.existingFog(l);
     if (fog) fog.visible = false;
   };
   // Which strands are woven right now (strandWeave.ts weaveMode). Reads refs only, so the stable width and per-frame
   // callbacks below agree with the material accessor.
-  const weaveModeOf = (l: any, drawn: boolean): WeaveMode =>
-    weaveMode(activeIdRef.current, linkEnd(l.source), linkEnd(l.target), calmTiersRef.current?.get(linkKey(l)), calmFarRef.current, drawn);
+  const weaveModeOf = (l: any, drawn: boolean): WeaveMode => {
+    const mode = weaveMode(activeIdRef.current, linkEnd(l.source), linkEnd(l.target), calmTiersRef.current?.get(linkKey(l)), calmFarRef.current, drawn);
+    // The strand she is flying for the player, and a new strand threading itself (A1), are woven while drawn, so
+    // their mist, trail or draw can be seen.
+    return mode ?? (drawn && (walkRef.current?.link === l || drawOnRef.current.has(l)) ? "near" : null);
+  };
 
   const linkWidthCb = useCallback(
     (l: any) => {
@@ -4944,6 +5044,19 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
         } else {
           hideStrandFog(link);
         }
+        // Fly the line (A2): while she flies the strand the player asked for, how far she has come down it (her ship
+        // projected onto the chord, source to target) keeps the mist lifted behind her. Plain arithmetic, no objects.
+        const walk = walkRef.current;
+        const ship = soumayaObjRef.current;
+        if (mode && walk && walk.link === link && ship && soumayaHandleRef.current?.walkingLinkKey() === walk.key) {
+          const sx = pos.start.x, sy = pos.start.y || 0, sz = pos.start.z || 0;
+          const ex = pos.end.x - sx, ey = (pos.end.y || 0) - sy, ez = (pos.end.z || 0) - sz;
+          const len2 = ex * ex + ey * ey + ez * ez;
+          if (len2 > 1e-6) {
+            const u = ((ship.position.x - sx) * ex + (ship.position.y - sy) * ey + (ship.position.z - sz) * ez) / len2;
+            weaves.walkTo(link, Math.max(0, Math.min(1, u)));
+          }
+        }
       }
 
       const last = lastTubePosRef.current.get(link);
@@ -5116,6 +5229,12 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
         flyTo(n);
         return true;
       },
+      /** Her link work, for the Fly-the-line check: queued tasks and the strand she is flying down. */
+      shipWork: () => ({
+        walking: soumayaHandleRef.current?.walkingLinkKey() ?? null,
+        asked: walkRef.current?.key ?? null,
+        tasks: (soumayaHandleRef.current?.getTasks(dataRef.current.nodes as any[]) ?? []).slice(0, 6).map((t) => `${t.type}:${t.id}:${t.status}`),
+      }),
       /** Her ship's bounding radius in world units (R5). */
       shipRadius: () => {
         const o = soumayaObjRef.current;

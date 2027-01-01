@@ -2612,6 +2612,12 @@ export default function App() {
       <Graph3D
         ref={graphRef}
         data={view}
+        // Fly the line (A2): she flew the strand the player asked for, so both memories are tended (as a visit does)
+        // and the strand stops resting; the refresh brings the new tend times, and the Hush lifts.
+        onStrandWalked={(a, b) => {
+          if (!space) return;
+          void Promise.all([tendNode(a), tendNode(b)]).then(() => refresh());
+        }}
         shipTowed={!!scout.view?.out}
         traceIds={traceIds}
         stationVisitors={visitorMarks}
@@ -3137,7 +3143,12 @@ export default function App() {
 
       {/* The strand card: opened by tapping a line, or a strand chip in a memory's
           Connected list. Its own tiny store, so it adds no App state (PERF-4). */}
-      <StrandCard onFocus={(id) => focus(id)} />
+      <StrandCard
+        onFocus={(id) => focus(id)}
+        onFlyLine={(a, b) => {
+          if (graphRef.current?.flyTheLine(a, b)) handleViewInGalaxy("ship");
+        }}
+      />
 
       {/* Evolving lore for the focused object (station / ship / beacon). Hidden while a
           panel is open or when dismissed — dismissing keeps the camera focus. */}
