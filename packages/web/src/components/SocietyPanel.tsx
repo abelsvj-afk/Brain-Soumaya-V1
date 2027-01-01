@@ -84,7 +84,7 @@ export default function SocietyPanel({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useDialogA11y(ref, onClose);
-  const { society, reflect, loaded, setReflect, trend, reached, currentWorld, petitions, petition, ground } = useSociety(true);
+  const { society, reflect, loaded, setReflect, trend, reached, currentWorld, petitions, petition, market, ground } = useSociety(true);
   const groundOf = (id: FactionId) => ground.find((g) => g.faction === id) ?? { faction: id, times: 0, thisWeek: 0, lastAt: null };
   const { book } = useStoryBook(true);
   const wide = useWide();
@@ -517,6 +517,18 @@ export default function SocietyPanel({
                     </span>
                   )}
                 </button>
+                {market && market.world === w && market.lines.length > 0 && (
+                  <ul className="society-market" aria-label="The Station's market today">
+                    {market.lines.map((l) => (
+                      <li key={l.text}>
+                        <span className={`society-market-mark is-${l.mark === "▲" ? "up" : l.mark === "▼" ? "down" : "shut"}`} aria-hidden="true">
+                          {l.mark}
+                        </span>{" "}
+                        {l.text}
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 {worldPetition(w)}
               </li>
             );

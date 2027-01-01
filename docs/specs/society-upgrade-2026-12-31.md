@@ -272,3 +272,33 @@ day's posted price; prices identical on a reload within the day; reflection off 
 circuit) and a short seamless loop of each (a few seconds; the still is the reduced-motion fallback), plus one still per buyer's
 stall (the five Station buyers). Shown on the market rows in the Society's Worlds page and on the Hold screen; until they land the
 rows use code-drawn icons.
+
+### 9a. As built (2027-01-01)
+
+- **`shared/societyEconomy.ts`**: `marketDay(society, stationOrdinance, sellBonus)` → each buyer's `priceMult` (0.85–1.25), `capMult`
+  (±25 %) and `open`, and the day's belt/signal `yields` (±20 %); `dayPrice` / `dayCap` give the numbers. A buyer's lift is its
+  faction's standing against the mean, full swing at ±0.4 (measured over 5,000 random days: 90 % of standings sit within ±0.4 of the
+  mean). The price bound leans generous: a leader's buyers reach +25 %, the faintest's −15 %. Market Day adds +0.10 to the Ledger's
+  buyers, inside the bound. Belts: ambition lifts, weight (only when heavier than the neutral world) leans them; signals: reverence.
+- **Measured** (5,000 random days, currents 0.15–0.85): prices p10 0.88–0.94, median 0.99–1.01, p90 1.07–1.21 by buyer; belts 17 / 20 /
+  23, signals 13 / 15 / 17. Reflection off (the neutral world): the Archive Broker +10 % (the Choir leads a neutral day), others within
+  ±3 %.
+- **Floors:** the Exchange never pays below base and is never shut; every specialist price stays above base at the lowest bound.
+- **Day of Fasting at the Station** (`stallsShut`): the four specialist stalls are shut (`stall_shut`, and they leave the guide); the
+  Exchange still buys, so a haul is never unsellable. The Fast's words changed to "The stalls stay shut today; the Station Exchange
+  still buys." (they read "Nothing is sold here today", which would now be untrue).
+- **Soumaya's Ledger gift** (`creditsSellBonus`, +10 %, fading when she leaves) is added after the floor, on every sale. It is her
+  gift, so it sits outside the market's bounds, and the panel names it first ("Soumaya stands with the Ledger: every sale here pays a
+  little more"), so a price above the bound is never a mystery.
+- **Checked in a real headless browser at 412×915** (a test brain with an ambitious season, Soumaya with the Ledger, and yesterday's
+  Slice C petition for the Ledger at the Station): the server chose Market Day at the Station; the Buyer's Guide paid the Exchange 6
+  for ore (base 4 × 1.25 × her 1.1) and the Foundry 8; the Worlds page showed three lines under the Station (her gift, Market Day,
+  weak signals) above the petition's answer; 0 page errors.
+- **Server** (`society/market.ts`): `marketFor` fixes a brain's market for its local day (keyed by the day, the Station's ordinance
+  and the reflection switch), like the ordinances; held in memory. `game/economy.ts` prices every sale, the Buyer's Guide, demand
+  caps and the belt/signal refills from it. Server tests pin the G1 market (`setMarketForTests(neutralMarket())` in `testSetup.ts`).
+- **Society panel:** under the Station on the Worlds page, at most three lines (the largest moves, grouped by faction), each an
+  arrow shape + words; ▲ drifts up, ▼ drifts down, ✕ dims; still under reduced motion. `GET /api/society` adds `market`.
+- **Not built:** NPC captains still trade at G1 prices from their own pool (`captains/npcEconomy.ts`); moving them is a separate
+  change. King's art for the goods and stalls is not wired yet (the lines carry no per-good icons). The Hold screen (step 3d) reads
+  the same prices from the Buyer's Guide.

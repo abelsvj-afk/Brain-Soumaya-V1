@@ -82,6 +82,16 @@ describe("SocietyPanel (society upgrade §3)", () => {
     await waitFor(() => expect(screen.getByText("You haven't stood with the Choir yet.")).toBeTruthy());
   });
 
+  it("shows the Station's market for today under the Station, arrow and words", async () => {
+    reading = { ...reading, market: { world: "great-station", lines: [{ mark: "▲", text: "The Choir stands high: the Archive Broker pays more for data and circuit today." }] } };
+    render(<SocietyPanel onClose={() => {}} onTravel={() => {}} />);
+    await waitFor(() => expect(screen.getAllByText("strong").length).toBeGreaterThan(0));
+    fireEvent.click(screen.getByRole("tab", { name: "Worlds" }));
+    const list = screen.getByRole("list", { name: "The Station's market today" });
+    expect(within(list).getByText(/Archive Broker pays more/)).toBeTruthy();
+    expect(within(list).getByText("▲")).toBeTruthy();
+  });
+
   it("names people only once met", async () => {
     localStorage.setItem("npc.met.s1", JSON.stringify({ wayfarer: { count: 2, firstAt: 1, lastAt: 1 } }));
     render(<SocietyPanel onClose={() => {}} />);

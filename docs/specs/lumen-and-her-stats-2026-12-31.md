@@ -145,3 +145,19 @@ Laid out as the plan's "Her stat screen", trimmed to what exists in this slice:
 - **Undo** shows for 5 s on screen; the server keeps it open for 10 s.
 - **Checked:** server 3,401 tests and web 3,244 tests, plus new `soumayaLumen.test.ts` and `HerGrowth.test.tsx`. Headless at
   412×915 and 1440×900: every Raise and Undo is 44 px tall, a raise spends Lumen and offers Undo, 0 page errors.
+
+## 11. Her build: 20 levels in all (owner, 2027-01-01)
+
+The owner asked for builds that differ ("Fix it yourself"), after a review found that every player could max all four open
+stats and end up the same. So her light now holds **20 levels in all** (`STAT_BUDGET` in `shared/src/soumayaStats.ts`), half
+of the 40 the four open stats could take. Two stats at the top, or four at level 5, or anything between: raising one means
+leaving another low.
+
+- **Server:** `raiseStat` refuses with `budget` once 20 levels are placed (route: 409, "Every level her light can hold is
+  placed."). Undo frees the level again. A brain already over 20 keeps every level it has and can't raise more. Nothing is
+  taken away.
+- **View:** `GrowthView.budget` is `{ used, total }`. The stat screen says "N of 20 levels placed" in words, and a full build
+  shows "All 20 levels are placed" beside each Raise.
+- **Later:** when Sense opens with expeditions the budget grows with it, and respec stays a later slice (ruling §9 Q2).
+- **Tests:** `soumayaLumen.test.ts` (her build: a peaked build, a spread build, a brain over the budget, undo frees a level)
+  and `HerGrowth.test.tsx` (the count in words and the disabled Raise).

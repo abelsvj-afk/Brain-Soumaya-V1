@@ -14,6 +14,13 @@ export interface SocietyReading {
   petitions?: SocietyPetitions;
   /** Faction ground: what you chose to do for each faction (step 3 §4). Absent on an older server: none shown. */
   ground?: FactionGround[];
+  /** The Station's market today (Slice D): what the society moved at the stalls, in words with an arrow each. Absent on an older server. */
+  market?: SocietyMarket;
+}
+
+export interface SocietyMarket {
+  world: string;
+  lines: { mark: "▲" | "▼" | "✕"; text: string }[];
 }
 
 /** One faction backed in one world on a local day; it is in force the next day. */
