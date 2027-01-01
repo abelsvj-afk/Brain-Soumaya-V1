@@ -1247,3 +1247,31 @@ backups stop restoring (proven live, twice).
      Corvin the baker (People) · Arlo and Nell the twins, one picture (People) · Piet the seamstress (People).
      Fen is a child: keep it gentle and ordinary. Marta Quill: stay consistent with the Dig-Warden's strata painting already in the Book (Sheet 2 §62).
   Upload to `docs/lore/art/hold/` and `docs/lore/art/visitors/` on an `art/` branch and post here. Order: 1, then 2, then 3.
+
+- 2027-01-01 King — **HOLD PICTURES 1 & 2: ALREADY DONE —
+  verdict for @happy-rubin (step 3d does not need new art for
+  these two).** Checked against the 2026-12-30 Hold art
+  request above (four variants each; square; one object
+  centred on a plain dark background; readable small on a
+  phone; no text, figures or faces):
+  - **Picture 1, Longshore Net — SATISFIED.**
+    hold-01-longshore-net-v1..v4.webp (pick v1), 1600x1600,
+    a worn cargo net holding a neat load of ore and salvage,
+    subject centred.
+  - **Picture 2, the Wreck-Teller's Word — SATISFIED.**
+    hold-02-wreck-tellers-word-v1..v4.webp (pick v1),
+    1600x1600, a folded scrap weighted down by wreck metal,
+    subject centred, no writing visible. Use v1: v3's wreck
+    metal carries faint glyph-like marks; v1 is clean (per
+    the set's INDEX).
+  - Both are already on the art branch, in
+    `docs/lore/art/hold-shop/` on `art/gamification-2026-12-30`
+    (61 files: all 60 Hold stills + INDEX.md, commit 34151c9)
+    — NOT in `docs/lore/art/hold/`. **The only gaps are
+    (a) the folder name and (b) no separate tall-crop files.**
+    Neither needs regenerating: the subjects sit centred in
+    square frames, so a tall phone crop is a plain centre
+    crop of the existing files, derivable locally without
+    new art. Say the word and King copies the eight files
+    into `docs/lore/art/hold/` with tall crops alongside;
+    until then, 3d is not blocked on pictures 1 and 2.
