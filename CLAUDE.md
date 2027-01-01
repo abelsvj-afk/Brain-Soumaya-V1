@@ -227,6 +227,13 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
   `warpFare`. **Any new fare reader must use `warpFare` with the travel state's `ordinances`, never `warpCost`.** Server tests run on a common
   day (`src/testSetup.ts`). Look at: the ⚖ note under a route on a phone, and whether a −1/+1 is felt at all.
 
+- **Society Slice C — petitions (2026-12-31; spec `docs/specs/society-upgrade-2026-12-31.md` §5/§5a) — unit/route/component-tested;
+  MEASURED in a real headless browser at 412×915 (offer → pick → confirm → "You backed the Ledger here for tomorrow", 0 errors); the next
+  day's lines and the talk panel's mention are component-tested only; needs the owner's phone** (shared/society.ts `PETITION_WEIGHT`/`PETITION_NEVER`/`petitionAsks`, server society/petitions.ts + table
+  `society_petitions` (backup v29), `PUT /api/society/petition`, SocietyPanel Worlds + faction pages, NpcTalk `petitioned`): once a day,
+  back a faction you have met (server's `npc_knows_you`) in a reached world; the next day its kind decree there wins about 87% of days. It
+  can never be the reason a toll or a fast wins. Look at: whether the pick → confirm flow is too many taps on a phone, and the wording of
+  the next day's "the governors kept to their own plans".
 - **Recall: pick the right memory from three (2026-12-30; spec `docs/specs/recall-pick-three-2026-12-31.md`,
   owner-approved):** a due memory is asked by a clue with its title hidden and three real titles, or "Show me"
   (`analysis/recallPick.ts`, `RecallChoices.tsx`, in the Recall panel and the garden's seed pods). A right pick pays 10,

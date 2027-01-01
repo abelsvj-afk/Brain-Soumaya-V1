@@ -14,6 +14,7 @@ import {
   faithLine,
   npcLocation,
   ordinanceOf,
+  petitionAsks,
   rankFactions,
   societyHeadline,
   trendLines,
@@ -82,7 +83,7 @@ export default function SocietyPanel({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useDialogA11y(ref, onClose);
-  const { society, reflect, loaded, setReflect, trend, reached, currentWorld } = useSociety(true);
+  const { society, reflect, loaded, setReflect, trend, reached, currentWorld, petitions, petition } = useSociety(true);
   const { book } = useStoryBook(true);
   const wide = useWide();
   const [tab, setTab] = useState<SocietyTab>("today");
@@ -216,6 +217,128 @@ export default function SocietyPanel({
   );
 
   const detail = openFaction ? factionPage(openFaction) : null;
+  // Petitions (Slice C, §5): once a day, back one faction you have met in one reached world; tomorrow its decree there is likelier.
+  const [asking, setAsking] = useState<{ world: string; faction?: FactionId } | null>(null);
+  const [petitionError, setPetitionError] = useState<string | null>(null);
+  const [backing, setBacking] = useState(false);
+  const [justBacked, setJustBacked] = useState<string | null>(null);
+  const decreeName = (f: FactionId) => petitionAsks(f)?.text.split(" — ")[0] ?? "";
+  const canPetition = !petitions.today && petitions.canBack.length > 0;
+  async function back(world: string, f: FactionId) {
+    setBacking(true);
+    setPetitionError(null);
+    const err = await petition(world, f);
+    setBacking(false);
+    if (err) setPetitionError(err);
+    else {
+      setAsking(null);
+      setJustBacked(world);
+    }
+  }
+  const mark = (f: FactionId, settling = false) => (
+    <span className={`society-backed-mark${settling ? " is-settling" : ""}`} style={{ color: faction(f)!.color }} aria-hidden="true">
+      {FACTION_MARK[f]}
+    </span>
+  );
+  function confirmBox(world: string, f: FactionId): ReactElement {
+    const def = faction(f)!;
+    return (
+      <div className="society-petition-ask" role="group" aria-label={`Back ${def.name} in ${worldTitle(world)} tomorrow?`}>
+        <p>
+          Back {def.name} in {worldTitle(world)} tomorrow? They will ask its governors for <em>{decreeName(f)}</em>. You can ask once a day.
+        </p>
+        <div className="society-petition-actions">
+          <button type="button" className="society-btn" disabled={backing} onClick={() => void back(world, f)}>
+            {backing ? "Asking…" : "Back"}
+          </button>
+          <button type="button" className="society-btn society-btn-quiet" onClick={() => setAsking(null)}>
+            Not today
+          </button>
+        </div>
+        {petitionError && (
+          <p className="society-note" role="alert">
+            {petitionError}
+          </p>
+        )}
+      </div>
+    );
+  }
+  /** The petition line under a world on the Worlds page: what you asked, the answer, or the offer to ask. */
+  function worldPetition(w: string): ReactElement | null {
+    if (!WORLD_GOVERNORS[w]) return null;
+    const inForce = petitions.inForce?.world === w ? petitions.inForce : null;
+    const today = petitions.today?.world === w ? petitions.today : null;
+    const lines: ReactElement[] = [];
+    if (inForce) {
+      const granted = ordinanceOf(society, w).id === petitionAsks(inForce.faction)?.id;
+      lines.push(
+        <p key="in" className="society-petition">
+          {mark(inForce.faction)} You backed {faction(inForce.faction)!.name} here yesterday:{" "}
+          {granted ? <>{decreeName(inForce.faction)} is the governors' answer.</> : <>the governors kept to their own plans today.</>}
+        </p>,
+      );
+    }
+    if (today) {
+      lines.push(
+        <p key="today" className="society-petition">
+          {mark(today.faction, justBacked === w)} You backed {faction(today.faction)!.name} here for tomorrow.
+        </p>,
+      );
+    } else if (canPetition) {
+      if (asking?.world === w && asking.faction) lines.push(<div key="ask">{confirmBox(w, asking.faction)}</div>);
+      else if (asking?.world === w)
+        lines.push(
+          <div key="pick" className="society-petition-ask" role="group" aria-label={`Back a faction in ${worldTitle(w)} tomorrow`}>
+            <p>Who should speak for you here tomorrow?</p>
+            <div className="society-petition-actions">
+              {petitions.canBack.map((f) => (
+                <button key={f} type="button" className="society-btn" onClick={() => setAsking({ world: w, faction: f })}>
+                  {mark(f)} {faction(f)!.name}
+                </button>
+              ))}
+              <button type="button" className="society-btn society-btn-quiet" onClick={() => setAsking(null)}>
+                Not today
+              </button>
+            </div>
+          </div>,
+        );
+      else
+        lines.push(
+          <button key="offer" type="button" className="society-petition-offer" onClick={() => setAsking({ world: w })}>
+            Back a faction here tomorrow
+          </button>,
+        );
+    }
+    return lines.length > 0 ? <div className="society-petition-row">{lines}</div> : null;
+  }
+  /** On a faction's page: back it in a reached world, or say why you can't yet. */
+  function petitionBlock(id: FactionId): ReactElement | null {
+    const def = faction(id)!;
+    if (petitions.today) {
+      return petitions.today.faction === id ? (
+        <p className="society-petition">
+          {mark(id, !!justBacked)} You backed {def.name} in {worldTitle(petitions.today.world)} for tomorrow.
+        </p>
+      ) : null;
+    }
+    if (!petitions.canBack.includes(id)) return <p className="society-note">Meet one of its people to back {def.name} in a world.</p>;
+    const where = reachedWorlds.filter((w) => WORLD_GOVERNORS[w]);
+    if (where.length === 0) return null;
+    if (asking?.faction === id) return confirmBox(asking.world, id);
+    return (
+      <div className="society-petition-ask" role="group" aria-label={`Back ${def.name} tomorrow`}>
+        <p>Back {def.name} tomorrow in:</p>
+        <div className="society-petition-actions">
+          {where.map((w) => (
+            <button key={w} type="button" className="society-btn" onClick={() => setAsking({ world: w, faction: id })}>
+              {worldTitle(w)}
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
   function factionPage(id: FactionId) {
     const def = faction(id)!;
     const f = society.factions.find((x) => x.id === id)!;
@@ -254,6 +377,7 @@ export default function SocietyPanel({
             {governsReached.length < governs.length && governsReached.length > 0 ? ", and places you haven't been yet" : ""}.
           </p>
         )}
+        {petitionBlock(id)}
         <h4>Its people</h4>
         <ul className="society-people-list">
           {members.map((m) => {
@@ -314,6 +438,10 @@ export default function SocietyPanel({
       {reachedWorlds.length === 0 ? (
         <p className="society-note">Worlds appear here once you have been to them. Travel opens from Tools.</p>
       ) : (
+        <>
+        {!petitions.today && petitions.canBack.length === 0 && (
+          <p className="society-note">Once you have met someone of a faction, you can back it in a world for a day.</p>
+        )}
         <ul className="society-worlds">
           {reachedWorlds.map((w) => {
             const o = ordinanceOf(society, w);
@@ -352,10 +480,12 @@ export default function SocietyPanel({
                     </span>
                   )}
                 </button>
+                {worldPetition(w)}
               </li>
             );
           })}
         </ul>
+        </>
       )}
     </section>
   );

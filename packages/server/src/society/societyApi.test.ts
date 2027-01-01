@@ -7,6 +7,7 @@ import { HashEmbeddingProvider } from "../embeddings/hash.js";
 import { HeuristicProvider } from "../llm/heuristic.js";
 import { EMBED_DIM } from "../db/vec.js";
 import { resetSocietyCache } from "./society.js";
+import { NPC_CAST } from "@brain/shared";
 
 /**
  * NPC autonomy — HTTP contract. The routes are thin: the loop owns
@@ -98,6 +99,26 @@ describe("Society routes", () => {
       .prepare(`INSERT INTO travel_journeys (id, space_id, client_key, origin, destination, kind, state, created_at, cancel_deadline) VALUES ('j-soc', ?, 'k-soc', 'home', 'great-station', 'drift', 'arrived', ?, ?)`)
       .run(space2, new Date().toISOString(), new Date().toISOString());
     expect((await call("GET", "/api/society", space2)).body.reached).toContain("great-station");
+  });
+
+  it("PUT /api/society/petition: validated, met-only, reached-only, once a day; GET reports it (society upgrade §5)", async () => {
+    const tag = await auth("petition-tester");
+    expect((await call("PUT", "/api/society/petition", tag, { world: 3 })).status).toBe(400);
+    expect((await call("PUT", "/api/society/petition", tag, { world: "great-station", faction: "ledger" })).body.code).toBe("NOT_REACHED");
+    ctx.handle.sqlite
+      .prepare(`INSERT INTO travel_journeys (id, space_id, client_key, origin, destination, kind, state, created_at, cancel_deadline) VALUES ('j-pet', ?, 'k-pet', 'home', 'great-station', 'drift', 'arrived', ?, ?)`)
+      .run(tag, new Date().toISOString(), new Date().toISOString());
+    expect((await call("PUT", "/api/society/petition", tag, { world: "great-station", faction: "ledger" })).body.code).toBe("NOT_MET");
+    const broker = NPC_CAST.find((m) => m.faction === "ledger")!.id;
+    ctx.handle.sqlite.prepare(`INSERT INTO npc_knows_you (space_id, npc_id, kind, fact_key, created_at) VALUES (?, ?, 'met', '2026-12-01', ?)`).run(tag, broker, new Date().toISOString());
+    expect(((await call("GET", "/api/society", tag)).body.petitions as { canBack: string[] }).canBack).toEqual(["ledger"]);
+    const ok = await call("PUT", "/api/society/petition", tag, { world: "great-station", faction: "ledger" });
+    expect(ok.status).toBe(200);
+    expect((ok.body.petitions as { today: { world: string; faction: string } }).today).toMatchObject({ world: "great-station", faction: "ledger" });
+    const again = await call("PUT", "/api/society/petition", tag, { world: "great-station", faction: "ledger" });
+    expect(again.status).toBe(409);
+    // another brain sees nothing of it
+    expect(((await call("GET", "/api/society", space2)).body.petitions as { today: unknown }).today).toBeNull();
   });
 
   it("needs a brain", async () => {

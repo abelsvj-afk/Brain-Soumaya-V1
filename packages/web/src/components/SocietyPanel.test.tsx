@@ -7,6 +7,10 @@ let reading: Record<string, unknown> = {};
 vi.mock("../api/society.js", () => ({
   getSociety: vi.fn(async () => reading),
   setSocietyReflect: (...a: unknown[]) => (setReflect as unknown as (...x: unknown[]) => unknown)(...a),
+  petitionSociety: (...a: unknown[]) => (petitionSociety as unknown as (...x: unknown[]) => unknown)(...a),
+}));
+const petitionSociety = vi.fn(async (world: string, faction: string) => ({
+  reading: { ...reading, petitions: { today: { dayKey: "2026-10-30", world, faction, at: "" }, inForce: null, canBack: ["ledger"] } },
 }));
 vi.mock("../api/story.js", () => ({ getStoryBook: vi.fn(async () => ({ finds: [{ entryId: "sight.aldous-at-rest", foundAt: "", source: "", lastRecalledAt: null }], links: [], notes: [] })) }));
 vi.mock("../api/http.js", async (orig) => ({ ...(await orig<typeof import("../api/http.js")>()), getSpaceId: () => "s1" }));
@@ -80,5 +84,46 @@ describe("SocietyPanel (society upgrade §3)", () => {
     expect(onClose).toHaveBeenCalled();
     fireEvent.click(await screen.findByRole("checkbox"));
     await waitFor(() => expect(setReflect).toHaveBeenCalledWith(false));
+  });
+
+  describe("petitions (Slice C)", () => {
+    it("says how to earn a petition when no faction's people are met", async () => {
+      reading = { ...reading, petitions: { today: null, inForce: null, canBack: [] } };
+      render(<SocietyPanel onClose={() => {}} />);
+      await waitFor(() => expect(screen.getAllByText("strong").length).toBeGreaterThan(0));
+      fireEvent.click(screen.getByRole("tab", { name: "Worlds" }));
+      expect(screen.getByText(/Once you have met someone of a faction/)).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Back a faction here tomorrow" })).toBeNull();
+    });
+
+    it("backs a met faction in a reached world: pick, confirm, then the mark settles", async () => {
+      reading = { ...reading, petitions: { today: null, inForce: null, canBack: ["ledger"] } };
+      petitionSociety.mockClear();
+      render(<SocietyPanel onClose={() => {}} />);
+      await waitFor(() => expect(screen.getAllByText("strong").length).toBeGreaterThan(0));
+      fireEvent.click(screen.getByRole("tab", { name: "Worlds" }));
+      fireEvent.click(screen.getByRole("button", { name: "Back a faction here tomorrow" }));
+      fireEvent.click(screen.getByRole("button", { name: /The Ledger/ }));
+      expect(screen.getByText(/Back The Ledger in The Great Station tomorrow\? They will ask its governors for/)).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Back" }));
+      await waitFor(() => expect(screen.getByText(/You backed The Ledger here for tomorrow/)).toBeTruthy());
+      expect(petitionSociety).toHaveBeenCalledWith("great-station", "ledger");
+      expect(document.querySelector(".society-backed-mark.is-settling")).toBeTruthy();
+    });
+
+    it("tells you yesterday's answer honestly: granted or not", async () => {
+      const yesterday = { dayKey: "2026-10-29", world: "great-station", faction: "ledger", at: "" };
+      reading = { ...reading, society: { ...(reading.society as object), ordinances: { "great-station": "market-day" } }, petitions: { today: null, inForce: yesterday, canBack: ["ledger"] } };
+      render(<SocietyPanel onClose={() => {}} />);
+      await waitFor(() => expect(screen.getAllByText("strong").length).toBeGreaterThan(0));
+      fireEvent.click(screen.getByRole("tab", { name: "Worlds" }));
+      expect(screen.getByText(/Market Day is the governors' answer/)).toBeTruthy();
+      cleanup();
+      reading = { ...reading, society: { ...(reading.society as object), ordinances: { "great-station": "quiet-watch" } } };
+      render(<SocietyPanel onClose={() => {}} />);
+      await waitFor(() => expect(screen.getAllByText("strong").length).toBeGreaterThan(0));
+      fireEvent.click(screen.getByRole("tab", { name: "Worlds" }));
+      expect(screen.getByText(/kept to their own plans today/)).toBeTruthy();
+    });
   });
 });
