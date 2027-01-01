@@ -290,6 +290,73 @@ The cards stop being anonymous chores and become requests from people (Q6).
   - King's item paintings (the board has the request);
   - the four production specs below.
 
+### 5a. The Hold, exact rules (proposed 2027-01-01, waits for the owner)
+
+**Found while preparing the build:** the Credits economy (`server/src/game/economy.ts`, `/api/game/*`) has no screen at all. No web
+code calls it, so no player can gather, sell or refine, and every brain has 0 Credits. A shop alone would sell to nobody. So the
+Hold is first **the Credits screen**, and the shop is one counter in it. The gathering nodes also have no place in any world (they
+are rows with ids only).
+
+**1. Where you gather: out in the worlds, with your ship** (plan: "gathering goods … no panel can do them").
+- The three ore belts hang in **Scale** (its belt pieces already exist as Fly-to places).
+- The two data signals are in **the Quiet** (the Archive's field).
+- The day's three wrecks drift near **the Station** (its debris/annex side).
+- Fly to one and park. A **Gather** button appears beside it, like "Look closely". The server refuses unless the travel ledger says
+  you are in that node's world. Position inside the world is the client's report, the same game rule as the lore spots.
+- Each node shows in the scene with a small animated marker: ore motes circling a belt piece, a slow pulse at a signal, a wreck
+  turning slowly. Each carries a shape and a word, never colour alone, and the marker holds still under reduced motion.
+
+**2. Docking is being at the Station.**
+- `dock` is refused unless the travel ledger says you are at the Great Station.
+- Entering the Hold room docks you, and leaving the Station undocks you. The old buttons stay for tests.
+- Selling, refining and moving goods between hold and storage work only while docked, as they already do.
+
+**3. The Hold room: a fifth room in the Station interior** ("Hold", beside the Hangar bay), also opened from Tools → Hold, which
+flies you to the Station if you are elsewhere. It moves:
+- your cargo as up to 20 crates that settle when goods land and lift out when sold;
+- swaying lamps over the counter;
+- Credits counting up on a sale.
+
+Under reduced motion it is all still. It holds four parts:
+- **Your hold and storage:** crates by good (shape and word), with Store / Load.
+- **Buyers:** today's prices from the society's market (`dayPrice`/`dayCap`/`marketFor`, never `postedPrice`), with ▲/▼ and the
+  demand left.
+- **Refinery:** R-1 and R-2 with their inputs and fee.
+- **The counter:** the shop (step 3 rows only).
+
+King's paintings (the room and the two item pictures) replace drawn-in-code placeholders when they land.
+
+**4. Who keeps the counter: Wim Ostler** (canon, the Station's clerk who keeps the berth count; he is not drawn, only his lines).
+One line on each purchase, written by me as data for the owner to rewrite. No new character is invented.
+
+**5. The items (step 3 rows):**
+- **Longshore Net** (60): a supply. You can carry several. One is used on the first gather that goes past 20 (that gather may fill
+  to 30). It is kept until then and never expires.
+- **The Wreck-Teller's Word** (30): a supply. Today's wrecks show their kind but **not** how much they hold (that is hidden from now
+  on). Using a Word marks the richest wreck today ("the Word points here") and is used up.
+- **Bloom, Ember and Dawn Wakes** (400 each): three new trails, bought once and kept for good. They are added to the Hangar's trail
+  choices and drawn with her painted flame, tinted. Earned trails are unchanged.
+- Credits never buy fuel, Lumen, stats, endings or standing. Nothing here is needed to finish anything.
+
+**6. Table `hold_items`** (backup **v31**, to be claimed on the crew board):
+`(id, space_id, item, bought_at, credits, used_at NULL, used_ref NULL)`, one row per unit bought.
+- A purchase debits Credits through the economy's own ledger and inserts the row in the same transaction, with an idempotency key.
+- A Wake can be bought once.
+- A supply is used by setting `used_at` once.
+- Prices live in `shared/src/hold.ts`.
+
+**7. Routes:**
+- `GET /api/hold`: items, prices, what you hold, and the Word's mark.
+- `POST /api/hold/buy {item, idempotencyKey}`.
+- `POST /api/hold/word`: use a Word today.
+- `POST /api/game/gather`: now also takes the player's world, uses a Net when needed, and is refused away from the node's world.
+
+**8. It serves the story:**
+- every buyer answers to a faction;
+- a kept favour can be "a Credits haul" for the Ledger;
+- Wim's lines;
+- the Hold gets a "What next?" answer in `GUIDE_TOPICS` in the same commit.
+
 ## 6. Production specs (owner's rule, 2026-12-31: four per piece)
 
 | Piece | Clean asset | Animation layer | Length | Interaction |
