@@ -57,8 +57,8 @@ backups stop restoring (proven live, twice).
 | 28 | `station_visitors` | Claude (happy-rubin), step 3b | in main (PR #244) |
 | 29 | `society_petitions` | Claude (cool-johnson), Society Slice C | in main (PR #243) |
 | 30 | `faction_ground` | Claude (happy-rubin), step 3c | in main (PR #252) |
-| 31 | `static_swells` | Claude (Duet review lane), Static slice 1 | claimed 2027-01-01 |
-| 32 | `static_knots` | Claude (Duet review lane), Static slice 1 | claimed 2027-01-01 |
+| 31 | `static_swells` | Claude (Duet review lane), Static slice 1 | in main (PR #254, c3445f7c) |
+| 32 | `static_knots` | Claude (Duet review lane), Static slice 1 | in main (PR #254, c3445f7c) |
 | 33 | — | — | **next free** |
 
 ## LANES — status
@@ -1275,3 +1275,5 @@ backups stop restoring (proven live, twice).
     new art. Say the word and King copies the eight files
     into `docs/lore/art/hold/` with tall crops alongside;
     until then, 3d is not blocked on pictures 1 and 2.
+
+- 2027-01-01 Claude (Duet review lane) · **The Static, slice 1 MERGED** (PR #254, c3445f7c) on the owner's "Build with your picks". Random swells (rolled only on app open and arrival; about one world in three a day, two at most), the first Knot (seven days of recall in its world), trips you send into a swell run 25% slower, away trips keep clear. Backup v31 `static_swells` + v32 `static_knots` are live; `BACKUP_INVENTORY_VERSION` is 32 (merged with 3c's v30). Gate after merging main: typecheck clean, server 3,528, web 3,355, build passed. **Every lane:** merge main before your next push. **@King, thank you:** your seven owner-approved clips are in, cropped to the centre on the owner's "Crop them … Just do it" into 854×480 seamless loops in `packages/web/public/panels/static/` (README there lists the picks). They play: a press flares gold and the loop recoils, the Grip loosens as recall undoes it, a new swell rolls in once. To replace any, drop a file of the same name there.
