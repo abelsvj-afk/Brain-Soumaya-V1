@@ -130,6 +130,8 @@ export interface MapData {
   nodes: MapNode[];
   edges: MapEdge[];
   currentWorld: string;
+  /** Today's ordinances (world → id), carried for the chain prices. */
+  ordinances?: Record<string, string>;
   /** The shimmer hint (Q6) — present only while Eternity's world is
    *  still undiscovered. Once the traveller has discovered it, the
    *  node itself is on the map and the hint has done its work. */
@@ -196,6 +198,8 @@ export function deriveMapData(input: {
   currentWorld: string;
   activeJourney: TravelJourney | null;
   traversed: TraversedLeg[];
+  /** Today's ordinances from the server's travel state, so an edge's price is the price charged. */
+  ordinances?: Record<string, string>;
 }): MapData {
   const chartKeys = new Set(WORLD_CHART.map((w) => w.key));
   const discovered = new Set<string>();
@@ -249,8 +253,8 @@ export function deriveMapData(input: {
       const to = b.key;
       // A warp leg costs by DISTANCE (shared warpCost) and a homebound one is free, so an edge touching home has two
       // different prices. The label shows the price from the current world when the edge touches it, else both prices.
-      const outCost = routeLegCost("warp", from, to);
-      const backCost = routeLegCost("warp", to, from);
+      const outCost = routeLegCost("warp", from, to, input.ordinances);
+      const backCost = routeLegCost("warp", to, from, input.ordinances);
       let costLabel: string;
       if (from === input.currentWorld) {
         costLabel = outCost === 0 ? "free" : `${outCost} fuel`;
@@ -275,6 +279,7 @@ export function deriveMapData(input: {
     nodes,
     edges,
     currentWorld: input.currentWorld,
+    ...(input.ordinances ? { ordinances: input.ordinances } : {}),
     // Eternity's world discovered → the node is drawn and the shimmer
     // retires. Until then the shimmer stays: the only hint that
     // something is out there, unnamed and unclickable.
@@ -327,7 +332,7 @@ export function chainTo(destination: string, data: MapData): MapChain | null {
     const from = keys[i];
     const to = keys[i + 1];
     if (from === undefined || to === undefined) return null;
-    legs.push({ from, to, costWarp: routeLegCost("warp", from, to), costDrift: 0 });
+    legs.push({ from, to, costWarp: routeLegCost("warp", from, to, data.ordinances), costDrift: 0 });
   }
   return {
     legs,

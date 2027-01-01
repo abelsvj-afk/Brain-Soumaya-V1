@@ -139,6 +139,25 @@ helpful, never required, and read from the same pure `ordinanceFor` the server a
   function, so the price shown is the price charged.
 - The text of each ordinance is rewritten so it promises only its real effect.
 
+### 4a. As built (2026-12-31)
+
+- `Ordinance` carries `effect` and `effectWords`; `warpFare(from, to, ordinances)` = `warpCost` ± the destination's toll or
+  easing (free legs stay free, priced legs never below 1). The server charges with it at the cancel window's close; the board,
+  the world map, the tours and the harbor controller all quote it.
+- The server is the authority: `worldOrdinances()` fixes a brain's ordinances for its local day (the first reading of the day;
+  held in memory, so a restart reads the day once more). They go out in the travel state and in `GET /api/society`
+  (`society.ordinances`), and `societyLife` uses them, so Slice C's petitions can change them in one place.
+- Market Day: +1 fuel on a priced warp's arrival there (still less than the fare: a 2-fuel warp gives 2 back at most).
+- The Quiet Watch: the world's stillness answers on any day and any Hour, still once a day per world.
+- Festival of the Hours: Choir members in that world open their thread one meeting sooner; the talk panel says why (♪ line).
+- Free Berth Charter: a drift there is 32 s instead of 45 s (the drift bonus still needs 30 s).
+- Day of Fasting: `stallsShut`, read by the Hold once it exists; today it changes only what the people there do.
+- Tightened Lanes: +1 fuel. The "berth-board shows who was turned back" part is not built (no berth-board record exists).
+- Measured over 90 days × 15 worlds: neutral brain — festival 28%, open hands 27%, market 13%, fasting 12%, common 9%,
+  quiet watch 6%, tightened lanes 5%; a high-friction brain — tightened lanes 16%, free berth under 1%.
+- Tests: the server's test setup pins every world to a common day (`setOrdinancesForTests`) so tests about other things don't
+  change with the calendar (before this, 2–6 existing tests failed on a day with a toll or easing).
+
 ## 5. Slice C: petitions — your voice in the worlds (owner pick, §8 Q4)
 
 The one new mechanic. It answers G1 and G2 without adding a to-do list.
@@ -156,6 +175,30 @@ The one new mechanic. It answers G1 and G2 without adding a to-do list.
   today's and yesterday's petition.
 - **Never:** petitions cannot shut a world, raise a price above the normal one, or touch another brain.
 - Reflection off: petitions still work (they read nothing of yours).
+
+### 5a. As built (2026-12-31)
+
+- **The draw:** `ordinanceFor(world, currents, dayKey, backed?)` adds `PETITION_WEIGHT` (1.1) to the backed faction's one kind decree
+  (`petitionAsks`: Choir → Festival, Open Hand → Open Hands Day, Ledger → Market Day, Undertow → Free Berth, Wardens → Quiet Watch).
+  Tightened Lanes, the Fast and the common day (`PETITION_NEVER`) get no weight, so a petition can never be why a toll or a shut market
+  wins (adding weight only to the others cannot change a winner into one of them; pinned by a test over 90 days × every world × 5
+  factions × 3 brains). Measured over the same grid: the ask lands 87% of days (Undertow 78%, Choir 98%); at 0.9 it was 67%, at 1.4
+  99%. The panel says "likely" in its words, never "will": the confirm line says they *will ask*.
+- **The day:** a petition made on a local day is in force the next day only. `worldOrdinances` reads yesterday's row, so the day's fix
+  (Slice B) stays fixed: today's petition cannot move today's fares.
+- **Met:** checked on the server from `npc_knows_you` (kind `met`, which the talk panel already reports), not from the device.
+- **Table:** `society_petitions (space_id, day_key, world, faction, at)`, primary key (space, day). Backup **v29** (v28 is claimed by
+  `station_visitors`), legacy claim and brain deletion lists.
+- **Route:** `PUT /api/society/petition { world, faction }` → 400 bad body · 400 `UNKNOWN_FACTION` / `NOT_GOVERNED` · 403 `NOT_REACHED` /
+  `NOT_MET` · 409 `ALREADY_PETITIONED` · else the new reading. `GET /api/society` adds `petitions { today, inForce, canBack }`.
+- **Panel:** Worlds page: under each reached, governed world, "Back a faction here tomorrow" → pick a met faction → "Back … tomorrow? They
+  will ask its governors for Market Day. You can ask once a day." Back / Not today. Afterwards: "You backed the Ledger here for
+  tomorrow", with its mark settling in (0.6 s) and then breathing softly (still under reduced motion). The next day the line says
+  honestly whether the governors agreed. A faction's page offers the same, or "Meet one of its people to back it in a world."
+- **The people:** in that world the next day, the backed faction's people and the governor's say "They say you asked the Ledger to speak
+  for you here." plus the answer, in the talk panel.
+- **Not built:** ground (3c doesn't exist yet), the banner on the world's landmark (§7 row 2), petitions in Slice D's market (that
+  comes with D).
 
 ## 6. What this is in the story
 

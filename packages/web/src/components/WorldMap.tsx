@@ -77,6 +77,7 @@ export default function WorldMap({
       currentWorld: travel.state.currentWorld,
       activeJourney: travel.state.activeJourney,
       traversed: readTraversedRoutes(),
+      ordinances: travel.state.ordinances,
     });
   }, [travel.state]);
 

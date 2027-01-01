@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { createDb, type DbHandle } from "../db/client.js";
 import { HeuristicOcrProvider } from "../ocr/heuristic.js";
 import { categorize } from "../finance/categorize.js";
@@ -32,10 +32,16 @@ describe("heuristic paste parser", () => {
   });
 
   it("parses dates (ISO + US) and handles thousands separators", async () => {
-    const r = await p.extract({ kind: "paste", text: "2026-01-09 Payroll +$1,234.00\n01/05 -45.00 Kroger" });
-    expect(r.incomes[0]!.date).toBe("2026-01-09");
-    expect(r.incomes[0]!.netCents).toBe(123400);
-    expect(r.expenses[0]!.date).toBe("2026-01-05");
+    // "01/05" has no year, so the parser takes the current one: pin the clock, or the test breaks every New Year.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-06-15T12:00:00Z") });
+    try {
+      const r = await p.extract({ kind: "paste", text: "2026-01-09 Payroll +$1,234.00\n01/05 -45.00 Kroger" });
+      expect(r.incomes[0]!.date).toBe("2026-01-09");
+      expect(r.incomes[0]!.netCents).toBe(123400);
+      expect(r.expenses[0]!.date).toBe("2026-01-05");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("flags an ambiguous line as low-confidence (defaults to expense)", async () => {

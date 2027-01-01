@@ -8390,6 +8390,24 @@ body.in-transit .perf-suggest { display: none; }
 .society-rank, .society-gov, .society-here { font-weight: 600; font-size: 0.74rem; padding: 1px 8px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.22); color: #cfe0ff; }
 .society-here { border-color: #7ac8ff; color: #eaf6ff; }
 .society-ordinance { color: #dfe8fa; }
+/* Slice B: what the decree really does today — a mark and words, never colour alone. */
+.society-effect { color: #f3d98c; font-size: 0.8rem; font-weight: 600; }
+/* Petitions (Slice C): the backed faction's mark settles onto the world (~0.6 s), then breathes softly while it stands. */
+.society-petition-row { margin: 4px 2px 2px; }
+.society-petition { margin: 4px 0; font-size: 0.85rem; color: #dfe8fb; }
+.society-backed-mark { display: inline-block; font-weight: 700; animation: society-mark-breathe 4.2s ease-in-out infinite; }
+.society-backed-mark.is-settling { animation: society-mark-settle 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.2) both, society-mark-breathe 4.2s ease-in-out 0.6s infinite; }
+@keyframes society-mark-settle { from { transform: translateY(-14px) scale(1.9); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes society-mark-breathe { 0%, 100% { transform: none; text-shadow: 0 0 0 transparent; } 50% { transform: scale(1.12); text-shadow: 0 0 8px currentColor; } }
+.society-petition-ask { margin: 6px 0; padding: 8px 10px; border: 1px solid rgba(243, 217, 140, 0.35); border-radius: 12px; background: rgba(243, 217, 140, 0.06); }
+.society-petition-ask p { margin: 0 0 4px; font-size: 0.85rem; }
+.society-petition-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.society-petition-actions .society-btn { margin-top: 0; }
+.society-btn-quiet { border-color: rgba(184, 198, 228, 0.35); background: transparent; color: #b8c6e4; }
+.society-petition-offer { min-height: 44px; padding: 0 12px; border: 1px dashed rgba(243, 217, 140, 0.5); border-radius: 999px; background: transparent; color: #f3d98c; font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) {
+  .society-backed-mark, .society-backed-mark.is-settling { animation: none; }
+}
 .society-faction-members, .society-faith { color: #93a3c6; font-size: 0.78rem; }
 .society-people li { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 10px; }
 .society-unmet { color: #93a3c6; }
@@ -8579,6 +8597,7 @@ body.society-open .toast-wrap { visibility: hidden; }
 .npc-talk-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin-bottom: 6px; }
 .npc-talk-role { opacity: 0.75; font-size: 0.85rem; }
 .npc-talk-say { margin: 6px 0 10px; line-height: 1.5; font-style: italic; }
+.npc-talk-decree { margin: -4px 0 10px; font-size: 0.8rem; font-weight: 600; color: #f3d98c; }
 .npc-talk-choices { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
 .npc-talk-choices button, .npc-talk-bye {
   width: 100%;
@@ -9292,13 +9311,38 @@ button.strand-end:hover { background: rgba(122, 249, 255, 0.16); }
 .quiet-seal-choices label { display: flex; align-items: center; gap: 8px; min-height: 44px; }
 .quiet-seal-choices input[type="date"], .quiet-seal-choices select { min-height: 44px; font: inherit; }
 .quiet-seal-when { margin: 6px 0 0; font-size: 0.85rem; color: #ffe9a8; }
-.book-setdown { margin: 10px 0; padding: 8px 10px; border: 1px dashed rgba(255, 233, 168, 0.3); border-radius: 8px; }
-.book-setdown h3 { margin: 0 0 6px; font-size: 1rem; }
+/* The open alcove stays put while the page slides up over it on dark glass, so the painting still shows through. */
+.book-setdown { position: relative; border-radius: 10px; }
+.book-setdown > .panel-scene { position: sticky; top: 0; height: clamp(240px, 52dvh, 520px); }
+.panel-scene { overflow: hidden; border-radius: 10px; pointer-events: none; background: #060a18; }
+.panel-scene img, .panel-scene video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 62% 50%; }
+.panel-scene .panel-scene-act { opacity: 0; transition: opacity 0.5s ease; }
+.panel-scene .panel-scene-act.is-acting { opacity: 1; }
+.panel-scene::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 80%, rgba(8, 12, 27, 0.96)); }
+.book-setdown-body { position: relative; margin-top: -72px; text-shadow: 0 1px 3px #000, 0 0 8px rgba(0, 0, 0, 0.8); }
+.book-setdown-now { position: absolute; top: 12px; right: 12px; z-index: 1; background: rgba(8, 12, 27, 0.72); }
+/* The words step aside while he moves, then come back. */
+.book-setdown-body { transition: transform 0.45s ease, opacity 0.45s ease; }
+.book-setdown.is-stirring .book-setdown-body { transform: translateY(96px); opacity: 0.25; }
+@media (prefers-reduced-motion: reduce) { .book-setdown-body { transition: none; } }
+.book-setdown-body > h3, .book-setdown-body > p { background: rgba(8, 12, 27, 0.6); padding: 8px 12px; }
+.book-setdown-body > h3 { border-radius: 10px 10px 0 0; }
+.book-setdown-body > .book-setdown-say { border-radius: 0 0 10px 10px; opacity: 1; }
+.book-setdown-body > .book-hint, .book-setdown-body > .book-said { margin-top: 10px; border-radius: 10px; color: #d6e0f5; }
+.book-setdown h3 { margin: 0; font-size: 1rem; }
 .book-setdown-say { margin: 0 0 8px; font-size: 0.85rem; opacity: 0.85; }
 .book-setdown ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.book-alcove { display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; align-items: start; }
-.book-alcove-mark { font-size: 1.1rem; line-height: 1.4; }
-.book-alcove.is-waiting .book-alcove-mark { color: #ffe9a8; }
+.book-alcove { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; align-items: start; padding: 10px; border-radius: 10px; border: 1px solid rgba(120, 150, 200, 0.35); background: rgba(8, 12, 27, 0.6); }
+.book-alcove.is-waiting { border-color: rgba(255, 200, 120, 0.75); box-shadow: 0 0 22px rgba(255, 170, 70, 0.28), inset 0 0 26px rgba(255, 170, 70, 0.12); }
+.alcove-stone { fill: #141c30; stroke: #4a5c80; stroke-width: 1.5; }
+.alcove-door { fill: #26344f; stroke: #5d7199; stroke-width: 1; }
+.alcove-planks { fill: none; stroke: #16203a; stroke-width: 1.2; }
+.alcove-tag { fill: #cdbf9f; stroke: #8d8266; stroke-width: 0.8; transform-origin: 20px 21px; animation: alcove-tag 5.5s ease-in-out infinite; }
+.alcove-light { fill: #ffb453; animation: alcove-lamp 4.2s ease-in-out infinite; }
+.alcove-letter { fill: #fff3d8; stroke: #7a5a2c; stroke-width: 1; stroke-linejoin: round; }
+@keyframes alcove-tag { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
+@keyframes alcove-lamp { 0%, 100% { opacity: 0.72; } 35% { opacity: 1; } 55% { opacity: 0.85; } 75% { opacity: 0.97; } }
+@media (prefers-reduced-motion: reduce) { .alcove-tag, .alcove-light { animation: none; } }
 .book-alcove-acts, .book-alcove-move, .book-alcove-confirm { grid-column: 2; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .book-btn { min-height: 44px; padding: 8px 12px; background: rgba(255, 233, 168, 0.1); color: inherit; border: 1px solid rgba(255, 233, 168, 0.4); border-radius: 8px; font: inherit; cursor: pointer; }
 .book-btn-quiet { background: transparent; border-color: rgba(180, 200, 235, 0.35); }
@@ -9450,3 +9494,5 @@ button.strand-end:hover { background: rgba(122, 249, 255, 0.16); }
   background: linear-gradient(90deg, color-mix(in srgb, var(--fc) 18%, transparent), transparent 70%); }
 .visitor-here > span:nth-child(2) { flex: 1; }
 .vh-go { font-weight: 600; padding: 4px 12px; border-radius: 14px; background: color-mix(in srgb, var(--fc) 28%, transparent); }
+/* Slice B (society): a decree that changes today's price or flight, beside the route's buttons. */
+.route-ordinance { flex-basis: 100%; color: #f3d98c; }

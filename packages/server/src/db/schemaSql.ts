@@ -824,6 +824,16 @@ export const BOOTSTRAP_SQL = `
     -- state: sealed | waiting | read. Throwing one away deletes the row.
     -- Soumaya's faction (docs/specs/step-3-visitors-factions-hold-2026-12-31.md §2c): append-only. A 'join' or 'switch'
     -- row names who she stands with from that day; one 'watch' row a day records which faction led if not hers.
+    -- Petitions (docs/specs/society-upgrade-2026-12-31.md §5): the one faction a brain backed in one reached world on a local
+    -- day; it favours that faction's kind ordinance there the NEXT day. One row per brain per day, never changed.
+    CREATE TABLE IF NOT EXISTS society_petitions (
+      space_id TEXT NOT NULL,
+      day_key TEXT NOT NULL,
+      world TEXT NOT NULL,
+      faction TEXT NOT NULL,
+      at TEXT NOT NULL,
+      PRIMARY KEY (space_id, day_key)
+    );
     CREATE TABLE IF NOT EXISTS soumaya_faction_log (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       space_id TEXT NOT NULL,

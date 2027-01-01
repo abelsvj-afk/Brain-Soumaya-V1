@@ -34,6 +34,33 @@ describe("Talking to a person", () => {
     expect(JSON.parse(localStorage.getItem(`npc.heard.local.wayfarer`) ?? "[]")).toContain("calend.arrived");
   });
 
+  it("at a Festival of the Hours the Choir's people tell a little more: their thread opens a meeting sooner, and the panel says why", () => {
+    localStorage.setItem("npc.heard.local.cantor", JSON.stringify(["ysmerel.torn"]));
+    render(<NpcTalk npc="cantor" world="quiet-archive" meetings={2} onClose={() => {}} />);
+    expect(screen.queryByText("Why does the Choir pause?")).toBeNull();
+    cleanup();
+    render(<NpcTalk npc="cantor" world="quiet-archive" meetings={2} ordinance="festival" onClose={() => {}} startMinimized={false} />);
+    expect(screen.getByText("Why does the Choir pause?")).toBeTruthy();
+    expect(screen.getByText(/Festival of the Hours: The Choir's people here tell you a little more/)).toBeTruthy();
+  });
+
+  it("a festival does nothing for a person outside the Choir", () => {
+    render(<NpcTalk npc="broker" world="great-station" meetings={1} ordinance="festival" onClose={() => {}} />);
+    expect(screen.queryByText("Is any debt strange?")).toBeNull();
+    expect(screen.queryByText(/Festival of the Hours/)).toBeNull();
+  });
+
+  it("a petition in force here is mentioned by the backed faction's people, honestly (Slice C)", () => {
+    render(<NpcTalk npc="broker" world="great-station" meetings={1} ordinance="market-day" petitioned="ledger" onClose={() => {}} />);
+    expect(screen.getByText(/They say you asked the Ledger to speak for you here\. Market Day is the answer\./)).toBeTruthy();
+    cleanup();
+    render(<NpcTalk npc="broker" world="great-station" meetings={1} ordinance="quiet-watch" petitioned="ledger" onClose={() => {}} />);
+    expect(screen.getByText(/The governors kept to their own plans today/)).toBeTruthy();
+    cleanup();
+    render(<NpcTalk npc="cantor" world="great-station" meetings={1} ordinance="market-day" petitioned="ledger" onClose={() => {}} />);
+    expect(screen.queryByText(/They say you asked/)).toBeNull(); // the Choir is neither the backed faction nor the Station's governor: says nothing
+  });
+
   it("a person met only once cannot yet be asked the deeper steps", () => {
     render(<NpcTalk npc="broker" world="great-station" meetings={1} onClose={() => {}} />);
     expect(screen.getByText("What is in the Book?")).toBeTruthy();

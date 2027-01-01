@@ -5,6 +5,8 @@ import ToursPanel from "./ToursPanel.js";
 import { useTours, type UseTours } from "../hooks/useTours.js";
 
 vi.mock("../hooks/useTours.js", () => ({ useTours: vi.fn() }));
+// The tours read today's ordinances from the travel state for the warp price; no server here, so a common day.
+vi.mock("../hooks/useTravel.js", () => ({ useTravel: () => ({ state: null }) }));
 const mockUseTours = vi.mocked(useTours);
 
 const stop = (over: Partial<Tour["stops"][number]> = {}) => ({

@@ -50,6 +50,7 @@ import {
 import { selectDetailedLinks, isBoundedLinksEnabled, getDetailedLinkBudget, type LinkSelectionInput } from "./renderModel.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { GraphData, GraphNode } from "@brain/shared";
+import { strandRest } from "@brain/shared";
 import { bodyRadius, makeNodeObject, nodeVisualCacheKey, releaseNodeTextures, setSectorTitleIds, pickSectorHubIds, applyLabelViewportScale, labelScaleForViewport, rescaleCachedLabels } from "./nodeObject.js";
 import { makeFocusPlanet } from "./focusPlanet.js";
 
@@ -84,6 +85,7 @@ import {
 import { makeCollisionBursts, makeLinkForming } from "./effects.js";
 import { shouldCalmMotion } from "./motion.js";
 import { openStrandCard, strandEndOf, type StrandEnd } from "../lib/strandCard.js";
+import { StrandWeaves, setFogPixelScale, WOVEN_PX, WOVEN_WIDTH, setWeaveClock, weaveMode, type WeaveMode } from "./strandWeave.js";
 import { makeSoumaya, type SoumayaHandle, type LinkTask, type RemovalTask } from "./soumaya.js";
 import { makeEngineAudio } from "./engineAudio.js";
 import { playSfxSpatial } from "./sfx.js";
@@ -2128,6 +2130,11 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
       // phones without touching functionality.
       const nowMs = performance.now();
       frameCount++;
+      setWeaveClock(nowMs / 1000, calmMotionRef.current);
+      {
+        const cam = fgRef.current?.camera?.() as THREE.PerspectiveCamera | undefined;
+        if (cam?.isPerspectiveCamera) setFogPixelScale(cam.fov, window.innerHeight || 800);
+      }
       if (typeof window !== "undefined") {
         IS_PHONE_PORTRAIT = isPhonePortraitViewport(window.innerWidth, window.innerHeight);
         const nextLabelScale = labelScaleForViewport(window.innerWidth, window.innerHeight);
@@ -4679,6 +4686,59 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
     return obj;
   }, []);
 
+  // A line's colour and opacity, shared by the plain line (linkColor) and its woven strand (linkMaterial), so a
+  // strand keeps the emotion colour and activity glow it had as a plain line.
+  const linkRgba = (l: any): { r: number; g: number; b: number; a: number } => {
+    // Connections are living synapses: they REST in a colour set by the emotion of
+    // the two memories (green = neutral/positive spark, gold = joyful/warm, indigo =
+    // heavy) and flare BRIGHT when Soumaya pulses them (recent activity), easing back
+    // over ~3 days. They never turn grey and never disappear.
+    const byId = nodeByIdRef.current;
+    const s = byId.get(linkEnd(l.source));
+    const t = byId.get(linkEnd(l.target));
+    const ew = ((s?.emotionalWeight ?? 0) + (t?.emotionalWeight ?? 0)) / 2;
+    // The scene-wide emotion palette (theme.ts) — gold joyful, indigo heavy,
+    // synapse green neutral.
+    let [r, g, b] = EMOTION_RGB[emotionKind(ew)];
+    const activity = getLinkActivity(l); // 0..1, spikes right after she pulses it
+    const lit = activeId === null || (isLit(linkEnd(l.source)) && isLit(linkEnd(l.target)));
+    // A fresh pulse only brightens toward white a LITTLE (≤40%), so the line still
+    // GLOWS IN ITS OWN COLOUR (a joyful link glows gold, not white) — the fat width
+    // carries the bloom. Eases back over ~3 days.
+    const flash = Math.min(0.4, activity * 0.45);
+    r = Math.round(r + (255 - r) * flash);
+    g = Math.round(g + (255 - g) * flash);
+    b = Math.round(b + (255 - b) * flash);
+    // Always clearly visible: strong floor, brighter when active, gently dimmed (but
+    // same hue) when another memory is focused.
+    let opacity = 0.55 + activity * 0.4;
+    if (!lit) opacity = 0.32;
+    if (calmTiersRef.current?.get(linkKey(l)) === "faint") opacity = FAINT_OPACITY;
+    return { r, g, b, a: Math.min(1, opacity) };
+  };
+  const strandWeavesRef = useRef<StrandWeaves | null>(null);
+  if (!strandWeavesRef.current) strandWeavesRef.current = new StrandWeaves();
+  // A strand's rest (shared strandRest: the stars' own entropy curve over its two memories' days since tended), for the
+  // Hush's mist on a resting strand. Read at digests only, like the colour.
+  const strandRestOf = (l: any): number => {
+    const byId = nodeByIdRef.current;
+    const now = Date.now();
+    const end = (id: number) => {
+      const n: any = byId.get(id);
+      const t = Date.parse(n?.lastTendedAt ?? n?.createdAt ?? "");
+      return { daysSinceTended: Number.isFinite(t) ? Math.max(0, (now - t) / 86_400_000) : 0, degree: n?.degree };
+    };
+    return strandRest(end(linkEnd(l.source)), end(linkEnd(l.target)));
+  };
+  const hideStrandFog = (l: any): void => {
+    const fog = strandWeavesRef.current?.existingFog(l);
+    if (fog) fog.visible = false;
+  };
+  // Which strands are woven right now (strandWeave.ts weaveMode). Reads refs only, so the stable width and per-frame
+  // callbacks below agree with the material accessor.
+  const weaveModeOf = (l: any, drawn: boolean): WeaveMode =>
+    weaveMode(activeIdRef.current, linkEnd(l.source), linkEnd(l.target), calmTiersRef.current?.get(linkKey(l)), calmFarRef.current, drawn);
+
   const linkWidthCb = useCallback(
     (l: any) => {
       // Galaxy line-latch Fix A (2026-10-21): the gated-off case must NEVER
@@ -4694,9 +4754,14 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
       // graph3dHelpers.ts (LINK_HIDDEN_WIDTH / linkDrawWidth) and
       // linkDrawWidth.test.ts for the pinned contract.
       const drawn = shouldRenderLink(l, activeIdRef.current, adjacencyRef.current);
-      let w = drawn && calmTiersRef.current?.get(linkKey(l)) === "faint" ? FAINT_WIDTH : linkDrawWidth(drawn, l.weight, getLinkActivity(l));
+      const faint = drawn && calmTiersRef.current?.get(linkKey(l)) === "faint";
+      let w = faint ? FAINT_WIDTH : linkDrawWidth(drawn, l.weight, getLinkActivity(l));
+      // A woven strand (see linkMaterial) is drawn thicker so its weave can be read; the caps below and the
+      // per-frame on-screen cap still bound it.
+      const mode = weaveModeOf(l, drawn);
+      if (mode) w *= WOVEN_WIDTH;
       const cap = drawn ? calmWidthCapRef.current?.get(linkKey(l)) : undefined;
-      if (cap !== undefined) w = Math.min(w, cap);
+      if (cap !== undefined) w = Math.min(w, mode ? (cap * WOVEN_PX[mode].max) / FULL_MAX_PX : cap);
       // Galaxy line-latch H2 fix (2026-10-21): sync the link's cached tube
       // radius from THIS width before returning it. three-forcegraph's
       // onUpdateObj evaluates this accessor immediately before comparing
@@ -4812,7 +4877,10 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
         // the pointer still) ray-tested every tube's triangles, hidden ones included. Lines opt out; bodies don't.
         if (obj.raycast !== skipRaycast) obj.raycast = skipRaycast;
       }
-      if (hidden) return true;
+      if (hidden) {
+        hideStrandFog(link);
+        return true;
+      }
       const linkId = link?.id;
       // Tier: near the look-target (e.g. a focused planet's links) when zoomed
       // in — smooth where visible. Gated by camera distance so galaxy-view
@@ -4843,12 +4911,39 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
           { x: pos.start.x, y: pos.start.y || 0, z: pos.start.z || 0 },
           { x: pos.end.x, y: pos.end.y || 0, z: pos.end.z || 0 },
         );
-        const f = frameLineWidth(width, near, camera.fov, window.innerHeight || 800);
+        // A woven strand is drawn at least its mode's minimum wide at its middle (owner: "the lines need to be big
+        // enough to see"), and capped at its mode's maximum where it comes nearest the camera.
+        const mode = weaveModeOf(link, true);
+        if (mode && unitsPerPx !== undefined) width = Math.max(width, WOVEN_PX[mode].min * unitsPerPx);
+        const f = frameLineWidth(width, near, camera.fov, window.innerHeight || 800, mode ? WOVEN_PX[mode].max : FULL_MAX_PX);
         if (f.hide) {
           if (obj) obj.visible = false;
+          hideStrandFog(link);
           return true;
         }
         width = f.width;
+        // The Hush's fog around a resting woven strand (strandWeave.ts fogFor), its thickness set on screen by its own
+        // shader. A few copies a frame; nothing is allocated.
+        // It sits BESIDE the strand (same parent, same transform), never inside it: three-forcegraph treats a link
+        // object with children as a group and would take the fog for the line itself.
+        const weaves = strandWeavesRef.current!;
+        const tube = curvedLinkGeometryRef.current.tubeFor(link);
+        const fog = mode && obj?.parent && tube ? weaves.fogFor(link) : null;
+        if (fog && tube) {
+          if (fog.parent !== obj.parent) {
+            obj.parent.add(fog);
+            if (!fog.userData.strandObj || fog.userData.strandObj !== obj) {
+              fog.userData.strandObj = obj;
+              // The strand's object leaves the scene (data change, flush): its fog leaves with it.
+              obj.addEventListener("removed", () => fog.parent?.remove(fog));
+            }
+          }
+          // No transform to copy: the tube's points are already in the parent's space.
+          if (fog.geometry !== tube) fog.geometry = tube;
+          fog.visible = true;
+        } else {
+          hideStrandFog(link);
+        }
       }
 
       const last = lastTubePosRef.current.get(link);
@@ -5286,32 +5381,17 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
       // Curvature and opacity are biased by activity (recent tending) and zoom distance.
       linkColor={(l: any) => {
         if (!shouldRenderLink(l)) return "rgba(0,0,0,0)";
-        // Connections are living synapses: they REST in a colour set by the emotion of
-        // the two memories (green = neutral/positive spark, gold = joyful/warm, indigo =
-        // heavy) and flare BRIGHT when Soumaya pulses them (recent activity), easing back
-        // over ~3 days. They never turn grey and never disappear.
-        const byId = nodeByIdRef.current;
-        const s = byId.get(linkEnd(l.source));
-        const t = byId.get(linkEnd(l.target));
-        const ew = ((s?.emotionalWeight ?? 0) + (t?.emotionalWeight ?? 0)) / 2;
-        // The scene-wide emotion palette (theme.ts) — gold joyful, indigo heavy,
-        // synapse green neutral.
-        let [r, g, b] = EMOTION_RGB[emotionKind(ew)];
-        const activity = getLinkActivity(l); // 0..1, spikes right after she pulses it
-        const lit = activeId === null || (isLit(linkEnd(l.source)) && isLit(linkEnd(l.target)));
-        // A fresh pulse only brightens toward white a LITTLE (≤40%), so the line still
-        // GLOWS IN ITS OWN COLOUR (a joyful link glows gold, not white) — the fat width
-        // carries the bloom. Eases back over ~3 days.
-        const flash = Math.min(0.4, activity * 0.45);
-        r = Math.round(r + (255 - r) * flash);
-        g = Math.round(g + (255 - g) * flash);
-        b = Math.round(b + (255 - b) * flash);
-        // Always clearly visible: strong floor, brighter when active, gently dimmed (but
-        // same hue) when another memory is focused.
-        let opacity = 0.55 + activity * 0.4;
-        if (!lit) opacity = 0.32;
-        if (calmTiersRef.current?.get(linkKey(l)) === "faint") opacity = FAINT_OPACITY;
-        return `rgba(${r}, ${g}, ${b}, ${Math.min(1, opacity).toFixed(2)})`;
+        const c = linkRgba(l);
+        return `rgba(${c.r}, ${c.g}, ${c.b}, ${c.a.toFixed(2)})`;
+      }}
+      // The Strands of the Mirror (strandWeave.ts): the selected memory's strands, or with nothing selected the full
+      // lines near where you look, are drawn in their weave (braid, beads, four beats, twist, knot, loop, thread,
+      // ink). Every other line stays the plain calm line, so the cost stays bounded. Returning null hands the link
+      // back to the library's own line.
+      linkMaterial={(l: any) => {
+        if (!l || !weaveModeOf(l, shouldRenderLink(l))) return null;
+        const s = linkEnd(l.source), t = linkEnd(l.target);
+        return strandWeavesRef.current!.materialFor(l, String(l.relationship ?? ""), linkRgba(l), s * 31 + t, strandRestOf(l));
       }}
       linkWidth={linkWidthCb}
       linkCurvature={computeLinkCurvature}

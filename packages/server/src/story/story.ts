@@ -115,7 +115,9 @@ export class StoryRepo {
       const keptHere = (db.prepare(`SELECT entry_id FROM story_finds WHERE space_id = ? AND source IN ('regard','listen')`).all(this.spaceId) as { entry_id: string }[]).some(
         (r) => stillnessWorld(r.entry_id) === trigger.world,
       );
-      if (!worldAnswers(trigger, localHour, this.spaceId, dayKey, !keptHere)) throw new StoryError("Nothing stirs.", 403);
+      // The Quiet Watch (Slice B): the place keeps still enough to be heard on any day; once a day per world still holds below.
+      const quietWatch = new TravelRepo(this.h, this.spaceId).ordinances(nowMs)[trigger.world] === "quiet-watch";
+      if (!worldAnswers(trigger, localHour, this.spaceId, dayKey, !keptHere || quietWatch)) throw new StoryError("Nothing stirs.", 403);
       if (this.answeredToday(nowMs).has(trigger.world)) throw new StoryError("Nothing stirs.", 403);
     }
     const iso = new Date(nowMs).toISOString();

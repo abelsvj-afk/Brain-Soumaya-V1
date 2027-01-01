@@ -133,7 +133,7 @@ import { findRelic, sampleRelicClaimStart, type RelicsState } from "../api/relic
 import { RelicHuntControls } from "./RelicHuntControls.js";
 import { useRelicBuffs } from "../hooks/useRelicBuffs.js";
 import { createTransitScene } from "../graph/transitScene.js";
-import { TRANSIT_MS } from "./TravelPanel.js";
+import { transitMs } from "./TravelPanel.js";
 import { renderIcon } from "./icons/Icon.js";
 import { getNpcs, getNpcScript } from "../api/npcs.js";
 import type { NpcDayScript } from "@brain/shared";
@@ -908,7 +908,7 @@ export default function WorldsSurface({
   // Who is in this world right now (cast locations are clock-driven and shared with the server: shared/npcs.ts npcLocation).
   const [presentNpcs, setPresentNpcs] = useState<PresentNpc[]>([]);
   // Today's society (graph of factions, callings, ordinances): from the server, neutral until it lands or if reflection is off.
-  const { society } = useSociety(enabled);
+  const { society, petitions } = useSociety(enabled);
   const societyRef = useRef<SocietyDay>(society);
   societyRef.current = society;
   const metThisVisitRef = useRef<Set<NpcKey>>(new Set());
@@ -1093,7 +1093,7 @@ export default function WorldsSurface({
   const arming = enabled && !!journey && journey.state === "arming";
   const inFlightScene = inTransit || arming;
   const transitKind = inFlightScene ? journey.kind : null;
-  const transitTotalMs = transitKind ? TRANSIT_MS[transitKind] : 0;
+  const transitTotalMs = transitKind && journey ? transitMs(transitKind, journey.destination, travel.state?.ordinances) : 0;
   const mode = inFlightScene ? "transit" : atWorld ? "world" : null;
   const visible = !!mode && !dismissed && engaged;
   // The viewer for the lore's physical spots: her ship once she is out and parked (the flight worlds), or her walking in the garden. Null = no one is out there to be still.
@@ -3812,7 +3812,7 @@ export default function WorldsSurface({
           </div>
         );
       })()}
-      {talkNpc && mode === "world" && <NpcTalk npc={talkNpc} world={currentWorld ?? null} meetings={readMet(getSpaceId())[talkNpc]?.count ?? 1} startMinimized onClose={() => setTalkNpc(null)} />}
+      {talkNpc && mode === "world" && <NpcTalk npc={talkNpc} world={currentWorld ?? null} meetings={readMet(getSpaceId())[talkNpc]?.count ?? 1} ordinance={currentWorld ? travel.state?.ordinances?.[currentWorld] : undefined} petitioned={currentWorld && petitions.inForce?.world === currentWorld ? petitions.inForce.faction : undefined} startMinimized onClose={() => setTalkNpc(null)} />}
       {inspect && !reading && mode === "world" && (
         <button type="button" className="place-inspect" onClick={() => setReading(inspect)}>
           Look closely: {inspect.title}

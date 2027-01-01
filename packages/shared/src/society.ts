@@ -4,6 +4,8 @@
  *
  * A MIRROR, NOT A VERDICT: currents describe what runs through a galaxy lately (weather), never whether the person is "good". Nothing here ever scores or labels the user.
  */
+import { warpCost } from "./worlds.js";
+
 
 // --- The currents (the brain's colour) ---
 
@@ -270,35 +272,124 @@ export const WORLD_GOVERNORS: Readonly<Record<string, FactionId>> = {
   eternity: "choir",
 };
 
+/**
+ * What an ordinance really does in its world today (docs/specs/society-upgrade-2026-12-31.md §4, Slice B). Every effect is
+ * small, only helpful or a mild toll, never required — and the ordinance's words promise exactly this, nothing more.
+ */
+export interface OrdinanceEffect {
+  /** Added to the fuel of a warp INTO this world (a warp that is otherwise free stays free; never below 1). */
+  warpFuelDelta?: number;
+  /** Extra fuel given back on a warp's arrival here. */
+  warpArrivalExtra?: number;
+  /** Lore sightings here answer on any day, not only on their good days (once a day per world still holds). */
+  sightingsAnyDay?: boolean;
+  /** This faction's people here open their thread one meeting sooner. */
+  threadSooner?: FactionId;
+  /** A drift to this world takes this long instead of the usual (ms). */
+  driftMs?: number;
+  /** No stall sells here today (read by the Hold once it exists). */
+  stallsShut?: boolean;
+}
+
 export interface Ordinance {
   id: string;
   text: string;
+  /** The effect in plain words, for the travel board, the talk panel and the Society's Worlds page. Empty = none. */
+  effectWords: string;
   faction: FactionId;
   /** Which currents favour it. */
   when: Partial<Record<CurrentKey, number>>;
   /** Activity multipliers while it is in force. */
   bias: Partial<Record<ActivityKind, number>>;
+  effect: OrdinanceEffect;
 }
 
+/** A drift under the Free Berth Charter: quicker, and still past the drift bonus's half-minute floor. */
+export const FREE_BERTH_DRIFT_MS = 32_000;
+
 export const ORDINANCES: readonly Ordinance[] = [
-  { id: "open-hands", text: "Open Hands Day — docking fees waived, and the Hand feeds anyone who asks.", faction: "open-hand", when: { giving: 1, weight: 0.6 }, bias: { work: 1.5, discuss: 1.3 } },
-  { id: "market-day", text: "Market Day — the Ledger opens its stalls; fuel and goods change hands.", faction: "ledger", when: { ambition: 1, appetite: 0.3 }, bias: { trade: 2, refuel: 1.5 } },
-  { id: "quiet-watch", text: "The Quiet Watch — patrols thin, voices lowered; the weary are left to rest.", faction: "wardens", when: { weight: 1, peace: 0.3 }, bias: { rest: 2, patrol: 0.5 } },
-  { id: "festival", text: "A Festival of the Hours — the Choir sings from dawn, and all are welcome.", faction: "choir", when: { reverence: 1, peace: 0.5 }, bias: { worship: 2.5, discuss: 1.3 } },
-  { id: "fast-day", text: "A Day of Fasting — appetites are set down; the stalls stay shut.", faction: "choir", when: { appetite: 1, reverence: 0.3 }, bias: { worship: 1.8, trade: 0.4 } },
-  { id: "free-berth", text: "Free Berth Charter — the Undertow rallies for open lanes; the Wardens watch closely.", faction: "undertow", when: { friction: 1 }, bias: { discuss: 2, wander: 1.5, patrol: 1.5 } },
-  { id: "tightened-lanes", text: "Tightened Lanes — the Wardens inspect every hold and count every berth.", faction: "wardens", when: { friction: 0.8, appetite: 0.4 }, bias: { patrol: 2.5, trade: 0.7 } },
-  { id: "common-day", text: "A common day — no decree; everyone about their own business.", faction: "wardens", when: {}, bias: {} },
+  { id: "open-hands", text: "Open Hands Day — the Hand eases the way in and feeds anyone who asks.", effectWords: "Warps here cost 1 less fuel today.", faction: "open-hand", when: { giving: 1, weight: 0.6 }, bias: { work: 1.5, discuss: 1.3 }, effect: { warpFuelDelta: -1 } },
+  { id: "market-day", text: "Market Day — the Ledger opens its stalls and pays travellers to come.", effectWords: "A warp that arrives here gives back 1 more fuel today.", faction: "ledger", when: { ambition: 1, appetite: 0.3 }, bias: { trade: 2, refuel: 1.5 }, effect: { warpArrivalExtra: 1 } },
+  { id: "quiet-watch", text: "The Quiet Watch — patrols thin and voices lower; the place keeps still enough to be heard.", effectWords: "Stillness here can be answered on any day, not only on good days (still once a day).", faction: "wardens", when: { weight: 1, peace: 0.3 }, bias: { rest: 2, patrol: 0.5 }, effect: { sightingsAnyDay: true } },
+  { id: "festival", text: "A Festival of the Hours — the Choir sings from dawn and talks more freely.", effectWords: "The Choir's people here tell you a little more of their story today.", faction: "choir", when: { reverence: 1, peace: 0.5 }, bias: { worship: 2.5, discuss: 1.3 }, effect: { threadSooner: "choir" } },
+  { id: "fast-day", text: "A Day of Fasting — appetites are set down and the stalls stay shut.", effectWords: "Nothing is sold here today.", faction: "choir", when: { appetite: 1, reverence: 0.3 }, bias: { worship: 1.8, trade: 0.4 }, effect: { stallsShut: true } },
+  { id: "free-berth", text: "Free Berth Charter — the Undertow holds the lanes open; the Wardens watch closely.", effectWords: "A drift here arrives sooner today.", faction: "undertow", when: { friction: 1 }, bias: { discuss: 2, wander: 1.5, patrol: 1.5 }, effect: { driftMs: FREE_BERTH_DRIFT_MS } },
+  { id: "tightened-lanes", text: "Tightened Lanes — the Wardens inspect every hold and count every berth.", effectWords: "Warps here cost 1 more fuel today.", faction: "wardens", when: { friction: 0.8, appetite: 0.4 }, bias: { patrol: 2.5, trade: 0.7 }, effect: { warpFuelDelta: 1 } },
+  { id: "common-day", text: "A common day — no decree; everyone about their own business.", effectWords: "", faction: "wardens", when: {}, bias: {}, effect: {} },
 ];
 
-export function ordinanceFor(world: string, c: Currents, dayKey: string): Ordinance {
+export const ORDINANCE_BY_ID: ReadonlyMap<string, Ordinance> = new Map(ORDINANCES.map((o) => [o.id, o]));
+
+/** Today's ordinance id in each governed world, keyed by world. The server is its authority; the web reads it from the server. */
+export type WorldOrdinances = Readonly<Record<string, string>>;
+
+/** Every governed world's ordinance today for this society. */
+export function ordinancesToday(s: Pick<SocietyDay, "currents" | "dayKey">, backed: WorldBackings = {}): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const w of Object.keys(WORLD_GOVERNORS)) out[w] = ordinanceFor(w, s.currents, s.dayKey, backed[w]).id;
+  return out;
+}
+
+// --- Petitions (docs/specs/society-upgrade-2026-12-31.md §5, Slice C) ---
+
+/** A brain's petitions in force today: world → the faction it backed there yesterday. */
+export type WorldBackings = Partial<Record<string, FactionId>>;
+/**
+ * How much a petition favours its faction's ordinances the next day. Measured over 90 days × every governed world × 5
+ * factions × three brains: the backed faction's kind ordinance wins 87% of days (Undertow, the weakest, 78%; at 0.9 it was 67%, at 1.4 99% —
+ * too sure for a "likely"). societyPetition.test.ts pins a floor.
+ */
+export const PETITION_WEIGHT = 1.1;
+/**
+ * A petition asks for a kindness, so it never pulls toward a toll, a shut market or "no decree" (§5: "cannot shut a world,
+ * raise a price above the normal one"). Those keep their ordinary score, so one can still win on its own, but never because
+ * you asked: adding weight only to the others cannot make one of these win where it would not have.
+ */
+export const PETITION_NEVER: ReadonlySet<string> = new Set(["tightened-lanes", "fast-day", "common-day"]);
+/** The ordinance a petition for this faction asks for (its one kind decree). */
+export function petitionAsks(f: FactionId): Ordinance | undefined {
+  return ORDINANCES.find((o) => o.faction === f && !PETITION_NEVER.has(o.id));
+}
+
+/** The local day after `dayKey` (YYYY-MM-DD): when a petition made on `dayKey` takes effect. */
+export function nextDayKey(dayKey: string): string {
+  return shiftDayKey(dayKey, 1);
+}
+export function previousDayKey(dayKey: string): string {
+  return shiftDayKey(dayKey, -1);
+}
+function shiftDayKey(dayKey: string, days: number): string {
+  const [y, m, d] = dayKey.split("-").map(Number);
+  return new Date(Date.UTC(y!, m! - 1, d! + days)).toISOString().slice(0, 10);
+}
+
+/** The effect in force in a world today (none when unknown or not governed). */
+export function ordinanceEffect(ordinances: WorldOrdinances | null | undefined, world: string): OrdinanceEffect {
+  const id = ordinances?.[world];
+  return (id && ORDINANCE_BY_ID.get(id)?.effect) || {};
+}
+
+/**
+ * Fuel for one warp leg with today's ordinance at the destination: the distance price (`warpCost`) plus the ordinance's
+ * toll or easing. A free leg (home, staying put) stays free, and a priced leg never drops below 1. The server charges with
+ * this and the board, map and tours show it, so the price shown is the price charged.
+ */
+export function warpFare(from: string, to: string, ordinances?: WorldOrdinances | null): number {
+  const base = warpCost(from, to);
+  if (base <= 0) return 0;
+  return Math.max(1, base + (ordinanceEffect(ordinances, to).warpFuelDelta ?? 0));
+}
+
+export function ordinanceFor(world: string, c: Currents, dayKey: string, backed?: FactionId): Ordinance {
   const governor = WORLD_GOVERNORS[world];
+  const asked = (o: Ordinance) => (backed && o.faction === backed && !PETITION_NEVER.has(o.id) ? PETITION_WEIGHT : 0);
   // The governing faction's ordinances are favoured; another faction's are possible (a rally, a feast day) but rarer — so one strong current does not paint every world the same.
   const score = (o: Ordinance) =>
     (o.id === "common-day" ? 0.5 : 0.2) +
     0.6 * Object.entries(o.when).reduce((a, [k, w]) => a + (w ?? 0) * (c[k as CurrentKey] ?? 0), 0) +
     (governor ? (o.faction === governor ? 0.5 : -0.2) : 0) +
-    0.6 * hash01(`${world}|${o.id}|${dayKey}`);
+    0.6 * hash01(`${world}|${o.id}|${dayKey}`) +
+    asked(o);
   return [...ORDINANCES].sort((a, b) => score(b) - score(a))[0]!;
 }
 
@@ -314,6 +405,14 @@ export interface SocietyDay {
   belief: number;
   color: { h: number; s: number; l: number; css: string };
   factions: { id: FactionId; standing: number; calling: { id: string; text: string } }[];
+  /** The server's fixed ordinances for the day (world → id), when it sent them; otherwise each world's is worked out here. */
+  ordinances?: WorldOrdinances;
+}
+
+/** A world's ordinance today: the server's word when the society carries it, else the pure one. */
+export function ordinanceOf(s: Pick<SocietyDay, "currents" | "dayKey" | "ordinances">, world: string): Ordinance {
+  const id = s.ordinances?.[world];
+  return (id && ORDINANCE_BY_ID.get(id)) || ordinanceFor(world, s.currents, s.dayKey);
 }
 
 export function societyDay(currents: Currents | null, dayKey: string, confidence = 1): SocietyDay {

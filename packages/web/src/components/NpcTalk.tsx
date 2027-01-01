@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { castMember, KNOWS_YOU_LOOK_FOR, KNOWS_YOU_MIN_VISIBLE_MS, MIND_NOTHING_NEW, NPC_TALK_BY_ID, openSteps, pointerFor, STORY_ROADS, roadView, returningLine, rumourFor, whenPhrase, type MindItem } from "@brain/shared";
+import { ORDINANCE_BY_ID, WORLD_GOVERNORS, faction as factionOf, petitionAsks, castMember, KNOWS_YOU_LOOK_FOR, KNOWS_YOU_MIN_VISIBLE_MS, MIND_NOTHING_NEW, NPC_TALK_BY_ID, openSteps, pointerFor, STORY_ROADS, roadView, returningLine, rumourFor, whenPhrase, type FactionId, type MindItem } from "@brain/shared";
 import { getSpaceId } from "../api/http.js";
 import { getNpcMind, reportNpcSeen } from "../api/npcs.js";
 import { useDialogA11y } from "../hooks/useDialogA11y.js";
@@ -13,7 +13,7 @@ import { getNarrationMode, playNarration } from "../lib/narration.js";
  * you (the scene does that); closing it lets them go on. Nothing is spent, scored or gated: you may stop at any step and the thread simply rests.
  * Placed in the lower part of the screen, clear of the header and the dock; Escape closes; every choice is a 44 px button.
  */
-export default function NpcTalk({ npc, world, meetings, onClose, startMinimized = false }: { npc: string; world: string | null; meetings: number; onClose: () => void; startMinimized?: boolean }) {
+export default function NpcTalk({ npc, world, meetings, onClose, startMinimized = false, ordinance, petitioned }: { npc: string; world: string | null; meetings: number; onClose: () => void; startMinimized?: boolean; /** Today's ordinance id in this world (the server's word), for the Festival's extra line (Slice B). */ ordinance?: string; /** The faction you backed in this world yesterday, in force today (Slice C): its people and the governor's mention it. */ petitioned?: FactionId }) {
   const ref = useRef<HTMLDivElement>(null);
   useDialogA11y(ref, onClose);
   const member = castMember(npc);
@@ -94,7 +94,17 @@ export default function NpcTalk({ npc, world, meetings, onClose, startMinimized 
   if (!member || !talk) return null;
 
   const atHome = world === member.home;
-  const steps = openSteps(talk, { meetings, heard });
+  // A Festival of the Hours (Slice B): the Choir's people here open their thread one meeting sooner today.
+  const decree = ordinance ? ORDINANCE_BY_ID.get(ordinance) : undefined;
+  const festive = !!decree?.effect.threadSooner && decree.effect.threadSooner === member.faction;
+  // A petition in force here (Slice C, §5): "the world remembers who asked". Only the backed faction's people and the governor's say so.
+  const asked = petitioned && world && (member.faction === petitioned || member.faction === WORLD_GOVERNORS[world]) ? factionOf(petitioned) : undefined;
+  const askedLine = asked
+    ? ordinance === petitionAsks(asked.id)?.id
+      ? `They say you asked ${asked.name.replace(/^The /, "the ")} to speak for you here. ${decree!.text.split(" — ")[0]} is the answer.`
+      : `They say you asked ${asked.name.replace(/^The /, "the ")} to speak for you here. The governors kept to their own plans today.`
+    : null;
+  const steps = openSteps(talk, { meetings: festive ? meetings + 1 : meetings, heard });
   const point = pointerFor(talk, found);
   /** Show the words; the person's own voice reads the same line (the server names the canon line from `key`). A tap is the ask — it plays in "when I ask" as well as "whenever I find something", and only "Never" leaves the panel silent (playNarration itself returns "none" then). */
   const say = (text: string, key?: string) => {
@@ -178,6 +188,8 @@ export default function NpcTalk({ npc, world, meetings, onClose, startMinimized 
       <p className="npc-talk-say" aria-live="polite">
         {bye ? talk.farewell : `“${said}”`}
       </p>
+      {askedLine && !minimized && !bye && <p className="npc-talk-decree">⚖ {askedLine}</p>}
+      {festive && !minimized && !bye && <p className="npc-talk-decree">♪ {decree!.text.split(" — ")[0]}: {decree!.effectWords}</p>}
       {!minimized && (
         <>
       {!bye && road && roadId === road.id && roadState !== "done" && !(view?.done && roadState === "taken") && (

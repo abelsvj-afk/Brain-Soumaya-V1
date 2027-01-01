@@ -17,7 +17,8 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock("../api/capsules.js", () => api);
 vi.mock("../api/journeys.js", () => ({ getJourneys: vi.fn().mockResolvedValue([{ id: 3, title: "Move to Lisbon", status: "active" }]) }));
-vi.mock("../graph/motion.js", async (orig) => ({ ...(await orig<object>()), shouldCalmMotion: () => true }));
+const still = vi.hoisted(() => ({ on: true }));
+vi.mock("../graph/motion.js", async (orig) => ({ ...(await orig<object>()), shouldCalmMotion: () => still.on }));
 import TraceSheet from "./TraceSheet.js";
 import BookSetDown from "./BookSetDown.js";
 import { QuietSeal, deviceToday } from "./QuietSeal.js";
@@ -89,14 +90,35 @@ describe("the Book's Set down page", () => {
     render(<BookSetDown onRead={onRead} />);
     await screen.findByText(/Comes back on 10 March 2028/);
     expect(screen.getByText(/It has come back/)).toBeTruthy();
+    // Told apart by shape, not only colour: a shut door with a tag, or an open one with a letter inside.
+    const marks = [...document.querySelectorAll(".book-alcove-mark")].map((m) => [!!m.querySelector(".alcove-tag"), !!m.querySelector(".alcove-letter")]);
+    expect(marks).toEqual([[true, false], [false, true]]);
     fireEvent.click(screen.getByRole("button", { name: "Read it" }));
-    expect(onRead).toHaveBeenCalledWith(2);
+    expect(onRead).toHaveBeenCalledWith(2); // at once: nothing may move here, so there is nothing to wait for
+    expect(onRead).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getAllByRole("button", { name: "Take it back unread" })[0]!);
     fireEvent.click(screen.getByRole("button", { name: "Yes" }));
     expect(api.throwCapsuleAway).not.toHaveBeenCalled();
     expect(screen.getByText(/Nobody, not you, will ever read it/)).toBeTruthy();
     fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Take it back unread" }));
     await waitFor(() => expect(api.throwCapsuleAway).toHaveBeenCalledWith(1));
+  });
+
+  it("lets him go to the alcove before the letter opens, and never makes you wait for him", async () => {
+    still.on = false;
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
+    api.listCapsules.mockResolvedValue({ today: null, capsules: [{ id: 2, kind: "letter", state: "waiting", sealedDay: "2027-01-02", opensDay: "2027-02-02", journey: null }] });
+    const onRead = vi.fn();
+    render(<BookSetDown onRead={onRead} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Read it" }));
+    expect(play).toHaveBeenCalled();
+    expect(onRead).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Open it now" }));
+    expect(onRead).toHaveBeenCalledTimes(1);
+    expect(onRead).toHaveBeenCalledWith(2);
+    expect(screen.queryByRole("button", { name: "Open it now" })).toBeNull();
+    play.mockRestore();
+    still.on = true;
   });
 
   it("says where to begin when nothing is set down, with no count anywhere", async () => {
