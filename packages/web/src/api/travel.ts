@@ -43,6 +43,8 @@ export interface TravelState {
   foldedLetterGateOpen?: boolean;
   /** Today's ordinance in each governed world (world → id), the server's word; absent on an older server (a common day: no toll, no easing). */
   ordinances?: Record<string, string>;
+  /** The Static where it lies now (docs/specs/static-swells-and-first-knot-2027-01-01.md); absent on an older server (none). */
+  static?: import("@brain/shared").StaticView;
 }
 
 /**

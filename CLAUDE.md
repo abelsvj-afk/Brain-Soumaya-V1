@@ -1125,6 +1125,12 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
   The list is the Book's "Set down" page, and it is read in the traces sheet with her wax seal. Any new reader of memories needs no
   change, but **never copy a capsule's `body` into another table**. Look at: the Add panel's length on a phone with the seal open,
   and the wording.
+- **The Static, slice 1 (2027-01-01; owner: "autonomous and random", then "Build with your picks"; spec
+  `docs/specs/static-swells-and-first-knot-2027-01-01.md` §7)** — swells roll only on the travel state read and on arrival
+  (`static/static.ts` `settleStatic`, shared `rollSwells`), at most two at once; a trip you SEND into one runs 25% slower,
+  her away trips avoid them; recall in that world pushes a swell back (3) or counts a Knot day (7, one a day). Tables
+  `static_swells` v31, `static_knots` v32. Seen on the world map, as an in-world veil and chip, and on her trip. Art in
+  `web/public/panels/static/`: King's 7 clips cropped into interactive loops (press flare, Knot loosens with recall, roll-in). Unit/route/component-tested; not yet seen on the owner's phone.
 - **A parked Waystation and real visitor ships (2027-01-01; spec `docs/specs/station-berth-visitor-ships-2027-01-01.md`) —
   MEASURED headless at 412×915 and 1440×900, needs the owner's phone AND laptop** (graph/spaceStation.ts, graph/visitorMarks.ts):
   the station is berthed above the sun (it used to circle outside the galaxy as a ~4 px ring), never under 44 px; visitor

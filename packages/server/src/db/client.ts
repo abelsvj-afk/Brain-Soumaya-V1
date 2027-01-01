@@ -367,6 +367,10 @@ export function migrateSchema(sqlite: RawDb): void {
   if (scoutCols.length > 0 && !scoutCols.some((c) => c.name === "turned_at")) {
     sqlite.exec(`ALTER TABLE scout_trips ADD COLUMN turned_at TEXT`);
   }
+  // The Static, slice 1: the strain she met on a trip you sent into a swell.
+  if (scoutCols.length > 0 && !scoutCols.some((c) => c.name === "static_strain")) {
+    sqlite.exec(`ALTER TABLE scout_trips ADD COLUMN static_strain TEXT`);
+  }
   // Telegram privacy boundary: only chats whose Telegram update explicitly
   // identified them as private may receive brain data or proactive digests.
   // Existing rows are deliberately classified as unknown, never assumed private.
@@ -570,6 +574,10 @@ export function migrateSchema(sqlite: RawDb): void {
     }
     if (!metaCols.some((c) => c.name === "traces_hold_day")) {
       sqlite.exec(`ALTER TABLE space_meta ADD COLUMN traces_hold_day TEXT`);
+    }
+    // The Static, slice 1: the last time the user looked, so a swell is rolled only for the hours since.
+    if (!metaCols.some((c) => c.name === "static_settled_at")) {
+      sqlite.exec(`ALTER TABLE space_meta ADD COLUMN static_settled_at TEXT`);
     }
     if (!metaCols.some((c) => c.name === "relic_scarcity_off")) {
       sqlite.exec(`ALTER TABLE space_meta ADD COLUMN relic_scarcity_off TEXT`);

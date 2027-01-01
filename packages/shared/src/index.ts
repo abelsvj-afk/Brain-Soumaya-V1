@@ -39,6 +39,7 @@ export * from "./storyReactions.js";
 export * from "./guide.js";
 export * from "./scout.js";
 export * from "./soumayaStats.js";
+export * from "./staticSwells.js";
 export * from "./checkin.js";
 export * from "./recap.js";
 export * from "./traces.js";

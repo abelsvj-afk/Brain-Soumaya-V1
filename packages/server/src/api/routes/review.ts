@@ -10,6 +10,8 @@ import { keepVisitorFavour, neighboursOf } from "../../station/visitors.js";
 import { buffsForSpace } from "../../relics/buffs.js";
 import { StreakRepo, STREAK_DAY_BONUS } from "../../streak.js";
 import { spaceOf } from "../middleware.js";
+import { flareStatic } from "../../static/static.js";
+import { TravelRepo } from "../../repositories/travel.repo.js";
 
 /** The badge polls this list, so only the memories a session could reach get a clue. */
 const PICKS_PER_LIST = 20;
@@ -143,8 +145,16 @@ export function reviewRoutes(ctx: AppContext): Router {
       return { next, nextIntervalDays, fuelEarned, advanced };
     })();
     if (outcome === null) return res.status(404).json({ error: "not found" });
+    // Flare (docs/specs/static-swells-and-first-knot-2027-01-01.md): a recall pushes back the Static in the world you're in.
+    let flare = null;
+    try {
+      flare = flareStatic(ctx.handle, spaceId, new TravelRepo(ctx.handle, spaceId).currentWorld(now), now);
+    } catch (err) {
+      console.error("[static] recall could not reach the Static:", err);
+    }
     res.json({
       ok: true,
+      ...(flare ? { static: flare } : {}),
       nextReviewAt: outcome.next,
       nextIntervalDays: outcome.nextIntervalDays,
       fuelEarned: outcome.fuelEarned,

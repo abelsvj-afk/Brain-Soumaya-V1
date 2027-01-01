@@ -59,6 +59,8 @@ export interface ErrandResult {
 }
 
 export interface ScoutTrip {
+  /** Set when you sent her into a swell of the Static: the strain she met there (her trip ran slower). */
+  staticStrain?: import("./staticSwells.js").StaticStrain;
   id: string;
   errand?: ErrandResult;
   destination: string;
