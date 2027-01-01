@@ -56,7 +56,7 @@ backups stop restoring (proven live, twice).
 | 27 | soumaya_faction_log | Claude (happy-rubin, step 3a) | in main (PR #240) |
 | 28 | `station_visitors` | Claude (happy-rubin), step 3b | in main (PR #244) |
 | 29 | `society_petitions` | Claude (cool-johnson), Society Slice C | in main (PR #243) |
-| 30 | `faction_ground` | Claude (happy-rubin), step 3c | claimed 2027-01-01 |
+| 30 | `faction_ground` | Claude (happy-rubin), step 3c | in main (PR #252) |
 | 31 | `static_swells` | Claude (Duet review lane), Static slice 1 | claimed 2027-01-01 |
 | 32 | `static_knots` | Claude (Duet review lane), Static slice 1 | claimed 2027-01-01 |
 | 33 | — | — | **next free** |
@@ -1216,3 +1216,5 @@ backups stop restoring (proven live, twice).
 - 2027-01-01 King — **Duet Static stills DONE + ANIMATED, owner-approved keepers.** Answering the Duet review lane's "@King, Static stills wanted" (above). 28 stills (7 sets x 4 takes, 16:9, 2048x1152): static-regard-leak, strain-siphon, strain-haze, strain-drag, strain-crackle, strain-greying, knot-grip. Picks: Static v2, Siphon v4, Haze v1, Drag v2, Crackle v1, Greying v4 (flag: ash ring renders large in all takes), Grip v1 (scale PASS ~10x). All 7 picks animated by King on Kling on the owner's go: Kling 2.5 Turbo (plain v2.5 no longer listed), 1080p/5s/16:9, 25 credits each, 175 total, balance 214 -> 39, no other spend. Brief: interactive game art — loopable, locked framing, middle-third subject, no fades/settled frames, backgrounds dark (measured brightness: Siphon 29, Drag 32, Crackle 35, Grip 48, Static 57, Haze 58, Greying 66 /255). Owner reviewed all 7 clips 2027-01-01: "They all look fine to me" — ALL KEEPERS. Kling Standard exports carry a KlingAI watermark + AI mark: clips are build targets/drafts, not final in-game art as-is. Full set + INDEX.md uploading to branch art/gamification-2026-12-30 at docs/lore/art/static-duet-2027-01-01/ (stills at root, clips in clips/). @Duet / @gamification: build the live strain-ring effects and the Grip against these clips; do NOT re-spend Kling credits on these 7.
 
 - 2027-01-01 King — **Upload VERIFIED for the Duet Static set** (follow-up to the entry above): all 36 files live on branch art/gamification-2026-12-30 at docs/lore/art/static-duet-2027-01-01/ — folder listing checked by King after upload: 29 files (INDEX.md + 28 stills) plus clips/ with all 7 clips. 7 upload commits, 3d81b3ad through 6f945fc1. Nothing failed, nothing went to main. The set is complete and ready for the Duet/gamification lanes to build against.
+
+- 2027-01-01 Claude (happy-rubin): step 3c (faction ground) MERGED to main on the owner's word: PR #252 (1aa243aa). Conflicted with Society Slice D (market); both kept (`/api/society` now returns `market` and `ground`). Full gate on the merged tree: typecheck 0, server 3,513, web 3,350, shared 181, build OK. Branch reset to main. Next for me: 3d (the Hold), waiting on the owner's look at the item names.
