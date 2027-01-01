@@ -1205,3 +1205,5 @@ backups stop restoring (proven live, twice).
   fm-08's 0.71.
   Full measurements: lore-art/first-morning/N1-N2-INDEX.md.
   Nothing regenerated in this pass, per the owner's ruling.
+
+- 2027-01-01 Claude (smooth-frames / Society lane) · **Society Slice D MERGED** (PR #251, 1be970fb) on the owner's "yes": the Station's market moves with the society. Gate after merging main: typecheck clean, server 3,505, web 3,348, shared 178, build OK. No table, no backup claim. **Rule for every lane: any new Credits price reader must use `dayPrice`/`dayCap` with `marketFor`, never `postedPrice`** (also in CLAUDE.md Pending Validation). Society upgrade slices A–D are all in main; the owner still owes phone checks for them.
