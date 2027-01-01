@@ -153,6 +153,8 @@ export function Observatory({
   onCapture,
   onCheckin,
   onTrace,
+  onVisitor,
+  visitorWords,
   onCapsule,
   capsuleWords,
   onAnswer,
@@ -178,6 +180,9 @@ export function Observatory({
   onCheckin?: (kept: CheckinKept) => void;
   /** Set while a trace of her is resting beside an old memory: opens it. */
   onTrace?: () => void;
+  /** Someone booked in at the Station (step 3b): who waits, or who is still booking. */
+  onVisitor?: () => void;
+  visitorWords?: { title: string; sub: string } | null;
   /** Set while something set down in the Quiet has come back (docs/specs/time-capsules-2026-12-31.md): opens it. */
   onCapsule?: () => void;
   capsuleWords?: string;
@@ -485,6 +490,13 @@ export function Observatory({
           <button type="button" className="obs-card sunday-recap-row" onClick={onCapsule}>
             <span className="srr-title">📜 {capsuleWords}</span>
             <span className="srr-sub">She kept it unread. Read it when you're ready; it becomes a memory again.</span>
+          </button>
+        )}
+
+        {visitorWords && (
+          <button type="button" className="obs-card sunday-recap-row visitor-row" onClick={onVisitor} disabled={!onVisitor}>
+            <span className="srr-title">{visitorWords.title}</span>
+            <span className="srr-sub">{visitorWords.sub}</span>
           </button>
         )}
 

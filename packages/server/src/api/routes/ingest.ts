@@ -6,6 +6,7 @@ import { NodesRepo } from "../../repositories/nodes.repo.js";
 import { SourcesRepo } from "../../repositories/sources.repo.js";
 import { EconomyRepo, EARN_MEMORY } from "../../economy.js";
 import { completeQuest } from "../../quests/daily.js";
+import { keepVisitorFavour, neighboursOf } from "../../station/visitors.js";
 import { buffsForSpace } from "../../relics/buffs.js";
 import { StreakRepo, STREAK_DAY_BONUS } from "../../streak.js";
 import { applyCognitiveGravity } from "../../analysis/cognitive.js";
@@ -85,6 +86,8 @@ export async function captureMemory(
   const econ = new EconomyRepo(ctx.handle, spaceId);
   if (fuelEarned) econ.add(fuelEarned);
   if (countsForCard && pays) completeQuest(ctx.handle, spaceId, "memory");
+  // "Write a line about it" (step 3b): a new memory linked to a visitor's memory keeps their favour.
+  if (pays) for (const n of result.nodes) keepVisitorFavour(ctx.handle, spaceId, "write", neighboursOf(ctx.handle, spaceId, n.id));
   // A fresh memory may support an existing Mind anchor (goal/person/…) — pull it
   // into orbit right away, then let Soumaya notice any new structural connection
   // it forms and raise a question about it. Both free/offline + best-effort.

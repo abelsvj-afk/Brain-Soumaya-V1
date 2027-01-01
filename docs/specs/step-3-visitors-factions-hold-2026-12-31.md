@@ -211,6 +211,36 @@ The cards stop being anonymous chores and become requests from people (Q6).
 - A visitor never waits at a memory a drifter is circling. Their placement avoids it, so the two moods never overlap on one
   star.
 
+### 3z. Built (2027-01-01)
+
+- **Shared** `shared/stationVisitors.ts`: the 21 Small Lives of Draft 8 §2, each with a home world, a faction and a first line.
+  Draft 8 names a faction for only two (Lysa, Sister Tevey). **The other 19 factions are my proposal (`factionProposed: true`) and
+  wait for the owner's line-by-line look (Q3).** Words by faction (what drew them, thanks, the cooler greeting after a wave-off) and
+  by favour; `bookingHours` (own faction 1 h, unaligned 8 h, others 6–24 h by how much the faction is felt, +6 h once waved off);
+  `favourFor` (due → recall, cold → warm, alone → link, else write a line).
+- **Server** `station/visitors.ts` and table `station_visitors` (backup **v28**): one choosing a brain-local day from 06:00 while fewer
+  than three are in; faction weighted by the day's standings; a person not met in seven days; the memory whose words pull hardest at
+  that faction (last 90 days). A memory with emotional weight ≤ −0.5 draws a quiet visit that asks nothing and pays 3 for the meeting.
+  Nobody expires. Meeting, take / later / send home, goodbye; waved off and kept are remembered in `npc_knows_you` (kind `visit`),
+  and a wave-off is undone only by a favour kept after it. A favour is kept only by the user's own act, in the routes that already
+  pay the daily cards (recall, warm, link, a line tended onto the memory, a new memory linked to it); it pays 6 once and leaves a
+  thank-you letter. The minute tick clears booking and leaves one Inbox notice (and a push, inside the cap).
+- **One signpost (Q6):** a taken favour takes a daily-card slot. The last unfinished card yields (its pay set to 0, so a hidden card
+  can never pay) and the favour shows in its place, signed "⚓ Brisa asked: …". The yield is done when the cards are read, so a day not
+  yet dealt is covered.
+- **Routes** `/api/station/visitors`: `GET`, `POST /:id/meet`, `POST /:id/answer {take|later|wave}`, `POST /:id/farewell`.
+- **Web:** an Observatory row (while booking it names only the faction, never the person); the talk sheet `VisitorTalk` (their
+  faction's crest turning in a medallion where a portrait will go, rising motes, words arriving line by line; a "write a line" favour
+  is done right in the sheet); a line in the memory's details ("Brisa, the ferrywoman, is waiting here · Meet"); in the galaxy, a
+  small bobbing ship beside the star they wait at, and ships with blinking beacons circling the Waystation while they book in
+  (`graph/visitorMarks.ts`). Everything is still under reduced motion.
+- **Measured** in a real headless browser at 412×915, 1440×900, 915×412 and 412×915 with reduced motion, 0 errors. The sheet moves
+  between frames and holds still under reduced motion. Row → meet → take → visiting the star warmed it → thanks → goodbye, walked end
+  to end. Found by looking: nested quotation marks, and "has met you before" shown at a first meeting (both fixed). Also fixed an old
+  label-loop crash (`Graph3D.tsx`, since Oct 27) that fires when the galaxy refreshes mid-frame.
+- **Not built:** portraits (King's stills), canon cast as rare visitors, the booking ring seen up close (checked only by code and the
+  galaxy view from afar).
+
 ## 4. Slice 3c: faction ground
 
 - **Table:** `faction_ground (id, space_id, faction, source, ref, amount, at)`, append-only.

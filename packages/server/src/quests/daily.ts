@@ -5,16 +5,18 @@
  * Only the user's own act finishes and pays a card: the route that did the work calls `completeQuest`. If the app
  * warmed or linked the memory first, the card reads as done but pays nothing. Nothing here changes a memory.
  */
-import { COOLING_ENTROPY, type DailyQuest, type DailyQuests, entropyFrom, type QuestKind } from "@brain/shared";
+import { COOLING_ENTROPY, VISITOR_FAVOUR_FUEL, type DailyQuest, type DailyQuests, entropyFrom, type QuestKind } from "@brain/shared";
 import type { DbHandle } from "../db/client.js";
 import { localDay, spaceTimezone } from "../agent/notify/policy.js";
 import { dueForReview } from "../analysis/review.js";
 import { EARN_QUEST, EconomyRepo, parseStoredMs } from "../economy.js";
 import { dismissFind, knackFinds, LIVE } from "../soumaya/knacks.js";
 import { StreakRepo, STREAK_DAY_BONUS } from "../streak.js";
+import { takenFavours, yieldDailyCard } from "../station/visitors.js";
 
 interface QuestRow {
   quest_type: QuestKind;
+  label: string;
   completed: number;
   reward_claimed: number;
   fuel_reward: number;
@@ -84,7 +86,7 @@ function choose(h: DbHandle, spaceId: string, nowMs: number): { kind: QuestKind;
 const rowsFor = (h: DbHandle, spaceId: string, day: string) =>
   h.sqlite
     .prepare(
-      `SELECT quest_type, completed, reward_claimed, fuel_reward, target_ref FROM daily_quests
+      `SELECT quest_type, label, completed, reward_claimed, fuel_reward, target_ref FROM daily_quests
        WHERE space_id = ? AND created_date = ? ORDER BY rowid`,
     )
     .all(spaceId, day) as QuestRow[];
@@ -111,7 +113,15 @@ function ensure(h: DbHandle, spaceId: string, day: string, nowMs: number): Quest
 export function dailyQuests(h: DbHandle, spaceId: string, nowMs = Date.now()): DailyQuests {
   const day = questDay(h, spaceId, nowMs);
   const quests: DailyQuest[] = [];
-  for (const row of ensure(h, spaceId, day, nowMs)) {
+  // One signpost (step 3b): each favour in hand takes a card's slot. The yielded card loses its pay, so it can't pay hidden.
+  const favours = takenFavours(h, spaceId);
+  let dealt = ensure(h, spaceId, day, nowMs);
+  const yielded = () => dealt.filter((r) => r.label === "yielded").length;
+  if (favours.length > yielded()) {
+    for (let i = yielded(); i < favours.length; i++) yieldDailyCard(h, spaceId, nowMs);
+    dealt = rowsFor(h, spaceId, day);
+  }
+  for (const row of dealt) {
     const q: DailyQuest = {
       kind: row.quest_type,
       done: row.completed === 1,
@@ -130,7 +140,14 @@ export function dailyQuests(h: DbHandle, spaceId: string, nowMs = Date.now()): D
       q.find = knackFinds(h, spaceId, nowMs).find((f) => f.tripId === row.target_ref);
       if (!q.find) continue;
     } else if (q.kind === "recall" && !q.done && dueForReview({ handle: h }, spaceId, nowMs, 1).length === 0) continue;
+    // A card that yielded its slot to a visitor's favour is not shown (step 3b, "one signpost").
+    if (row.label === "yielded" && !q.done) continue;
     quests.push(q);
+  }
+  // Taken favours fill the slots that yielded: the card names who asked.
+  const kindOf = { recall: "recall", warm: "warm", connect: "connect", write: "memory" } as const;
+  for (const f of favours) {
+    quests.push({ kind: kindOf[f.favour], done: f.kept, paid: f.kept, fuel: VISITOR_FAVOUR_FUEL, nodeId: f.nodeId, name: f.label, askedBy: { visitorId: f.id, name: f.name } });
   }
   return { day, quests };
 }

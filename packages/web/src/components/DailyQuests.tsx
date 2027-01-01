@@ -5,7 +5,24 @@ import { pushToast } from "./Toasts.js";
 
 const ICON: Record<DailyQuest["kind"], string> = { recall: "🧠", warm: "❄️", scout: "◆", connect: "🪐", memory: "✍️" };
 
+/** A visitor's favour in a card's slot (step 3b): their ask, signed with their name. */
+function favourLabel(q: DailyQuest, who: string): string {
+  const name = q.name ? `“${q.name}”` : "a memory";
+  if (q.done) return `${who}'s favour is kept`;
+  switch (q.kind) {
+    case "recall":
+      return `${who} asked: look back at ${name}`;
+    case "warm":
+      return `${who} asked: warm ${name}`;
+    case "connect":
+      return `${who} asked: link ${name} to another memory`;
+    default:
+      return `${who} asked: write a line about ${name}`;
+  }
+}
+
 function label(q: DailyQuest): string {
+  if (q.askedBy) return favourLabel(q, q.askedBy.name);
   const name = q.name ? `“${q.name}”` : "a memory";
   switch (q.kind) {
     case "recall":
@@ -76,7 +93,7 @@ export function DailyQuests({
         {quests.map((q) => {
           const body = (
             <>
-              <span className="obs-quest-ic">{q.done ? "✓" : ICON[q.kind]}</span>
+              <span className="obs-quest-ic">{q.done ? "✓" : q.askedBy ? "⚓" : ICON[q.kind]}</span>
               <span className="obs-quest-text">{label(q)}</span>
               {(!q.done || q.paid) && <span className="obs-quest-fuel">+{q.fuel} ⛽</span>}
             </>
@@ -94,11 +111,12 @@ export function DailyQuests({
           }
           return (
             <button
-              key={q.kind}
+              key={q.askedBy ? `visitor-${q.askedBy.visitorId}` : q.kind}
               className={`obs-quest ${q.done ? "done" : ""}`}
               disabled={q.done}
               onClick={() => {
                 if (q.kind === "recall") onReview?.();
+                else if (q.askedBy && q.nodeId != null) onFocus(q.nodeId);
                 else if (q.kind === "memory") onCapture?.();
                 else if (q.nodeId != null) onFocus(q.nodeId);
               }}

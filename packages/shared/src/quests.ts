@@ -13,6 +13,8 @@ export interface DailyQuest {
   nodeId?: number;
   name?: string;
   find?: KnackFind;
+  /** A visitor's favour in this slot (step 3b): who asked. */
+  askedBy?: { visitorId: number; name: string };
 }
 
 export interface DailyQuests {

@@ -836,6 +836,25 @@ export const BOOTSTRAP_SQL = `
       UNIQUE (space_id, day, kind)
     );
 
+    -- Visitors who book in at the Station (docs/specs/step-3-visitors-factions-hold-2026-12-31.md §3): one row a visit.
+    CREATE TABLE IF NOT EXISTS station_visitors (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      space_id TEXT NOT NULL,
+      day TEXT NOT NULL,
+      visitor TEXT NOT NULL,
+      faction TEXT NOT NULL,
+      node_id INTEGER NOT NULL,
+      gentle INTEGER NOT NULL DEFAULT 0,
+      favour TEXT,
+      arrived_at TEXT NOT NULL,
+      cleared_at TEXT NOT NULL,
+      state TEXT NOT NULL DEFAULT 'booking',
+      met_at TEXT,
+      kept_at TEXT,
+      told INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE INDEX IF NOT EXISTS station_visitors_space_idx ON station_visitors(space_id, state);
+
     CREATE TABLE IF NOT EXISTS time_capsules (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       space_id TEXT NOT NULL,

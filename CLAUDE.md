@@ -210,6 +210,14 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
   fuel payer picks it up; a gift she left fades over three weeks; reflection off = unaligned, no gift. Shown at the top of her Ship tab as a living crest card (§2e: each faction's crest moves, from its Draft 4 answer).
   Checked in a real browser at 412×915 and 1440×900. Look at: whether the gifts feel worth noticing, the crests' motion on a phone,
   and the join letter's wording.
+- **Visitors who book in at the Station (2027-01-01; spec `docs/specs/step-3-visitors-factions-hold-2026-12-31.md` §3, §3z,
+  owner-approved) — MEASURED in a real headless browser at 412×915, 1440×900 and 915×412, needs the owner's phone AND laptop**
+  (shared/stationVisitors.ts, server station/visitors.ts + table `station_visitors` (backup v28), components/VisitorTalk.tsx,
+  VisitorHere.tsx, graph/visitorMarks.ts): one of Draft 8's Small Lives a day books in at the Waystation, waits at the memory
+  that drew them until met, and brings one favour that is always one of the app's own jobs (a quiet visit for a heavy memory).
+  A taken favour takes a daily-card slot. **Any new route that recalls, warms, links or adds a line must call
+  `keepVisitorFavour` beside `completeQuest`.** **Owner to approve the 19 proposed factions** (`factionProposed: true`).
+  Look at: the ship beside the star at both zooms, the booking ring at the Waystation, the talk sheet on a phone, the wording.
 - **Society redesign, Slice A (2026-12-31; spec `docs/specs/society-upgrade-2026-12-31.md`, owner-approved) — MEASURED in a real headless
   browser at 412×915, 360×640 and 1440×900 (0 errors; no page taller than the sheet), needs the owner's phone AND laptop**
   (components/SocietyPanel.tsx, shared/societyView.ts, server society.ts `trend`, route `reached`/`currentWorld`): four pages (Today ·
