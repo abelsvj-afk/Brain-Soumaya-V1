@@ -284,6 +284,7 @@ backups stop restoring (proven live, twice).
 - **2027-01-01 (Claude, upbeat-knuth):** **MERGED PR #245** into main (c9ea2360) on the owner's "Yes" to merging: Fly the line (A2) plus the planner link-task fix in `soumaya.ts` (her link rounds now finish). CodeRabbit passed; the Cloudflare Workers Build failed, as it does on every branch. Not verified on a real phone.
 - **2027-01-01 (Claude, upbeat-knuth):** STARTED + BUILT **A1, a strand draws itself**, at the owner's "Yes", on `claude/strand-draw-on` (spec `docs/specs/strands-draw-on-2027-01-01.md`): a new link threads from its first memory in 0.9–1.6 s, woven, a bright tip leading, once both memories are in view (≤ 3 wait, the rest plain, gives up after 60 s, reduced motion plain). Touches `strandWeave.ts` + the new-link detector in `Graph3D.tsx` (one extra re-digest when a strand is filed). Measured headless: two new strands 0 → 0.82 → whole in ~1.5 s, no errors. Gate: typecheck 0, server 3,496, web 3,346, build 0. Pushed, no PR yet.
 - **2027-01-01 (Claude, upbeat-knuth):** PR OPENED at the owner's "Yes": **[#248](https://github.com/abelsvj-afk/Brain-Soumaya-V1/pull/248)**, A1 draw-on (`claude/strand-draw-on` @ a9a0786). Not merged; waiting for the owner.
+- **2027-01-01 (Claude, upbeat-knuth):** **MERGED PR #248** into main (d2992425) on the owner's "Yes": A1, a new strand draws itself. CodeRabbit passed; the Cloudflare Workers Build failed, as it does on every branch. Not verified on a real phone. Strands next: A3 (resonance, the tremble on touch).
 
 ## QUESTIONS
 
