@@ -1245,5 +1245,5 @@ backups stop restoring (proven live, twice).
      Brother Anselm the binder (Quiet) · Hollis, a scribe (Quiet) · Sister Tevey of the Choir (Quiet) · The Postman who never delivers (Quiet) ·
      Cadet Rho of the Plumb (Scale) · Sennet, a lamplighter (Scale) · Joss the gardener (Growing Place) · Maud-Anne the beekeeper (Growing Place) ·
      Corvin the baker (People) · Arlo and Nell the twins, one picture (People) · Piet the seamstress (People).
-     Fen is a child: keep it gentle and ordinary. The Sheet 2 §58 Dig-Warden pick is already canon for Marta Quill, so match it.
+     Fen is a child: keep it gentle and ordinary. Marta Quill: stay consistent with the Dig-Warden's strata painting already in the Book (Sheet 2 §62).
   Upload to `docs/lore/art/hold/` and `docs/lore/art/visitors/` on an `art/` branch and post here. Order: 1, then 2, then 3.
