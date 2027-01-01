@@ -218,6 +218,14 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
   A taken favour takes a daily-card slot. **Any new route that recalls, warms, links or adds a line must call
   `keepVisitorFavour` beside `completeQuest`.** Their factions are settled (the 19 I proposed were approved by the owner 2027-01-01).
   Look at: the ship beside the star at both zooms, the booking ring at the Waystation, the talk sheet on a phone, the wording.
+- **Faction ground (2027-01-01; spec `docs/specs/step-3-visitors-factions-hold-2026-12-31.md` §4/§4z, owner-approved) — MEASURED
+  in a real headless browser at 412×915, 1440×900 and with reduced motion (0 errors), needs the owner's phone AND laptop**
+  (shared/factionGround.ts, server station/ground.ts + table `faction_ground` (backup v30), Society panel, Chronicle, recap): every
+  favour you keep is kept for good as ground with that faction. It never drops and never moves from what you wrote. The Society
+  panel shows it as breathing marks beside words, the Chronicle gets a line, and the recap gets "You stood with … this week". **Only
+  `station/ground.ts` writes that table, and only by INSERT.** A later source (fleet defence, the Commission Board) calls
+  `recordGround` with its own `source`/`ref`. The recap's reading line now says "drew nearer", not "gained ground". Look at: whether
+  the stones feel earned, and the wording.
 - **Society redesign, Slice A (2026-12-31; spec `docs/specs/society-upgrade-2026-12-31.md`, owner-approved) — MEASURED in a real headless
   browser at 412×915, 360×640 and 1440×900 (0 errors; no page taller than the sheet), needs the owner's phone AND laptop**
   (components/SocietyPanel.tsx, shared/societyView.ts, server society.ts `trend`, route `reached`/`currentWorld`): four pages (Today ·
@@ -1123,6 +1131,10 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
   her away trips avoid them; recall in that world pushes a swell back (3) or counts a Knot day (7, one a day). Tables
   `static_swells` v31, `static_knots` v32. Seen on the world map, as an in-world veil and chip, and on her trip. Art in
   `web/public/panels/static/`: King's 7 clips cropped into interactive loops (press flare, Knot loosens with recall, roll-in). Unit/route/component-tested; not yet seen on the owner's phone.
+- **A parked Waystation and real visitor ships (2027-01-01; spec `docs/specs/station-berth-visitor-ships-2027-01-01.md`) —
+  MEASURED headless at 412×915 and 1440×900, needs the owner's phone AND laptop** (graph/spaceStation.ts, graph/visitorMarks.ts):
+  the station is berthed above the sun (it used to circle outside the galaxy as a ~4 px ring), never under 44 px; visitor
+  ships are the CC0 Quaternius hulls. Look at: a top-down view (station over the sun), and the booking ships' size.
 - **Her build holds 20 levels in all (2027-01-01; owner: builds must differ; spec `docs/specs/lumen-and-her-stats-2026-12-31.md` §11)** —
   `STAT_BUDGET = 20` in `shared/src/soumayaStats.ts`; `raiseStat` refuses `budget` once 20 are placed, Undo frees one, a brain
   already over keeps its levels. Stat screen shows "N of 20 levels placed". Unit/route/component-tested; not yet seen on the owner's phone.

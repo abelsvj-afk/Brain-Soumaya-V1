@@ -58,6 +58,30 @@ describe("SocietyPanel (society upgrade §3)", () => {
     expect(onTravel).toHaveBeenCalledWith("great-station");
   });
 
+  it("shows faction ground as marks beside words, on the card and the faction's page (step 3 §4)", async () => {
+    reading = {
+      ...reading,
+      ground: [
+        { faction: "choir", times: 0, thisWeek: 0, lastAt: null },
+        { faction: "open-hand", times: 3, thisWeek: 1, lastAt: "2026-10-30T10:00:00.000Z" },
+        { faction: "ledger", times: 0, thisWeek: 0, lastAt: null },
+        { faction: "undertow", times: 0, thisWeek: 0, lastAt: null },
+        { faction: "wardens", times: 0, thisWeek: 0, lastAt: null },
+      ],
+    };
+    render(<SocietyPanel onClose={() => {}} />);
+    await waitFor(() => expect(screen.getAllByText("strong").length).toBeGreaterThan(0));
+    fireEvent.click(screen.getByRole("tab", { name: "Factions" }));
+    expect(screen.getByText("You've stood with the Open Hand 3 times.")).toBeTruthy();
+    expect(screen.queryByText(/You've stood with the Choir/)).toBeNull(); // nothing on a card with no ground
+    fireEvent.click(screen.getByRole("button", { name: /The Open Hand: .*You've stood with the Open Hand 3 times\. Open its page/ }));
+    await waitFor(() => expect(document.querySelectorAll(".society-ground-stone").length).toBe(3));
+    expect(screen.getByText(/This week: once\./)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "‹ All factions" }));
+    fireEvent.click(screen.getByRole("button", { name: /The Choir: .*Open its page/ }));
+    await waitFor(() => expect(screen.getByText("You haven't stood with the Choir yet.")).toBeTruthy());
+  });
+
   it("shows the Station's market for today under the Station, arrow and words", async () => {
     reading = { ...reading, market: { world: "great-station", lines: [{ mark: "▲", text: "The Choir stands high: the Archive Broker pays more for data and circuit today." }] } };
     render(<SocietyPanel onClose={() => {}} onTravel={() => {}} />);

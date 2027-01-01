@@ -1,4 +1,6 @@
 import { capsuleDayWords } from "./capsules.js";
+import { groundRecapLines } from "./factionGround.js";
+import type { FactionId } from "./society.js";
 /**
  * The Sunday recap (docs/specs/sunday-recap-and-evening-mood-2026-12-31.md §4). The data is the facts the recap showed,
  * stored with it so an old week reads as it was. Words come from `recapSectionLines` (offline, always) and an optional
@@ -37,6 +39,8 @@ export interface WeeklyRecapData {
   moved: { journeys: { id: number; title: string; done: number; finished: boolean }[] };
   her: { trips: number; finds: number; lumen: number; worlds: string[]; book: string[] };
   society: { faction: string; why: string } | null;
+  /** Faction ground gained this week (what you did, not what you wrote). Absent on a recap built before it existed. */
+  ground?: { faction: FactionId; times: number }[];
   question: { text: string; nodeId: number | null } | null;
 }
 
@@ -82,7 +86,9 @@ export function recapSectionLines(d: WeeklyRecapData): Record<"kept" | "lookingB
   // The Book never counts: entries are named, never numbered.
   if (d.her.book.length) her.push(`The Book gained ${listWords(d.her.book.map((t) => `“${t}”`))}.`);
 
-  const society = d.society ? [`${d.society.faction} gained ground: ${d.society.why}`] : [];
+  // "Ground" is kept for what you did (step 3 §4); the reading of your memories only draws a faction nearer.
+  const society = d.society ? [`${d.society.faction} drew nearer: ${d.society.why}`] : [];
+  society.push(...groundRecapLines(d.ground ?? []));
   return { kept, lookingBack, moved, her, society };
 }
 

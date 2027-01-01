@@ -8,6 +8,7 @@ import { marketLines } from "@brain/shared";
 import { marketFor } from "../../society/market.js";
 import { visitedWorlds } from "../../worlds/worldEvents.js";
 import { TravelRepo } from "../../repositories/travel.repo.js";
+import { groundTotals } from "../../station/ground.js";
 
 /**
  * The society's reading of this brain (docs/specs/npc-hive-society-2026-10-30.md). Numbers and words only — never memory text. Optional: PUT /reflect turns the
@@ -33,11 +34,17 @@ export function societyRoutes(ctx: AppContext): Router {
     const petitions = { today: p.today, inForce: p.inForce, canBack: [...metFactions(ctx.handle, spaceId)] };
     // The Station's market today (Slice D), in words with an arrow each: what the society has moved at the stalls.
     const market = { world: "great-station", lines: marketLines(marketFor(ctx.handle, spaceId)) };
-    return { ...read, society: { ...read.society, ordinances }, reached, currentWorld, ordinances, petitions, market };
+    // Faction ground (step 3 §4): what you chose to do for each faction, ever. Read even with reflection off: it records acts, not memories.
+    const ground = groundTotals(ctx.handle, spaceId);
+    return { ...read, society: { ...read.society, ordinances }, reached, currentWorld, ordinances, petitions, market, ground };
   };
 
   r.get("/", (_req, res) => {
     res.json(reading(spaceOf(res)));
+  });
+
+  r.get("/ground", (_req, res) => {
+    res.json({ ground: groundTotals(ctx.handle, spaceOf(res)) });
   });
 
   const body = z.object({ reflect: z.boolean() });

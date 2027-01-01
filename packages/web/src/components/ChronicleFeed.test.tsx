@@ -32,6 +32,13 @@ describe("ChronicleFeed", () => {
     expect(times[0]?.textContent).not.toContain("UTC");
   });
 
+  it("a kept favour reads as yours, with its faction's mark (never colour alone)", () => {
+    render(<ChronicleFeed lines={[line({ id: 1, npcId: null, npcName: "Brisa, the ferrywoman", kind: "kept-favour", faction: "ledger", line: "You kept their favour.", cause: "You warmed the memory that drew them." }), line({ id: 1 })]} />);
+    expect(screen.getByText(/Brisa, the ferrywoman — Was helped/)).toBeTruthy();
+    expect(screen.getByLabelText("The Ledger").textContent).toContain("◈");
+    expect(document.querySelectorAll("li")).toHaveLength(2); // same id from two sources: both shown
+  });
+
   it("an empty feed says so plainly; an unreachable one says that instead", () => {
     const { rerender } = render(<ChronicleFeed lines={[]} />);
     expect(screen.getByText(/Nothing on the radio yet/)).toBeTruthy();

@@ -26,6 +26,7 @@ import type { DbHandle } from "../db/client.js";
 import { localDay, localTime, spaceTimezone, type NotifyMeta } from "../agent/notify/policy.js";
 import { moodPhrase } from "../agent/tools/weeklyReview.js";
 import { getReflect } from "../society/society.js";
+import { groundBetween } from "../station/ground.js";
 import { checkinsBetween } from "../checkin/checkin.js";
 import { NotificationsRepo } from "../repositories/notifications.repo.js";
 import { dispatchPush, type PushDeliveryOptions } from "../push/outbox.js";
@@ -217,6 +218,7 @@ export function gatherWeek(h: DbHandle, spaceId: string, wk: RecapWeek): WeeklyR
       book,
     },
     society: society(h, spaceId, wk, notTaps),
+    ground: groundBetween(h, spaceId, wk.fromMs, wk.readyMs),
     question: question(h, spaceId, standout),
   };
 }
