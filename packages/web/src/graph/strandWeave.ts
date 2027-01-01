@@ -153,8 +153,10 @@ export function hushMist(rest: number): number {
 
 const VERT = /* glsl */ `
 varying vec2 vUv;
+varying vec3 vWorld;
 void main() {
   vUv = uv;
+  vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
 
@@ -170,6 +172,14 @@ uniform float uMistAt;
 uniform sampler2D uMistTex;
 uniform float uMistTexOn;
 varying vec2 vUv;
+uniform vec3 uShipPos;
+uniform float uShipR;
+uniform float uWalkU;
+varying vec3 vWorld;
+// A2 (strands-fly-the-line spec): the Hush parts within about two hull-lengths of her ship, and on a strand the
+// player asked her to fly, it stays lifted behind her (u below how far she has come) while the strand brightens.
+float hushPart() { return 1.0 - smoothstep(uShipR, uShipR * 2.2, distance(vWorld, uShipPos)); }
+float walkedBehind(float u) { return uWalkU < 0.0 ? 0.0 : 1.0 - smoothstep(uWalkU - 0.1, uWalkU, u); }
 const vec3 HUSH = vec3(0.80, 0.82, 0.86);
 const vec3 GOLD = vec3(0.953, 0.851, 0.643);
 const vec3 CYAN = vec3(0.70, 0.90, 1.0);
@@ -232,6 +242,9 @@ void main() {
   }
   // The Hush: drifting banks of pale mist lie on a resting strand, softening its weave (never hiding its shape).
   float mist = mix(uMistFrom, uMistTo, smoothstep(uMistAt, uMistAt + ${HUSH_LIFT_S.toFixed(2)}, t));
+  float walked = walkedBehind(u);
+  mist *= (1.0 - hushPart()) * (1.0 - walked);
+  b *= 1.0 + 0.45 * walked; // re-woven: the strand brightens down its length behind her
   if (mist > 0.001) {
     // The fog banks are King's H1 art (public/strands/hush-mist.webp: the sheet's main view, greyscale, seamless),
     // drifting along the strand over ~8 s; a drawn fog stands in until it has loaded, or if it cannot.
@@ -258,10 +271,12 @@ const FOG_VERT = /* glsl */ `
 uniform float uFogPx;
 uniform float uPxScale;
 varying vec2 vUv;
+varying vec3 vWorld;
 varying vec3 vN;
 varying vec3 vV;
 void main() {
   vUv = uv;
+  vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   vN = normalize(normalMatrix * normal);
   // Pushed out by the same number of screen pixels all along the strand (its depth times one pixel's size), so the
@@ -280,10 +295,19 @@ uniform float uMistTexOn;
 varying vec2 vUv;
 varying vec3 vN;
 varying vec3 vV;
+uniform vec3 uShipPos;
+uniform float uShipR;
+uniform float uWalkU;
+varying vec3 vWorld;
+// A2 (strands-fly-the-line spec): the Hush parts within about two hull-lengths of her ship, and on a strand the
+// player asked her to fly, it stays lifted behind her (u below how far she has come) while the strand brightens.
+float hushPart() { return 1.0 - smoothstep(uShipR, uShipR * 2.2, distance(vWorld, uShipPos)); }
+float walkedBehind(float u) { return uWalkU < 0.0 ? 0.0 : 1.0 - smoothstep(uWalkU - 0.1, uWalkU, u); }
 const vec3 HUSH = vec3(0.80, 0.82, 0.86);
 void main() {
   float t = uTime;
   float mist = mix(uMistFrom, uMistTo, smoothstep(uMistAt, uMistAt + ${HUSH_LIFT_S.toFixed(2)}, t));
+  mist *= (1.0 - hushPart()) * (1.0 - walkedBehind(vUv.x));
   if (mist < 0.01) discard;
   float bank = uMistTexOn > 0.5
     ? texture2D(uMistTex, vec2(vUv.x * 1.2 - t / 9.0, 0.5 + 0.2 * sin(6.2831853 * (vUv.y + t / 23.0)))).r
@@ -309,6 +333,18 @@ const skipRaycast = (): void => {};
 
 /** The one clock every weave reads. Written once a frame by the galaxy tick. */
 const clock = { value: 0 };
+
+/** Her ship, for the Hush to part around (A2): one shared position and radius, written once a frame. */
+const shipPos = { value: new THREE.Vector3(1e9, 1e9, 1e9) };
+const shipR = { value: 1 };
+export function setShipForMist(x: number, y: number, z: number, radius: number): void {
+  shipPos.value.set(x, y, z);
+  shipR.value = Math.max(1, radius);
+}
+/** No ship in the galaxy (or hidden): the mist parts for nothing. */
+export function clearShipForMist(): void {
+  shipPos.value.set(1e9, 1e9, 1e9);
+}
 
 /** King's Hush art as the mist's fog banks: one shared texture, loaded once, the first time a strand is woven. */
 export const HUSH_MIST_URL = "/strands/hush-mist.webp";
@@ -378,6 +414,9 @@ export class StrandWeaves {
           uMistAt: wu.uMistAt!,
           uMistTex: mistTex,
           uMistTexOn: mistTexOn,
+          uShipPos: shipPos,
+          uShipR: shipR,
+          uWalkU: wu.uWalkU!,
         },
         transparent: true,
         depthWrite: false,
@@ -390,6 +429,22 @@ export class StrandWeaves {
       this.fogByLink.set(link, fog);
     }
     return fog;
+  }
+
+  /**
+   * How far her ship has come down a strand the player asked her to fly (0..1 along it, source to target). Only ever
+   * grows during a walk, so a wobble of her flight never lets the mist creep back behind her. No-op for a strand
+   * that is not woven yet.
+   */
+  walkTo(link: object, u: number): void {
+    const w = this.byLink.get(link)?.uniforms.uWalkU;
+    if (w && u > (w.value as number)) w.value = Math.min(1.06, u);
+  }
+
+  /** End a walk's trail early (the walk was dropped). */
+  endWalk(link: object): void {
+    const w = this.byLink.get(link)?.uniforms.uWalkU;
+    if (w) w.value = -1;
   }
 
   /** The fog of a link that has one, without making it (to hide it when the strand stops being woven). */
@@ -416,6 +471,9 @@ export class StrandWeaves {
           uMistAt: { value: -1e6 },
           uMistTex: mistTex,
           uMistTexOn: mistTexOn,
+          uShipPos: shipPos,
+          uShipR: shipR,
+          uWalkU: { value: -1 },
         },
         transparent: true,
         depthWrite: false,
@@ -447,6 +505,8 @@ export class StrandWeaves {
       u.uMistFrom.value = clockStill ? to : u.uMistFrom.value + (u.uMistTo.value - u.uMistFrom.value) * (k * k * (3 - 2 * k));
       u.uMistTo.value = to;
       u.uMistAt.value = clockStill ? -1e6 : now;
+      // The tend landed (or the strand rested further): the walk's trail has done its work; the lift takes over.
+      mat.uniforms.uWalkU!.value = -1;
     }
     return mat;
   }

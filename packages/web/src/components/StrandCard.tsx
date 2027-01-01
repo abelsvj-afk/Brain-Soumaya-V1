@@ -95,7 +95,16 @@ function EndButton({ end, onFocus }: { end: StrandEnd; onFocus?: (id: number) =>
   );
 }
 
-export function StrandCard({ onFocus, now = Date.now() }: { onFocus?: (id: number) => void; now?: number }) {
+export function StrandCard({
+  onFocus,
+  onFlyLine,
+  now = Date.now(),
+}: {
+  onFocus?: (id: number) => void;
+  /** Fly the line (A2): she flies this strand, and the Hush lifts off it. Offered on a resting strand. */
+  onFlyLine?: (a: number, b: number) => void;
+  now?: number;
+}) {
   const open = useOpenStrand();
 
   useEffect(() => {
@@ -141,6 +150,19 @@ export function StrandCard({ onFocus, now = Date.now() }: { onFocus?: (id: numbe
           <EndButton end={open.b} onFocus={onFocus} />
         </p>
         {resting && <p className="strand-card-rest">Resting. A little mist lies on it.</p>}
+        {resting && onFlyLine && (
+          <button
+            className="strand-fly"
+            onClick={() => {
+              closeStrandCard();
+              onFlyLine(open.a.id, open.b.id);
+            }}
+          >
+            <span className="strand-fly-mist" aria-hidden="true" />
+            <span className="strand-fly-label">Fly the line</span>
+            <span className="strand-fly-sub">She flies it with you, and the mist lifts.</span>
+          </button>
+        )}
         <p className="strand-card-plain">
           {plain}
           {typeof open.weight === "number" ? ` · strength ${Math.round(open.weight * 100)}%` : ""}

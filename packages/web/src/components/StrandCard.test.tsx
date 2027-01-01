@@ -140,3 +140,48 @@ describe("a memory's Connected list carries each link's strand", () => {
     expect(open?.b).toMatchObject({ id: 2, label: "The job offer" });
   });
 });
+
+describe("Fly the line (A2) on the strand card", () => {
+  afterEach(() => {
+    act(() => closeStrandCard());
+    cleanup();
+  });
+
+  it("is offered on a resting strand; tapping it closes the card and asks her to fly that strand", () => {
+    const fly = vi.fn();
+    render(<StrandCard now={NOW} onFlyLine={fly} />);
+    act(() =>
+      openStrandCard({
+        relationship: "builds_on",
+        a: { id: 7, label: "A", lastTendedAt: daysAgo(40) },
+        b: { id: 9, label: "B", lastTendedAt: daysAgo(0) },
+      }),
+    );
+    fireEvent.click(screen.getByText("Fly the line"));
+    expect(fly).toHaveBeenCalledWith(7, 9);
+    expect(getOpenStrand()).toBeNull();
+  });
+
+  it("is not offered on a strand that is not resting, nor without the galaxy to fly in", () => {
+    const fly = vi.fn();
+    const { unmount } = render(<StrandCard now={NOW} onFlyLine={fly} />);
+    act(() =>
+      openStrandCard({
+        relationship: "builds_on",
+        a: { id: 1, label: "A", lastTendedAt: daysAgo(1) },
+        b: { id: 2, label: "B", lastTendedAt: daysAgo(0) },
+      }),
+    );
+    expect(screen.queryByText("Fly the line")).toBeNull();
+    unmount();
+    render(<StrandCard now={NOW} />);
+    act(() =>
+      openStrandCard({
+        relationship: "builds_on",
+        a: { id: 1, label: "A", lastTendedAt: daysAgo(40) },
+        b: { id: 2, label: "B", lastTendedAt: daysAgo(0) },
+      }),
+    );
+    expect(screen.queryByText("Fly the line")).toBeNull();
+  });
+});
