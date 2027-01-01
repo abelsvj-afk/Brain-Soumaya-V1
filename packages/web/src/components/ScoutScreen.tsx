@@ -3,7 +3,8 @@
  * she is seeing. Spec: docs/specs/scout-screen-2026-12-28.md.
  */
 import { useEffect, useRef, useState, type PointerEvent } from "react";
-import { WORLD_COORDS, durationWords, scoutPhase, type ScoutTrip, type ScoutView } from "@brain/shared";
+import { STRAIN_COLOURS, STRAIN_NAMES, WORLD_COORDS, durationWords, scoutPhase, type ScoutTrip, type ScoutView } from "@brain/shared";
+import { CrackleVeins, StaticArt, StrainRing, strainArtBase } from "./StaticLooks.js";
 import { recallScout, dismissScoutFind, sendScoutErrand, sendScout, setScoutStopped } from "../api/scout.js";
 import { useDialogA11y } from "../hooks/useDialogA11y.js";
 import { WORLD_NODE_COLORS } from "../lib/worldMap.js";
@@ -126,8 +127,13 @@ function Chart({ view, nowMs }: { view: ScoutView; nowMs: number }) {
           const fade = 1 - i / (16 + view.reading * 6);
           // From the second stage the trail braids across her path.
           const weave = view.reading >= 2 ? Math.sin(i * 0.9) * unit * 7 * (i % 2 ? 1 : -1) : 0;
-          return <circle key={i} className="scout-trail" style={{ animationDelay: `${i * 0.09}s` }} cx={q.x + weave} cy={q.y - weave} r={unit * (1 + 4 * fade)} opacity={0.75 * fade} />;
+          // Through the Static her trail dims and drags (docs/specs/static-swells-and-first-knot-2027-01-01.md).
+          const through = !!t?.staticStrain;
+          return <circle key={i} className={through ? "scout-trail through-static" : "scout-trail"} style={{ animationDelay: `${i * 0.09}s` }} cx={q.x + weave} cy={q.y - weave + (through ? unit * 2 * (1 - fade) : 0)} r={unit * (1 + (through ? 2.5 : 4) * fade)} opacity={(through ? 0.4 : 0.75) * fade} />;
         })}
+      {me && t?.staticStrain && (
+        <circle className={`scout-strain-ring strain-${t.staticStrain}`} cx={me.x} cy={me.y + unit * 2} r={unit * 20} fill="none" stroke={STRAIN_COLOURS[t.staticStrain]} strokeWidth={unit * 2} strokeDasharray={t.staticStrain === "crackle" ? `${unit * 6} ${unit * 4}` : undefined} />
+      )}
       {me && (
         <g className={p?.phase === "there" ? "scout-me orbiting" : "scout-me"} style={{ transformOrigin: `${me.x}px ${me.y}px` }}>
           <g transform={p?.phase === "there" ? `translate(${unit * 22} 0)` : undefined}>
@@ -343,6 +349,20 @@ export default function ScoutScreen({
                 </div>
                 {p.phase === "out" && <span>{durationWords(p.msLeft)} to go. Your ship would take {TRANSIT_MS.warp / 1000} seconds.</span>}
                 <span>Why she went: {t.reason}</span>
+                {t.staticStrain && (
+                  <span className={`scout-static-line strain-${t.staticStrain}`}>
+                    <CrackleVeins seed={t.id} count={3} className="scout-static-veins" />
+                    <StaticArt
+                      base={strainArtBase(t.staticStrain)}
+                      className="scout-static-art"
+                      passing={p.phase === "out" || p.phase === "there"}
+                      label={`${STRAIN_NAMES[t.staticStrain]} on her light. Tap to push it back.`}
+                      drawn={<StrainRing strain={t.staticStrain} />}
+                    />
+                    She's pushing through the Static over {t.destinationName}, and {STRAIN_NAMES[t.staticStrain]} is building on her light, so this trip
+                    runs slower.
+                  </span>
+                )}
                 {!choosing ? (
                   <button type="button" onClick={() => setChoosing(true)} disabled={busy}>
                     {headingHome ? "Bring her home now" : "Call her back"}

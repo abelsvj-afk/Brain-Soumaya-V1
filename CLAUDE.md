@@ -1117,6 +1117,12 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
   The list is the Book's "Set down" page, and it is read in the traces sheet with her wax seal. Any new reader of memories needs no
   change, but **never copy a capsule's `body` into another table**. Look at: the Add panel's length on a phone with the seal open,
   and the wording.
+- **The Static, slice 1 (2027-01-01; owner: "autonomous and random", then "Build with your picks"; spec
+  `docs/specs/static-swells-and-first-knot-2027-01-01.md` §7)** — swells roll only on the travel state read and on arrival
+  (`static/static.ts` `settleStatic`, shared `rollSwells`), at most two at once; a trip you SEND into one runs 25% slower,
+  her away trips avoid them; recall in that world pushes a swell back (3) or counts a Knot day (7, one a day). Tables
+  `static_swells` v31, `static_knots` v32. Seen on the world map, as an in-world veil and chip, and on her trip. Art in
+  `web/public/panels/static/`: King's 7 clips cropped into interactive loops (press flare, Knot loosens with recall, roll-in). Unit/route/component-tested; not yet seen on the owner's phone.
 - **Her build holds 20 levels in all (2027-01-01; owner: builds must differ; spec `docs/specs/lumen-and-her-stats-2026-12-31.md` §11)** —
   `STAT_BUDGET = 20` in `shared/src/soumayaStats.ts`; `raiseStat` refuses `budget` once 20 are placed, Undo frees one, a brain
   already over keeps its levels. Stat screen shows "N of 20 levels placed". Unit/route/component-tested; not yet seen on the owner's phone.

@@ -3,6 +3,8 @@ import { reportScoutHere } from "../api/scout.js";
 import * as THREE from "three";
 import { TRAVEL_CANCEL_WINDOW_SECONDS, WORLDS_TRAVEL_ENABLED, RELIC_DWELL_MS, relicCodexKey, relicsForWorld } from "@brain/shared";
 import { useTravel } from "../hooks/useTravel.js";
+import StaticVeil from "./StaticVeil.js";
+import { WORLD_NAMES } from "@brain/shared";
 import { recallHome } from "../api/travel.js";
 import { getJourneys, journeyLinks } from "../api/journeys.js";
 import { getDueReviews, type DueReview } from "../api/features.js";
@@ -3665,6 +3667,7 @@ export default function WorldsSurface({
   return (
     <section className={`worlds-surface${atPaleWorld && mode === "world" ? " worlds-surface-light" : ""}${dockGroups.length > 0 ? " worlds-surface-docked" : ""}`} role="dialog" aria-label={title}>
       <div className="worlds-surface-canvas" ref={hostRef} onClick={handleCanvasClick} />
+      <StaticVeil state={travel.state?.static} world={currentWorld} worldName={WORLD_NAMES[currentWorld ?? ""] ?? "this world"} active={mode === "world"} />
       {/* EVE-style travel (docs/specs/eve-travel-2026-10-29.md): the edge blur and the jump flash are
           driven per frame by the flight scene (refs, no re-render); the HUD reads the phase. */}
       {(mode === "transit" || mode === "world") && (

@@ -1,8 +1,8 @@
 # The Static, slice 1: swells that come on their own, and the first Knot (2027-01-01)
 
-**Status: PROPOSED, not built.** Written by Claude on Jan 1 from the owner's words and the plan
+**Status: APPROVED and BUILT (2027-01-01).** Written by Claude on Jan 1 from the owner's words and the plan
 (`docs/GAMIFICATION_PLAN_DUET_2026-12-30.md`, "Expeditions and the Static", "Static strains", "Static bosses: the Knots").
-Nothing here is built until the owner answers §6. The look of the Static, the five strains and the Knots is already settled in
+The owner answered §6 with "Build with your picks"; §7 records what was built. The look of the Static, the five strains and the Knots is already settled in
 `docs/lore/scenes/static-script.md`, `strains-script.md` and `knots-script.md` (King's lane for the stills).
 
 Owner, Jan 1: "The static tide needs to be autonomous and random." It replaces the Dec 30 ruling of a fixed weekly amount.
@@ -63,3 +63,40 @@ Flare (recall) and the one daily push.
 3. **The Knot's strength:** about seven days of recall in its world (my pick), or shorter for a first Knot?
 4. **Art first or build first:** build it with the settled look in code while King makes the stills (my pick), or wait for the
    stills?
+
+**Answered (owner, 2027-01-01): "Build with your picks"** — about one world in three a day, two at most; only her scout
+trips slow; about seven days of recall undo a Knot; built now with the settled look while King makes the art.
+
+## 7. Built (2027-01-01)
+
+- **Shared** `shared/src/staticSwells.ts`: the picks as constants, `rollSwells` (pure, seeded per brain, world and hour;
+  only the last 36 hours are rolled), the strain each world carries (its governor's fear; an ungoverned world carries Haze),
+  the five Knots, and the views.
+- **Server** `server/src/static/static.ts`: `settleStatic` runs only on `GET /api/travel/state` (the app opening) and
+  `POST /api/travel/arrive`; `flareStatic` runs after a fresh review grade, in the world the ship is in, and its result comes
+  back on the grade as `static`; `swellOver` is read by her scout. Tables `static_swells` (backup v31) and `static_knots`
+  (v32), claimed on the crew board; `space_meta.static_settled_at`; `scout_trips.static_strain`.
+- **Her trips:** a trip you send (or an errand) into a swell runs 25% slower (`STATIC_TRIP_SLOW`, after her stats) and
+  records the strain; her trips while you're away pick the first purpose not under Static.
+- **The Knot:** a new swell wakes a Knot one time in four, only when none is awake and none woke in the last week. The Knot
+  is the one for the swell's strain (the Grip for Drag, and so on), holds its swell past its time, and is undone by seven
+  days of recall in its world (one a day). Pays 25 Lumen; a swell pushed back by three recalls pays 3.
+- **Not built in this slice:** the strain meters on her ring, cures, remedies, Keeps, a Book page for the Knot, and any push
+  (a swell or a Knot sends none).
+- **Seen in the app:**
+  - the world map marks a world under Static with a flickering silver crackle ring, the strain's coloured ring and its name
+    in words, plus a knot mark where a Knot holds it. Selecting the world opens its Static card.
+  - inside a world under Static, silver veins creep in at the edges of the view (CSS only, still under reduced motion), and
+    a chip names the strain and the Knot. Tapping the chip opens the card.
+  - her trip through Static shows a dimmer, dragging trail, a ring in the strain's colour around her light, and a line on
+    her trip card.
+- **Art (owner: "The in game static art comes from these videos", "They are interactive", "Crop them … Just do it"):**
+  King's seven owner-approved clips, cropped to their centre and cut into seamless 5 s loops of about 25 to 580 KB, with his
+  picked stills under them, in `packages/web/public/panels/static/` (see its README). They play the game: a press opens a
+  gold flare and the loop recoils; the Grip dims, greys, shrinks and slows as days of recall undo it; a swell's card and the
+  veil thin with each recall push; a new swell rolls in once per device; the strain on her trip brightens while she is
+  pushing through. The veil over a world is the Static's own loop, laid over the edges with a screen blend. Reduced motion,
+  Data Saver and slow lines keep the stills (or the drawn looks) and a plain flare. A missing file falls back to the drawn look.
+- **Measured** (throwaway script over 90 days, 6 worlds, a look every 6 hours): a swell rose on 0.22 world-days and some
+  Static touched 0.39 of world-days; never more than two at once; a month away shows no more than a day and a half would.
+- **Tests:** `server/src/__tests__/staticSwells.test.ts` and `web/src/components/StaticCard.test.tsx`.

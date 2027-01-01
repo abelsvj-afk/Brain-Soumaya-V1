@@ -1,5 +1,6 @@
 import { Router, type Response } from "express";
-import { turnScoutBack } from "../../soumaya/scout.js";
+import { turnScoutBack, visitedOpenWorlds } from "../../soumaya/scout.js";
+import { settleStatic, staticView } from "../../static/static.js";
 import type { AppContext } from "../../context.js";
 import { EconomyRepo } from "../../economy.js";
 import { TravelRepo, TravelError } from "../../repositories/travel.repo.js";
@@ -73,6 +74,8 @@ export function travelRoutes(ctx: AppContext): Router {
         res.status(404).json({ error: "Journey not found." });
         return;
       }
+      // Arriving in a world is a look: the Static there is brought up to now (it never runs while you're away).
+      lookAtStatic(spaceOf(res), t);
       res.json({ journey, bonus: t.bonusOutcome(id) });
     } catch (e) {
       fail(res, e);
@@ -87,9 +90,20 @@ export function travelRoutes(ctx: AppContext): Router {
 
   r.get("/state", (req, res) => {
     const spaceId = spaceOf(res);
-    const store = new RelicHoldingsStore(ctx.handle); const state = new TravelRepo(ctx.handle, spaceId, () => store.gateHoldings(spaceId)).getState();
-    res.json({ ...state, fuel: new EconomyRepo(ctx.handle, spaceId).toFuel() });
+    const store = new RelicHoldingsStore(ctx.handle); const travel = new TravelRepo(ctx.handle, spaceId, () => store.gateHoldings(spaceId)); const state = travel.getState();
+    // Opening the app is a look: the Static is rolled for the hours since the last one, and shown where it lies.
+    lookAtStatic(spaceId, travel);
+    res.json({ ...state, fuel: new EconomyRepo(ctx.handle, spaceId).toFuel(), static: staticView(ctx.handle, spaceId) });
   });
+
+  /** Bring the Static up to now. A failure leaves the last settled Static in place and never fails the request. */
+  function lookAtStatic(spaceId: string, travel: TravelRepo): void {
+    try {
+      settleStatic(ctx.handle, spaceId, visitedOpenWorlds(ctx.handle, spaceId), travel.currentWorld());
+    } catch (err) {
+      console.error("[static] could not bring the Static up to now:", err);
+    }
+  }
 
   return r;
 }

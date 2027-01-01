@@ -9528,3 +9528,259 @@ button.strand-end:hover { background: rgba(122, 249, 255, 0.16); }
 .vh-go { font-weight: 600; padding: 4px 12px; border-radius: 14px; background: color-mix(in srgb, var(--fc) 28%, transparent); }
 /* Slice B (society): a decree that changes today's price or flight, beside the route's buttons. */
 .route-ordinance { flex-basis: 100%; color: #f3d98c; }
+
+/* ── The Static, slice 1 (docs/specs/static-swells-and-first-knot-2027-01-01.md) ─────────────────────
+   Settled look: a fine silver-white crackle in thin branching veins with a faint pale-cyan edge, never a cloud or smoke.
+   Strain rings keep their settled colours and are always named in words. CSS only: no frame loop of its own. */
+.static-veins,
+.static-veil-veins,
+.scout-static-veins {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.static-vein {
+  fill: none;
+  stroke: #e9eef5;
+  stroke-width: 0.35;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  filter: drop-shadow(0 0 1.5px rgba(190, 240, 250, 0.7));
+}
+.static-veil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  /* The crackle creeps in at the edges; the middle of the view stays clear. */
+  -webkit-mask-image: radial-gradient(ellipse at center, transparent 45%, #000 85%);
+  mask-image: radial-gradient(ellipse at center, transparent 45%, #000 85%);
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(200, 210, 225, 0.12) 100%);
+  animation: static-flicker 4.5s ease-in-out infinite;
+}
+.static-veil .static-vein {
+  stroke-width: 1.1;
+}
+@keyframes static-flicker {
+  0%, 100% { opacity: 0.85; }
+  45% { opacity: 0.6; }
+  50% { opacity: 0.95; }
+  55% { opacity: 0.7; }
+}
+.static-chip {
+  position: absolute;
+  z-index: 3;
+  top: calc(var(--worlds-bar-h, 3.5rem) + 0.5rem);
+  left: 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  padding: 0.3rem 0.75rem 0.3rem 0.4rem;
+  border: 1px solid rgba(230, 238, 245, 0.45);
+  border-radius: 999px;
+  background: rgba(10, 14, 30, 0.78);
+  color: #eef2f7;
+  font: inherit;
+  font-size: 0.85rem;
+}
+.static-chip-sheet {
+  position: absolute;
+  z-index: 3;
+  top: calc(var(--worlds-bar-h, 3.5rem) + 3.5rem);
+  left: 0.75rem;
+  width: min(22rem, calc(100vw - 1.5rem));
+  max-height: 60vh;
+  overflow-y: auto;
+}
+.static-card {
+  border: 1px solid rgba(230, 238, 245, 0.3);
+  border-radius: 14px;
+  background: rgba(10, 14, 30, 0.92);
+  color: #e8ecf2;
+  overflow: hidden;
+  margin-top: 0.5rem;
+}
+.static-card .static-art {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: #0b1026;
+  overflow: hidden;
+}
+.static-card .static-art img,
+.static-card .static-art video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.static-card .static-art-drawn {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.static-card-body {
+  padding: 0.6rem 0.8rem 0.8rem;
+}
+.static-card-title {
+  margin: 0 0 0.4rem;
+}
+.static-card-row {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.4rem;
+}
+.static-card-row .static-art {
+  flex: 1 1 0;
+  min-width: 0;
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+}
+.static-card-line {
+  margin: 0.25rem 0;
+  font-size: 0.88rem;
+  line-height: 1.35;
+}
+.strain-ring-light {
+  fill: #dff2ff;
+  filter: drop-shadow(0 0 3px #bfe7ff);
+}
+.knot-strand {
+  stroke-width: 1.4;
+}
+.knot-core {
+  fill: rgba(225, 232, 240, 0.18);
+  stroke: rgba(230, 238, 245, 0.7);
+  stroke-width: 0.6;
+}
+.world-map-static-crackle {
+  stroke: #e9eef5;
+  stroke-width: 1.2;
+  stroke-dasharray: 1.5 2.5 4 2;
+  filter: drop-shadow(0 0 2px rgba(190, 240, 250, 0.8));
+  animation: static-flicker 4.5s ease-in-out infinite;
+}
+.world-map-knot {
+  fill: none;
+  stroke: #e9eef5;
+  stroke-width: 1.4;
+}
+.world-map-static-label {
+  fill: #dfe6ee;
+  font-size: 11px;
+}
+.scout-trail.through-static {
+  fill: #c8d2dc;
+}
+.scout-static-line {
+  position: relative;
+  display: block;
+  padding: 0.35rem 0.5rem;
+  border-left: 3px solid rgba(230, 238, 245, 0.6);
+  background: rgba(230, 238, 245, 0.06);
+}
+.scout-static-line .scout-static-veins {
+  position: absolute;
+  inset: 0;
+  opacity: 0.35;
+  pointer-events: none;
+}
+.scout-static-line.strain-siphon { border-left-color: #b9c86a; }
+.scout-static-line.strain-haze { border-left-color: #9a8fae; }
+.scout-static-line.strain-drag { border-left-color: #d9713a; }
+.scout-static-line.strain-crackle { border-left-color: #cfeff6; }
+.scout-static-line.strain-greying { border-left-color: #9a9a9a; }
+@media (prefers-reduced-motion: reduce) {
+  .static-veil,
+  .world-map-static-crackle {
+    animation: none;
+  }
+}
+/* Interactive Static art: a press pushes it back, a Knot loosens with recall, a swell rolls in once. */
+.static-art {
+  touch-action: manipulation;
+  cursor: pointer;
+}
+.static-art.held img,
+.static-art.held video {
+  filter: saturate(calc(0.35 + 0.65 * var(--hold, 1))) brightness(calc(0.6 + 0.4 * var(--hold, 1)));
+  transform: scale(calc(0.86 + 0.14 * var(--hold, 1)));
+  transition: filter 0.6s ease, transform 0.6s ease;
+}
+.static-art.arriving img,
+.static-art.arriving video,
+.static-veil.arriving {
+  animation: static-roll-in 2.4s ease-out both;
+}
+@keyframes static-roll-in {
+  from { clip-path: circle(0% at 100% 0%); opacity: 0.2; }
+  to { clip-path: circle(150% at 100% 0%); opacity: 1; }
+}
+.static-art.passing video,
+.static-art.passing img {
+  animation: static-pass 2.2s ease-in-out infinite;
+}
+@keyframes static-pass {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.35); }
+}
+.static-flare {
+  position: absolute;
+  width: 18%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%) scale(0.2);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 214, 140, 0.95) 0%, rgba(255, 190, 90, 0.45) 40%, transparent 70%);
+  pointer-events: none;
+  animation: static-flare 0.9s ease-out forwards;
+}
+@keyframes static-flare {
+  to { transform: translate(-50%, -50%) scale(2.2); opacity: 0; }
+}
+.static-veil-clip {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  mix-blend-mode: screen;
+}
+.scout-static-art {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  margin: 0.35rem 0;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.scout-static-art img,
+.scout-static-art video,
+.scout-static-art .static-art-drawn {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.scout-static-art .static-art-drawn {
+  display: grid;
+  place-items: center;
+}
+@media (prefers-reduced-motion: reduce) {
+  .static-art.arriving img,
+  .static-art.arriving video,
+  .static-veil.arriving,
+  .static-art.passing video,
+  .static-art.passing img,
+  .static-flare {
+    animation: none;
+  }
+  .static-flare {
+    opacity: 0.6;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}

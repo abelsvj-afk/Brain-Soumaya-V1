@@ -23,11 +23,13 @@ import {
   scoutPhase,
   scoutTeleportCost,
   scoutTravelMs,
+  STATIC_TRIP_SLOW,
   warpCost,
   worldLife,
   type ScoutSighting,
   type ScoutTrip,
   type ScoutView,
+  type StaticStrain,
 } from "@brain/shared";
 import { knackFinds, readStrata, readingStage, research, tendPlots } from "./knacks.js";
 import { computeSociety, worldOrdinances } from "../society/society.js";
@@ -36,6 +38,7 @@ import { EconomyRepo } from "../economy.js";
 import { TravelRepo, TravelError, HOME_WORLD } from "../repositories/travel.repo.js";
 import { worldName } from "../worlds/awareness.js";
 import { effectiveScoutNumbers } from "./lumen.js";
+import { swellOver } from "../static/static.js";
 
 /** No sign of the open app for this long means the user is away. */
 export const AWAY_AFTER_MS = 15 * 60_000;
@@ -68,6 +71,7 @@ interface TripRow {
   ended_at: string | null;
   outcome: "completed" | "recalled" | null;
   turned_at: string | null;
+  static_strain?: StaticStrain | null;
 }
 
 export interface Purpose {
@@ -251,19 +255,22 @@ function reserveFor(h: DbHandle, spaceId: string, s: StateRow, destination: stri
   return reserve >= price ? { reserve, cost: price, tired: false } : { reserve, cost: 0, tired: true };
 }
 
-/** Start one trip. The caller holds the transaction. */
-function launch(h: DbHandle, spaceId: string, s: StateRow, next: Purpose, nowMs: number): void {
+/**
+ * Start one trip. The caller holds the transaction. `strain` is set only for a trip the user sends into a swell of the
+ * Static (docs/specs/static-swells-and-first-knot-2027-01-01.md): she goes, but slower, and meets that strain.
+ */
+function launch(h: DbHandle, spaceId: string, s: StateRow, next: Purpose, nowMs: number, strain: StaticStrain | null = null): void {
   const { reserve, cost, tired } = reserveFor(h, spaceId, s, next.destination, nowMs);
   // Read once, here: a trip keeps the numbers it started with, whatever is raised while she is out.
   const n = effectiveScoutNumbers(h, spaceId);
   // "drift" means tired: her reserve could not pay, so she goes at half pace.
-  const arrives = nowMs + scoutTravelMs(next.destination, tired, n.travelFactor);
+  const arrives = nowMs + scoutTravelMs(next.destination, tired, n.travelFactor * (strain ? STATIC_TRIP_SLOW : 1));
   h.sqlite
     .prepare(
-      `INSERT INTO scout_trips (id, space_id, destination, reason_key, reason, kind, cost, departed_at, arrives_at, leaves_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO scout_trips (id, space_id, destination, reason_key, reason, kind, cost, departed_at, arrives_at, leaves_at, static_strain)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .run(randomUUID(), spaceId, next.destination, next.key, next.reason, tired ? "drift" : "warp", cost, iso(nowMs), iso(arrives), iso(arrives + n.stayMs));
+    .run(randomUUID(), spaceId, next.destination, next.key, next.reason, tired ? "drift" : "warp", cost, iso(nowMs), iso(arrives), iso(arrives + n.stayMs), strain);
   h.sqlite.prepare(`UPDATE scout_state SET reserve = ?, reserve_at = ? WHERE space_id = ?`).run(reserve - cost, iso(nowMs), spaceId);
 }
 
@@ -278,7 +285,7 @@ export function sendScout(h: DbHandle, spaceId: string, destination: string, now
       if (closeIfHome(h, spaceId, nowMs)) return "out";
       if (!visitedOpenWorlds(h, spaceId).includes(destination)) return "closed";
       const next = { key: `sent:${destination}`, destination, reason: `You sent her to look in on ${worldName(destination)}.` };
-      launch(h, spaceId, s, next, nowMs);
+      launch(h, spaceId, s, next, nowMs, swellOver(h, spaceId, destination, nowMs)?.strain ?? null);
       return null;
     })
     .immediate();
@@ -331,7 +338,7 @@ export function sendErrand(h: DbHandle, spaceId: string, errandId: string, nowMs
       const destination = errandTarget(errand.npc, visitedOpenWorlds(h, spaceId), nowMs);
       if (!destination) return "elsewhere";
       const reason = `You asked her to put a question to ${castName(errand.npc)}.`;
-      launch(h, spaceId, s, { key: `errand:${errand.id}`, destination, reason }, nowMs);
+      launch(h, spaceId, s, { key: `errand:${errand.id}`, destination, reason }, nowMs, swellOver(h, spaceId, destination, nowMs)?.strain ?? null);
       return null;
     })
     .immediate();
@@ -360,7 +367,8 @@ export function tickScout(h: DbHandle, spaceId: string, nowMs: number = Date.now
         .prepare(`SELECT MAX(ended_at) AS at FROM scout_trips WHERE space_id = ?`)
         .get(spaceId) as { at: string | null };
       if (lastEnd.at && nowMs - Date.parse(lastEnd.at) < effectiveScoutNumbers(h, spaceId).restMs) return;
-      const next = purposes(h, spaceId, nowMs)[0];
+      // While you're away she keeps clear of the Static: strains come only on trips you send her on.
+      const next = purposes(h, spaceId, nowMs).find((p) => !swellOver(h, spaceId, p.destination, nowMs));
       if (!next) return;
       launch(h, spaceId, s, next, nowMs);
     })
@@ -417,6 +425,7 @@ function view(t: TripRow, nowMs: number, saw: string[]): ScoutTrip {
     reached: progress >= 1,
     progress,
     saw,
+    ...(t.static_strain ? { staticStrain: t.static_strain } : {}),
   };
 }
 

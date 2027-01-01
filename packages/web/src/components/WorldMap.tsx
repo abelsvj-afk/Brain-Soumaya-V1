@@ -6,6 +6,8 @@ import { Icon } from "./icons/Icon.js";
 import { useDialogA11y } from "../hooks/useDialogA11y.js";
 import { WORLDS_TRAVEL_ENABLED } from "@brain/shared";
 import { useTravel, readTraversedRoutes } from "../hooks/useTravel.js";
+import { STRAIN_COLOURS, STRAIN_NAMES, KNOT_OF_STRAIN } from "@brain/shared";
+import StaticCard from "./StaticCard.js";
 import {
   chainTo,
   deriveMapData,
@@ -99,6 +101,9 @@ export default function WorldMap({
   const selectedNode = selected ? (data?.nodes.find((n) => n.key === selected) ?? null) : null;
   const selectedChain = selectedNode && data ? chainTo(selectedNode.key, data) : null;
   const nodeByKey = new Map((data?.nodes ?? []).map((n) => [n.key, n]));
+  // The Static where it lies (docs/specs/static-swells-and-first-knot-2027-01-01.md): the server's word, rolled when you looked.
+  const swellAt = new Map((state?.static?.swells ?? []).map((s) => [s.world, s]));
+  const selectedSwell = selectedNode ? swellAt.get(selectedNode.key) : undefined;
 
   const zoomBy = (factor: number) =>
     setView((v) => ({ ...v, k: Math.min(2.5, Math.max(0.6, v.k * factor)) }));
@@ -251,12 +256,25 @@ export default function WorldMap({
                   {n.isCurrent && <circle cx={n.x} cy={n.y} r={22} className="world-map-ring" />}
                   {selected === n.key && <circle cx={n.x} cy={n.y} r={22} className="world-map-ring selected" />}
                   <circle cx={n.x} cy={n.y} r={14} fill={n.color} stroke="#05070f" strokeWidth={2} />
+                  {swellAt.has(n.key) && (
+                    <g className={`world-map-static strain-${swellAt.get(n.key)!.strain}`} aria-hidden="true">
+                      <circle cx={n.x} cy={n.y} r={18} fill="none" className="world-map-static-crackle" />
+                      <circle cx={n.x} cy={n.y} r={21.5} fill="none" stroke={STRAIN_COLOURS[swellAt.get(n.key)!.strain]} strokeWidth={1.6} strokeDasharray="3 2" />
+                      {swellAt.get(n.key)!.heldBy && <path d={`M${n.x - 6} ${n.y - 26} q6 -8 12 0 q-6 8 -12 0`} className="world-map-knot" />}
+                    </g>
+                  )}
                   <text x={n.x} y={n.y + 34} textAnchor="middle" className="world-map-node-label">
                     {n.name}
                   </text>
                   {n.isCurrent && (
                     <text x={n.x} y={n.y + 50} textAnchor="middle" className="world-map-here-label">
                       You are here
+                    </text>
+                  )}
+                  {swellAt.has(n.key) && (
+                    <text x={n.x} y={n.y + (n.isCurrent ? 66 : 50)} textAnchor="middle" className="world-map-static-label">
+                      Static · {STRAIN_NAMES[swellAt.get(n.key)!.strain]}
+                      {swellAt.get(n.key)!.heldBy ? ` · ${KNOT_OF_STRAIN[swellAt.get(n.key)!.strain].name}` : ""}
                     </text>
                   )}
                 </g>
@@ -280,6 +298,7 @@ export default function WorldMap({
             <div className="world-map-detail">
               <strong>{selectedNode.name}</strong>
               <span> {selectedNode.blurb}</span>
+              {selectedSwell && <StaticCard swell={selectedSwell} worldName={selectedNode.name} />}
               {selectedNode.key !== "home" && selectedNode.key !== "eternity" && (
                 <span className="world-map-note">
                   From Home: {TRANSIT_MS.warp / 1000} seconds by ship; {durationWords(scoutTravelMs(selectedNode.key))} for

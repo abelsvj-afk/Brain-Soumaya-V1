@@ -194,6 +194,7 @@ export const BOOTSTRAP_SQL = `
       checkin_reminder INTEGER NOT NULL DEFAULT 0,
       traces_seen_at TEXT,
       traces_hold_day TEXT,
+      static_settled_at TEXT,
       relic_scarcity_off TEXT,
       relic_legacy_synced INTEGER NOT NULL DEFAULT 0,
       relic_legacy_eligible INTEGER NOT NULL DEFAULT 0,
@@ -713,7 +714,8 @@ export const BOOTSTRAP_SQL = `
       leaves_at TEXT NOT NULL,
       ended_at TEXT,
       outcome TEXT,
-      turned_at TEXT                        -- called back to fly home on her own from this moment
+      turned_at TEXT,                       -- called back to fly home on her own from this moment
+      static_strain TEXT                    -- sent into a swell of the Static: the strain she met (docs/specs/static-swells-and-first-knot-2027-01-01.md)
     );
     CREATE INDEX IF NOT EXISTS scout_trips_space ON scout_trips (space_id, departed_at);
     CREATE UNIQUE INDEX IF NOT EXISTS scout_trips_one_out ON scout_trips (space_id) WHERE ended_at IS NULL;
@@ -864,6 +866,34 @@ export const BOOTSTRAP_SQL = `
       told INTEGER NOT NULL DEFAULT 0
     );
     CREATE INDEX IF NOT EXISTS station_visitors_space_idx ON station_visitors(space_id, state);
+
+    -- The Static, slice 1 (docs/specs/static-swells-and-first-knot-2027-01-01.md): a swell over one reached world, rolled
+    -- only when the user looks. 'open' until it drifts off ('passed') or recall pushes it back ('cleared').
+    CREATE TABLE IF NOT EXISTS static_swells (
+      id TEXT PRIMARY KEY,
+      space_id TEXT NOT NULL,
+      world TEXT NOT NULL,
+      strain TEXT NOT NULL,
+      started_at TEXT NOT NULL,
+      ends_at TEXT NOT NULL,
+      pushes INTEGER NOT NULL DEFAULT 0,
+      state TEXT NOT NULL DEFAULT 'open'
+    );
+    CREATE INDEX IF NOT EXISTS static_swells_space_idx ON static_swells(space_id, state);
+    -- A Knot: wakes with a swell and holds it in place until days of recall in its world undo it. One awake at a time.
+    CREATE TABLE IF NOT EXISTS static_knots (
+      id TEXT PRIMARY KEY,
+      space_id TEXT NOT NULL,
+      knot TEXT NOT NULL,
+      world TEXT NOT NULL,
+      strain TEXT NOT NULL,
+      swell_id TEXT NOT NULL,
+      woke_at TEXT NOT NULL,
+      days INTEGER NOT NULL DEFAULT 0,
+      last_day TEXT,
+      undone_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS static_knots_space_idx ON static_knots(space_id, undone_at);
 
     CREATE TABLE IF NOT EXISTS time_capsules (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
