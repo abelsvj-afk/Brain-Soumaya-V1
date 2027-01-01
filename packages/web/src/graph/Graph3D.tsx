@@ -112,6 +112,7 @@ import { isNodeProcessing, logVisits } from "../api/client.js";
 import { makeSatellites, type SatelliteSystem } from "./satellites.js";
 import { makeTaskSatellites, type TaskSatellites } from "./taskSatellites.js";
 import { makeTraceMarks, type TraceMarks } from "./traceMarks.js";
+import { makeVisitorMarks, type VisitorMarks } from "./visitorMarks.js";
 import { makeTowRig, type TowParts } from "./towRig.js";
 import { makeSubAgents, type SubAgentSystem, type SubAgentHazard } from "./subAgents.js";
 import type { SceneIdentity } from "./sceneIdentity.js";
@@ -215,6 +216,8 @@ interface Props {
   shipTowed?: boolean;
   /** Memories with a trace of her resting beside them. */
   traceIds?: readonly number[];
+  /** Visitors who booked in (step 3b): waiting beside a memory, or still booking at the Waystation. */
+  stationVisitors?: readonly { nodeId: number | null; color: string; booking: boolean }[];
   /** Progression flight-speed multiplier for Soumaya (~1.0 → ~1.9). */
   pilotSpeed?: number;
   /** True when the initial API fetch of the real galaxy is done. */
@@ -251,6 +254,7 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
     pilotSpeed,
     shipTowed,
     traceIds,
+    stationVisitors,
     loaded,
     onFirstFrame,
     onFuelBurn,
@@ -1090,6 +1094,15 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
     const ids = new Set(traceIds);
     traceNodesRef.current = ids.size ? (data.nodes as any[]).filter((n) => ids.has(n.id)) : [];
   }, [traceIds, data]);
+  const visitorMarkRef = useRef<{ waiting: { node: any; color: string }[]; booking: string[] }>({ waiting: [], booking: [] });
+  useEffect(() => {
+    const byId = new Map((data.nodes as any[]).map((n) => [n.id, n]));
+    const list = stationVisitors ?? [];
+    visitorMarkRef.current = {
+      waiting: list.filter((v) => !v.booking && v.nodeId != null && byId.has(v.nodeId)).map((v) => ({ node: byId.get(v.nodeId!), color: v.color })),
+      booking: list.filter((v) => v.booking).map((v) => v.color),
+    };
+  }, [stationVisitors, data]);
   const visitorsRef = useRef<VisitorSystem | null>(null);
   const visFollowIndexRef = useRef(0);
   const fleetFollowIndexRef = useRef(0);
@@ -1434,6 +1447,7 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
   let galaxyDrifters: GalaxyDrifters | null = null;
   let satellites: SatelliteSystem | null = null;
   let traceMarks: TraceMarks | null = null;
+  let visitorMarks: VisitorMarks | null = null;
   let taskSatellites: TaskSatellites | null = null; // IM-140a: completed-task satellites
   let subAgents: SubAgentSystem | null = null;
   let towRig: ReturnType<typeof makeTowRig> | null = null;
@@ -1739,6 +1753,8 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
       scene.add(taskSatellites.group);
       traceMarks = makeTraceMarks();
       scene.add(traceMarks.group);
+      visitorMarks = makeVisitorMarks();
+      scene.add(visitorMarks.group);
       subAgents = makeSubAgents();
       subAgentsRef.current = subAgents;
       towRig = makeTowRig();
@@ -2400,6 +2416,12 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
       satellites?.update(dt, workNodes, stationWorld, soumayaPos);
       taskSatellites?.update(dt); // IM-140a: completed-task satellites orbit + merge
       if (traceNodesRef.current.length || traceMarks?.group.children.length) traceMarks?.update(traceNodesRef.current, pcam, window.innerHeight);
+      {
+        const vm = visitorMarkRef.current;
+        if (vm.waiting.length || vm.booking.length || visitorMarks?.group.children.length) {
+          visitorMarks?.update(vm.waiting, vm.booking, stationWorld, pcam, window.innerHeight, performance.now() / 1000, shouldCalmMotion());
+        }
+      }
       if (satellites && soumayaHandleRef.current) {
         const pending = satellites.getPendingDispatches();
         if (pending.length > 0) {
@@ -2749,9 +2771,9 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
           const id = o.userData.nodeId;
 
           const n = nodeByIdRef.current.get(id);
-          if (n && n.x != null && !isNaN(n.x)) {
-            o.position.set(n.x, n.y, n.z ?? 0);
-          }
+          // A label can outlive its body for a frame when the galaxy refreshes (a memory moved or left): skip it.
+          if (!n || n.x == null || isNaN(n.x)) return;
+          o.position.set(n.x, n.y, n.z ?? 0);
 
           tmp.set(n.x, n.y, n.z ?? 0);
           const dist = tmp.distanceTo(camera.position);

@@ -15,6 +15,7 @@ import { spaceOf } from "../middleware.js";
 import { noteOwnLink } from "../../soumaya/lumen.js";
 import { claimDailyEarn, EARN_LINK_MADE, EARN_LINK_MADE_DAILY_CAP, EconomyRepo } from "../../economy.js";
 import { completeQuest, questDay } from "../../quests/daily.js";
+import { keepVisitorFavour, neighboursOf } from "../../station/visitors.js";
 
 const LinkBody = z.object({ source: z.number().int(), target: z.number().int() });
 
@@ -39,6 +40,7 @@ export function candidateRoutes(ctx: AppContext): Router {
           new EconomyRepo(ctx.handle, spaceId).add(fuelEarned);
         }
         completeQuest(ctx.handle, spaceId, "connect", [a, b]);
+        keepVisitorFavour(ctx.handle, spaceId, "connect", [a, b]);
       }
       return { pair: { a, b }, fuelEarned };
     })();

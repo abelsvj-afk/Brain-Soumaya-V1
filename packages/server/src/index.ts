@@ -46,6 +46,7 @@ import { sendCheckinReminders } from "./checkin/reminder.js";
 import { runSundayRecap } from "./recap/recap.js";
 import { runCapsuleReturns } from "./capsules/capsules.js";
 import { observeSoumayaFaction } from "./soumaya/faction.js";
+import { runVisitorArrivals } from "./station/visitors.js";
 import { spaceTimezone, localDay } from "./agent/notify/policy.js";
 
 const PORT = Number(process.env.PORT ?? 3001);
@@ -217,6 +218,12 @@ setInterval(() => {
           observeSoumayaFaction(ctx.handle, spaceId);
         } catch (err) {
           console.error("[faction] error:", err);
+        }
+        // Visitors who book in at the Station: today's arrival, booking cleared, one notice (step 3b).
+        try {
+          await runVisitorArrivals(ctx.handle, spaceId);
+        } catch (err) {
+          console.error("[visitors] error:", err);
         }
         // What was set down in the Quiet comes back on its day (docs/specs/time-capsules-2026-12-31.md §3).
         try {

@@ -9448,5 +9448,51 @@ button.strand-end:hover { background: rgba(122, 249, 255, 0.16); }
 }
 .faction-note { margin: 8px 0; font-size: 0.85rem; color: #b9c0e6; }
 
+/* Meeting a visitor who booked in (step 3b; design per the step-3 spec §2e: nothing static). The medallion holds their faction's
+   crest until portraits come; a ring turns round it, motes of its light rise, and their words arrive a line at a time. */
+.visitor-talk { position: relative; overflow: hidden; background: radial-gradient(120% 70% at 50% 0%, color-mix(in srgb, var(--fc) 22%, #0e1230) 0%, #0e1230 62%); }
+.vt-motes { position: absolute; inset: 0; pointer-events: none; }
+.vt-motes span {
+  position: absolute; bottom: -8px; left: calc(8% + var(--i) * 13%); width: 4px; height: 4px; border-radius: 50%;
+  background: var(--fc); opacity: 0; box-shadow: 0 0 8px var(--fc);
+  animation: vt-rise calc(7s + var(--i) * 0.9s) linear calc(var(--i) * -1.3s) infinite;
+}
+@keyframes vt-rise { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: 0.7; } 100% { transform: translateY(-420px) translateX(14px); opacity: 0; } }
+.vt-head { position: relative; display: flex; align-items: center; gap: 14px; padding: 16px 16px 6px; }
+.vt-medallion { position: relative; flex: none; width: 78px; height: 78px; display: grid; place-items: center; border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--fc) 30%, transparent) 0%, transparent 70%); }
+.vt-ring { position: absolute; inset: 0; border-radius: 50%; border: 1.5px dashed color-mix(in srgb, var(--fc) 70%, #fff); animation: vt-turn 24s linear infinite; }
+@keyframes vt-turn { to { transform: rotate(360deg); } }
+.vt-who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.vt-kicker { font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.75; }
+.vt-who h2 { margin: 0; font-size: 1.2rem; }
+.vt-title { font-size: 0.86rem; opacity: 0.85; }
+.vt-x { flex: none; min-width: 44px; min-height: 44px; background: none; border: 0; color: inherit; font-size: 1.1rem; cursor: pointer; }
+.vt-words { position: relative; padding: 4px 18px 6px; overflow-y: auto; }
+.vt-line { margin: 10px 0; line-height: 1.45; opacity: 0; animation: vt-say 0.7s ease-out calc(var(--d, 0) * 0.9s + 0.15s) forwards; }
+.vt-wait { animation: vt-pulse 1.8s ease-in-out infinite; opacity: 0.7; }
+@keyframes vt-say { from { opacity: 0; transform: translateY(6px); filter: blur(2px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes vt-pulse { 50% { opacity: 0.35; } }
+.vt-how { margin: 8px 0; font-size: 0.86rem; opacity: 0; animation: vt-say 0.6s ease-out calc(var(--d, 0) * 0.9s + 0.3s) forwards; border-left: 2px solid var(--fc); padding-left: 10px; }
+.vt-taken, .vt-actions .vt-how { opacity: 0.9; animation: none; }
+.vt-actions { position: relative; display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 16px 16px; }
+.vt-btn { min-height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid rgba(255, 255, 255, 0.28); background: rgba(255, 255, 255, 0.06); color: inherit; font: inherit; cursor: pointer; }
+.vt-primary { border-color: var(--fc); background: color-mix(in srgb, var(--fc) 26%, transparent); font-weight: 600; }
+.vt-quiet { opacity: 0.8; }
+/* The ship waiting beside a star (graph/visitorMarks.ts) and booking in at the Waystation are drawn in the scene. */
+@media (prefers-reduced-motion: reduce) {
+  .vt-motes span, .vt-ring, .vt-wait { animation: none; }
+  .vt-motes span { opacity: 0.35; transform: translateY(-120px); }
+  .vt-line, .vt-how { animation: none; opacity: 1; }
+}
+.vt-write { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.vt-write label { font-size: 0.86rem; opacity: 0.85; }
+.vt-write textarea { width: 100%; box-sizing: border-box; background: rgba(0, 0, 0, 0.3); color: inherit; border: 1px solid color-mix(in srgb, var(--fc) 60%, transparent); border-radius: 10px; padding: 8px; font: inherit; resize: vertical; }
+.vt-write .vt-btn { align-self: flex-start; }
+.visitor-here { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; margin: 10px 0; padding: 6px 12px; text-align: left;
+  border-radius: 12px; border: 1px solid color-mix(in srgb, var(--fc) 55%, transparent); color: inherit; font: inherit; cursor: pointer;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--fc) 18%, transparent), transparent 70%); }
+.visitor-here > span:nth-child(2) { flex: 1; }
+.vh-go { font-weight: 600; padding: 4px 12px; border-radius: 14px; background: color-mix(in srgb, var(--fc) 28%, transparent); }
 /* Slice B (society): a decree that changes today's price or flight, beside the route's buttons. */
 .route-ordinance { flex-basis: 100%; color: #f3d98c; }

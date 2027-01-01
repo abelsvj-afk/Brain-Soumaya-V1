@@ -6,6 +6,7 @@ import { recallPicks } from "../../analysis/recallPick.js";
 import { spaceTimezone } from "../../agent/notify/policy.js";
 import { claimDailyEarn, EARN_REVIEW_DAILY_CAP, EARN_REVIEW_MISS, EconomyRepo } from "../../economy.js";
 import { completeQuest, questDay } from "../../quests/daily.js";
+import { keepVisitorFavour, neighboursOf } from "../../station/visitors.js";
 import { buffsForSpace } from "../../relics/buffs.js";
 import { StreakRepo, STREAK_DAY_BONUS } from "../../streak.js";
 import { spaceOf } from "../middleware.js";
@@ -125,6 +126,8 @@ export function reviewRoutes(ctx: AppContext): Router {
       const fuelEarned = (picking && !remembered ? Math.min(EARN_REVIEW_MISS, full) : full) + (advanced ? STREAK_DAY_BONUS : 0);
       new EconomyRepo(ctx.handle, spaceId).add(fuelEarned);
       if (wasDue) completeQuest(ctx.handle, spaceId, "recall");
+      // A visitor who asked you to look back at this memory (step 3b): any look back keeps it, due or not.
+      keepVisitorFavour(ctx.handle, spaceId, "recall", [id]);
       // IM-114 (additive): the interval until that next review, in whole days, so
       // the client can say "next review in ~N days" without re-deriving SM-2.
       const nextIntervalDays = Math.max(0, Math.round((Date.parse(next) - now) / 86_400_000));

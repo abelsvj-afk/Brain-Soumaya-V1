@@ -1,7 +1,7 @@
 import { logDiagnosticEvent } from "./diagnostics/buffer";
 import { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense, type CSSProperties } from "react";
-import type { GuideAction, GraphData, GraphNode, MemoryTrace, Fuel, Streak, AwayDigest, UnlockableItem, UnlockStats } from "@brain/shared";
-import { CELESTIAL_CLASSES, CELESTIAL_LABEL, COOLING_ENTROPY, WORLDS_TRAVEL_ENABLED, capsuleDayWords } from "@brain/shared";
+import type { GuideAction, GraphData, GraphNode, MemoryTrace, StationVisitorView, Fuel, Streak, AwayDigest, UnlockableItem, UnlockStats } from "@brain/shared";
+import { CELESTIAL_CLASSES, CELESTIAL_LABEL, COOLING_ENTROPY, FACTIONS, WORLDS_TRAVEL_ENABLED, capsuleDayWords } from "@brain/shared";
 // Pure presentational helpers live in App.helpers.ts (Post-MVP D4 split).
 import { focusItemStyle, songDotStyle, getFigurineIcon, getFigurineLabel, mergeGraphData, resolveFocusNode, billNotificationKey, hasLoggedToday, fanLayout, fanWindow, fanDownBottomPx, fanTargetCaption, galaxyEntityToastText, hudChromeHidden, shieldSavedToastText, measureSafeBottomInset } from "./App.helpers.js";
 import { useSpaceTimeZone } from "./utils/spaceTimezone.js";
@@ -66,6 +66,7 @@ import { getBackupStatus } from "./api/backup.js";
 import { reportScoutSeen } from "./api/scout.js";
 import { useLumen } from "./hooks/useLumen.js";
 import { useTraces } from "./hooks/useTraces.js";
+import { useStationVisitors, visitorWords } from "./hooks/useStationVisitors.js";
 import { useCapsules } from "./hooks/useCapsules.js";
 import { useScout } from "./hooks/useScout.js";
 import { scoutActivity, scoutNotice } from "./lib/scoutWords.js";
@@ -158,6 +159,7 @@ const IngestPanel = lazyPanel(() => import("./components/IngestPanel.js").then((
 const WorldsSurface = lazyPanel(() => import("./components/WorldsSurface.js").then((m) => m.default));
 const WorldMap = lazyPanel(() => import("./components/WorldMap.js").then((m) => m.default));
 const SocietyPanel = lazyPanel(() => import("./components/SocietyPanel.js").then((m) => m.default));
+const VisitorTalk = lazyPanel(() => import("./components/VisitorTalk.js").then((m) => m.default));
 const TraceSheet = lazyPanel(() => import("./components/TraceSheet.js").then((m) => m.default));
 const StoryBook = lazyPanel(() => import("./components/StoryBook.js").then((m) => m.default));
 const TravelSheet = lazyPanel(() => import("./components/TravelSheet.js").then((m) => m.default));
@@ -224,6 +226,31 @@ export default function App() {
   const { traces, drop: dropTrace } = useTraces(space?.id ?? null);
   const traceIds = useMemo(() => traces.map((t) => t.nodeId), [traces]);
   const [openTrace, setOpenTrace] = useState<MemoryTrace | null>(null);
+  // Visitors who booked in at the Station (docs/specs/step-3-visitors-factions-hold-2026-12-31.md §3).
+  const { visitors: stationVisitors, reload: reloadVisitors } = useStationVisitors(space?.id ?? null);
+  const [openVisitor, setOpenVisitor] = useState<StationVisitorView | null>(null);
+  const visitorMarks = useMemo(
+    () =>
+      stationVisitors
+        .filter((v) => v.state !== "home" && v.state !== "kept")
+        .map((v) => ({ nodeId: v.memory?.id ?? null, color: FACTIONS.find((f) => f.id === v.faction)?.color ?? "#b9c0e6", booking: v.state === "booking" })),
+    [stationVisitors],
+  );
+  // A favour is kept by an act elsewhere in the app; every refresh of the galaxy re-reads who is here.
+  useEffect(() => {
+    void reloadVisitors();
+  }, [data, reloadVisitors]);
+  // A memory's details can open a meeting (components/VisitorHere.tsx).
+  useEffect(() => {
+    const on = (e: Event) => {
+      const v = stationVisitors.find((x) => x.id === (e as CustomEvent<number>).detail);
+      if (v) setOpenVisitor(v);
+    };
+    window.addEventListener("station:open-visitor", on);
+    return () => window.removeEventListener("station:open-visitor", on);
+  }, [stationVisitors]);
+  const visitorObs = useMemo(() => visitorWords(stationVisitors), [stationVisitors]);
+  const nextVisitor = stationVisitors.find((v) => v.state === "waiting") ?? stationVisitors.find((v) => v.state === "kept") ?? stationVisitors.find((v) => v.state === "met" || v.state === "taken");
   // What has come back from the Quiet (docs/specs/time-capsules-2026-12-31.md): read in the same sheet, with her seal.
   const { waiting: capsules, drop: dropCapsule } = useCapsules(space?.id ?? null);
   const [openCapsule, setOpenCapsule] = useState<MemoryTrace | null>(null);
@@ -2096,6 +2123,12 @@ export default function App() {
   );
 
   const focus = useCallback((id: number) => goTo(id, true, true), [goTo]);
+  const openNextVisitor = useCallback(() => {
+    if (!nextVisitor) return;
+    dismissObs();
+    if (nextVisitor.memory) focus(nextVisitor.memory.id);
+    setOpenVisitor(nextVisitor);
+  }, [nextVisitor, dismissObs, focus]);
 
   // Clickable notifications: a toast with an action routes here when tapped (focus a memory,
   // open a tab/panel, or open chat) — so every notification can take you to the thing.
@@ -2581,6 +2614,7 @@ export default function App() {
         data={view}
         shipTowed={!!scout.view?.out}
         traceIds={traceIds}
+        stationVisitors={visitorMarks}
         onFirstFrame={() => {
           clearGalaxyStuck();
           setLoaded(true);
@@ -3682,6 +3716,16 @@ export default function App() {
         />
       )}
 
+      {openVisitor && space && (
+        <VisitorTalk
+          key={`visitor-${openVisitor.id}`}
+          visitor={openVisitor}
+          onClose={() => setOpenVisitor(null)}
+          onGoTo={(id) => focus(id)}
+          onWrote={() => void refresh()}
+        />
+      )}
+
       {openTrace && space && (
         <TraceSheet
           key={openTrace.id}
@@ -3706,6 +3750,8 @@ export default function App() {
           onCheckin={(k) => { if (k.created) void refresh(k.nodeIds, k.fuelEarned, 0); }}
           onCapsule={capsules[0] ? openFirstCapsule : undefined}
           capsuleWords={capsuleObsWords}
+          visitorWords={visitorObs}
+          onVisitor={nextVisitor ? openNextVisitor : undefined}
           onTrace={
             traces[0]
               ? () => {

@@ -13,6 +13,8 @@ import { JourneyChips } from "./JourneyChips.js";
 import { ConfirmDialog } from "./ConfirmDialog.js";
 import { DeepDive } from "./DeepDive.js";
 import { GiveToArchivist } from "./GiveToArchivist.js";
+import { VisitorHere } from "./VisitorHere.js";
+import { getSpaceId } from "../api/http.js";
 import { parseTolerantMs } from "../utils/dueReminders.js";
 import { visionTargetDateKey, formatCalendarDate } from "../utils/localDay.js";
 
@@ -655,6 +657,7 @@ export function NodeInspector({ node, graph, onFocus, onChanged, onDeleted, onIs
 
       <JourneyChips kind="node" refId={node.id} />
 
+      {node.kind !== "action" && <VisitorHere nodeId={node.id} spaceId={getSpaceId()} />}
       {node.kind !== "action" && <GiveToArchivist nodeId={node.id} />}
 
       {node.kind === "action" ? (
