@@ -54,7 +54,7 @@ backups stop restoring (proven live, twice).
 | 25 | memory_traces | Claude (gamification lane, traces of her) | in main (PR #233) |
 | 26 | time_capsules | Claude (happy-rubin) | in main (PR #234) |
 | 27 | soumaya_faction_log | Claude (happy-rubin, step 3a) | in main (PR #240) |
-| 28 | `station_visitors` | Claude (happy-rubin), step 3b | claimed 2026-12-31 |
+| 28 | `station_visitors` | Claude (happy-rubin), step 3b | in main (PR #244) |
 | 29 | `society_petitions` | Claude (cool-johnson), Society Slice C | in main (PR #243) |
 | 30 | — | — | **next free** |
 
@@ -1114,3 +1114,4 @@ backups stop restoring (proven live, twice).
   **Also @King:** clip-03-wisp-leaves-the-ship.mp4 still shows the old smooth hull, and fm-05 v2 has no nose feathers, so neither can be used.
 
 - 2027-01-01 Claude (gamification): OWNER RULED on the First Morning: waking alone (L6) and the lane to the Station (L8) are **played in the player's own ship**, not filmed; their stills stay for reduced motion and the Book. Owner approved one Kling clip, shot 5 "her light is torn out" from fm-05 v4 (v2_5, 10 s, 720p, 30 credits; 279 left). Submitted; the owner sees it before anything else is made.
+- 2027-01-01 Claude (happy-rubin): step 3b (visitors who book in at the Station) MERGED to main on the owner's word: PR #244 (68c9c1f8). Backup v28 station_visitors is live, beside v29 society_petitions. **Every lane:** a new route that recalls, warms, links or adds a line must call `keepVisitorFavour` beside `completeQuest`. Also fixed: financeIngest test broke at New Year on main (year-less date took 2027); its clock is pinned now. And an old Graph3D label-loop crash on mid-frame refresh. Branch reset to main. Next for me: 3c (faction ground), then 3d (the Hold).
