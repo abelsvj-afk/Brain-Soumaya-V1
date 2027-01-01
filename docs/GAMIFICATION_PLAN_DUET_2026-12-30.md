@@ -9,7 +9,7 @@ Dec 30, 2026
 > 2. ✅ Built: traces of her (PR #233), the Sunday recap and the evening mood tap (PR #230), and time capsules (PR #234). Time capsules were built as their own feature, “set down in the Quiet”, not as a kind of trace.
 > 3. Partly built: Soumaya’s faction and its gift (PRs #240, #241), visitors who book in at the Station (PR #244), the 19 approved factions (PR #246), and ordinances and petitions (PRs #242, #243). Not built yet: the faction ground ledger (slice 3c) and the Hold screen with its shop (slice 3d, `docs/specs/the-hold-shop-2026-12-30.md`).
 >    Also built, ahead of the order: Lumen, her five stats, her three skills and her stat screen (PRs #228, #229), and the Strands (PRs #239, #245, #248).
-> 4. **Next (owner, Jan 1), the two depth fixes:** a cap on her total stat levels, so builds differ; then a thin weekly Static tide with one Knot, so her stats and skills have something to push against. After those: the faction ground ledger, one long road, and visitors who compete for one open slot.
+> 4. **Next (owner, Jan 1), the two depth fixes:** a cap on her total stat levels, so builds differ; then a thin Static that comes on its own, at random, with one Knot, so her stats and skills have something to push against. After those: the faction ground ledger, one long road, and visitors who compete for one open slot.
 > 5. Write the 13 unbuilt side roads.
 > 6. The First Morning opening (it needs art; ask before any Kling generation).
 > 7. Her Wisp’s three states, the regions, and the rest of the Static and the Knots.
@@ -1174,6 +1174,13 @@ The Static is Regard that leaked: pieces of Eternity’s turning-toward that cam
 > ✅ Decided (Dec 30): the Static moves on its own weekly tide and never grows because you stayed away. Draft 2’s rule for the Hush (`docs/lore/DRAFT_2_ACT_II_THE_HUSH.md`) stands, and the Static follows it too.
 >
 > ✅ Decided by the owner (Dec 30, later): the amount of Static each week is fixed. Cooled memories only decide where it lands, never how much there is, and after a few days away the first visit back starts with none near home.
+>
+> ✅ Changed by the owner (Jan 1, 2027: "The static tide needs to be autonomous and random"): the Static no longer keeps a fixed weekly schedule or a fixed weekly amount. It comes on its own and at random: when, where and how much. This replaces the Dec 30 fixed-amount ruling above. Wherever this plan says "weekly tide", read it as these random swells. The owner's rules still hold:
+> - **Nothing runs while you're away.** A swell is rolled only when you open the app or enter a region, from a seed and the time since your last look, the same way scout trips and fuel refills are worked out.
+> - **Time away never raises the odds.** The chance of a swell per hour is flat and capped, so a month away brings no more Static than a busy week, and after a few days away the first visit back still starts with none near home.
+> - **It never touches your memories.** Cooled memories may only decide where a swell leans, never how big it is, and the Static changes no memory.
+> - **One push a day.** A swell never sends a notice of its own; at most it is a line in the one daily push when that slot is free.
+> - **One Knot at a time.** A Knot wakes at random the same way, never while one is already awake, and the damage you did stays if it drifts off.
 
 ### What the Static is (lore, proposed on top of the locked drafts)
 
@@ -1210,7 +1217,7 @@ The Static is Regard that leaked: pieces of Eternity’s turning-toward that cam
 
 ### How it plays
 
-1. The Static moves on its own tide: each week the society’s day seed (`shared/src/society.ts`) picks where it drifts, so it is a weather of the world, not a clock on you.
+1. The Static moves on its own, at random (owner, Jan 1): each time you open the app or enter a region, a seed and the time since your last look decide whether a swell has risen and where, so it is a weather of the world, not a clock on you.
 2. Where it drifts, it settles on memories that are already cooling (`entropyFrom()` in `shared/src/celestial.ts`, `nodes.last_tended_at`). It never covers more than about a third of a galaxy or a world.
 3. A region under Static goes dim in the game only: visitors there stay at the station, relic glow fades, lore pages blur (the Book already treats fading as a cue to recall, `StoryBook.tsx`).
 4. Soumaya reignites it: revisit, link, add a line or recall a Seed Pod in that region (`GardenTendSheet.tsx`, `GardenRecallSheet.tsx`, `api/routes/review.ts`). The beacons that already fly to cold memories (`web/src/graph/satellites.ts`) mark where it sits.
