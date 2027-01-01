@@ -233,7 +233,7 @@ export default function App() {
     () =>
       stationVisitors
         .filter((v) => v.state !== "home" && v.state !== "kept")
-        .map((v) => ({ nodeId: v.memory?.id ?? null, color: FACTIONS.find((f) => f.id === v.faction)?.color ?? "#b9c0e6", booking: v.state === "booking" })),
+        .map((v) => ({ nodeId: v.memory?.id ?? null, color: FACTIONS.find((f) => f.id === v.faction)?.color ?? "#b9c0e6", who: v.visitor, booking: v.state === "booking" })),
     [stationVisitors],
   );
   // A favour is kept by an act elsewhere in the app; every refresh of the galaxy re-reads who is here.

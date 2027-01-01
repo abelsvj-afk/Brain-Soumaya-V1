@@ -1,52 +1,63 @@
 /**
- * Visitors in the galaxy (docs/specs/step-3-visitors-factions-hold-2026-12-31.md §3). Two moving things, no text:
- *  - a small ship waiting beside the star that drew them, bobbing on the side opposite her trace mark;
- *  - while they book in, small ships circling the Waystation with a blinking beacon.
- * The ship's shape carries the meaning; its faction's colour only tints it. Under reduced motion both hold still.
+ * Visitors in the galaxy (docs/specs/station-berth-visitor-ships-2027-01-01.md): real ships, no text.
+ *  - one waiting beside the star that drew them, nose toward it, bobbing on the side opposite her trace mark;
+ *  - while they book in, ships holding a slow ring round the parked Waystation.
+ * Each person keeps the same hull; their faction's colour tints it (the sheet and the Observatory say it in words).
+ * Under reduced motion everything holds still. Nothing is drawn while a hull loads.
  */
 import * as THREE from "three";
+import { createEngineFlame, type EngineFlame } from "./enginePlume.js";
 import { bodyRadius } from "./soumayaHelpers.js";
-import { traceMarkSize } from "./traceMarks.js";
+import { loadStationAsset } from "./stationAssets.js";
 
-export interface VisitorMarkInput {
-  nodeId: number;
+export interface WaitingVisitor {
+  node: any;
   color: string;
+  who: string;
+}
+export interface BookingVisitor {
+  color: string;
+  who: string;
 }
 
-function shipTexture(): THREE.CanvasTexture {
-  const c = document.createElement("canvas");
-  c.width = c.height = 64;
-  const g = c.getContext("2d");
-  if (g) {
-    // A small arrowhead hull with a lit wing line: reads as a ship at 20 px, without colour.
-    g.fillStyle = "rgba(255,255,255,0.18)";
-    g.beginPath();
-    g.arc(32, 32, 26, 0, Math.PI * 2);
-    g.fill();
-    g.fillStyle = "#ffffff";
-    g.beginPath();
-    g.moveTo(32, 10);
-    g.lineTo(48, 50);
-    g.lineTo(32, 42);
-    g.lineTo(16, 50);
-    g.closePath();
-    g.fill();
-    g.fillStyle = "rgba(255,255,255,0.9)";
-    g.beginPath();
-    g.arc(32, 54, 4, 0, Math.PI * 2);
-    g.fill();
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
+/** Quaternius hulls, CC0 (public/CREDITS.md). */
+export const VISITOR_HULLS = [
+  "bob", "challenger", "dispatcher", "executioner", "imperial", "insurgent", "omen", "pancake", "spitfire", "striker", "zenith",
+].map((n) => `/quaternius-${n}.glb`);
+
+/** The same person always flies the same hull. */
+export function hullFor(who: string): string {
+  let h = 0;
+  for (const c of who) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return VISITOR_HULLS[h % VISITOR_HULLS.length]!;
 }
+
+/** World units covered by one screen pixel at this distance. */
+function perPixel(dist: number, fovDeg: number, viewH: number): number {
+  return (2 * dist * Math.tan((fovDeg * Math.PI) / 360)) / Math.max(1, viewH);
+}
+
+/** A waiting ship's length: smaller than its star, but never too small to find or so large it covers the name. */
+export function waitingShipLength(radius: number, dist: number, fovDeg: number, viewH: number): number {
+  const p = perPixel(dist, fovDeg, viewH);
+  return Math.min(p * 44, Math.max(radius * 0.8, p * 18));
+}
+
+/** A booking ship's length beside the Station (`stationRadius` as drawn). */
+export function bookingShipLength(stationRadius: number, dist: number, fovDeg: number, viewH: number): number {
+  const p = perPixel(dist, fovDeg, viewH);
+  return Math.min(p * 30, Math.max(stationRadius * 0.16, p * 14));
+}
+
+/** Hull length inside a ship's holder, before it is scaled to its size on screen (the flame is drawn for this). */
+const HULL = 12;
 
 export interface VisitorMarks {
   group: THREE.Group;
   update: (
-    waiting: readonly { node: any; color: string }[],
-    booking: readonly string[],
-    station: THREE.Vector3 | null,
+    waiting: readonly WaitingVisitor[],
+    booking: readonly BookingVisitor[],
+    station: { position: THREE.Vector3; radius: number } | null,
     camera: THREE.PerspectiveCamera,
     viewH: number,
     t: number,
@@ -55,69 +66,127 @@ export interface VisitorMarks {
   dispose: () => void;
 }
 
-export function makeVisitorMarks(): VisitorMarks {
+interface Ship {
+  holder: THREE.Group;
+  flame: EngineFlame;
+  materials: THREE.Material[];
+}
+
+export function makeVisitorMarks(load: (url: string) => Promise<THREE.Object3D | null> = loadStationAsset): VisitorMarks {
   const group = new THREE.Group();
-  const map = shipTexture();
-  const pool: THREE.Sprite[] = [];
-  const mats = new Map<string, THREE.SpriteMaterial>();
-  const mat = (color: string) => {
-    let m = mats.get(color);
-    if (!m) {
-      m = new THREE.SpriteMaterial({ map, color: new THREE.Color(color).lerp(new THREE.Color("#ffffff"), 0.35), transparent: true, depthWrite: false, fog: false });
-      mats.set(color, m);
-    }
-    return m;
+  const hulls = new Map<string, Promise<THREE.Object3D | null>>();
+  const ships = new Map<string, Ship>();
+  let disposed = false;
+
+  const hull = (url: string) => {
+    let p = hulls.get(url);
+    if (!p) hulls.set(url, (p = load(url)));
+    return p;
   };
-  const sprite = (i: number) => {
-    while (pool.length <= i) {
-      const s = new THREE.Sprite(mat("#ffffff"));
-      s.raycast = () => {}; // the star under it takes the tap
-      pool.push(s);
-      group.add(s);
-    }
-    return pool[i]!;
+
+  const ship = (who: string, color: string): Ship => {
+    const key = `${who}|${color}`;
+    const found = ships.get(key);
+    if (found) return found;
+    const holder = new THREE.Group();
+    holder.visible = false;
+    const flame = createEngineFlame("blue", { scale: 0.45 });
+    flame.setThrust(0.15);
+    flame.group.position.set(0, 0, HULL / 2); // her nose points −z; the flame leaves the tail
+    const s: Ship = { holder, flame, materials: [] };
+    ships.set(key, s);
+    group.add(holder);
+    void hull(hullFor(who)).then((source) => {
+      if (!source || disposed || ships.get(key) !== s) return;
+      const model = source.clone(true);
+      const tint = new THREE.Color(color);
+      model.traverse((o) => {
+        const mesh = o as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        mesh.raycast = () => {}; // the star under it takes the tap
+        const own = (m: THREE.Material) => {
+          const c = m.clone() as THREE.MeshStandardMaterial;
+          c.color?.lerp(tint, 0.3);
+          s.materials.push(c);
+          return c;
+        };
+        mesh.material = Array.isArray(mesh.material) ? mesh.material.map(own) : own(mesh.material);
+      });
+      const box = new THREE.Box3().setFromObject(model);
+      const size = box.getSize(new THREE.Vector3());
+      const wrap = new THREE.Group();
+      wrap.scale.setScalar(HULL / Math.max(0.001, size.z));
+      model.position.sub(box.getCenter(new THREE.Vector3()));
+      wrap.add(model);
+      holder.add(wrap, flame.group);
+      holder.userData.ready = true;
+    });
+    return s;
   };
+
+  const drop = (s: Ship) => {
+    group.remove(s.holder);
+    s.flame.dispose();
+    for (const m of s.materials) m.dispose(); // geometry and textures belong to the shared hull
+  };
+
   const right = new THREE.Vector3();
   const up = new THREE.Vector3();
+  const toCamera = new THREE.Vector3();
+  const heading = new THREE.Vector3();
+  const look = new THREE.Vector3();
+  /** Nose along `heading`, deck turned partly to the viewer so the hull reads as a ship and not an edge. */
+  const pose = (holder: THREE.Group, camera: THREE.Camera) => {
+    toCamera.copy(camera.position).sub(holder.position).normalize();
+    holder.up.copy(up).addScaledVector(toCamera, 0.8).normalize();
+    // Object3D.lookAt turns +z to the target, and the nose is −z.
+    holder.lookAt(look.copy(holder.position).sub(heading));
+  };
+
   return {
     group,
     update: (waiting, booking, station, camera, viewH, t, still) => {
       right.setFromMatrixColumn(camera.matrixWorld, 0);
       up.setFromMatrixColumn(camera.matrixWorld, 1);
-      let i = 0;
-      for (const { node: n, color } of waiting) {
+      const seen = new Set<Ship>();
+      for (const { node: n, color, who } of waiting) {
         if (n?.x == null || n.__threeObj?.visible === false) continue;
-        const s = sprite(i++);
-        s.material = mat(color);
-        s.visible = true;
+        const s = ship(who, color);
+        seen.add(s);
+        s.holder.visible = !!s.holder.userData.ready;
         const r = bodyRadius(n);
-        s.position.set(n.x, n.y, n.z ?? 0);
-        const size = traceMarkSize(r, camera.position.distanceTo(s.position), camera.fov, viewH) * 0.9;
-        s.scale.set(size, size, 1);
-        const bob = still ? 0 : Math.sin(t * 1.6 + n.id) * size * 0.12;
-        s.position.addScaledVector(right, -(r + size * 0.6)).addScaledVector(up, bob);
-        (s.material as THREE.SpriteMaterial).rotation = still ? 0 : Math.sin(t * 0.8 + n.id) * 0.12;
+        s.holder.position.set(n.x, n.y, n.z ?? 0);
+        const len = waitingShipLength(r, camera.position.distanceTo(s.holder.position), camera.fov, viewH);
+        s.holder.scale.setScalar(len / HULL);
+        const bob = still ? 0 : Math.sin(t * 1.6 + n.id) * len * 0.1;
+        s.holder.position.addScaledVector(right, -(r + len * 0.9)).addScaledVector(up, bob);
+        heading.copy(right);
+        pose(s.holder, camera);
       }
       if (station) {
-        booking.forEach((color, k) => {
-          const s = sprite(i++);
-          s.material = mat(color);
-          s.visible = true;
-          const size = traceMarkSize(40, camera.position.distanceTo(station), camera.fov, viewH) * 0.8;
-          const a = (still ? 0 : t * 0.25) + (k * Math.PI * 2) / Math.max(1, booking.length);
-          const ring = Math.max(520, size * 4);
-          s.position.set(station.x + Math.cos(a) * ring, station.y + Math.sin(a * 2) * ring * 0.08, station.z + Math.sin(a) * ring);
-          // The beacon: the ship blinks while it waits to be cleared.
-          const blink = still ? 1 : 0.55 + 0.45 * Math.max(0, Math.sin(t * 3 + k));
-          s.scale.set(size * blink, size * blink, 1);
-          (s.material as THREE.SpriteMaterial).rotation = still ? 0 : -a;
+        booking.forEach(({ color, who }, k) => {
+          const s = ship(who, color);
+          seen.add(s);
+          s.holder.visible = !!s.holder.userData.ready;
+          const len = bookingShipLength(station.radius, camera.position.distanceTo(station.position), camera.fov, viewH);
+          const a = (still ? 0 : t * 0.12) + (k * Math.PI * 2) / Math.max(1, booking.length);
+          const ring = station.radius + len * 1.2;
+          s.holder.scale.setScalar(len / HULL);
+          s.holder.position.set(station.position.x + Math.cos(a) * ring, station.position.y, station.position.z + Math.sin(a) * ring);
+          heading.set(-Math.sin(a), 0, Math.cos(a)); // along the ring
+          pose(s.holder, camera);
         });
       }
-      for (; i < pool.length; i++) pool[i]!.visible = false;
+      for (const [key, s] of ships) {
+        if (seen.has(s)) continue;
+        drop(s);
+        ships.delete(key);
+      }
     },
     dispose: () => {
-      map.dispose();
-      for (const m of mats.values()) m.dispose();
+      disposed = true;
+      for (const s of ships.values()) drop(s);
+      ships.clear();
     },
   };
 }

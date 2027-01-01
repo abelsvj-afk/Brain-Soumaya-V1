@@ -89,7 +89,7 @@ import { DRAW_ON_GIVE_UP_MS, DRAW_ON_MIN_S, StrandWeaves, clearShipForMist, draw
 import { makeSoumaya, type SoumayaHandle, type LinkTask, type RemovalTask } from "./soumaya.js";
 import { makeEngineAudio } from "./engineAudio.js";
 import { playSfxSpatial } from "./sfx.js";
-import { makeSpaceStation } from "./spaceStation.js";
+import { makeSpaceStation, stationBerth } from "./spaceStation.js";
 import { gateHoverRaycast } from "./hoverGate.js";
 import { gltfLoader, ensureKtx2Support, setModelWarmUp, compileModelAsync, uploadTexturesOverFrames, modelTextures } from "./gltf.js";
 import { makeSun, SUN_RADIUS, SUN_RADIUS_MAX } from "./sun.js";
@@ -112,7 +112,7 @@ import { isNodeProcessing, logVisits } from "../api/client.js";
 import { makeSatellites, type SatelliteSystem } from "./satellites.js";
 import { makeTaskSatellites, type TaskSatellites } from "./taskSatellites.js";
 import { makeTraceMarks, type TraceMarks } from "./traceMarks.js";
-import { makeVisitorMarks, type VisitorMarks } from "./visitorMarks.js";
+import { makeVisitorMarks, type BookingVisitor, type VisitorMarks, type WaitingVisitor } from "./visitorMarks.js";
 import { makeTowRig, type TowParts } from "./towRig.js";
 import { makeSubAgents, type SubAgentSystem, type SubAgentHazard } from "./subAgents.js";
 import type { SceneIdentity } from "./sceneIdentity.js";
@@ -222,7 +222,7 @@ interface Props {
   /** Memories with a trace of her resting beside them. */
   traceIds?: readonly number[];
   /** Visitors who booked in (step 3b): waiting beside a memory, or still booking at the Waystation. */
-  stationVisitors?: readonly { nodeId: number | null; color: string; booking: boolean }[];
+  stationVisitors?: readonly { nodeId: number | null; color: string; who: string; booking: boolean }[];
   /** Progression flight-speed multiplier for Soumaya (~1.0 → ~1.9). */
   pilotSpeed?: number;
   /** True when the initial API fetch of the real galaxy is done. */
@@ -882,11 +882,10 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
     recomputeDetailedLinksRef.current();
     orbitsRef.current.rebuild(data.nodes as any[], data.links as any[]);
     sunRef.current?.userData?.setBrainScale?.(data.nodes.length); // core-self size (clamped)
-    // Place the station just outside the bodies (so planets never pass through it)
-    // and size the zoom ceiling so you can frame the station — wrapped in stars —
-    // but never zoom far enough to exit the surrounding star field.
+    // Raise the station's berth with the galaxy and size the zoom ceiling so the whole of it
+    // can be framed, wrapped in stars, without ever exiting the surrounding star field.
     const reff = Math.max(orbitsRef.current.getRadius(), 1000);
-    stationOrbitRef.current = reff + 800;
+    galaxyReachRef.current = reff;
     // The zoom-out ceiling scales with the TRUE galaxy radius so recenter can always pull
     // far enough to frame the whole thing (the old flat 6200 cap couldn't, even for small
     // galaxies — measured). frameGalaxy may raise this further for narrow/portrait fits;
@@ -1036,8 +1035,8 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
   // Camera zoom-out ceiling, kept just beyond the galaxy so you can never zoom so
   // far that the bodies leave the star field / you see its edge.
   const maxDistRef = useRef(5200);
-  // Desired station orbit radius (sized to sit just outside the galaxy bodies).
-  const stationOrbitRef = useRef(1700);
+  // How far the memories reach: the station's berth height follows it.
+  const galaxyReachRef = useRef(1000);
 
   const soumayaObjRef = useRef<THREE.Object3D | null>(null);
   const soumayaHandleRef = useRef<SoumayaHandle | null>(null);
@@ -1119,13 +1118,13 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
     const ids = new Set(traceIds);
     traceNodesRef.current = ids.size ? (data.nodes as any[]).filter((n) => ids.has(n.id)) : [];
   }, [traceIds, data]);
-  const visitorMarkRef = useRef<{ waiting: { node: any; color: string }[]; booking: string[] }>({ waiting: [], booking: [] });
+  const visitorMarkRef = useRef<{ waiting: WaitingVisitor[]; booking: BookingVisitor[] }>({ waiting: [], booking: [] });
   useEffect(() => {
     const byId = new Map((data.nodes as any[]).map((n) => [n.id, n]));
     const list = stationVisitors ?? [];
     visitorMarkRef.current = {
-      waiting: list.filter((v) => !v.booking && v.nodeId != null && byId.has(v.nodeId)).map((v) => ({ node: byId.get(v.nodeId!), color: v.color })),
-      booking: list.filter((v) => v.booking).map((v) => v.color),
+      waiting: list.filter((v) => !v.booking && v.nodeId != null && byId.has(v.nodeId)).map((v) => ({ node: byId.get(v.nodeId!), color: v.color, who: v.who })),
+      booking: list.filter((v) => v.booking).map((v) => ({ color: v.color, who: v.who })),
     };
   }, [stationVisitors, data]);
   const visitorsRef = useRef<VisitorSystem | null>(null);
@@ -2459,7 +2458,7 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
       {
         const vm = visitorMarkRef.current;
         if (vm.waiting.length || vm.booking.length || visitorMarks?.group.children.length) {
-          visitorMarks?.update(vm.waiting, vm.booking, stationWorld, pcam, window.innerHeight, performance.now() / 1000, shouldCalmMotion());
+          visitorMarks?.update(vm.waiting, vm.booking, stationBerth(stationObjRef.current, stationWorld), pcam, window.innerHeight, performance.now() / 1000, shouldCalmMotion());
         }
       }
       if (satellites && soumayaHandleRef.current) {
@@ -2567,8 +2566,8 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
 
       // Keep the zoom ceiling matched to the current galaxy size.
       if (controls) controls.maxDistance = maxDistRef.current;
-      // Keep the station orbiting just outside the bodies (scales with the galaxy).
-      stationObjRef.current?.userData?.setOrbit?.(stationOrbitRef.current);
+      // The station's berth rises with the galaxy.
+      stationObjRef.current?.userData?.setBerth?.(galaxyReachRef.current);
 
       // Follow-lock: keep the jumped-to body centered as it orbits/drifts.
       const fid = followRef.current;
@@ -2665,9 +2664,12 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
       burstsRef.current?.group?.children.forEach((o: any) => o.userData?.update?.());
       linkFormingRef.current?.group?.userData?.update?.();
       sunRef.current?.userData?.update?.(now);
-      // camera.position drives the station's heavy-glTF distance LOD (spaceStation.ts,
-      // shouldHideStationModel) — optional param, same contract as orbits.update's cameraPos.
-      stationObjRef.current?.userData?.update?.(now, camera.position);
+      // The camera sets the station's smallest on-screen size (spaceStation.ts).
+      stationObjRef.current?.userData?.update?.(now, camera.position, {
+        fov: (camera as THREE.PerspectiveCamera).fov ?? 50,
+        height: window.innerHeight,
+        still: shouldCalmMotion(),
+      });
 
       // 2. Optimized node updates (LOD + Pulse + Corona)
       // Instead of traversing the WHOLE scene (including starfield/nebulae), we

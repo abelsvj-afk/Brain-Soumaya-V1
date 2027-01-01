@@ -1117,6 +1117,10 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
   The list is the Book's "Set down" page, and it is read in the traces sheet with her wax seal. Any new reader of memories needs no
   change, but **never copy a capsule's `body` into another table**. Look at: the Add panel's length on a phone with the seal open,
   and the wording.
+- **A parked Waystation and real visitor ships (2027-01-01; spec `docs/specs/station-berth-visitor-ships-2027-01-01.md`) —
+  MEASURED headless at 412×915 and 1440×900, needs the owner's phone AND laptop** (graph/spaceStation.ts, graph/visitorMarks.ts):
+  the station is berthed above the sun (it used to circle outside the galaxy as a ~4 px ring), never under 44 px; visitor
+  ships are the CC0 Quaternius hulls. Look at: a top-down view (station over the sun), and the booking ships' size.
 - **Her build holds 20 levels in all (2027-01-01; owner: builds must differ; spec `docs/specs/lumen-and-her-stats-2026-12-31.md` §11)** —
   `STAT_BUDGET = 20` in `shared/src/soumayaStats.ts`; `raiseStat` refuses `budget` once 20 are placed, Undo frees one, a brain
   already over keeps its levels. Stat screen shows "N of 20 levels placed". Unit/route/component-tested; not yet seen on the owner's phone.
