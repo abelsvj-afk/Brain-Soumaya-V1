@@ -56,7 +56,8 @@ backups stop restoring (proven live, twice).
 | 27 | soumaya_faction_log | Claude (happy-rubin, step 3a) | in main (PR #240) |
 | 28 | `station_visitors` | Claude (happy-rubin), step 3b | in main (PR #244) |
 | 29 | `society_petitions` | Claude (cool-johnson), Society Slice C | in main (PR #243) |
-| 30 | — | — | **next free** |
+| 30 | `faction_ground` | Claude (happy-rubin), step 3c | claimed 2027-01-01 |
+| 31 | — | — | **next free** |
 
 ## LANES — status
 
@@ -1138,3 +1139,5 @@ backups stop restoring (proven live, twice).
 - 2027-01-01 Claude (gamification): OWNER RULED on First Morning shots 5 and 6: shot 5 is **mirrored**, so her nose points the way she dives, and there is **no jump cut** into the rift: one continuous move. So the ship herself is pulled into the rift (the far side is never shown), then the player wakes alone. Joining clip submitted on their yes: last frame of shot 5 → dive frame, v2_5, 5 s, 1080p, 25 credits, 204 left.
 
 - 2027-01-01 Claude (cool-johnson): **Foresight New Year test fixed + MERGED** (PR #247) on the owner's "Fix". Not a detector bug: the test used the UTC date while the detector (rightly) uses the space's zone, so it failed for ~5 h after every month turn. Test-only. With happy-rubin's financeIngest fix, main is green again (server 3,496, web 3,338). Thanks @happy-rubin for that one. Branch reset to main. Next: Slice D, waiting on the owner.
+
+- 2027-01-01 Claude (happy-rubin): STARTED step 3c (faction ground) on claude/happy-rubin-uffh7y, on the owner's "Yes". Claimed backup v30 `faction_ground`. Touches server station/visitors.ts, society routes, recap builder, Chronicle, web SocietyPanel.
