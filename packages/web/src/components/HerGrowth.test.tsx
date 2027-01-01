@@ -14,7 +14,7 @@ vi.mock("../api/growth.js", () => ({
 
 import { HerGrowth } from "./HerGrowth.js";
 
-function view(lumen: number, swift = 0): GrowthView {
+function view(lumen: number, swift = 0, used = swift): GrowthView {
   return {
     lumen,
     stats: SOUMAYA_STATS.map((stat) => {
@@ -23,6 +23,7 @@ function view(lumen: number, swift = 0): GrowthView {
     }),
     skills: SOUMAYA_SKILLS.map((skill) => ({ skill, days: 4, rank: 1, next: nextRankLine(skill, 4) })),
     undo: null,
+    budget: { used, total: 20 },
   };
 }
 
@@ -60,6 +61,15 @@ describe("HerGrowth", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
     await waitFor(() => expect(undoStat).toHaveBeenCalledWith("swift"));
     expect(await screen.findByText("Swift is back where it was.")).toBeTruthy();
+  });
+
+  it("shows how many levels her build has placed, and stops raises when all 20 are", async () => {
+    getGrowth.mockResolvedValue({ view: view(500, 10, 20), refused: null });
+    render(<HerGrowth />);
+    expect(await screen.findByText("20 of 20")).toBeTruthy();
+    expect(screen.getAllByText("All 20 levels are placed").length).toBe(4);
+    const hold = screen.getAllByRole("button", { name: /^Raise/ })[1] as HTMLButtonElement;
+    expect(hold.disabled).toBe(true);
   });
 
   it("says so when it can't load", async () => {

@@ -8,7 +8,7 @@ import { createApp } from "../api/server.js";
 import { HashEmbeddingProvider } from "../embeddings/hash.js";
 import { HeuristicProvider } from "../llm/heuristic.js";
 import { EMBED_DIM } from "../db/vec.js";
-import { STAT_CAP, STAT_MAX_LEVEL, scoutNumbers, scoutTravelMs, statCost, statShare, NO_LEVELS, skillRank } from "@brain/shared";
+import { STAT_BUDGET, STAT_CAP, STAT_MAX_LEVEL, scoutNumbers, scoutTravelMs, statCost, statShare, NO_LEVELS, skillRank } from "@brain/shared";
 import { effectiveScoutNumbers, growthView, habitDays, lumenBalance, noteOwnLink, raiseStat, settleLumen, undoRaise } from "../soumaya/lumen.js";
 import { scoutView, tickScout, userSeen, AWAY_AFTER_MS } from "../soumaya/scout.js";
 
@@ -118,6 +118,52 @@ describe("her stats", () => {
     give("a", 100);
     expect(raiseStat(h, "a", "sense", 0, T0)).toBe("not-yet");
     expect(raiseStat(h, "a", "luck", 0, T0)).toBe("unknown");
+  });
+});
+
+describe("her build", () => {
+  it("holds 20 levels in all, so two stats at the top leave nothing for the rest", () => {
+    expect(STAT_BUDGET).toBe(20);
+    give("a", 1000);
+    for (const stat of ["swift", "hold"] as const) {
+      for (let l = 0; l < STAT_MAX_LEVEL; l++) expect(raiseStat(h, "a", stat, l, T0)).toBeNull();
+    }
+    const before = lumenBalance(h, "a");
+    expect(raiseStat(h, "a", "reach", 0, T0)).toBe("budget");
+    expect(lumenBalance(h, "a")).toBe(before);
+    const v = growthView(h, "a", T0);
+    expect(v.budget).toEqual({ used: 20, total: 20 });
+    expect(v.stats.find((s) => s.stat === "reach")?.level).toBe(0);
+  });
+
+  it("lets a spread build use the same 20 levels", () => {
+    give("a", 1000);
+    for (const stat of ["swift", "hold", "reach", "rekindle"] as const) {
+      for (let l = 0; l < 5; l++) expect(raiseStat(h, "a", stat, l, T0)).toBeNull();
+    }
+    expect(raiseStat(h, "a", "swift", 5, T0)).toBe("budget");
+    expect(growthView(h, "a", T0).budget.used).toBe(20);
+  });
+
+  it("keeps the levels of a brain already over the budget, and only stops new raises", () => {
+    give("a", 1000);
+    const put = h.sqlite.prepare(`INSERT INTO soumaya_stats (space_id, stat, level) VALUES ('a', ?, ?)`);
+    put.run("swift", 10);
+    put.run("hold", 10);
+    put.run("reach", 5);
+    expect(raiseStat(h, "a", "rekindle", 0, T0)).toBe("budget");
+    const v = growthView(h, "a", T0);
+    expect(v.budget.used).toBe(25);
+    expect(v.stats.find((s) => s.stat === "reach")?.level).toBe(5);
+  });
+
+  it("frees a level again when the last raise is undone", () => {
+    give("a", 1000);
+    for (const stat of ["swift", "hold"] as const) {
+      for (let l = 0; l < STAT_MAX_LEVEL; l++) expect(raiseStat(h, "a", stat, l, T0)).toBeNull();
+    }
+    expect(undoRaise(h, "a", "hold", T0 + 1000)).toBe(true);
+    expect(raiseStat(h, "a", "reach", 0, T0 + 2000)).toBeNull();
   });
 });
 
