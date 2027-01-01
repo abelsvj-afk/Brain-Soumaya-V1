@@ -138,7 +138,7 @@ export function makeTowRig() {
     up.set(0, 1, 0).applyQuaternion(ship.quaternion);
     errandT = Math.max(0, errandT - dt);
     blend = Math.min(1, blend + dt * 0.6);
-    nose.copy(ship.position).addScaledVector(fwd, NOSE);
+    nose.copy(ship.position).addScaledVector(fwd, (NOSE * ship.scale.x) / 1.5);
     moved.copy(ship.position).sub(lastShip);
     lastShip.copy(ship.position);
 

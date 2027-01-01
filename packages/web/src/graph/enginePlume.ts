@@ -177,6 +177,31 @@ export function flameStripLength(thrust: number): number {
   return 4 + 14 * t;
 }
 
+export interface TwinFlame extends EngineFlame {
+  /** Distance of each flame from the centre line (0 = one flame's place, both on top of each other). */
+  setHalf: (half: number) => void;
+}
+
+/** One flame per engine (her hull has two), driven as one. `scale` sizes each flame. */
+export function createTwinFlame(trail = "blue", opts: { scale?: number; half?: number } = {}): TwinFlame {
+  const flames = [createEngineFlame(trail, opts), createEngineFlame(trail, opts)];
+  const group = new THREE.Group();
+  group.name = "engine-flames";
+  for (const f of flames) group.add(f.group);
+  const setHalf = (half: number) => flames.forEach((f, i) => (f.group.position.x = i === 0 ? -half : half));
+  setHalf(opts.half ?? 0);
+  return {
+    group,
+    setHalf,
+    setThrust: (level) => flames.forEach((f) => f.setThrust(level)),
+    setTrail: (t) => flames.forEach((f) => f.setTrail(t)),
+    dispose() {
+      flames.forEach((f) => f.dispose());
+      group.removeFromParent();
+    },
+  };
+}
+
 export function createEngineFlame(trail = "blue", opts: { scale?: number } = {}): EngineFlame {
   const scale = opts.scale ?? 1;
   const tex = glowTexture();

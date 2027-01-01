@@ -1,9 +1,10 @@
 import * as THREE from "three";
 import { disposeObject3D } from "./graph3dHelpers.js";
 import { buildGate } from "./gateScene.js";
-import { loadSoumayaShip } from "./soumayaShip.js";
+import { loadSoumayaShip, soumayaNozzle } from "./soumayaShip.js";
+import { HERO_SHIP_FORWARD_LENGTH } from "./stationLayout.js";
 import { glowTexture, heatColor, heatGlow } from "./shipHeat.js";
-import { createEngineFlame } from "./enginePlume.js";
+import { createTwinFlame } from "./enginePlume.js";
 
 /**
  * Transit scene (Phase 2, P2-5) — the space you fly through between
@@ -258,16 +259,17 @@ export function createTransitScene(opts: {
   group.add(ship);
   // The engines' heat, independent of which hull is loaded: an additive glow
   // behind the tail whose colour and size ramp white → amber → deep red.
+  const nozzle = soumayaNozzle(HERO_SHIP_FORWARD_LENGTH);
   const engineGlow = new THREE.Sprite(
     new THREE.SpriteMaterial({ map: glowTexture(), color: 0x9fe8ff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }),
   );
   engineGlow.name = "engine-glow";
-  engineGlow.position.set(0, 0, 7.5);
+  engineGlow.position.set(0, 0, nozzle.back + 0.6);
   engineGlow.scale.setScalar(8);
   ship.add(engineGlow);
   // The flame at her nozzle (graph/enginePlume.ts): the same trail colour she wears at home, lengthening with thrust.
-  const flame = createEngineFlame(opts.trail ?? "blue");
-  flame.group.position.set(0, 0, 7.5);
+  const flame = createTwinFlame(opts.trail ?? "blue", { scale: 0.55, half: nozzle.half });
+  flame.group.position.set(0, 0, nozzle.back);
   ship.add(flame.group);
   let disposed = false;
   void loadSoumayaShip().then((hero) => {

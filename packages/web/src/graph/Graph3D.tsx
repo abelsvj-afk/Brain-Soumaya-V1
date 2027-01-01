@@ -103,6 +103,7 @@ import {
 } from "./sunProximity.js";
 import { cameraDepthFromNdc, clampLabelCenter, isPhonePortraitViewport, labelHalfExtentsPx } from "./labelFrame.js";
 import { shipHullRadius } from "./shipHull.js";
+import { SHIP_SCALE, shipScaleAt } from "./shipSize.js";
 import { focusDistance, shipFollowDistance, galaxyFitRadius, labelCapFactor, labelNearFade, sunlitDirection } from "./galaxyFraming.js";
 import { crowdedNames, type NameBox } from "./labelCrowding.js";
 import { makeOrbitSystem } from "./orbits.js";
@@ -3419,6 +3420,9 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
           fuelRef.current,
           controls?.target,
         );
+        soumaya.object.scale.setScalar(
+          shipScaleAt(camera.position.distanceTo(soumaya.object.position), (camera as THREE.PerspectiveCamera).fov ?? 50, window.innerHeight),
+        );
         towRig?.after(tow, dt, shipTowedRef.current, calmMotionRef.current);
         // Render audit R3: her task pill and speech bubble are sized in world units too, so following her (camera a
         // few dozen units away) drew "Deploying an Aura beacon" across the whole screen. Cap them on screen like names.
@@ -4178,7 +4182,7 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
     const ship = soumayaObjRef.current;
     const cam = fgRef.current?.camera?.() as THREE.PerspectiveCamera | undefined;
     if (!ship) return 26;
-    const fd = shipFollowDistance(shipHullRadius(ship), cam?.fov ?? 50, window.innerWidth, window.innerHeight);
+    const fd = shipFollowDistance((shipHullRadius(ship) * SHIP_SCALE) / ship.scale.x, cam?.fov ?? 50, window.innerWidth, window.innerHeight);
     return Number.isFinite(fd) && fd > 0 ? fd : 26;
   };
   shipFollowDistRef.current = shipFollowDist;

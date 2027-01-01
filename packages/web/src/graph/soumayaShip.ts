@@ -29,6 +29,26 @@ import { HERO_SHIP_FORWARD_LENGTH } from "./stationLayout.js";
  */
 export const SOUMAYA_SHIP_URL = "/soumaya-ship.glb";
 
+/** Her two engine nozzles for a hull `length` long (the model's full box, baked flames included, centred):
+ *  `half` each side of the centre line, `back` behind the centre. Measured from the file: 0.73 and 1.3 on a 9-long hull. */
+export function soumayaNozzle(length: number): { half: number; back: number } {
+  return { half: (length * 0.73) / 9, back: (length * 1.3) / 9 };
+}
+
+/** The model carries its own static exhaust flames (its only see-through parts). Mark and hide them: the painted
+ *  engine flame takes their place. Must run before anything replaces materials. */
+export function hideBakedFlames(root: THREE.Object3D): void {
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    if (mats.some((m) => m.transparent)) {
+      mesh.userData.flame = true;
+      mesh.visible = false;
+    }
+  });
+}
+
 /**
  * The default-skin treatment, verbatim from `graph/soumaya.ts` (the
  * galaxy's own loader — tint #c2d4f5, sheen #2f7bff,
@@ -96,6 +116,7 @@ export function loadSoumayaShip(): Promise<THREE.Object3D | null> {
       SOUMAYA_SHIP_URL,
       (gltf) => {
         const root = gltf.scene;
+        hideBakedFlames(root);
         applySoumayaShipTreatment(root);
         normalizeSoumayaShipScale(root);
         resolve(root);

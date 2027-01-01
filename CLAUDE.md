@@ -1131,6 +1131,11 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
   her away trips avoid them; recall in that world pushes a swell back (3) or counts a Knot day (7, one a day). Tables
   `static_swells` v31, `static_knots` v32. Seen on the world map, as an in-world veil and chip, and on her trip. Art in
   `web/public/panels/static/`: King's 7 clips cropped into interactive loops (press flare, Knot loosens with recall, roll-in). Unit/route/component-tested; not yet seen on the owner's phone.
+- **Her flame on her engines, and a smaller ship (2027-01-01; spec `docs/specs/her-flame-and-size-2027-01-01.md`) — LOOKED AT
+  headless (her ship alone, side and top), needs the owner's phone AND laptop** (graph/soumayaShip.ts `hideBakedFlames`/
+  `soumayaNozzle`, enginePlume.ts `createTwinFlame`, shipSize.ts): one painted flame per engine, starting at the nozzle, at home,
+  in the worlds, garden and warp (the gap was 2 to 10 units; the worlds also showed the model's static flames). Home hull 9.75 → 5
+  units, never under 6 px on screen. Look at: whether she is easy to find and tap, and her size beside planets.
 - **A parked Waystation and real visitor ships (2027-01-01; spec `docs/specs/station-berth-visitor-ships-2027-01-01.md`) —
   MEASURED headless at 412×915 and 1440×900, needs the owner's phone AND laptop** (graph/spaceStation.ts, graph/visitorMarks.ts):
   the station is berthed above the sun (it used to circle outside the galaxy as a ~4 px ring), never under 44 px; visitor

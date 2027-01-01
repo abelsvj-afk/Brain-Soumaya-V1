@@ -1,12 +1,13 @@
 import * as THREE from "three";
-import { createEngineFlame } from "./enginePlume.js";
+import { createTwinFlame } from "./enginePlume.js";
 import { disposeObject3D } from "./graph3dHelpers.js";
 import { GARDEN_BACKDROP_PLANETS, GARDEN_WITNESS_TREE_URL, loadGardenAsset } from "./gardenAssets.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { glowTexture } from "./softGlow.js";
 import { fbm, groundMist, horizonGlow, surfaceMaterial } from "./worldCraft.js";
 import { buildHygStarfield } from "./hygStars.js";
-import { loadSoumayaShip } from "./soumayaShip.js";
+import { loadSoumayaShip, soumayaNozzle } from "./soumayaShip.js";
+import { HERO_SHIP_FORWARD_LENGTH } from "./stationLayout.js";
 import { buildProceduralShip } from "./transitScene.js";
 import { placeWorldRelics } from "./relicAssets.js";
 import {
@@ -899,9 +900,10 @@ export function createGardenScene(
   carried.position.y = 14;
   carried.visible = false;
   avatar.add(carried);
-  // Her flame (graph/enginePlume.ts): her ship is ~24 long in the garden, so the tail sits at z≈13.
-  const engineFlame = createEngineFlame("blue", { scale: 1.8 });
-  engineFlame.group.position.set(0, 0, 13);
+  // Her flames (graph/enginePlume.ts), one at each engine. The body is drawn at twice her world size.
+  const nozzle = soumayaNozzle(HERO_SHIP_FORWARD_LENGTH * 2);
+  const engineFlame = createTwinFlame("blue", { scale: 1.1, half: nozzle.half });
+  engineFlame.group.position.set(0, 0, nozzle.back);
   avatar.add(engineFlame.group);
   group.add(avatar);
   // "Place it here": a gold ring on each grove's lawn, shown only while she carries a memory.

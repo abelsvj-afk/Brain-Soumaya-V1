@@ -1,5 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import * as THREE from "three";
+import { hideBakedFlames, soumayaNozzle } from "./soumayaShip.js";
+import { SHIP_SCALE } from "./shipSize.js";
 // Pure helpers (vector conv, smoothstep, task-label sprite, body radius) live in
 // soumayaHelpers.ts (Post-MVP D4 split); behaviour unchanged.
 import { vecOf, smooth, makeTaskLabel, makeSpeechBubble, bodyRadius } from "./soumayaHelpers.js";
@@ -8,7 +10,7 @@ import { SUN_RADIUS_MAX } from "./sun.js";
 import { getNextMaintenanceJob, completeMaintenanceJob, type MaintenanceJob } from "../api/client.js";
 import { createJobFetchGate } from "./jobFetchGate.js";
 import { playSfx } from "./sfx.js";
-import { createEngineFlame } from "./enginePlume.js";
+import { createTwinFlame } from "./enginePlume.js";
 import { shipTaskLabel } from "../lib/jobLabels.js";
 
 /** Free GPU resources for a swapped-out ship model so skin changes don't leak VRAM. */
@@ -200,15 +202,8 @@ export function makeSoumaya(initialSkin = "default"): SoumayaHandle {
 
         // The default hull's see-through parts are its baked-in exhaust flames: a static shape that read as noise.
         // Hide them before any skin changes materials; the painted engine flame takes their place.
-        if (modelPath === "/soumaya-ship.glb") {
-          model.traverse((o: any) => {
-            if (o.isMesh && o.material?.transparent) {
-              // Kept marked, but never shown: the painted engine flame (engineFlame below) replaces this static one.
-              o.userData.flame = true;
-              o.visible = false;
-            }
-          });
-        }
+        const twinEngines = modelPath === "/soumaya-ship.glb";
+        if (twinEngines) hideBakedFlames(model);
         
         // If holographic, make all meshes transparent wireframes
         if (skin === "holographic") {
@@ -263,7 +258,7 @@ export function makeSoumaya(initialSkin = "default"): SoumayaHandle {
 
         currentLoadedModel = model;
         group.add(model);
-        seatEngineFlame(model);
+        seatEngineFlame(model, twinEngines);
         // IM-24: crossfade the real hull in over the procedural one.
         fadeSwapIn(model, () => {
           hull.visible = false;
@@ -332,23 +327,26 @@ export function makeSoumaya(initialSkin = "default"): SoumayaHandle {
     engineFlame.setTrail(color);
   };
 
-  // The painted engine flame (render audit A3) — the same one she wears in the worlds and the warp. Her hull here is
-  // normalised to 9 long and centred, nose toward +z, so the nozzle is near z −4.5; the flame trails along its own +z,
-  // turned round to point out of her tail. Scaled to this hull (the flame is sized for the worlds' 12-long one).
-  const engineFlame = createEngineFlame("blue", { scale: 0.75 });
-  engineFlame.group.position.set(0, 0, -4);
+  // The painted engine flames (render audit A3) — the same ones she wears in the worlds and the warp. Her hull here is
+  // normalised to 9 long and centred, nose toward +z, with an engine on each side. A flame trails along its own +z,
+  // turned round to point out of her tail.
+  const nozzle = soumayaNozzle(9);
+  const engineFlame = createTwinFlame("blue", { scale: 0.4, half: nozzle.half });
+  engineFlame.group.position.set(0, 0, -nozzle.back + 0.15);
   engineFlame.group.rotation.y = Math.PI;
   group.add(engineFlame.group);
 
-  /** Put the flame at the hull's real tail: the back of its solid meshes, ignoring the hidden baked flames (they reach
-   *  well past the hull, which is why the model's own bounding box puts the tail too far back). */
-  const seatEngineFlame = (model: THREE.Object3D) => {
+  /** Seat the flames: her own hull at its two nozzles; another hull with one flame at the back of its solid meshes. */
+  const seatEngineFlame = (model: THREE.Object3D, twin: boolean) => {
+    engineFlame.setHalf(twin ? nozzle.half : 0);
+    engineFlame.group.scale.setScalar(twin ? 1 : 1.6);
+    if (twin) return void engineFlame.group.position.set(0, 0, -nozzle.back + 0.15);
     group.updateMatrixWorld(true);
     const inv = group.matrixWorld.clone().invert();
     const box = new THREE.Box3();
     const part = new THREE.Box3();
     model.traverse((o: any) => {
-      if (!o.isMesh || o.userData.flame || !o.geometry) return;
+      if (!o.isMesh || !o.geometry) return;
       if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
       part.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).applyMatrix4(inv);
       box.union(part);
@@ -361,16 +359,16 @@ export function makeSoumaya(initialSkin = "default"): SoumayaHandle {
   setTrailColor("blue");
 
   glow.scale.set(9, 9, 1);
-  glow.position.set(0, 0, -2.5);
+  glow.position.set(0, 0, -nozzle.back - 0.2);
   group.add(glow);
-  group.scale.setScalar(1.5);
+  group.scale.setScalar(SHIP_SCALE);
   group.visible = false;
 
   // --- Engine plume: a pool of soft additive puffs that form a thick, cylinder-
   // like exhaust which dissipates quickly (still lingers a moment when she stops). ---
-  const PLUME_N = 40; // bigger pool so a fast, interpolated streak stays continuous
+  const PLUME_N = 60; // bigger pool so a fast, interpolated streak stays continuous
   const PLUME_LIFE = 0.55; // seconds each puff lives → fast dissipation
-  const PLUME_STEP = 3.2; // world distance between spawned puffs (also the streak spacing)
+  const PLUME_STEP = 1.6; // world distance between spawned puffs (also the streak spacing)
   const plume = new THREE.Group();
   plume.frustumCulled = false;
   const puffs = Array.from({ length: PLUME_N }, () => {
@@ -819,7 +817,7 @@ export function makeSoumaya(initialSkin = "default"): SoumayaHandle {
     // Position task label dynamically above her head, slightly to the rear, aligned to her local coordinates.
     const upVec = new THREE.Vector3(0, 1, 0).applyQuaternion(group.quaternion).normalize();
     const fwdVec = new THREE.Vector3(0, 0, 1).applyQuaternion(group.quaternion).normalize();
-    const pos = group.position.clone().addScaledVector(upVec, 6.0).addScaledVector(fwdVec, -2.5);
+    const pos = group.position.clone().addScaledVector(upVec, 4).addScaledVector(fwdVec, -1.3);
     taskLabel.sprite.position.copy(pos);
     taskLabel.tick(dt);
     // Hails + distress always show (attention grab); routine task labels honor the toggle.
@@ -1355,7 +1353,7 @@ export function makeSoumaya(initialSkin = "default"): SoumayaHandle {
           // Half the size it was: the painted flame now carries her thrust, and a 12-unit halo drowned it.
           const s = 2 + 5 * vRatio;
           glow.scale.set(s, s, 1);
-          glow.position.z = -2.5 - (s * 0.1);
+          glow.position.z = -nozzle.back - 0.2 - s * 0.1;
           mat.opacity = 0.3 + 0.7 * vRatio;
         }
       }
@@ -1406,7 +1404,7 @@ export function makeSoumaya(initialSkin = "default"): SoumayaHandle {
     // puff leaves big gaps and the trail looks like scattered dots. Evenly-spaced +
     // overlapping puffs read as one continuous streak at any speed.
     if (group.visible && currentVel > 2) {
-      const exhaust = group.position.clone().add(new THREE.Vector3(0, 0, -3.5).applyQuaternion(group.quaternion));
+      const exhaust = group.position.clone().add(new THREE.Vector3(0, 0, -nozzle.back * group.scale.x).applyQuaternion(group.quaternion));
       if (!lastPuffPos) lastPuffPos = exhaust.clone();
       if (lastPuffPos.distanceTo(exhaust) > PLUME_STEP * 24) {
         // A teleport / big jump (mode reset, re-frame) — don't streak across the void.
@@ -1435,7 +1433,7 @@ export function makeSoumaya(initialSkin = "default"): SoumayaHandle {
       const k = Math.max(0, p.life / PLUME_LIFE); // 1 = fresh → 0 = gone
       const mat = p.sprite.material as THREE.SpriteMaterial;
       mat.opacity = 0.7 * k;
-      const sc = 7 + (1 - k) * 7; // bigger as it puffs out (cylinder-ish overlap)
+      const sc = (7 + (1 - k) * 7) * (group.scale.x / 1.5); // bigger as it puffs out, in proportion to her
       p.sprite.scale.set(sc, sc, 1);
       if (p.life <= 0) p.sprite.visible = false;
     }

@@ -1,9 +1,10 @@
 import * as THREE from "three";
 import { disposeObject3D } from "./graph3dHelpers.js";
-import { loadSoumayaShip } from "./soumayaShip.js";
+import { loadSoumayaShip, soumayaNozzle } from "./soumayaShip.js";
+import { HERO_SHIP_FORWARD_LENGTH } from "./stationLayout.js";
 import { buildProceduralShip } from "./transitScene.js";
 import { glowTexture, heatColor, heatGlow } from "./shipHeat.js";
-import { createEngineFlame } from "./enginePlume.js";
+import { createTwinFlame } from "./enginePlume.js";
 import type { V3 } from "./worldFlight.js";
 
 /**
@@ -33,14 +34,15 @@ export function createShipAvatar(trail = "blue"): ShipAvatar {
   // load-FAILURE fallback only.
   body.visible = false;
   group.add(body);
+  const nozzle = soumayaNozzle(HERO_SHIP_FORWARD_LENGTH);
   const glow = new THREE.Sprite(
     new THREE.SpriteMaterial({ map: glowTexture(), color: 0x9fe8ff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }),
   );
   glow.name = "avatar-engine-glow";
-  glow.position.set(0, 0, 7.5);
+  glow.position.set(0, 0, nozzle.back + 0.6);
   body.add(glow);
-  const flame = createEngineFlame(trail);
-  flame.group.position.set(0, 0, 7.5);
+  const flame = createTwinFlame(trail, { scale: 0.55, half: nozzle.half });
+  flame.group.position.set(0, 0, nozzle.back);
   body.add(flame.group);
 
   let disposed = false;
@@ -73,7 +75,7 @@ export function createShipAvatar(trail = "blue"): ShipAvatar {
       (glow.material as THREE.SpriteMaterial).opacity = g.opacity;
     },
     setThrust: (level) => flame.setThrust(level),
-    exhaust: (out) => out.set(0, 0, 8.5).applyMatrix4(group.matrixWorld),
+    exhaust: (out) => out.set(0, 0, nozzle.back + 1).applyMatrix4(group.matrixWorld),
     setTrail: (t) => flame.setTrail(t),
     dispose() {
       if (disposed) return;
