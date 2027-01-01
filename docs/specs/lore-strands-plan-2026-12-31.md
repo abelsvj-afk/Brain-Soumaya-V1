@@ -19,7 +19,7 @@ the length and interaction numbers in §5 (Claude's proposal, owner may change a
 
 **The lines between your memories are Strands of the Mirror.** When Vesh cut the Unnamed out, the Mirror tore.
 Since then, whatever a witness *remembers together* is held together. Each strand is a stitch that keeps two kept
-things from slipping through the hole. A memory alone can be lost to the Hush. A memory held by strands is hard to take.
+things from slipping through the hole. A memory alone sits nearer the hole; a memory held by strands stays bright. Nothing is ever taken: the Hush never takes anything of yours (Draft 2's hard rule, *nothing dies, things rest*).
 
 - **Making a link** is a stitch.
 - **Walking a link** (flying the line, or tending both memories) **re-weaves it**: it brightens. This is the
