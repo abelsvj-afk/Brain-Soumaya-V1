@@ -214,8 +214,8 @@ The cards stop being anonymous chores and become requests from people (Q6).
 ### 3z. Built (2027-01-01)
 
 - **Shared** `shared/stationVisitors.ts`: the 21 Small Lives of Draft 8 §2, each with a home world, a faction and a first line.
-  Draft 8 names a faction for only two (Lysa, Sister Tevey). **The other 19 factions are my proposal (`factionProposed: true`) and
-  wait for the owner's line-by-line look (Q3).** Words by faction (what drew them, thanks, the cooler greeting after a wave-off) and
+  Draft 8 names a faction for only two (Lysa, Sister Tevey). The other 19 factions were my proposal; **the owner approved them all
+  on 2027-01-01 (Q3).** Words by faction (what drew them, thanks, the cooler greeting after a wave-off) and
   by favour; `bookingHours` (own faction 1 h, unaligned 8 h, others 6–24 h by how much the faction is felt, +6 h once waved off);
   `favourFor` (due → recall, cold → warm, alone → link, else write a line).
 - **Server** `station/visitors.ts` and table `station_visitors` (backup **v28**): one choosing a brain-local day from 06:00 while fewer
