@@ -1,0 +1,900 @@
+From 26fde7d2fc234541ae63ccbbe8cdbe5e08bbf474 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 18:10:45 +0000
+Subject: [PATCH] Park the Waystation above the sun and give visitors real
+ ships
+
+The station circled outside the farthest memory and was swapped for a ring a few
+pixels wide beyond 6,000 units, so it could not be seen. Visitor ships were a
+drawn arrow; they now use the CC0 Quaternius hulls.
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01FcjCDSqKhd6idwBbb2a6yg
+---
+ CLAUDE.md                                     |   4 +
+ .../station-berth-visitor-ships-2027-01-01.md |  25 ++
+ packages/web/src/App.tsx                      |   2 +-
+ packages/web/src/components/HelpPanel.tsx     |   2 +-
+ packages/web/src/graph/Graph3D.tsx            |  38 +--
+ packages/web/src/graph/spaceStation.test.ts   |  93 ++-----
+ packages/web/src/graph/spaceStation.ts        | 154 ++++--------
+ packages/web/src/graph/visitorMarks.test.ts   |  69 ++++++
+ packages/web/src/graph/visitorMarks.ts        | 231 ++++++++++++------
+ 9 files changed, 339 insertions(+), 279 deletions(-)
+ create mode 100644 docs/specs/station-berth-visitor-ships-2027-01-01.md
+ create mode 100644 packages/web/src/graph/visitorMarks.test.ts
+
+diff --git a/CLAUDE.md b/CLAUDE.md
+index f9ed5ffc..1ff02faa 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -1110,6 +1110,10 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
+   The list is the Book's "Set down" page, and it is read in the traces sheet with her wax seal. Any new reader of memories needs no
+   change, but **never copy a capsule's `body` into another table**. Look at: the Add panel's length on a phone with the seal open,
+   and the wording.
++- **A parked Waystation and real visitor ships (2027-01-01; spec `docs/specs/station-berth-visitor-ships-2027-01-01.md`) —
++  MEASURED headless at 412×915 and 1440×900, needs the owner's phone AND laptop** (graph/spaceStation.ts, graph/visitorMarks.ts):
++  the station is berthed above the sun (it used to circle outside the galaxy as a ~4 px ring), never under 44 px; visitor
++  ships are the CC0 Quaternius hulls. Look at: a top-down view (station over the sun), and the booking ships' size.
+ - **Her build holds 20 levels in all (2027-01-01; owner: builds must differ; spec `docs/specs/lumen-and-her-stats-2026-12-31.md` §11)** —
+   `STAT_BUDGET = 20` in `shared/src/soumayaStats.ts`; `raiseStat` refuses `budget` once 20 are placed, Undo frees one, a brain
+   already over keeps its levels. Stat screen shows "N of 20 levels placed". Unit/route/component-tested; not yet seen on the owner's phone.
+diff --git a/docs/specs/station-berth-visitor-ships-2027-01-01.md b/docs/specs/station-berth-visitor-ships-2027-01-01.md
+new file mode 100644
+index 00000000..2354f51e
+--- /dev/null
++++ b/docs/specs/station-berth-visitor-ships-2027-01-01.md
+@@ -0,0 +1,25 @@
++# A parked Waystation and real visitor ships (2027-01-01)
++
++Owner: "a actual booking station isn't parked in main galaxy for visitor booking and why visitor ships are place holder
++triangles". Fixes step 3b's look (`step-3-visitors-factions-hold-2026-12-31.md` §6 already asked for Quaternius hulls).
++
++## Measured before (412×915, 445-memory test brain, whole view)
++- The Waystation circled at galaxy radius + 800 = 5,331 units, and was off the screen.
++- Beyond 6,000 units the model was swapped for a ring about 4 px wide; the camera was 11,946 away.
++- A visitor ship was a flat arrow drawn on a canvas.
++
++## Station
++- **Parked.** A fixed berth straight above the sun: height `max(1300, 0.4 × galaxy radius)`. Orbit planes tilt at most
++  ~20°, so no memory's path comes near the pole.
++- **Always visible.** The model is never swapped out for distance (68k triangles, 8 draws: measured). It is drawn at
++  least 44 px across, and its name at least 13 px tall. Up close it is its true size.
++- It turns slowly where it is; still under reduced motion. It loads 6 s after the galaxy.
++
++## Visitor ships
++- One of the eleven Quaternius hulls (CC0, already shipped, free to sell with), fixed per person, lightly tinted by
++  faction, with the shared engine flame.
++- Beside a star: 0.8 of the star's radius, kept between 18 and 44 px, nose toward the star. Booking: they hold a ring
++  round the Station. Nothing is drawn while a hull loads.
++
++## Not in this change
++Memory and ship sizing for depth: measured and put to the owner first.
+diff --git a/packages/web/src/App.tsx b/packages/web/src/App.tsx
+index 42e80566..3606a3e5 100644
+--- a/packages/web/src/App.tsx
++++ b/packages/web/src/App.tsx
+@@ -233,7 +233,7 @@ export default function App() {
+     () =>
+       stationVisitors
+         .filter((v) => v.state !== "home" && v.state !== "kept")
+-        .map((v) => ({ nodeId: v.memory?.id ?? null, color: FACTIONS.find((f) => f.id === v.faction)?.color ?? "#b9c0e6", booking: v.state === "booking" })),
++        .map((v) => ({ nodeId: v.memory?.id ?? null, color: FACTIONS.find((f) => f.id === v.faction)?.color ?? "#b9c0e6", who: v.visitor, booking: v.state === "booking" })),
+     [stationVisitors],
+   );
+   // A favour is kept by an act elsewhere in the app; every refresh of the galaxy re-reads who is here.
+diff --git a/packages/web/src/components/HelpPanel.tsx b/packages/web/src/components/HelpPanel.tsx
+index d3595d46..69ec630b 100644
+--- a/packages/web/src/components/HelpPanel.tsx
++++ b/packages/web/src/components/HelpPanel.tsx
+@@ -70,7 +70,7 @@ const CATEGORIES: {
+       { icon: "🎯", title: "Focus & isolate a memory", body: "Click any memory to focus it and read its details. From the details panel you can 'isolate' its system — hiding the rest of the galaxy so you see just that memory and everything orbiting it, the cleanest way to study one cluster.", tags: ["focus", "isolate", "system", "cluster", "select"] },
+       { icon: "🛸", title: "Focus Companion's ship", body: "Click the focus ship button (or select the companion ship in space) to lock the camera directly onto her flight path. The camera will follow her automatically, allowing you to inspect her tending tasks.", tags: ["ship", "camera", "follow", "focal"] },
+       { icon: "🎥", title: "Cockpit vs Orbit camera", body: "Under Ship in her panel (tap her face) you can switch her follow camera between Orbit Follow (a cinematic chase view) and Cockpit Lock (ride along from the ship itself). Cockpit makes her maintenance runs feel like flying the galaxy first-person.", tags: ["cockpit", "camera", "view", "first-person", "orbit"] },
+-      { icon: "🌐", title: "Focus the Waystation", body: "Snap your camera focal lock onto Waystation Soumaya-Prime, the central megastructure orbiting the galaxy.", tags: ["station", "structure", "orbit", "focal"] },
++      { icon: "🌐", title: "Focus the Waystation", body: "Snap your camera focal lock onto Waystation Soumaya-Prime, the central megastructure parked above your sun, where visitors book in.", tags: ["station", "structure", "berth", "visitors", "focal"] },
+       { icon: "🪐", title: "Visit your Megastructures", body: "Background figurines you've unlocked (and the black-hole Singularity) sit far out in deep space. Enable their HUD focus button in the Hangar, then tap it to fly all the way out and see your monuments up close — including ones you're still working toward.", tags: ["figurine", "megastructure", "focus", "blackhole", "singularity", "monument"] },
+       { icon: "🛰️", title: "Jump to Aura beacons", body: "Click the beacon hotkeys or click a beacon physically in space. Beacons take orbit over memories going cold, giving you quick jumping points to stars that need tending.", tags: ["beacon", "jump", "cooling", "tending"] },
+       { icon: "☄️", title: "Flashback Comet", body: "Tap the comet icon in the HUD to trigger a random serendipitous jump, launching the camera on a fast flight to a high-importance memory from the past.", tags: ["comet", "flashback", "random", "serendipity"] },
+diff --git a/packages/web/src/graph/Graph3D.tsx b/packages/web/src/graph/Graph3D.tsx
+index cf2a25bd..2972f4fa 100644
+--- a/packages/web/src/graph/Graph3D.tsx
++++ b/packages/web/src/graph/Graph3D.tsx
+@@ -89,7 +89,7 @@ import { DRAW_ON_GIVE_UP_MS, DRAW_ON_MIN_S, StrandWeaves, clearShipForMist, draw
+ import { makeSoumaya, type SoumayaHandle, type LinkTask, type RemovalTask } from "./soumaya.js";
+ import { makeEngineAudio } from "./engineAudio.js";
+ import { playSfxSpatial } from "./sfx.js";
+-import { makeSpaceStation } from "./spaceStation.js";
++import { makeSpaceStation, stationBerth } from "./spaceStation.js";
+ import { gateHoverRaycast } from "./hoverGate.js";
+ import { gltfLoader, ensureKtx2Support, setModelWarmUp, compileModelAsync, uploadTexturesOverFrames, modelTextures } from "./gltf.js";
+ import { makeSun, SUN_RADIUS, SUN_RADIUS_MAX } from "./sun.js";
+@@ -112,7 +112,7 @@ import { isNodeProcessing, logVisits } from "../api/client.js";
+ import { makeSatellites, type SatelliteSystem } from "./satellites.js";
+ import { makeTaskSatellites, type TaskSatellites } from "./taskSatellites.js";
+ import { makeTraceMarks, type TraceMarks } from "./traceMarks.js";
+-import { makeVisitorMarks, type VisitorMarks } from "./visitorMarks.js";
++import { makeVisitorMarks, type BookingVisitor, type VisitorMarks, type WaitingVisitor } from "./visitorMarks.js";
+ import { makeTowRig, type TowParts } from "./towRig.js";
+ import { makeSubAgents, type SubAgentSystem, type SubAgentHazard } from "./subAgents.js";
+ import type { SceneIdentity } from "./sceneIdentity.js";
+@@ -222,7 +222,7 @@ interface Props {
+   /** Memories with a trace of her resting beside them. */
+   traceIds?: readonly number[];
+   /** Visitors who booked in (step 3b): waiting beside a memory, or still booking at the Waystation. */
+-  stationVisitors?: readonly { nodeId: number | null; color: string; booking: boolean }[];
++  stationVisitors?: readonly { nodeId: number | null; color: string; who: string; booking: boolean }[];
+   /** Progression flight-speed multiplier for Soumaya (~1.0 → ~1.9). */
+   pilotSpeed?: number;
+   /** True when the initial API fetch of the real galaxy is done. */
+@@ -882,11 +882,10 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
+     recomputeDetailedLinksRef.current();
+     orbitsRef.current.rebuild(data.nodes as any[], data.links as any[]);
+     sunRef.current?.userData?.setBrainScale?.(data.nodes.length); // core-self size (clamped)
+-    // Place the station just outside the bodies (so planets never pass through it)
+-    // and size the zoom ceiling so you can frame the station — wrapped in stars —
+-    // but never zoom far enough to exit the surrounding star field.
++    // Raise the station's berth with the galaxy and size the zoom ceiling so the whole of it
++    // can be framed, wrapped in stars, without ever exiting the surrounding star field.
+     const reff = Math.max(orbitsRef.current.getRadius(), 1000);
+-    stationOrbitRef.current = reff + 800;
++    galaxyReachRef.current = reff;
+     // The zoom-out ceiling scales with the TRUE galaxy radius so recenter can always pull
+     // far enough to frame the whole thing (the old flat 6200 cap couldn't, even for small
+     // galaxies — measured). frameGalaxy may raise this further for narrow/portrait fits;
+@@ -1036,8 +1035,8 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
+   // Camera zoom-out ceiling, kept just beyond the galaxy so you can never zoom so
+   // far that the bodies leave the star field / you see its edge.
+   const maxDistRef = useRef(5200);
+-  // Desired station orbit radius (sized to sit just outside the galaxy bodies).
+-  const stationOrbitRef = useRef(1700);
++  // How far the memories reach: the station's berth height follows it.
++  const galaxyReachRef = useRef(1000);
+ 
+   const soumayaObjRef = useRef<THREE.Object3D | null>(null);
+   const soumayaHandleRef = useRef<SoumayaHandle | null>(null);
+@@ -1119,13 +1118,13 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
+     const ids = new Set(traceIds);
+     traceNodesRef.current = ids.size ? (data.nodes as any[]).filter((n) => ids.has(n.id)) : [];
+   }, [traceIds, data]);
+-  const visitorMarkRef = useRef<{ waiting: { node: any; color: string }[]; booking: string[] }>({ waiting: [], booking: [] });
++  const visitorMarkRef = useRef<{ waiting: WaitingVisitor[]; booking: BookingVisitor[] }>({ waiting: [], booking: [] });
+   useEffect(() => {
+     const byId = new Map((data.nodes as any[]).map((n) => [n.id, n]));
+     const list = stationVisitors ?? [];
+     visitorMarkRef.current = {
+-      waiting: list.filter((v) => !v.booking && v.nodeId != null && byId.has(v.nodeId)).map((v) => ({ node: byId.get(v.nodeId!), color: v.color })),
+-      booking: list.filter((v) => v.booking).map((v) => v.color),
++      waiting: list.filter((v) => !v.booking && v.nodeId != null && byId.has(v.nodeId)).map((v) => ({ node: byId.get(v.nodeId!), color: v.color, who: v.who })),
++      booking: list.filter((v) => v.booking).map((v) => ({ color: v.color, who: v.who })),
+     };
+   }, [stationVisitors, data]);
+   const visitorsRef = useRef<VisitorSystem | null>(null);
+@@ -2459,7 +2458,7 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
+       {
+         const vm = visitorMarkRef.current;
+         if (vm.waiting.length || vm.booking.length || visitorMarks?.group.children.length) {
+-          visitorMarks?.update(vm.waiting, vm.booking, stationWorld, pcam, window.innerHeight, performance.now() / 1000, shouldCalmMotion());
++          visitorMarks?.update(vm.waiting, vm.booking, stationBerth(stationObjRef.current, stationWorld), pcam, window.innerHeight, performance.now() / 1000, shouldCalmMotion());
+         }
+       }
+       if (satellites && soumayaHandleRef.current) {
+@@ -2567,8 +2566,8 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
+ 
+       // Keep the zoom ceiling matched to the current galaxy size.
+       if (controls) controls.maxDistance = maxDistRef.current;
+-      // Keep the station orbiting just outside the bodies (scales with the galaxy).
+-      stationObjRef.current?.userData?.setOrbit?.(stationOrbitRef.current);
++      // The station's berth rises with the galaxy.
++      stationObjRef.current?.userData?.setBerth?.(galaxyReachRef.current);
+ 
+       // Follow-lock: keep the jumped-to body centered as it orbits/drifts.
+       const fid = followRef.current;
+@@ -2665,9 +2664,12 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
+       burstsRef.current?.group?.children.forEach((o: any) => o.userData?.update?.());
+       linkFormingRef.current?.group?.userData?.update?.();
+       sunRef.current?.userData?.update?.(now);
+-      // camera.position drives the station's heavy-glTF distance LOD (spaceStation.ts,
+-      // shouldHideStationModel) — optional param, same contract as orbits.update's cameraPos.
+-      stationObjRef.current?.userData?.update?.(now, camera.position);
++      // The camera sets the station's smallest on-screen size (spaceStation.ts).
++      stationObjRef.current?.userData?.update?.(now, camera.position, {
++        fov: (camera as THREE.PerspectiveCamera).fov ?? 50,
++        height: window.innerHeight,
++        still: shouldCalmMotion(),
++      });
+ 
+       // 2. Optimized node updates (LOD + Pulse + Corona)
+       // Instead of traversing the WHOLE scene (including starfield/nebulae), we
+diff --git a/packages/web/src/graph/spaceStation.test.ts b/packages/web/src/graph/spaceStation.test.ts
+index ce40f419..84d55d64 100644
+--- a/packages/web/src/graph/spaceStation.test.ts
++++ b/packages/web/src/graph/spaceStation.test.ts
+@@ -1,85 +1,24 @@
+ import { describe, expect, it } from "vitest";
+-import {
+-  shouldHideStationModel,
+-  shouldStartStationLoad,
+-  STATION_LOD_FAR,
+-  STATION_LOD_HYST,
+-  STATION_LOAD_MIN_MS,
+-  STATION_LOAD_MAX_MS,
+-} from "./spaceStation.js";
++import * as THREE from "three";
++import { berthHeight, floorScale, stationBerth, STATION_MIN_PX, STATION_SIZE } from "./spaceStation.js";
++import { SUN_RADIUS_MAX } from "./sun.js";
+ 
+-/**
+- * Distance-gated fidelity for the station's heavy glTF (perf experiment targeting the
+- * largest single decorative asset in the app). Only the pure hysteresis gate is tested
+- * here — same approach sun.test.ts already uses for neutralizeSunMaterial — so this
+- * covers the threshold/band arithmetic without touching GLTFLoader or the DOM.
+- */
+-describe("shouldHideStationModel", () => {
+-  it("stays visible (not hidden) well inside the far distance", () => {
+-    expect(shouldHideStationModel(0, false)).toBe(false);
+-    expect(shouldHideStationModel(STATION_LOD_FAR - STATION_LOD_HYST - 1, false)).toBe(false);
++describe("the parked Waystation", () => {
++  it("clears the largest sun even in a tiny galaxy, and rises with a big one", () => {
++    expect(berthHeight(0) - STATION_SIZE / 2).toBeGreaterThan(SUN_RADIUS_MAX);
++    expect(berthHeight(30_000)).toBe(12_000);
+   });
+ 
+-  it("hides well beyond the far distance", () => {
+-    expect(shouldHideStationModel(STATION_LOD_FAR + STATION_LOD_HYST + 1, false)).toBe(true);
++  it("is true size up close and never smaller than its floor far away", () => {
++    expect(floorScale(STATION_SIZE, 1, STATION_MIN_PX)).toBe(1);
++    const perPx = 83; // the whole view of a large galaxy on a phone
++    expect((STATION_SIZE * floorScale(STATION_SIZE, perPx, STATION_MIN_PX)) / perPx).toBeCloseTo(STATION_MIN_PX);
+   });
+ 
+-  it("does not flip-flop inside the hysteresis band once hidden", () => {
+-    // Just inside the "stay hidden" side of the band — was hidden, still within
+-    // STATION_LOD_FAR - STATION_LOD_HYST of the far edge, so it should remain hidden.
+-    const dist = STATION_LOD_FAR - STATION_LOD_HYST + 1;
+-    expect(shouldHideStationModel(dist, true)).toBe(true);
+-  });
+-
+-  it("does not flip-flop inside the hysteresis band once visible", () => {
+-    // Just inside the "stay visible" side of the band — was visible, still within
+-    // STATION_LOD_FAR + STATION_LOD_HYST, so it should remain visible.
+-    const dist = STATION_LOD_FAR + STATION_LOD_HYST - 1;
+-    expect(shouldHideStationModel(dist, false)).toBe(false);
+-  });
+-
+-  it("transitions from visible to hidden only once clearing the far+hyst edge", () => {
+-    expect(shouldHideStationModel(STATION_LOD_FAR + STATION_LOD_HYST - 1, false)).toBe(false);
+-    expect(shouldHideStationModel(STATION_LOD_FAR + STATION_LOD_HYST + 1, false)).toBe(true);
+-  });
+-
+-  it("transitions from hidden to visible only once crossing back inside the far-hyst edge", () => {
+-    expect(shouldHideStationModel(STATION_LOD_FAR - STATION_LOD_HYST + 1, true)).toBe(true);
+-    expect(shouldHideStationModel(STATION_LOD_FAR - STATION_LOD_HYST - 1, true)).toBe(false);
+-  });
+-});
+-
+-
+-/**
+- * WHEN the 14 MB model starts downloading. It used to start the instant the galaxy was built,
+- * competing with the models the first screen needs. The stand-in is already on screen, so
+- * starting later costs nothing visible.
+- */
+-describe("shouldStartStationLoad", () => {
+-  const NEAR = STATION_LOD_FAR - 100; // where the model would actually be shown
+-  const FAR = STATION_LOD_FAR * 3;
+-
+-  it("never starts during the startup window — even with the camera right on top of it", () => {
+-    expect(shouldStartStationLoad(0, 0)).toBe(false);
+-    expect(shouldStartStationLoad(NEAR, STATION_LOAD_MIN_MS - 1)).toBe(false);
+-  });
+-  it("after the startup window, starts as soon as the camera is where the model would be shown", () => {
+-    expect(shouldStartStationLoad(NEAR, STATION_LOAD_MIN_MS)).toBe(true);
+-    expect(shouldStartStationLoad(STATION_LOD_FAR + STATION_LOD_HYST, STATION_LOAD_MIN_MS + 1)).toBe(true);
+-  });
+-  it("waits while the camera is far away and the idle deadline has not passed", () => {
+-    expect(shouldStartStationLoad(FAR, STATION_LOAD_MIN_MS)).toBe(false);
+-    expect(shouldStartStationLoad(FAR, STATION_LOAD_MAX_MS - 1)).toBe(false);
+-  });
+-  it("an idle galaxy still warms it by the deadline, wherever the camera is", () => {
+-    expect(shouldStartStationLoad(FAR, STATION_LOAD_MAX_MS)).toBe(true);
+-    expect(shouldStartStationLoad(null, STATION_LOAD_MAX_MS)).toBe(true);
+-  });
+-  it("with no camera info it waits for the deadline rather than guessing", () => {
+-    expect(shouldStartStationLoad(null, STATION_LOAD_MIN_MS)).toBe(false);
+-    expect(shouldStartStationLoad(null, STATION_LOAD_MAX_MS - 1)).toBe(false);
+-  });
+-  it("the deadline is later than the startup window (the gate can ever open)", () => {
+-    expect(STATION_LOAD_MAX_MS).toBeGreaterThan(STATION_LOAD_MIN_MS);
++  it("tells the booking ring how big it is drawn", () => {
++    const station = new THREE.Group();
++    station.scale.setScalar(3);
++    expect(stationBerth(station, new THREE.Vector3(0, 1300, 0))?.radius).toBe((STATION_SIZE / 2) * 3);
++    expect(stationBerth(null, null)).toBeNull();
+   });
+ });
+diff --git a/packages/web/src/graph/spaceStation.ts b/packages/web/src/graph/spaceStation.ts
+index 677a2de4..2edd3b6a 100644
+--- a/packages/web/src/graph/spaceStation.ts
++++ b/packages/web/src/graph/spaceStation.ts
+@@ -3,50 +3,37 @@ import { gltfLoader, fadeSwapIn, noteModelFallback } from "./gltf.js";
+ import { STATION_NAME } from "./sceneIdentity.js";
+ 
+ /**
+- * Distance-gated fidelity for the station's loaded glTF (perf experiment, targeting the
+- * heaviest single decorative asset in the app: space_station_3.glb, ~14.6MB / hundreds of
+- * thousands of triangles, previously rendered at full detail regardless of camera distance).
+- * Beyond `STATION_LOD_FAR`, the heavy model is hidden and the cheap procedural fallback
+- * (already built for the pre-load state — a glowing torus + aura sprite + point light) is
+- * shown instead, so the station's presence/position/glow stays intact while the expensive
+- * mesh disappears. `STATION_LOD_HYST` is an asymmetric band around the threshold — the
+- * same hysteresis pattern already used for Graph3D.tsx's MACRO_DIST/MACRO_HYST node-body
+- * LOD swap — so hovering right at the boundary doesn't flicker between the two every frame.
++ * When the station model (the heaviest decorative asset) starts downloading: after first paint and the models the
++ * first screen needs. The procedural stand-in is on screen until it lands.
+  */
+-export const STATION_LOD_FAR = 6000;
+-export const STATION_LOD_HYST = 600;
++export const STATION_LOAD_MIN_MS = 6_000;
+ 
+-/** Pure hysteresis gate: true means "hide the heavy model, show the fallback". Exported
+- *  so the threshold/band math is unit-testable without touching GLTFLoader or the DOM. */
+-export function shouldHideStationModel(dist: number, wasHidden: boolean): boolean {
+-  return wasHidden ? dist > STATION_LOD_FAR - STATION_LOD_HYST : dist > STATION_LOD_FAR + STATION_LOD_HYST;
+-}
++/** The station's model is this long at its true size. */
++export const STATION_SIZE = 460;
++/** It is never drawn smaller than this on screen, so it can always be found and tapped to. */
++export const STATION_MIN_PX = 44;
++const LABEL_MIN_PX = 13;
+ 
+ /**
+- * WHEN to start downloading the 14 MB station model. It used to start the instant the
+- * galaxy was built, so on a phone it competed for bandwidth with the models the first
+- * screen actually needs (sun, Soumaya's ship, the comet) — measured: the home galaxy alone
+- * pulls 21.6 MB at startup and this one file is two thirds of it. The procedural stand-in
+- * (torus + glow) is already on screen and fades into the real model when it lands, so
+- * nothing visible is lost by starting later; only the critical path gets clearer.
+- *
+- *  - never before `STATION_LOAD_MIN_MS` — let first paint and the other startup models finish;
+- *  - in between, as soon as the camera is where the model would actually be SHOWN
+- *    (inside the LOD far edge) — so a user flying to it is not left looking at the stand-in;
+- *  - at the latest `STATION_LOAD_MAX_MS` — an idle galaxy still warms it, so a later flight
+- *    there finds it ready (and, once cached by the service worker, it costs nothing next visit).
+- * Pure so the timing can be unit-tested without a renderer.
++ * Where the Waystation is parked: straight above the sun (docs/specs/station-berth-visitor-ships-2027-01-01.md).
++ * Memory orbits tilt at most ~20°, so no path comes near the pole; the floor clears the largest sun.
+  */
+-export const STATION_LOAD_MIN_MS = 6_000;
+-export const STATION_LOAD_MAX_MS = 20_000;
+-export function shouldStartStationLoad(distToCamera: number | null, elapsedMs: number): boolean {
+-  if (elapsedMs < STATION_LOAD_MIN_MS) return false;
+-  if (elapsedMs >= STATION_LOAD_MAX_MS) return true;
+-  return distToCamera !== null && distToCamera <= STATION_LOD_FAR + STATION_LOD_HYST;
++export function berthHeight(galaxyRadius: number): number {
++  return Math.max(1300, galaxyRadius * 0.4);
++}
++
++/** How much to enlarge something `size` units across so it covers at least `minPx`, given world units per pixel. */
++export function floorScale(size: number, perPx: number, minPx: number): number {
++  return Math.max(1, (minPx * perPx) / size);
++}
++
++/** The station as drawn: where it is and how big, for the ships holding a ring round it. */
++export function stationBerth(station: THREE.Object3D | null, world: THREE.Vector3 | null): { position: THREE.Vector3; radius: number } | null {
++  return station && world ? { position: world, radius: (STATION_SIZE / 2) * station.scale.x } : null;
+ }
+ 
+ /**
+- * A large space station that orbits the center of the galaxy.
++ * The Waystation, parked above the sun.
+  */
+ export function makeSpaceStation(): THREE.Object3D {
+   const group = new THREE.Group();
+@@ -92,11 +79,11 @@ export function makeSpaceStation(): THREE.Object3D {
+   // IM-22: an in-scene name label. The station is the largest object in the
+   // scene and was the only one with no name where it's seen — its name lived
+   // only in the follow card / Legend. A canvas sprite like the memory-body
+-  // labels (nodeObject.ts); update() keeps it above the hull by counteracting
+-  // the group's own rotation (a sprite's position would otherwise swing
+-  // around with the barrel roll). Failure to build it must never break the
++  // labels (nodeObject.ts); update() keeps it above the hull.
++  // Failure to build it must never break the
+   // station itself, hence the guard.
+   let nameLabel: THREE.Sprite | null = null;
++  const labelSize = new THREE.Vector2();
+   try {
+     const canvas = document.createElement("canvas");
+     const probe = canvas.getContext("2d");
+@@ -119,7 +106,8 @@ export function makeSpaceStation(): THREE.Object3D {
+       nameLabel = new THREE.Sprite(
+         new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0.9 }),
+       );
+-      nameLabel.scale.set(w * 0.35, canvas.height * 0.35, 1);
++      labelSize.set(w * 0.35, canvas.height * 0.35);
++      nameLabel.scale.set(labelSize.x, labelSize.y, 1);
+       group.add(nameLabel);
+     }
+   } catch {
+@@ -129,10 +117,6 @@ export function makeSpaceStation(): THREE.Object3D {
+   let mixer: THREE.AnimationMixer | null = null;
+   let lastTime = 0;
+   let selfSpin = 0;
+-  let model: THREE.Object3D | null = null;
+-  let modelHidden = false; // hysteresis state for shouldHideStationModel
+-
+-  const createdAt = performance.now();
+   let loadStarted = false;
+   const startLoad = () => {
+     if (loadStarted) return;
+@@ -140,14 +124,14 @@ export function makeSpaceStation(): THREE.Object3D {
+     gltfLoader().load(
+       "/space_station_3.glb",
+       (gltf) => {
+-        model = gltf.scene;
++        const model = gltf.scene;
+ 
+         // Keep the model's ORIGINAL materials/colors/textures (do NOT override them).
+         const box = new THREE.Box3().setFromObject(model);
+         const dim = new THREE.Vector3();
+         box.getSize(dim);
+         const maxDim = Math.max(dim.x, dim.y, dim.z) || 1;
+-        const k = 460 / maxDim; // colossal — a looming celestial megastructure
++        const k = STATION_SIZE / maxDim; // colossal — a looming celestial megastructure
+         model.scale.setScalar(k);
+         const center = new THREE.Vector3();
+         box.getCenter(center);
+@@ -159,9 +143,7 @@ export function makeSpaceStation(): THREE.Object3D {
+           for (const clip of gltf.animations) mixer.clipAction(clip).play();
+         }
+ 
+-        // Default to visible (close/no-distance-info state); update() re-gates this every
+-        // frame once a camera position is supplied. IM-24: fade in over the
+-        // procedural fallback instead of popping it out.
++        // IM-24: fade in over the procedural fallback instead of popping it out.
+         group.add(model);
+         fadeSwapIn(model, () => {
+           fallback.visible = false;
+@@ -175,66 +157,36 @@ export function makeSpaceStation(): THREE.Object3D {
+     );
+   };
+ 
+-  // The idle path: whatever the camera is doing, start by STATION_LOAD_MAX_MS. Skipped if the
+-  // station was removed from the scene before then (a stale timer must not fetch 14 MB for nothing).
++  // Skipped if the station left the scene first (a stale timer must not fetch the model for nothing).
+   window.setTimeout(() => {
+     if (group.parent) startLoad();
+-  }, STATION_LOAD_MAX_MS);
+-
+-  // Orbit just beyond the memory cluster so planets can never pass through it.
+-  // The radius is set live from the current galaxy size (setOrbit, below) so the
+-  // station always rides outside the bodies — and inside the surrounding stars.
+-  let orbitRadius = 1700;
+-  const orbitSpeed = 0.012;
+-  const orbitPhase = Math.random() * Math.PI * 2;
+-  let planeLift = 420; // keep the station above the plane the bodies orbit in
+-
+-  // Graph3D feeds the live galaxy radius so the station sits just outside it.
+-  group.userData.setOrbit = (r: number) => {
+-    orbitRadius = r;
+-    planeLift = Math.max(180, r * 0.22);
++  }, STATION_LOAD_MIN_MS);
++
++  let height = berthHeight(0);
++  // Graph3D feeds the live galaxy radius so the berth rises with the galaxy.
++  group.userData.setBerth = (galaxyRadius: number) => {
++    height = berthHeight(galaxyRadius);
+   };
+ 
+-  // `cameraPos` is optional and purely an LOD hint (same contract as orbits.ts's
+-  // `update(dt, nodes, cameraPos?)`) — omitting it (any caller that doesn't pass a
+-  // camera position) reproduces the exact pre-LOD behavior: once loaded, the model
+-  // stays visible unconditionally, same as before this experiment.
+-  group.userData.update = (time: number, cameraPos?: THREE.Vector3) => {
++  /** `view` is the camera's field of view and the screen height, for the on-screen size floor. */
++  group.userData.update = (time: number, cameraPos?: THREE.Vector3, view?: { fov: number; height: number; still: boolean }) => {
+     const dt = lastTime ? Math.min(0.05, time - lastTime) : 0;
+     lastTime = time;
+-    mixer?.update(dt); // drive the model's built-in animations
+-
+-    const angle = time * orbitSpeed + orbitPhase;
+-    group.position.set(
+-      Math.cos(angle) * orbitRadius,
+-      planeLift + Math.sin(angle * 0.7) * 90, // ride high, gentle vertical drift
+-      Math.sin(angle) * orbitRadius,
+-    );
+-    group.lookAt(
+-      Math.cos(angle + 0.01) * orbitRadius,
+-      planeLift + Math.sin((angle + 0.01) * 0.7) * 90,
+-      Math.sin(angle + 0.01) * orbitRadius,
+-    );
+-    selfSpin += dt * 0.08; // slow, smooth barrel roll (was an erratic fast spin)
+-    group.rotateZ(selfSpin);
+-
+-    // Keep the name label above the hull in WORLD space: undo the group's
+-    // rotation for the label's local offset (sprites always face the camera,
+-    // so only the anchor position needs this).
+-    if (nameLabel) {
+-      const up = new THREE.Vector3(0, 310, 0).applyQuaternion(group.quaternion.clone().invert());
+-      nameLabel.position.copy(up);
+-    }
+-
+-    if (!loadStarted && shouldStartStationLoad(cameraPos ? group.position.distanceTo(cameraPos) : null, performance.now() - createdAt)) {
+-      startLoad();
++    if (!view?.still) {
++      mixer?.update(dt); // the model's built-in animations
++      selfSpin += dt * 0.03; // turns where it is parked
+     }
++    group.position.set(0, height, 0);
++    group.rotation.y = selfSpin;
+ 
+-    if (model && cameraPos) {
+-      const dist = group.position.distanceTo(cameraPos);
+-      modelHidden = shouldHideStationModel(dist, modelHidden);
+-      model.visible = !modelHidden;
+-      fallback.visible = modelHidden;
++    const perPx = cameraPos && view ? (2 * group.position.distanceTo(cameraPos) * Math.tan((view.fov * Math.PI) / 360)) / Math.max(1, view.height) : 0;
++    const scale = floorScale(STATION_SIZE, perPx, STATION_MIN_PX);
++    group.scale.setScalar(scale);
++    if (nameLabel) {
++      // The name has its own floor, so it stays readable when the hull is at its smallest.
++      const grow = floorScale(labelSize.y, perPx, LABEL_MIN_PX) / scale;
++      nameLabel.scale.set(labelSize.x * grow, labelSize.y * grow, 1);
++      nameLabel.position.set(0, STATION_SIZE * 0.5 + (labelSize.y * grow) / 2, 0);
+     }
+   };
+ 
+diff --git a/packages/web/src/graph/visitorMarks.test.ts b/packages/web/src/graph/visitorMarks.test.ts
+new file mode 100644
+index 00000000..06f8c45a
+--- /dev/null
++++ b/packages/web/src/graph/visitorMarks.test.ts
+@@ -0,0 +1,69 @@
++// @vitest-environment happy-dom
++import { describe, expect, it, vi } from "vitest";
++import * as THREE from "three";
++
++vi.mock("./enginePlume.js", () => ({
++  createEngineFlame: () => ({ group: new THREE.Group(), setThrust: () => {}, setTrail: () => {}, dispose: () => {} }),
++}));
++
++import { hullFor, makeVisitorMarks, VISITOR_HULLS, waitingShipLength } from "./visitorMarks.js";
++
++const camera = new THREE.PerspectiveCamera(50, 0.45, 1, 100000);
++camera.position.set(0, 0, 4000);
++camera.updateMatrixWorld();
++const node = { id: 7, x: 100, y: 0, z: 0, mass: 0.8 };
++const hull = () => {
++  const g = new THREE.Group();
++  g.add(new THREE.Mesh(new THREE.BoxGeometry(2, 1, 4), new THREE.MeshStandardMaterial({ color: "#ffffff" })));
++  return Promise.resolve(g as THREE.Object3D);
++};
++const settle = () => new Promise((r) => setTimeout(r, 0));
++
++describe("visitor ships", () => {
++  it("gives each person one hull from the free fleet, always the same", () => {
++    expect(VISITOR_HULLS).toContain(hullFor("brisa"));
++    expect(hullFor("brisa")).toBe(hullFor("brisa"));
++  });
++
++  it("stays smaller than a large star and still findable far away", () => {
++    expect(waitingShipLength(200, 500, 50, 900)).toBeLessThan(200);
++    const perPx = (2 * 80_000 * Math.tan((25 * Math.PI) / 180)) / 900;
++    expect(waitingShipLength(10, 80_000, 50, 900) / perPx).toBeCloseTo(18);
++  });
++
++  it("draws nothing until the hull has loaded, then a tinted model that ignores taps", async () => {
++    const marks = makeVisitorMarks(hull);
++    const draw = () => marks.update([{ node, color: "#ff0000", who: "brisa" }], [], null, camera, 900, 0, true);
++    draw();
++    expect(marks.group.children[0]!.visible).toBe(false);
++    await settle();
++    draw();
++    const holder = marks.group.children[0]!;
++    expect(holder.visible).toBe(true);
++    const meshes: THREE.Mesh[] = [];
++    holder.traverse((o) => (o as THREE.Mesh).isMesh && meshes.push(o as THREE.Mesh));
++    expect(meshes).toHaveLength(1);
++    const color = (meshes[0]!.material as THREE.MeshStandardMaterial).color;
++    expect(color.r).toBeGreaterThan(color.g);
++    expect(new THREE.Raycaster(new THREE.Vector3(0, 0, 1000), new THREE.Vector3(0, 0, -1)).intersectObject(meshes[0]!)).toHaveLength(0);
++    // Beside the star, not on it.
++    expect(holder.position.x).toBeLessThan(node.x);
++    marks.update([], [], null, camera, 900, 0, true);
++    expect(marks.group.children).toHaveLength(0);
++  });
++
++  it("holds booking ships round the station, still under reduced motion", async () => {
++    const marks = makeVisitorMarks(hull);
++    const station = { position: new THREE.Vector3(0, 1300, 0), radius: 230 };
++    const booking = [{ color: "#00ff00", who: "pod" }, { color: "#0000ff", who: "joss" }];
++    marks.update([], booking, station, camera, 900, 0, true);
++    await settle();
++    marks.update([], booking, station, camera, 900, 5, true);
++    const first = marks.group.children[0]!.position.clone();
++    marks.update([], booking, station, camera, 900, 50, true);
++    expect(marks.group.children[0]!.position.equals(first)).toBe(true);
++    for (const s of marks.group.children) expect(s.position.distanceTo(station.position)).toBeGreaterThan(station.radius);
++    marks.dispose();
++    expect(marks.group.children).toHaveLength(0);
++  });
++});
+diff --git a/packages/web/src/graph/visitorMarks.ts b/packages/web/src/graph/visitorMarks.ts
+index e2ad1870..6856dd68 100644
+--- a/packages/web/src/graph/visitorMarks.ts
++++ b/packages/web/src/graph/visitorMarks.ts
+@@ -1,52 +1,63 @@
+ /**
+- * Visitors in the galaxy (docs/specs/step-3-visitors-factions-hold-2026-12-31.md §3). Two moving things, no text:
+- *  - a small ship waiting beside the star that drew them, bobbing on the side opposite her trace mark;
+- *  - while they book in, small ships circling the Waystation with a blinking beacon.
+- * The ship's shape carries the meaning; its faction's colour only tints it. Under reduced motion both hold still.
++ * Visitors in the galaxy (docs/specs/station-berth-visitor-ships-2027-01-01.md): real ships, no text.
++ *  - one waiting beside the star that drew them, nose toward it, bobbing on the side opposite her trace mark;
++ *  - while they book in, ships holding a slow ring round the parked Waystation.
++ * Each person keeps the same hull; their faction's colour tints it (the sheet and the Observatory say it in words).
++ * Under reduced motion everything holds still. Nothing is drawn while a hull loads.
+  */
+ import * as THREE from "three";
++import { createEngineFlame, type EngineFlame } from "./enginePlume.js";
+ import { bodyRadius } from "./soumayaHelpers.js";
+-import { traceMarkSize } from "./traceMarks.js";
++import { loadStationAsset } from "./stationAssets.js";
+ 
+-export interface VisitorMarkInput {
+-  nodeId: number;
++export interface WaitingVisitor {
++  node: any;
+   color: string;
++  who: string;
++}
++export interface BookingVisitor {
++  color: string;
++  who: string;
++}
++
++/** Quaternius hulls, CC0 (public/CREDITS.md). */
++export const VISITOR_HULLS = [
++  "bob", "challenger", "dispatcher", "executioner", "imperial", "insurgent", "omen", "pancake", "spitfire", "striker", "zenith",
++].map((n) => `/quaternius-${n}.glb`);
++
++/** The same person always flies the same hull. */
++export function hullFor(who: string): string {
++  let h = 0;
++  for (const c of who) h = (h * 31 + c.charCodeAt(0)) >>> 0;
++  return VISITOR_HULLS[h % VISITOR_HULLS.length]!;
+ }
+ 
+-function shipTexture(): THREE.CanvasTexture {
+-  const c = document.createElement("canvas");
+-  c.width = c.height = 64;
+-  const g = c.getContext("2d");
+-  if (g) {
+-    // A small arrowhead hull with a lit wing line: reads as a ship at 20 px, without colour.
+-    g.fillStyle = "rgba(255,255,255,0.18)";
+-    g.beginPath();
+-    g.arc(32, 32, 26, 0, Math.PI * 2);
+-    g.fill();
+-    g.fillStyle = "#ffffff";
+-    g.beginPath();
+-    g.moveTo(32, 10);
+-    g.lineTo(48, 50);
+-    g.lineTo(32, 42);
+-    g.lineTo(16, 50);
+-    g.closePath();
+-    g.fill();
+-    g.fillStyle = "rgba(255,255,255,0.9)";
+-    g.beginPath();
+-    g.arc(32, 54, 4, 0, Math.PI * 2);
+-    g.fill();
+-  }
+-  const t = new THREE.CanvasTexture(c);
+-  t.colorSpace = THREE.SRGBColorSpace;
+-  return t;
++/** World units covered by one screen pixel at this distance. */
++function perPixel(dist: number, fovDeg: number, viewH: number): number {
++  return (2 * dist * Math.tan((fovDeg * Math.PI) / 360)) / Math.max(1, viewH);
+ }
+ 
++/** A waiting ship's length: smaller than its star, but never too small to find or so large it covers the name. */
++export function waitingShipLength(radius: number, dist: number, fovDeg: number, viewH: number): number {
++  const p = perPixel(dist, fovDeg, viewH);
++  return Math.min(p * 44, Math.max(radius * 0.8, p * 18));
++}
++
++/** A booking ship's length beside the Station (`stationRadius` as drawn). */
++export function bookingShipLength(stationRadius: number, dist: number, fovDeg: number, viewH: number): number {
++  const p = perPixel(dist, fovDeg, viewH);
++  return Math.min(p * 30, Math.max(stationRadius * 0.16, p * 14));
++}
++
++/** Hull length inside a ship's holder, before it is scaled to its size on screen (the flame is drawn for this). */
++const HULL = 12;
++
+ export interface VisitorMarks {
+   group: THREE.Group;
+   update: (
+-    waiting: readonly { node: any; color: string }[],
+-    booking: readonly string[],
+-    station: THREE.Vector3 | null,
++    waiting: readonly WaitingVisitor[],
++    booking: readonly BookingVisitor[],
++    station: { position: THREE.Vector3; radius: number } | null,
+     camera: THREE.PerspectiveCamera,
+     viewH: number,
+     t: number,
+@@ -55,69 +66,127 @@ export interface VisitorMarks {
+   dispose: () => void;
+ }
+ 
+-export function makeVisitorMarks(): VisitorMarks {
++interface Ship {
++  holder: THREE.Group;
++  flame: EngineFlame;
++  materials: THREE.Material[];
++}
++
++export function makeVisitorMarks(load: (url: string) => Promise<THREE.Object3D | null> = loadStationAsset): VisitorMarks {
+   const group = new THREE.Group();
+-  const map = shipTexture();
+-  const pool: THREE.Sprite[] = [];
+-  const mats = new Map<string, THREE.SpriteMaterial>();
+-  const mat = (color: string) => {
+-    let m = mats.get(color);
+-    if (!m) {
+-      m = new THREE.SpriteMaterial({ map, color: new THREE.Color(color).lerp(new THREE.Color("#ffffff"), 0.35), transparent: true, depthWrite: false, fog: false });
+-      mats.set(color, m);
+-    }
+-    return m;
++  const hulls = new Map<string, Promise<THREE.Object3D | null>>();
++  const ships = new Map<string, Ship>();
++  let disposed = false;
++
++  const hull = (url: string) => {
++    let p = hulls.get(url);
++    if (!p) hulls.set(url, (p = load(url)));
++    return p;
++  };
++
++  const ship = (who: string, color: string): Ship => {
++    const key = `${who}|${color}`;
++    const found = ships.get(key);
++    if (found) return found;
++    const holder = new THREE.Group();
++    holder.visible = false;
++    const flame = createEngineFlame("blue", { scale: 0.45 });
++    flame.setThrust(0.15);
++    flame.group.position.set(0, 0, HULL / 2); // her nose points −z; the flame leaves the tail
++    const s: Ship = { holder, flame, materials: [] };
++    ships.set(key, s);
++    group.add(holder);
++    void hull(hullFor(who)).then((source) => {
++      if (!source || disposed || ships.get(key) !== s) return;
++      const model = source.clone(true);
++      const tint = new THREE.Color(color);
++      model.traverse((o) => {
++        const mesh = o as THREE.Mesh;
++        if (!mesh.isMesh) return;
++        mesh.raycast = () => {}; // the star under it takes the tap
++        const own = (m: THREE.Material) => {
++          const c = m.clone() as THREE.MeshStandardMaterial;
++          c.color?.lerp(tint, 0.3);
++          s.materials.push(c);
++          return c;
++        };
++        mesh.material = Array.isArray(mesh.material) ? mesh.material.map(own) : own(mesh.material);
++      });
++      const box = new THREE.Box3().setFromObject(model);
++      const size = box.getSize(new THREE.Vector3());
++      const wrap = new THREE.Group();
++      wrap.scale.setScalar(HULL / Math.max(0.001, size.z));
++      model.position.sub(box.getCenter(new THREE.Vector3()));
++      wrap.add(model);
++      holder.add(wrap, flame.group);
++      holder.userData.ready = true;
++    });
++    return s;
+   };
+-  const sprite = (i: number) => {
+-    while (pool.length <= i) {
+-      const s = new THREE.Sprite(mat("#ffffff"));
+-      s.raycast = () => {}; // the star under it takes the tap
+-      pool.push(s);
+-      group.add(s);
+-    }
+-    return pool[i]!;
++
++  const drop = (s: Ship) => {
++    group.remove(s.holder);
++    s.flame.dispose();
++    for (const m of s.materials) m.dispose(); // geometry and textures belong to the shared hull
+   };
++
+   const right = new THREE.Vector3();
+   const up = new THREE.Vector3();
++  const toCamera = new THREE.Vector3();
++  const heading = new THREE.Vector3();
++  const look = new THREE.Vector3();
++  /** Nose along `heading`, deck turned partly to the viewer so the hull reads as a ship and not an edge. */
++  const pose = (holder: THREE.Group, camera: THREE.Camera) => {
++    toCamera.copy(camera.position).sub(holder.position).normalize();
++    holder.up.copy(up).addScaledVector(toCamera, 0.8).normalize();
++    // Object3D.lookAt turns +z to the target, and the nose is −z.
++    holder.lookAt(look.copy(holder.position).sub(heading));
++  };
++
+   return {
+     group,
+     update: (waiting, booking, station, camera, viewH, t, still) => {
+       right.setFromMatrixColumn(camera.matrixWorld, 0);
+       up.setFromMatrixColumn(camera.matrixWorld, 1);
+-      let i = 0;
+-      for (const { node: n, color } of waiting) {
++      const seen = new Set<Ship>();
++      for (const { node: n, color, who } of waiting) {
+         if (n?.x == null || n.__threeObj?.visible === false) continue;
+-        const s = sprite(i++);
+-        s.material = mat(color);
+-        s.visible = true;
++        const s = ship(who, color);
++        seen.add(s);
++        s.holder.visible = !!s.holder.userData.ready;
+         const r = bodyRadius(n);
+-        s.position.set(n.x, n.y, n.z ?? 0);
+-        const size = traceMarkSize(r, camera.position.distanceTo(s.position), camera.fov, viewH) * 0.9;
+-        s.scale.set(size, size, 1);
+-        const bob = still ? 0 : Math.sin(t * 1.6 + n.id) * size * 0.12;
+-        s.position.addScaledVector(right, -(r + size * 0.6)).addScaledVector(up, bob);
+-        (s.material as THREE.SpriteMaterial).rotation = still ? 0 : Math.sin(t * 0.8 + n.id) * 0.12;
++        s.holder.position.set(n.x, n.y, n.z ?? 0);
++        const len = waitingShipLength(r, camera.position.distanceTo(s.holder.position), camera.fov, viewH);
++        s.holder.scale.setScalar(len / HULL);
++        const bob = still ? 0 : Math.sin(t * 1.6 + n.id) * len * 0.1;
++        s.holder.position.addScaledVector(right, -(r + len * 0.9)).addScaledVector(up, bob);
++        heading.copy(right);
++        pose(s.holder, camera);
+       }
+       if (station) {
+-        booking.forEach((color, k) => {
+-          const s = sprite(i++);
+-          s.material = mat(color);
+-          s.visible = true;
+-          const size = traceMarkSize(40, camera.position.distanceTo(station), camera.fov, viewH) * 0.8;
+-          const a = (still ? 0 : t * 0.25) + (k * Math.PI * 2) / Math.max(1, booking.length);
+-          const ring = Math.max(520, size * 4);
+-          s.position.set(station.x + Math.cos(a) * ring, station.y + Math.sin(a * 2) * ring * 0.08, station.z + Math.sin(a) * ring);
+-          // The beacon: the ship blinks while it waits to be cleared.
+-          const blink = still ? 1 : 0.55 + 0.45 * Math.max(0, Math.sin(t * 3 + k));
+-          s.scale.set(size * blink, size * blink, 1);
+-          (s.material as THREE.SpriteMaterial).rotation = still ? 0 : -a;
++        booking.forEach(({ color, who }, k) => {
++          const s = ship(who, color);
++          seen.add(s);
++          s.holder.visible = !!s.holder.userData.ready;
++          const len = bookingShipLength(station.radius, camera.position.distanceTo(station.position), camera.fov, viewH);
++          const a = (still ? 0 : t * 0.12) + (k * Math.PI * 2) / Math.max(1, booking.length);
++          const ring = station.radius + len * 1.2;
++          s.holder.scale.setScalar(len / HULL);
++          s.holder.position.set(station.position.x + Math.cos(a) * ring, station.position.y, station.position.z + Math.sin(a) * ring);
++          heading.set(-Math.sin(a), 0, Math.cos(a)); // along the ring
++          pose(s.holder, camera);
+         });
+       }
+-      for (; i < pool.length; i++) pool[i]!.visible = false;
++      for (const [key, s] of ships) {
++        if (seen.has(s)) continue;
++        drop(s);
++        ships.delete(key);
++      }
+     },
+     dispose: () => {
+-      map.dispose();
+-      for (const m of mats.values()) m.dispose();
++      disposed = true;
++      for (const s of ships.values()) drop(s);
++      ships.clear();
+     },
+   };
+ }
+-- 
+2.43.0
+
