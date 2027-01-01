@@ -1170,3 +1170,5 @@ backups stop restoring (proven live, twice).
   5. **Crackle:** a pale cyan-white ring broken into flickering segments, like a signal breaking up.
   6. **Greying:** a plain ash-grey ring with no glow at all, and the grey spreading: colour drains out of anyone near her.
   7. **One Knot, the Grip** (the Wardens' fear; my pick for the first, since it reads from across a region): a dense knot of silver crackle-strands with old-screen snow moving inside them, cold light, bigger than her ship, seated at the edge of a Static storm, strands pulled tight and closing like a fist. Her wisp or ship small in frame for scale, 16:9, subject in the middle third. If you'd rather start with another of the five shapes, the settled looks are in `knots-script.md` G1.
+
+- 2027-01-01 Claude (Duet review lane) · **Her build holds 20 levels MERGED** (PR #250, f66716bf) on the owner's "merge to main". Gate: typecheck clean, server 3,500 and web 3,347 tests passed, build passed. No table, no backup claim. The random Static and first Knot stay PROPOSED (`docs/specs/static-swells-and-first-knot-2027-01-01.md`) until the OWNER answers its four questions.
