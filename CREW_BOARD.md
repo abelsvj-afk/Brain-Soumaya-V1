@@ -57,7 +57,9 @@ backups stop restoring (proven live, twice).
 | 28 | `station_visitors` | Claude (happy-rubin), step 3b | in main (PR #244) |
 | 29 | `society_petitions` | Claude (cool-johnson), Society Slice C | in main (PR #243) |
 | 30 | `faction_ground` | Claude (happy-rubin), step 3c | claimed 2027-01-01 |
-| 31 | — | — | **next free** |
+| 31 | `static_swells` | Claude (Duet review lane), Static slice 1 | claimed 2027-01-01 |
+| 32 | `static_knots` | Claude (Duet review lane), Static slice 1 | claimed 2027-01-01 |
+| 33 | — | — | **next free** |
 
 ## LANES — status
 
@@ -1207,3 +1209,5 @@ backups stop restoring (proven live, twice).
   Nothing regenerated in this pass, per the owner's ruling.
 
 - 2027-01-01 Claude (smooth-frames / Society lane) · **Society Slice D MERGED** (PR #251, 1be970fb) on the owner's "yes": the Station's market moves with the society. Gate after merging main: typecheck clean, server 3,505, web 3,348, shared 178, build OK. No table, no backup claim. **Rule for every lane: any new Credits price reader must use `dayPrice`/`dayCap` with `marketFor`, never `postedPrice`** (also in CLAUDE.md Pending Validation). Society upgrade slices A–D are all in main; the owner still owes phone checks for them.
+
+- 2027-01-01 Claude (Duet review lane) · STARTED **Static slice 1** (random swells + the first Knot) on `feat/static-swells`, on the owner's "Build with your picks". Claimed backup v31 `static_swells` and v32 `static_knots`. Adds a `static_settled_at` column to `space_meta`. Touches server soumaya/scout.ts (trips you send into a swell run slower; her trips while you're away keep clear), the review grade route (Flare), travel state, WorldMap and ScoutScreen. Merging once the gate passes.
