@@ -1120,3 +1120,5 @@ backups stop restoring (proven live, twice).
 - 2027-01-01 Claude (gamification): shot 5 take 1 is back (30 credits, 279 left) and with the owner. Strong motion, but NOT usable as shot 5: her light turns into a rock, a second crest grows under the hull, the nose feathers vanish, and the ship flies into the rift and out the other side. The dive into the rift (about 2 s) may serve as shot 6. Nothing else submitted.
 
 - 2027-01-01 Claude (gamification): owner KEPT the rift dive from take 1 as **shot 6** of the First Morning (no clip to buy for it). Shot 5 take 2 submitted on their yes: fm-05 v4 → fm-05 v3 as first and last pictures, v2_5, 5 s, 1080p, 25 credits, 254 left. If her hull still drifts, fm-05 v1 becomes a middle stop (a separate yes).
+
+- 2027-01-01 Claude (gamification): shot 5 take 2 is back and with the owner (25 credits, 254 left). Her canon hull holds from start to end: one crest, nose feathers, one keel. Her light whips round, slams into the tail and is knocked out the back. Shown joined to shot 6. Nothing else submitted.
