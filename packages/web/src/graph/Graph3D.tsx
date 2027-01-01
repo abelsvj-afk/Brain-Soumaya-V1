@@ -85,7 +85,7 @@ import {
 import { makeCollisionBursts, makeLinkForming } from "./effects.js";
 import { shouldCalmMotion } from "./motion.js";
 import { openStrandCard, strandEndOf, type StrandEnd } from "../lib/strandCard.js";
-import { DRAW_ON_GIVE_UP_MS, DRAW_ON_MIN_S, StrandWeaves, clearShipForMist, drawOnProgress, drawOnSeconds, shouldDrawOn, setFogPixelScale, setShipForMist, WOVEN_PX, WOVEN_WIDTH, setWeaveClock, weaveMode, type WeaveMode } from "./strandWeave.js";
+import { DRAW_ON_GIVE_UP_MS, DRAW_ON_MIN_S, StrandWeaves, TREMBLE_DELAY_MAX_S, clearShipForMist, drawOnProgress, drawOnSeconds, shouldDrawOn, setFogPixelScale, setShipForMist, WOVEN_PX, WOVEN_WIDTH, setWeaveClock, weaveMode, type WeaveMode } from "./strandWeave.js";
 import { makeSoumaya, type SoumayaHandle, type LinkTask, type RemovalTask } from "./soumaya.js";
 import { makeEngineAudio } from "./engineAudio.js";
 import { playSfxSpatial } from "./sfx.js";
@@ -626,6 +626,14 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
   // A1 (docs/specs/strands-draw-on-2027-01-01.md): new strands waiting to thread themselves (≤ 3), or threading now.
   const drawOnRef = useRef(new Map<object, { formedMs: number; startMs: number | null; sec: number }>());
   const drawOnScratch = useRef(new THREE.Vector3());
+  // A3 (docs/specs/strands-resonance-2027-01-01.md): the last tap that selected a memory, as a serial, so each of
+  // its woven strands trembles once for it.
+  const trembleRef = useRef<{ serial: number; id: number | null; atMs: number }>({ serial: 0, id: null, atMs: -1e9 });
+  const lastTrembleSelRef = useRef<number | null>(null);
+  if (selectedId != null && selectedId !== lastTrembleSelRef.current) {
+    trembleRef.current = { serial: trembleRef.current.serial + 1, id: selectedId, atMs: performance.now() };
+  }
+  lastTrembleSelRef.current = selectedId ?? null;
   const onStrandWalkedRef = useRef(onStrandWalked);
   onStrandWalkedRef.current = onStrandWalked;
   // Her hull radius for the Hush's parting, re-measured every few seconds (her model swaps in after load).
@@ -5045,6 +5053,16 @@ export const Graph3D = forwardRef<Graph3DHandle, Props>(function Graph3D(
           fog.visible = true;
         } else {
           hideStrandFog(link);
+        }
+        // A3: a memory just tapped sets its woven strands trembling, once, outward from it; shorter strands first.
+        const tr = trembleRef.current;
+        if (mode && tr.id != null && performance.now() - tr.atMs < 1000) {
+          const s0 = linkEnd(link.source), t0 = linkEnd(link.target);
+          if (s0 === tr.id || t0 === tr.id) {
+            const lx = pos.end.x - pos.start.x, ly = (pos.end.y || 0) - (pos.start.y || 0), lz = (pos.end.z || 0) - (pos.start.z || 0);
+            const len = Math.sqrt(lx * lx + ly * ly + lz * lz);
+            weaves.trembleFrom(link, tr.serial, s0 === tr.id ? 0 : 1, TREMBLE_DELAY_MAX_S * Math.min(1, len / 1500));
+          }
         }
         // Fly the line (A2): while she flies the strand the player asked for, how far she has come down it (her ship
         // projected onto the chord, source to target) keeps the mist lifted behind her. Plain arithmetic, no objects.

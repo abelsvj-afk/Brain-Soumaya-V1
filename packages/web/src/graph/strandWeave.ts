@@ -151,13 +151,45 @@ export function hushMist(rest: number): number {
   return smooth(HUSH_FROM, HUSH_FULL, Number.isFinite(rest) ? rest : 0);
 }
 
+/**
+ * A3 resonance (docs/specs/strands-resonance-2027-01-01.md): touch a memory and each of its strands shivers once,
+ * spreading outward from that memory and dying away, nearest strands first, within ~0.6 s. A tremble all along the
+ * reached stretch, never one bump running down the line, so it never reads as an arrow.
+ */
+export const TREMBLE_SPREAD_S = 0.25; // from the touched end to the far end
+export const TREMBLE_RING_S = 0.25; // how long each point shivers before it settles
+export const TREMBLE_HZ = 14;
+export const TREMBLE_PX = 3; // how far the shiver swells the strand, in screen px
+export const TREMBLE_DELAY_MAX_S = 0.1; // the longest of a memory's strands starts this much after the shortest
+/** The shiver's envelope at a point u of a strand (TS mirror of the shader, for tests): 0 when still. */
+export function trembleEnvelope(u: number, t: number, at: number, fromEnd: number, delay: number): number {
+  const s = t - (at + delay + Math.abs(u - fromEnd) * TREMBLE_SPREAD_S);
+  if (s < 0 || s > TREMBLE_RING_S) return 0;
+  const k = 1 - s / TREMBLE_RING_S;
+  return k * k;
+}
+
 const VERT = /* glsl */ `
+uniform float uTime;
+uniform float uTrembleAt;
+uniform float uTrembleFrom;
+uniform float uTrembleDelay;
+uniform float uPxScale;
 varying vec2 vUv;
 varying vec3 vWorld;
+varying float vTremble;
 void main() {
   vUv = uv;
   vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  float s = uTime - (uTrembleAt + uTrembleDelay + abs(uv.x - uTrembleFrom) * ${TREMBLE_SPREAD_S.toFixed(3)});
+  float env = (s < 0.0 || s > ${TREMBLE_RING_S.toFixed(3)}) ? 0.0 : pow(1.0 - s / ${TREMBLE_RING_S.toFixed(3)}, 2.0);
+  vTremble = env;
+  if (env > 0.0) {
+    float shiver = env * sin(6.2831853 * ${TREMBLE_HZ.toFixed(1)} * s);
+    mv.xyz += normalize(normalMatrix * normal) * shiver * ${TREMBLE_PX.toFixed(1)} * max(-mv.z, 1.0) * uPxScale;
+  }
+  gl_Position = projectionMatrix * mv;
 }`;
 
 const FRAG = /* glsl */ `
@@ -177,6 +209,7 @@ uniform float uShipR;
 uniform float uWalkU;
 uniform float uDrawU;
 varying vec3 vWorld;
+varying float vTremble;
 // A2 (strands-fly-the-line spec): the Hush parts within about two hull-lengths of her ship, and on a strand the
 // player asked her to fly, it stays lifted behind her (u below how far she has come) while the strand brightens.
 float hushPart() { return 1.0 - smoothstep(uShipR, uShipR * 2.2, distance(vWorld, uShipPos)); }
@@ -245,6 +278,8 @@ void main() {
   }
   // The Hush: drifting banks of pale mist lie on a resting strand, softening its weave (never hiding its shape).
   float mist = mix(uMistFrom, uMistTo, smoothstep(uMistAt, uMistAt + ${HUSH_LIFT_S.toFixed(2)}, t));
+  // A3: the shiver brightens the strand where it passes.
+  b += 0.8 * vTremble;
   // The draw-on's leading tip: a soft bright knot of light where the strand is being woven.
   float tip = uDrawU < 1.0 ? bump(u - uDrawU, 0.035) : 0.0;
   b += 1.4 * tip;
@@ -279,10 +314,12 @@ uniform float uFogPx;
 uniform float uPxScale;
 varying vec2 vUv;
 varying vec3 vWorld;
+varying float vTremble;
 varying vec3 vN;
 varying vec3 vV;
 void main() {
   vUv = uv;
+  vTremble = 0.0;
   vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   vN = normalize(normalMatrix * normal);
@@ -307,6 +344,7 @@ uniform float uShipR;
 uniform float uWalkU;
 uniform float uDrawU;
 varying vec3 vWorld;
+varying float vTremble;
 // A2 (strands-fly-the-line spec): the Hush parts within about two hull-lengths of her ship, and on a strand the
 // player asked her to fly, it stays lifted behind her (u below how far she has come) while the strand brightens.
 float hushPart() { return 1.0 - smoothstep(uShipR, uShipR * 2.2, distance(vWorld, uShipPos)); }
@@ -451,6 +489,19 @@ export class StrandWeaves {
     if (w && u > (w.value as number)) w.value = Math.min(1.06, u);
   }
 
+  /**
+   * A3: start this strand's shiver from one end (0 = its source end, 1 = its target end), once per touch serial.
+   * Nothing under reduced motion (the clock is still).
+   */
+  trembleFrom(link: object, serial: number, fromEnd: number, delay: number): void {
+    const mat = this.byLink.get(link);
+    if (!mat || clockStill || mat.userData.trembleSerial === serial) return;
+    mat.userData.trembleSerial = serial;
+    mat.uniforms.uTrembleAt!.value = clock.value;
+    mat.uniforms.uTrembleFrom!.value = fromEnd;
+    mat.uniforms.uTrembleDelay!.value = delay;
+  }
+
   /** A1: how much of a new strand has threaded itself (0..1); 1 or more draws it whole. */
   drawTo(link: object, p: number): void {
     const d = this.byLink.get(link)?.uniforms.uDrawU;
@@ -491,6 +542,10 @@ export class StrandWeaves {
           uShipR: shipR,
           uWalkU: { value: -1 },
           uDrawU: { value: 2 },
+          uTrembleAt: { value: -1e6 },
+          uTrembleFrom: { value: 0 },
+          uTrembleDelay: { value: 0 },
+          uPxScale: pxScale,
         },
         transparent: true,
         depthWrite: false,
