@@ -12,6 +12,13 @@ export interface SocietyReading {
   currentWorld?: string;
   /** Petitions (Slice C). Absent on an older server: no petitions are offered. */
   petitions?: SocietyPetitions;
+  /** The Station's market today (Slice D): what the society moved at the stalls, in words with an arrow each. Absent on an older server. */
+  market?: SocietyMarket;
+}
+
+export interface SocietyMarket {
+  world: string;
+  lines: { mark: "▲" | "▼" | "✕"; text: string }[];
 }
 
 /** One faction backed in one world on a local day; it is in force the next day. */

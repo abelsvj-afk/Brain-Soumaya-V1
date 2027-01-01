@@ -8393,6 +8393,17 @@ body.in-transit .perf-suggest { display: none; }
 /* Slice B: what the decree really does today — a mark and words, never colour alone. */
 .society-effect { color: #f3d98c; font-size: 0.8rem; font-weight: 600; }
 /* Petitions (Slice C): the backed faction's mark settles onto the world (~0.6 s), then breathes softly while it stands. */
+/* The Station's market today (Slice D): one line per change, an arrow shape + words (never colour alone); the arrows drift the way
+   they point, the shut mark holds still and dims. */
+.society-market { list-style: none; margin: 4px 2px 2px; padding: 6px 10px; border-radius: 10px; background: rgba(243, 217, 140, 0.06); font-size: 0.82rem; color: #dfe8fb; }
+.society-market li { margin: 3px 0; line-height: 1.35; }
+.society-market-mark { display: inline-block; width: 1.1em; text-align: center; font-weight: 700; }
+.society-market-mark.is-up { color: #9be7a6; animation: society-market-up 2.6s ease-in-out infinite; }
+.society-market-mark.is-down { color: #f5b38a; animation: society-market-down 2.6s ease-in-out infinite; }
+.society-market-mark.is-shut { color: #c9c2d8; animation: society-market-shut 3.4s ease-in-out infinite; }
+@keyframes society-market-up { 0%, 100% { transform: translateY(1px); opacity: 0.8; } 50% { transform: translateY(-2px); opacity: 1; } }
+@keyframes society-market-down { 0%, 100% { transform: translateY(-1px); opacity: 0.8; } 50% { transform: translateY(2px); opacity: 1; } }
+@keyframes society-market-shut { 0%, 100% { opacity: 0.55; } 50% { opacity: 0.9; } }
 .society-petition-row { margin: 4px 2px 2px; }
 .society-petition { margin: 4px 0; font-size: 0.85rem; color: #dfe8fb; }
 .society-backed-mark { display: inline-block; font-weight: 700; animation: society-mark-breathe 4.2s ease-in-out infinite; }
@@ -8407,6 +8418,7 @@ body.in-transit .perf-suggest { display: none; }
 .society-petition-offer { min-height: 44px; padding: 0 12px; border: 1px dashed rgba(243, 217, 140, 0.5); border-radius: 999px; background: transparent; color: #f3d98c; font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   .society-backed-mark, .society-backed-mark.is-settling { animation: none; }
+  .society-market-mark { animation: none; }
 }
 .society-faction-members, .society-faith { color: #93a3c6; font-size: 0.78rem; }
 .society-people li { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 10px; }

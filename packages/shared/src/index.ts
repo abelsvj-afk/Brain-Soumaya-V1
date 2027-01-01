@@ -21,6 +21,7 @@ export * from "./errands.js";
 export * from "./society.js";
 export * from "./societyLife.js";
 export * from "./societyView.js";
+export * from "./societyEconomy.js";
 export * from "./captains.js";
 export * from "./tours.js";
 export * from "./fleetDefense.js";
