@@ -15,6 +15,18 @@ export const STAT_MAX_LEVEL = 10;
 export const STAT_STEP = 0.04;
 /** The plan's cap that keeps her small and slow: no stat, from any source, moves its number further than this. */
 export const STAT_CAP = 0.4;
+/**
+ * Her build (owner, 2027-01-01: builds must differ). Her light holds this many levels across all her stats, half of the
+ * 40 the four open stats could take, so raising one means leaving another low. Levels already bought stay; a brain that
+ * is somehow over the budget keeps its levels and simply can't raise more. When Sense opens with expeditions, the
+ * budget grows with it (plan: respec comes later, not in this slice).
+ */
+export const STAT_BUDGET = 20;
+
+/** How many levels her build has placed. */
+export function levelsUsed(levels: Readonly<Partial<Record<SoumayaStat, number>>>): number {
+  return SOUMAYA_STATS.reduce((n, s) => n + Math.max(0, Math.floor(levels[s] ?? 0)), 0);
+}
 
 /**
  * Stats that have something real to change today. Sense raises her odds of a find, but her finds are not chance yet
@@ -161,4 +173,6 @@ export interface GrowthView {
   skills: GrowthSkill[];
   /** The last raise, while it can still be undone. */
   undo: { stat: SoumayaStat; untilMs: number } | null;
+  /** Levels her build has placed, of the STAT_BUDGET her light can hold. */
+  budget: { used: number; total: number };
 }

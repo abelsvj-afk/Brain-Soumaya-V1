@@ -15,6 +15,7 @@ const REFUSED: Record<string, { status: number; error: string }> = {
   top: { status: 409, error: "Already at its highest level." },
   stale: { status: 409, error: "It changed since you looked." },
   short: { status: 409, error: "Not enough Lumen yet." },
+  budget: { status: 409, error: "Every level her light can hold is placed." },
 };
 
 export function soumayaGrowthRoutes(ctx: AppContext): Router {

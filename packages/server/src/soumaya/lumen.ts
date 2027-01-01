@@ -17,6 +17,7 @@ import {
   NO_LEVELS,
   SOUMAYA_SKILLS,
   SOUMAYA_STATS,
+  STAT_BUDGET,
   STAT_MAX_LEVEL,
   STAT_RAISABLE,
   STAT_UNDO_MS,
@@ -25,6 +26,7 @@ import {
   skillRank,
   statCost,
   statEffect,
+  levelsUsed,
   type GrowthView,
   type ScoutNumbers,
   type SoumayaSkill,
@@ -165,10 +167,11 @@ export function growthView(h: DbHandle, spaceId: string, nowMs: number = Date.no
     skills: SOUMAYA_SKILLS.map((skill) => ({ skill, days: habits[skill], rank: skillRank(habits[skill]), next: nextRankLine(skill, habits[skill]) })),
     // Only while that raise still stands at its level: an undone or overtaken raise offers nothing.
     undo: last && nowMs < undoUntil && lv[last.stat] === last.level ? { stat: last.stat, untilMs: undoUntil } : null,
+    budget: { used: levelsUsed(lv), total: STAT_BUDGET },
   };
 }
 
-export type RaiseRefusal = "unknown" | "not-yet" | "top" | "stale" | "short";
+export type RaiseRefusal = "unknown" | "not-yet" | "top" | "stale" | "short" | "budget";
 
 export function raiseStat(h: DbHandle, spaceId: string, stat: string, fromLevel: number, nowMs: number = Date.now()): RaiseRefusal | null {
   if (!(SOUMAYA_STATS as readonly string[]).includes(stat)) return "unknown";
@@ -177,9 +180,11 @@ export function raiseStat(h: DbHandle, spaceId: string, stat: string, fromLevel:
   settleLumen(h, spaceId, nowMs);
   return h.sqlite
     .transaction((): RaiseRefusal | null => {
-      const level = levels(h, spaceId)[s];
+      const all = levels(h, spaceId);
+      const level = all[s];
       if (level !== fromLevel) return "stale";
       if (level >= STAT_MAX_LEVEL) return "top";
+      if (levelsUsed(all) >= STAT_BUDGET) return "budget";
       const cost = statCost(level);
       if (lumenBalance(h, spaceId) < cost) return "short";
       h.sqlite
