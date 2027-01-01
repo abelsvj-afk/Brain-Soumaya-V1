@@ -120,6 +120,7 @@ and real action. If it works, the rest will. Then 1, 2, 3, 6; then 4 and 7 when 
   opal-white flicker is still added in code.
 - 2027-01-01: shot 5, take 2 approved: 5 s, 1080p, from `fm-05 v4` to `fm-05 v3`, 25 credits. Consistency first; `fm-05 v1` is the middle
   stop if the hull still drifts.
+- 2027-01-01: **shot 5, take 2 is kept.** Shot 2 approved the same way: 5 s, 1080p, `fm-02 v4` to `fm-02 v3`, 25 credits.
 - Lesson for every shot with her ship in it: one action per clip, and a King picture at both ends.
 - Every other clip still needs its own yes.
 
