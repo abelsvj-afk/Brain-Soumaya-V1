@@ -29,6 +29,10 @@ import {
   DRAW_ON_MAX_S,
   DRAW_ON_WAITING_MAX,
   DRAW_ON_GIVE_UP_MS,
+  trembleEnvelope,
+  TREMBLE_SPREAD_S,
+  TREMBLE_RING_S,
+  TREMBLE_DELAY_MAX_S,
 } from "./strandWeave";
 
 const N = 2000;
@@ -331,5 +335,43 @@ describe("A1: a strand draws itself", () => {
     expect(shouldDrawOn(DRAW_ON_WAITING_MAX, false)).toBe(false);
     expect(shouldDrawOn(0, true)).toBe(false);
     expect(DRAW_ON_GIVE_UP_MS).toBe(60_000);
+  });
+});
+
+describe("A3: resonance, a strand trembles once outward from the touched memory", () => {
+  const c = { r: 1, g: 1, b: 1, a: 1 };
+  it("spreads from the touched end, reaches the far end last, and settles within ~0.6 s", () => {
+    const at = 10, delay = 0.05;
+    expect(trembleEnvelope(0, at + delay - 0.01, at, 0, delay)).toBe(0); // not yet
+    expect(trembleEnvelope(0, at + delay + 0.01, at, 0, delay)).toBeGreaterThan(0.8); // the touched end first
+    expect(trembleEnvelope(1, at + delay + 0.01, at, 0, delay)).toBe(0); // the far end still still
+    expect(trembleEnvelope(1, at + delay + TREMBLE_SPREAD_S + 0.01, at, 0, delay)).toBeGreaterThan(0.8);
+    // from the target end, the other way round
+    expect(trembleEnvelope(1, at + 0.01, at, 1, 0)).toBeGreaterThan(0.8);
+    expect(trembleEnvelope(0, at + 0.01, at, 1, 0)).toBe(0);
+    // the whole thing is over within ~0.6 s, the longest strand's delay included
+    const end = at + TREMBLE_DELAY_MAX_S + TREMBLE_SPREAD_S + TREMBLE_RING_S;
+    expect(end - at).toBeLessThanOrEqual(0.61);
+    for (const u of [0, 0.3, 0.7, 1]) expect(trembleEnvelope(u, end + 0.001, at, 0, TREMBLE_DELAY_MAX_S)).toBe(0);
+  });
+
+  it("starts once per touch, and not at all under reduced motion", () => {
+    const weaves = new StrandWeaves();
+    const link = {};
+    const m = weaves.materialFor(link, "builds_on", c, 0, 0);
+    setWeaveClock(20, false);
+    weaves.trembleFrom(link, 1, 1, 0.03);
+    expect(m.uniforms.uTrembleAt!.value).toBe(20);
+    expect(m.uniforms.uTrembleFrom!.value).toBe(1);
+    setWeaveClock(20.2, false);
+    weaves.trembleFrom(link, 1, 0, 0); // the same touch, a later frame: no restart
+    expect(m.uniforms.uTrembleAt!.value).toBe(20);
+    weaves.trembleFrom(link, 2, 0, 0); // a new touch
+    expect(m.uniforms.uTrembleAt!.value).toBeCloseTo(20.2);
+    setWeaveClock(30, true);
+    weaves.trembleFrom(link, 3, 0, 0);
+    expect(m.uniforms.uTrembleAt!.value).toBeCloseTo(20.2);
+    setWeaveClock(0, false);
+    expect(m.vertexShader).toContain("uTrembleAt");
   });
 });
