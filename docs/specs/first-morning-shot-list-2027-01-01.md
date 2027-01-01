@@ -114,7 +114,14 @@ and real action. If it works, the rest will. Then 1, 2, 3, 6; then 4 and 7 when 
 ## 5. Owner's decisions
 
 - 2027-01-01: waking alone and the lane to the Station are played in the player's own ship, not filmed.
-- 2027-01-01: one clip approved, shot 5, 30 credits. Every other clip still needs its own yes.
+- 2027-01-01: shot 5, take 1 (30 credits, first picture only): strong motion, wrong story. Her light became a rock, the hull changed and the ship
+  flew through the rift. Not used as shot 5.
+- 2027-01-01: about 2 s of take 1, the dive into the rift (6.5 s to 8.75 s, then white, then black), **is shot 6**. No clip to buy for it. The
+  opal-white flicker is still added in code.
+- 2027-01-01: shot 5, take 2 approved: 5 s, 1080p, from `fm-05 v4` to `fm-05 v3`, 25 credits. Consistency first; `fm-05 v1` is the middle
+  stop if the hull still drifts.
+- Lesson for every shot with her ship in it: one action per clip, and a King picture at both ends.
+- Every other clip still needs its own yes.
 
 ## 6. For King
 
