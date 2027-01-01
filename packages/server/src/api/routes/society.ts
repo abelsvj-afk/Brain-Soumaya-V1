@@ -4,6 +4,8 @@ import type { AppContext } from "../../context.js";
 import { spaceOf } from "../middleware.js";
 import { computeSociety, setReflect } from "../../society/society.js";
 import { PetitionError, metFactions, petition, petitionsNow } from "../../society/petitions.js";
+import { marketLines } from "@brain/shared";
+import { marketFor } from "../../society/market.js";
 import { visitedWorlds } from "../../worlds/worldEvents.js";
 import { TravelRepo } from "../../repositories/travel.repo.js";
 
@@ -29,7 +31,9 @@ export function societyRoutes(ctx: AppContext): Router {
     // Petitions (Slice C): today's (for tomorrow), yesterday's (in force today), and which factions you may back.
     const p = petitionsNow(ctx.handle, spaceId);
     const petitions = { today: p.today, inForce: p.inForce, canBack: [...metFactions(ctx.handle, spaceId)] };
-    return { ...read, society: { ...read.society, ordinances }, reached, currentWorld, ordinances, petitions };
+    // The Station's market today (Slice D), in words with an arrow each: what the society has moved at the stalls.
+    const market = { world: "great-station", lines: marketLines(marketFor(ctx.handle, spaceId)) };
+    return { ...read, society: { ...read.society, ordinances }, reached, currentWorld, ordinances, petitions, market };
   };
 
   r.get("/", (_req, res) => {

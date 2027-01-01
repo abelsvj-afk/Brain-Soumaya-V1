@@ -242,6 +242,13 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
   back a faction you have met (server's `npc_knows_you`) in a reached world; the next day its kind decree there wins about 87% of days. It
   can never be the reason a toll or a fast wins. Look at: whether the pick → confirm flow is too many taps on a phone, and the wording of
   the next day's "the governors kept to their own plans".
+- **Society Slice D — the Station's market moves with the society (2027-01-01; spec `docs/specs/society-upgrade-2026-12-31.md` §9/§9a,
+  owner-approved "yes with yields") — unit/route/component-tested; MEASURED in a real headless browser at 412×915 (Market Day from a petition lifted the Ledger's buyers; three lines under the Station; 0 errors); needs the owner's phone** (shared/societyEconomy.ts, server
+  society/market.ts + game/economy.ts, route `market`, SocietyPanel Worlds page): each Station buyer answers to a faction and pays
+  0.85–1.25× its G1 price by that faction's standing (Market Day lifts the Ledger's), demand caps ±25 %, belt/signal refills ±20 %;
+  fixed per brain per local day; the Exchange never below base and never shut; a Day of Fasting shuts only the specialist stalls;
+  Soumaya's Ledger gift adds 10 % on top. **Any new Credits price reader must use `dayPrice`/`dayCap` with `marketFor`, never
+  `postedPrice`.** NPC captains still trade at G1 prices. Look at: the market lines under the Station on a phone, and whether the moves feel worth noticing.
 - **Recall: pick the right memory from three (2026-12-30; spec `docs/specs/recall-pick-three-2026-12-31.md`,
   owner-approved):** a due memory is asked by a clue with its title hidden and three real titles, or "Show me"
   (`analysis/recallPick.ts`, `RecallChoices.tsx`, in the Recall panel and the garden's seed pods). A right pick pays 10,

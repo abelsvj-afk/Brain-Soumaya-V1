@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import {
   BASE_PRICES,
   BELT_NODE_COUNT,
-  BELT_NODE_YIELD,
   BUYERS,
   CREDITS_START,
   GAME_GOODS,
@@ -10,7 +9,6 @@ import {
   NODE_KIND_GOOD,
   RECIPES,
   SIGNAL_NODE_COUNT,
-  SIGNAL_NODE_YIELD,
   WRECKS_PER_DAY,
   WRECK_YIELD_MAX,
   WRECK_YIELD_MIN,
@@ -23,7 +21,9 @@ import {
   type GameGood,
   type GameNodeKind,
 } from "@brain/shared";
+import { dayCap, dayPrice, type MarketDay } from "@brain/shared";
 import type { DbHandle } from "../db/client.js";
+import { marketFor } from "../society/market.js";
 import { DEFAULT_SPACE } from "../db/schema.js";
 import { getPreferences, DEFAULT_PREFS } from "../agent/notify/policy.js";
 import { localDayBoundsForDate, localDayInZone } from "../lib/time.js";
@@ -82,6 +82,7 @@ export type GameActionError =
   | "not_docked"
   | "buyer_does_not_buy"
   | "demand_exhausted"
+  | "stall_shut"
   | "insufficient_cargo"
   | "insufficient_storage"
   | "insufficient_inputs"
@@ -268,6 +269,11 @@ export class GameEconomy {
     }
   }
 
+  /** Today's Station market for this brain (Slice D): fixed for the local day, so a price never moves under a sale. */
+  private market(): MarketDay {
+    return marketFor(this.h, this.spaceId, this.nowFn());
+  }
+
   private ensureCreditsRow(): void {
     this.h.sqlite
       .prepare(`INSERT OR IGNORE INTO game_credits (space_id, balance) VALUES (?, ?)`)
@@ -444,23 +450,27 @@ export class GameEconomy {
    */
   private syncNodes(period: GamePeriod): void {
     const s = this.h.sqlite;
+    const { yields } = this.market();
     for (let i = 1; i <= BELT_NODE_COUNT; i++) {
       s.prepare(
         `INSERT OR IGNORE INTO game_resource_nodes (space_id, node_id, kind, good_id, capacity, remaining, period_start_ms)
          VALUES (?, ?, 'belt', ?, ?, ?, ?)`,
-      ).run(this.spaceId, `belt-${i}`, NODE_KIND_GOOD.belt, BELT_NODE_YIELD, BELT_NODE_YIELD, period.periodStartMs);
+      ).run(this.spaceId, `belt-${i}`, NODE_KIND_GOOD.belt, yields.belt, yields.belt, period.periodStartMs);
     }
     for (let i = 1; i <= SIGNAL_NODE_COUNT; i++) {
       s.prepare(
         `INSERT OR IGNORE INTO game_resource_nodes (space_id, node_id, kind, good_id, capacity, remaining, period_start_ms)
          VALUES (?, ?, 'signal', ?, ?, ?, ?)`,
-      ).run(this.spaceId, `signal-${i}`, NODE_KIND_GOOD.signal, SIGNAL_NODE_YIELD, SIGNAL_NODE_YIELD, period.periodStartMs);
+      ).run(this.spaceId, `signal-${i}`, NODE_KIND_GOOD.signal, yields.signal, yields.signal, period.periodStartMs);
     }
-    // Renewable refill: any belt/signal row from an older period tops back up.
-    s.prepare(
-      `UPDATE game_resource_nodes SET remaining = capacity, period_start_ms = ?
-        WHERE space_id = ? AND kind IN ('belt','signal') AND period_start_ms != ?`,
-    ).run(period.periodStartMs, this.spaceId, period.periodStartMs);
+    // Renewable refill: any belt/signal row from an older period tops back up to TODAY's yield (Slice D: the society moves it
+    // within ±20%; a row already in this period keeps the size it was given, so a yield never moves mid-day).
+    const refill = s.prepare(
+      `UPDATE game_resource_nodes SET capacity = ?, remaining = ?, period_start_ms = ?
+        WHERE space_id = ? AND kind = ? AND period_start_ms != ?`,
+    );
+    refill.run(yields.belt, yields.belt, period.periodStartMs, this.spaceId, "belt", period.periodStartMs);
+    refill.run(yields.signal, yields.signal, period.periodStartMs, this.spaceId, "signal", period.periodStartMs);
     // Wreck rotation: drop prior periods' uncollected sites, seed this
     // period's fresh set (deterministic yields — re-deriving is stable).
     s.prepare(
@@ -515,9 +525,9 @@ export class GameEconomy {
   }
 
   private demandRemaining(period: GamePeriod, buyerId: GameBuyerId, good: GameGood): number | null {
-    const buyer = buyerById(buyerId);
-    if (!buyer || buyer.dailyDemandCap === null) return null;
-    return Math.max(0, buyer.dailyDemandCap - this.demandUsed(period, buyerId, good));
+    const cap = dayCap(this.market(), buyerId);
+    if (cap === null) return null;
+    return Math.max(0, cap - this.demandUsed(period, buyerId, good));
   }
 
   /* ------------------------------------------------------------ *
@@ -720,7 +730,14 @@ export class GameEconomy {
         const qty = input.qty;
         const docked = this.requireDocked();
         if (docked) return docked;
-        const price = postedPrice(buyerId, good);
+        const market = this.market();
+        if (postedPrice(buyerId, good) !== null && !market.buyers[buyerId].open) {
+          return fail(
+            "stall_shut",
+            `${buyerById(buyerId)?.name ?? buyerId} is shut today by the Station's decree — the Station Exchange still buys every good (${BASE_PRICES[good]} Credits or more).`,
+          );
+        }
+        const price = dayPrice(market, buyerId, good);
         if (price === null) {
           return fail(
             "buyer_does_not_buy",
@@ -735,7 +752,7 @@ export class GameEconomy {
         const period = this.currentPeriod(nowMs);
         const buyer = buyerById(buyerId)!;
         let accepted = qty;
-        if (buyer.dailyDemandCap !== null) {
+        if (dayCap(market, buyerId) !== null) {
           const remaining = this.demandRemaining(period, buyerId, good) ?? 0;
           accepted = Math.min(qty, remaining);
           if (accepted <= 0) {
@@ -1005,11 +1022,12 @@ export class GameEconomy {
       const period = this.currentPeriod(this.nowFn());
       this.syncNodes(period);
       const entries: BuyersGuideEntry[] = [];
+      const market = this.market();
       for (const buyer of BUYERS) {
         const goods = buyer.buysAll ? GAME_GOODS : buyer.premiumGoods;
         for (const good of goods) {
-          const price = postedPrice(buyer.id, good);
-          if (price === null) continue;
+          const price = dayPrice(market, buyer.id, good);
+          if (price === null) continue; // not bought here, or the stall is shut today (the Exchange always lists)
           entries.push({
             buyerId: buyer.id,
             name: buyer.name,
@@ -1017,7 +1035,7 @@ export class GameEconomy {
             good,
             unitPrice: price,
             demandRemaining: this.demandRemaining(period, buyer.id, good),
-            demandCap: buyer.dailyDemandCap,
+            demandCap: dayCap(market, buyer.id),
           });
         }
       }
