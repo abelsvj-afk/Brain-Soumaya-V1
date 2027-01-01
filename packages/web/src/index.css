@@ -8392,6 +8392,22 @@ body.in-transit .perf-suggest { display: none; }
 .society-ordinance { color: #dfe8fa; }
 /* Slice B: what the decree really does today — a mark and words, never colour alone. */
 .society-effect { color: #f3d98c; font-size: 0.8rem; font-weight: 600; }
+/* Petitions (Slice C): the backed faction's mark settles onto the world (~0.6 s), then breathes softly while it stands. */
+.society-petition-row { margin: 4px 2px 2px; }
+.society-petition { margin: 4px 0; font-size: 0.85rem; color: #dfe8fb; }
+.society-backed-mark { display: inline-block; font-weight: 700; animation: society-mark-breathe 4.2s ease-in-out infinite; }
+.society-backed-mark.is-settling { animation: society-mark-settle 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.2) both, society-mark-breathe 4.2s ease-in-out 0.6s infinite; }
+@keyframes society-mark-settle { from { transform: translateY(-14px) scale(1.9); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes society-mark-breathe { 0%, 100% { transform: none; text-shadow: 0 0 0 transparent; } 50% { transform: scale(1.12); text-shadow: 0 0 8px currentColor; } }
+.society-petition-ask { margin: 6px 0; padding: 8px 10px; border: 1px solid rgba(243, 217, 140, 0.35); border-radius: 12px; background: rgba(243, 217, 140, 0.06); }
+.society-petition-ask p { margin: 0 0 4px; font-size: 0.85rem; }
+.society-petition-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.society-petition-actions .society-btn { margin-top: 0; }
+.society-btn-quiet { border-color: rgba(184, 198, 228, 0.35); background: transparent; color: #b8c6e4; }
+.society-petition-offer { min-height: 44px; padding: 0 12px; border: 1px dashed rgba(243, 217, 140, 0.5); border-radius: 999px; background: transparent; color: #f3d98c; font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) {
+  .society-backed-mark, .society-backed-mark.is-settling { animation: none; }
+}
 .society-faction-members, .society-faith { color: #93a3c6; font-size: 0.78rem; }
 .society-people li { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 10px; }
 .society-unmet { color: #93a3c6; }

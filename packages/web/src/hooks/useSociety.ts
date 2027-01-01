@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { societyDay, type CurrentKey, type SocietyDay, type Trend } from "@brain/shared";
-import { getSociety, setSocietyReflect } from "../api/society.js";
+import { societyDay, type CurrentKey, type FactionId, type SocietyDay, type Trend } from "@brain/shared";
+import { getSociety, petitionSociety, setSocietyReflect, type SocietyPetitions, type SocietyReading } from "../api/society.js";
 
 const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
-const fromReading = (r: { society: SocietyDay; reflect: boolean; trend?: Partial<Record<CurrentKey, Trend>>; reached?: string[]; currentWorld?: string }): SocietyState => ({
+const NO_PETITIONS: SocietyPetitions = { today: null, inForce: null, canBack: [] };
+const fromReading = (r: SocietyReading): SocietyState => ({
   society: r.society,
   reflect: r.reflect,
   loaded: true,
   trend: r.trend ?? {},
   reached: r.reached ?? (r.currentWorld && r.currentWorld !== "home" ? [r.currentWorld] : []),
   currentWorld: r.currentWorld ?? "home",
+  petitions: r.petitions ?? NO_PETITIONS,
 });
 
 export interface SocietyState {
@@ -20,6 +22,7 @@ export interface SocietyState {
   trend: Partial<Record<CurrentKey, Trend>>;
   reached: string[];
   currentWorld: string;
+  petitions: SocietyPetitions;
 }
 
 /**
@@ -28,8 +31,10 @@ export interface SocietyState {
  */
 export function useSociety(enabled: boolean = true): SocietyState & {
   setReflect: (on: boolean) => Promise<void>;
+  /** Back a faction in a world for tomorrow; resolves to null on success, else the server's reason in words. */
+  petition: (world: string, faction: FactionId) => Promise<string | null>;
 } {
-  const [state, setState] = useState<SocietyState>(() => ({ society: societyDay(null, localDay()), reflect: true, loaded: false, trend: {}, reached: [], currentWorld: "home" }));
+  const [state, setState] = useState<SocietyState>(() => ({ society: societyDay(null, localDay()), reflect: true, loaded: false, trend: {}, reached: [], currentWorld: "home", petitions: NO_PETITIONS }));
 
   const alive = useRef(true);
   useEffect(() => {
@@ -54,5 +59,11 @@ export function useSociety(enabled: boolean = true): SocietyState & {
     const r = await setSocietyReflect(on);
     if (r && alive.current) setState(fromReading(r));
   }, []);
-  return { ...state, setReflect };
+  const petition = useCallback(async (world: string, faction: FactionId) => {
+    const r = await petitionSociety(world, faction);
+    if ("error" in r) return r.error;
+    if (alive.current) setState(fromReading(r.reading));
+    return null;
+  }, []);
+  return { ...state, setReflect, petition };
 }
