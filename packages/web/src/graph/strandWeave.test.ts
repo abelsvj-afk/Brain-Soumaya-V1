@@ -22,6 +22,13 @@ import {
   FOG_PX,
   setShipForMist,
   clearShipForMist,
+  drawOnSeconds,
+  drawOnProgress,
+  shouldDrawOn,
+  DRAW_ON_MIN_S,
+  DRAW_ON_MAX_S,
+  DRAW_ON_WAITING_MAX,
+  DRAW_ON_GIVE_UP_MS,
 } from "./strandWeave";
 
 const N = 2000;
@@ -290,5 +297,39 @@ describe("A2: the Hush parts around her ship and lifts behind her on a walked st
     weaves.endWalk(link);
     expect(m.uniforms.uWalkU!.value).toBe(-1);
     weaves.walkTo({}, 0.5); // a strand never woven: nothing to do, no throw
+  });
+});
+
+describe("A1: a strand draws itself", () => {
+  const c = { r: 1, g: 1, b: 1, a: 1 };
+  it("threads from nothing to whole, and its fog with it", () => {
+    const weaves = new StrandWeaves();
+    const link = {};
+    const m = weaves.materialFor(link, "builds_on", c, 0, 1);
+    const fog = weaves.fogFor(link)!;
+    expect(m.uniforms.uDrawU!.value).toBe(2); // whole unless drawing
+    expect((fog.material as any).uniforms.uDrawU).toBe(m.uniforms.uDrawU);
+    weaves.drawTo(link, 0);
+    expect(m.uniforms.uDrawU!.value).toBe(0);
+    weaves.drawTo(link, 0.4);
+    expect(m.uniforms.uDrawU!.value).toBe(0.4);
+    weaves.drawTo(link, 1);
+    expect(m.uniforms.uDrawU!.value).toBe(2);
+    expect(m.fragmentShader).toContain("if (u > uDrawU) discard;");
+  });
+
+  it("takes 0.9–1.6 s by length, eases in and out, and files at most three (none under reduced motion)", () => {
+    expect(drawOnSeconds(0)).toBe(DRAW_ON_MIN_S);
+    expect(drawOnSeconds(600)).toBeCloseTo(1.25);
+    expect(drawOnSeconds(99999)).toBe(DRAW_ON_MAX_S);
+    expect(drawOnProgress(1000, 1000, 1)).toBe(0);
+    expect(drawOnProgress(1500, 1000, 1)).toBeCloseTo(0.5);
+    expect(drawOnProgress(1100, 1000, 1)).toBeLessThan(0.1); // a soft start
+    expect(drawOnProgress(5000, 1000, 1)).toBe(1);
+    expect(shouldDrawOn(0, false)).toBe(true);
+    expect(shouldDrawOn(DRAW_ON_WAITING_MAX - 1, false)).toBe(true);
+    expect(shouldDrawOn(DRAW_ON_WAITING_MAX, false)).toBe(false);
+    expect(shouldDrawOn(0, true)).toBe(false);
+    expect(DRAW_ON_GIVE_UP_MS).toBe(60_000);
   });
 });

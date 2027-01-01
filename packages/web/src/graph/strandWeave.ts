@@ -175,6 +175,7 @@ varying vec2 vUv;
 uniform vec3 uShipPos;
 uniform float uShipR;
 uniform float uWalkU;
+uniform float uDrawU;
 varying vec3 vWorld;
 // A2 (strands-fly-the-line spec): the Hush parts within about two hull-lengths of her ship, and on a strand the
 // player asked her to fly, it stays lifted behind her (u below how far she has come) while the strand brightens.
@@ -194,6 +195,8 @@ float echoBeat(float k, float t) {
 }
 void main() {
   float u = vUv.x, v = vUv.y, t = uTime;
+  // A1: a new strand threads itself from its first memory; nothing past the tip yet.
+  if (u > uDrawU) discard;
   float b = 1.0, a = 1.0;
   vec3 tint = uColor;
   if (uWeave == 1) {
@@ -242,6 +245,10 @@ void main() {
   }
   // The Hush: drifting banks of pale mist lie on a resting strand, softening its weave (never hiding its shape).
   float mist = mix(uMistFrom, uMistTo, smoothstep(uMistAt, uMistAt + ${HUSH_LIFT_S.toFixed(2)}, t));
+  // The draw-on's leading tip: a soft bright knot of light where the strand is being woven.
+  float tip = uDrawU < 1.0 ? bump(u - uDrawU, 0.035) : 0.0;
+  b += 1.4 * tip;
+  tint = mix(tint, vec3(1.0), 0.5 * tip);
   float walked = walkedBehind(u);
   mist *= (1.0 - hushPart()) * (1.0 - walked);
   b *= 1.0 + 0.45 * walked; // re-woven: the strand brightens down its length behind her
@@ -298,6 +305,7 @@ varying vec3 vV;
 uniform vec3 uShipPos;
 uniform float uShipR;
 uniform float uWalkU;
+uniform float uDrawU;
 varying vec3 vWorld;
 // A2 (strands-fly-the-line spec): the Hush parts within about two hull-lengths of her ship, and on a strand the
 // player asked her to fly, it stays lifted behind her (u below how far she has come) while the strand brightens.
@@ -306,6 +314,7 @@ float walkedBehind(float u) { return uWalkU < 0.0 ? 0.0 : 1.0 - smoothstep(uWalk
 const vec3 HUSH = vec3(0.80, 0.82, 0.86);
 void main() {
   float t = uTime;
+  if (vUv.x > uDrawU) discard;
   float mist = mix(uMistFrom, uMistTo, smoothstep(uMistAt, uMistAt + ${HUSH_LIFT_S.toFixed(2)}, t));
   mist *= (1.0 - hushPart()) * (1.0 - walkedBehind(vUv.x));
   if (mist < 0.01) discard;
@@ -417,6 +426,7 @@ export class StrandWeaves {
           uShipPos: shipPos,
           uShipR: shipR,
           uWalkU: wu.uWalkU!,
+          uDrawU: wu.uDrawU!,
         },
         transparent: true,
         depthWrite: false,
@@ -439,6 +449,12 @@ export class StrandWeaves {
   walkTo(link: object, u: number): void {
     const w = this.byLink.get(link)?.uniforms.uWalkU;
     if (w && u > (w.value as number)) w.value = Math.min(1.06, u);
+  }
+
+  /** A1: how much of a new strand has threaded itself (0..1); 1 or more draws it whole. */
+  drawTo(link: object, p: number): void {
+    const d = this.byLink.get(link)?.uniforms.uDrawU;
+    if (d) d.value = p >= 1 ? 2 : Math.max(0, p);
   }
 
   /** End a walk's trail early (the walk was dropped). */
@@ -474,6 +490,7 @@ export class StrandWeaves {
           uShipPos: shipPos,
           uShipR: shipR,
           uWalkU: { value: -1 },
+          uDrawU: { value: 2 },
         },
         transparent: true,
         depthWrite: false,
@@ -531,6 +548,25 @@ export function weaveMode(
   if (!drawn || tier === "faint" || tier === "hidden") return null;
   if (selected !== null) return source === selected || target === selected ? "selected" : null;
   return farView === false && tier === "full" ? "near" : null;
+}
+/** A1: a new strand threads itself in 0.9–1.6 s by its length (world units). */
+export const DRAW_ON_MIN_S = 0.9;
+export const DRAW_ON_MAX_S = 1.6;
+export function drawOnSeconds(length: number): number {
+  return DRAW_ON_MIN_S + (DRAW_ON_MAX_S - DRAW_ON_MIN_S) * Math.min(1, Math.max(0, length) / 1200);
+}
+/** At most this many new strands wait to draw themselves; a later one appears plain. */
+export const DRAW_ON_WAITING_MAX = 3;
+/** A new strand still waiting this long after it formed gives up and appears plain. */
+export const DRAW_ON_GIVE_UP_MS = 60_000;
+/** Whether a newly formed strand is filed to draw itself, given how many already wait (pure, for the rule's test). */
+export function shouldDrawOn(waiting: number, calm: boolean): boolean {
+  return !calm && waiting < DRAW_ON_WAITING_MAX;
+}
+/** The eased progress of a draw that started at `startMs` (smooth start and finish). */
+export function drawOnProgress(nowMs: number, startMs: number, seconds: number): number {
+  const k = Math.min(1, Math.max(0, (nowMs - startMs) / (seconds * 1000)));
+  return k * k * (3 - 2 * k);
 }
 /** On-screen width limits per mode, in px: [at least, at the strand's middle; at most, nearest the camera]. */
 export const WOVEN_PX: Record<Exclude<WeaveMode, null>, { min: number; max: number }> = {
