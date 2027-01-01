@@ -91,9 +91,25 @@ export function HerGrowth() {
         She gathers Lumen from your first memory each day, from each trip she comes home from (more when she brings something
         back), and from streaks of 7, 30, 100 and 365 days. It can't be bought, and it never fades.
       </p>
+      <p className="growth-how growth-budget">
+        <strong>
+          {view.budget.used} of {view.budget.total}
+        </strong>{" "}
+        levels placed. Her light holds {view.budget.total} in all, so raising one stat means leaving another low. A level
+        placed stays.
+      </p>
       <ul className="growth-stats">
         {view.stats.map((s) => {
-          const reason = !s.raisable ? "Opens with expeditions" : s.nextCost === null ? "At its highest level" : view.lumen < s.nextCost ? `Needs ${s.nextCost - view.lumen} more Lumen` : null;
+          const full = view.budget.used >= view.budget.total;
+          const reason = !s.raisable
+            ? "Opens with expeditions"
+            : s.nextCost === null
+              ? "At its highest level"
+              : full
+                ? `All ${view.budget.total} levels are placed`
+                : view.lumen < s.nextCost
+                  ? `Needs ${s.nextCost - view.lumen} more Lumen`
+                  : null;
           return (
             <li key={s.stat} className={raised === s.stat ? "growth-stat raised" : "growth-stat"}>
               <div className="growth-stat-head">

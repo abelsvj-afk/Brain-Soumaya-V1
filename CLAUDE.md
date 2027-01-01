@@ -1110,6 +1110,9 @@ standards, learned the hard way (shipping "the code should spread the bodies" fi
   The list is the Book's "Set down" page, and it is read in the traces sheet with her wax seal. Any new reader of memories needs no
   change, but **never copy a capsule's `body` into another table**. Look at: the Add panel's length on a phone with the seal open,
   and the wording.
+- **Her build holds 20 levels in all (2027-01-01; owner: builds must differ; spec `docs/specs/lumen-and-her-stats-2026-12-31.md` §11)** —
+  `STAT_BUDGET = 20` in `shared/src/soumayaStats.ts`; `raiseStat` refuses `budget` once 20 are placed, Undo frees one, a brain
+  already over keeps its levels. Stat screen shows "N of 20 levels placed". Unit/route/component-tested; not yet seen on the owner's phone.
 - **Lumen and her stats (2026-12-31; spec `docs/specs/lumen-and-her-stats-2026-12-31.md`, owner-approved) — MEASURED headless at
   412×915 and 1440×900, needs the owner's phone AND laptop** (shared/soumayaStats.ts, server soumaya/lumen.ts + `/api/soumaya/*`,
   components/HerGrowth.tsx in the Ship tab of her panel): Lumen is earned from the day's first memory, her trips home and finds,
